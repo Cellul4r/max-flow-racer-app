@@ -1,7 +1,5 @@
-import "./App.css";
+import { Playground } from './features/playground/Playground'
 
-function App() {
-  return <>Hello World!</>;
+export default function App() {
+  return <Playground />
 }
-
-export default App;

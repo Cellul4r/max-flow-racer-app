@@ -1,0 +1,15 @@
+{
+  "components": {},
+  "info": {
+    "description": "HTTP API for MaxFlow Racer. WebSocket events are defined separately.",
+    "title": "MaxFlow Racer API",
+    "version": "0.0.1"
+  },
+  "openapi": "3.1.0",
+  "paths": {},
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}
