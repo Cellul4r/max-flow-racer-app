@@ -1,75 +1,98 @@
-# React + TypeScript + Vite
+# MaxFlow Racer frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Prerequisites and setup
 
-Currently, two official plugins are available:
+Use Node.js 24 and npm 11 (verified with Node 24.12.0 and npm 11.6.2).
+Java 21 and Maven 3.8.7 or newer are also needed for backend API export.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From the repository root:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+cd frontend
+npm ci
+npx playwright install chromium firefox
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+On Linux, if browser system libraries are missing, install the dependencies listed by Playwright (`npx playwright install-deps chromium firefox`).
+Vite prints the development URL, normally `http://localhost:5173`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Graph playground prototype
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+The root page now contains a single-player graph playground. Run it from the repository root with:
 
+```bash
+npm --prefix frontend run dev
 ```
+
+- Tap source S, then connected nodes to build an ordered path to T. Capacity labels also select exact directed arcs. Tapping a selected node (or its path chip) unselects that node and everything after it, preserving the earlier prefix. Eligible next arcs have dotted strokes and their nodes/labels have dashed outlines based only on the player’s displayed capacities.
+- Enter the bottleneck, then edit the paired forward/reverse residual fields. Each starts at its current value; changing the bottleneck never fills or corrects capacities. Completed step buttons and Back/Next navigation preserve typed entries; changing or clearing a path asks before discarding edited fields.
+- Forward edges follow the original direction. Backward edges are reverse residual arcs that allow previously sent flow to be undone; they are amber with a longer dashed pattern. Eligible next edges use round dotted lines, and selected forward edges become thick solid lines. Zero-capacity arcs are hidden by default and can be shown with the checkbox.
+- Guided Mode checks a completed move locally before recording. Challenge Mode stores the exact entered draft, including mathematical mistakes, without correctness feedback. Submit solution sits directly below MoveEditor. It opens a three-step panel in place of MoveEditor: enter maximum flow, manually select residual-reachable nodes, then manually select original minimum-cut edges. S is fixed as selected, while T remains selectable. The last step shows all original edges with original capacities, including edges hidden at zero residual capacity. Only Submit final answer checks correctness; the reachable set and outgoing original cut-edge IDs must match the verified residual network. Back/Next and Back to solving preserve entries and restore the player’s exact residual view. The current move must be recorded or cleared before starting. Final answers survive recording and Undo, while stale check results disappear. Reset clears all attempt fields and results, including before the first recorded move, while retaining view preferences.
+- Undo restores the exact previous entered snapshot. Recording after Undo creates a replacement active branch; abandoned steps remain in the local audit history. Switching modes or resetting an attempt asks before clearing progress.
+- Phones have the graph above an expandable staged editor. The editor sits beside the graph from 960px wide. Graph orientation responds to its own container, so tablet portrait and landscape both remain usable. Keyboard activation is supported, and graph nodes remain 48px at the initial zoom. One-finger canvas dragging and two-finger pinch zoom work even when browser touch emulation is enabled after load; gestures outside the canvas scroll the page. Arrow tips stop outside node rings. Red errors appear above the graph and link to the relevant field. A path with no available next arc offers a Back one node action without judging Challenge calculations.
+
+The deterministic six-node fixture has no opposite original edges; its residual network can still have arrows in both directions. This is a prototype fixture choice, not a rule imposed on the future random generator. Arc identity retains the original edge ID and direction so opposite original edges can be distinguished later.
+
+All progress, move checks, and final verification are simulated locally. Refreshing discards the attempt. There are no real timers, scoring, authentication, multiplayer, durable acknowledgments, or reconnection guarantees.
+
+The selected **Cobalt & Slate** palette uses cool neutral surfaces, cobalt actions and selected forward paths, amber reverse residual arcs, and semantic status colors. Gold is reserved for future achievement/rank accents. The exact light/dark pairs and usage rules are documented in the [color system](../docs/design/color-system.md).
+
+Light mode remains the default. The matching dark styling is prepared behind `.dark` on the root `<html>` element for verification; there is no theme switch, automatic OS-theme selection, or saved preference yet. CSS variables control the graph, SVG arrowheads, forms, dialogs, and shared buttons, so changing the class does not replace gameplay state. In a local development browser, preview it using `document.documentElement.classList.toggle('dark')` in the console.
+
+Direction is also encoded with opposite legend arrowheads, forward/backward labels, and distinct line patterns. Path chips use centered SVG arrows. Hover uses small theme-based tonal changes and link underlines; pressed and keyboard-focus states remain distinct. Color is not the only cue. Geist is retained for compact graph labels, with tabular numerals for capacities; reduced-motion preferences are respected.
+
+## Commands
+
+Run these commands inside `frontend/`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start Vite with hot reload |
+| `npm run build` | Type-check application and tool configuration, then build `dist/` |
+| `npm run lint` | Lint handwritten source and configuration |
+| `npm test` | Watch unit/component tests |
+| `npm run test:run` | Run unit/component tests once |
+| `npm run test:e2e` | Run story journeys in Chromium and Firefox; automatically start Vite |
+| `npm run api:export` | Start a temporary backend and export its normalized OpenAPI contract |
+| `npm run api:generate` | Generate types, fetch functions, and TanStack Query hooks from the saved contract |
+| `npm run api:sync` | Export the backend contract, then regenerate frontend API output |
+| `npm run api:check` | Export to build output and fail if the saved contract or generated files are outdated |
+| `npm run api:test` | Verify query/mutation generation, DTO compilation, repeatability, and stale-file detection with a temporary fixture |
+
+The E2E suite covers the local graph playground, including Guided/Challenge feedback, reverse arcs, Undo, keyboard selection, and responsive widths. It does not establish backend or multiplayer correctness.
+
+## Frontend conventions
+
+- Use TypeScript, two-space indentation, single quotes, and no semicolons in handwritten frontend files. Keep shadcn source conventions where generated by its CLI.
+- Imports beginning with `@/` resolve to `src/` in TypeScript, Vite, and Vitest.
+- React Router provides declarative routing. One QueryClient provider owns server-state caching.
+- Use TanStack Query for HTTP server state, React state or `useReducer` for local interaction state, and React Hook Form with `zodResolver` for form state and structural input validation.
+- Tailwind v4 uses the Vite plugin and CSS theme variables. shadcn/ui uses the Radix Nova preset, neutral colors, and Lucide icons. Button, Input, and Label live in `src/components/ui/`; add components with `npx shadcn add <component>`.
+- React Flow (`@xyflow/react`) and its stylesheet are installed. The playground exercises residual-arc rendering, path selection, manual editing, and Undo snapshots with real-browser tests.
+- Client validation must preserve Challenge Mode feedback restrictions. The backend remains authoritative over mathematical correctness, deadlines, authorization, and durable acknowledgments (FR-042, FR-075, NFR-015).
+
+## HTTP configuration and generated code
+
+Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_BASE_URL` is a public build-time value, never a secret. Empty means the frontend origin. A separately hosted API, such as `http://localhost:8080`, requires backend CORS configuration for the frontend origin; this setup does not introduce an authentication or CORS policy.
+
+Springdoc derives `openapi.json` from backend HTTP controllers and DTOs. Give new operations stable operation IDs and document success/error responses as each story introduces endpoints. WebSocket events need separate contracts.
+
+Run `npm run api:sync` after changing an API. Commit `openapi.json`, `src/api/generated/`, the generator configuration, and relevant lockfile changes together. Do not edit generated files. Generation owns and may replace everything under `src/api/generated/`; handwritten code belongs elsewhere.
+
+`src/api/http.ts` is the handwritten fetch adapter. It preserves request options and AbortSignals, supports empty responses, and throws `ApiError` with status/body for non-successful HTTP responses. It does not automatically retry commands. Authentication behavior can be added here when the relevant story defines it. Generated types provide compile-time checking; they do not automatically validate runtime payloads.
+
+The backend currently has no business HTTP operations. Its contract has empty paths and generation produces an empty module; real hooks appear when endpoints are added. No demonstration endpoints are shipped.
+
+Export requires free localhost ports 18080 (HTTP) and 19001 (JMX). `api:check` does not rewrite the saved frontend contract or generated files. Both export and check write Maven build output, and Maven is stopped after export, including a cleanup attempt on failure. `api:generate` needs neither Java nor a running backend.
+
+## Automated tests
+
+Vitest discovers only `src/**/*.test.ts` and `src/**/*.test.tsx`; jsdom, Testing Library cleanup, and jest-dom matchers are configured in `src/test/setup.ts`.
+MSW runs only in tests, rejects unhandled requests, resets handlers between cases, and closes afterward. Add each story's handlers through `server.use(...)`. The transport tests cover successful requests, error responses, empty bodies, and cancellation. Playground model/form tests also cover exact manual values, reverse augmentation, branch replacement, and Challenge Mode restrictions.
+
+Playwright discovers `e2e/*.spec.ts` separately and starts Vite at `http://127.0.0.1:4173`. The current journeys check 320px, 390px, 768px, and 1440px widths. Touch/mobile input is emulated in Chromium; Firefox covers responsive desktop contexts. These checks do not claim validation on physical phones. Use independent browser contexts for future host/player journeys. It retains traces on failure; test artifacts are ignored. API generation fixtures are temporary and removed after verification.
+
+For CI, run `npm ci`, `npm run lint`, `npm run build`, `npm run test:run`, `npm run api:test`, and `npm run api:check` with Java/Maven available. Run `npm run test:e2e -- --workers=2` after installing the browser binaries. No deployment workflow is introduced here.
+
+See [functional requirements](../docs/requirements/functional-requirements.md) and [non-functional requirements](../docs/requirements/non-functional-requirements.md) for the behavioral baseline.

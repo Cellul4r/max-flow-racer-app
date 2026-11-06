@@ -1,34 +1,86 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+## Project Structure & Current State
 
-- This repository currently contains specifications only; application source, tests, and assets have not been added.
-- `docs/functional-requirements.md` defines gameplay and identity requirements using stable `FR-###` identifiers.
-- `docs/non-functional-requirements.md` defines correctness, security, deployment, and performance targets using `NFR-###` identifiers.
-- `docs/attempt-versioning-and-undo.md` describes attempt persistence, immutable augmentation steps, concurrency, and Undo behavior.
-- The planned stack is Java Spring Boot, Docker, Azure Container Apps, and Terraform. Treat these as requirements, not installed tooling.
+- `frontend/` contains a React 19, TypeScript, and Vite application managed with npm and `package-lock.json`. `src/App.tsx` renders a local single-player max-flow playground with path selection, manual residual editing, Undo, and staged final answers. Multiplayer and production API integration are not implemented.
+- `backend/` contains a Java 21 / Spring Boot 4.1 Maven starter with Springdoc OpenAPI and a context-loading test. Business HTTP endpoints, persistence, and multiplayer behavior are not implemented.
+- `docs/requirements/functional-requirements.md` defines gameplay and identity requirements using stable `FR-###` identifiers.
+- `docs/requirements/non-functional-requirements.md` defines correctness, security, deployment, and performance targets using `NFR-###` identifiers.
+- `docs/requirements/attempt-versioning-and-undo.md` describes submitted snapshots, immutable augmentation history, concurrency, and Undo behavior.
+- `docs/design/color-system.md` defines the Cobalt & Slate light/dark tokens, interaction states, and accessibility checks. Light remains the default; a theme switch is not implemented.
+- `docs/architecture/system-architecture.md` records the React / Spring Boot modular monolith / PostgreSQL architecture and Azure deployment direction. Capacity remains an unverified target.
+- User stories and acceptance criteria are maintained by the project owner in Jira. Do not duplicate that backlog in repository documents unless requested. Refine backend boundaries and domain transitions as each story needs them.
 
 ## Build, Test, and Development Commands
 
-- No package manager, build scripts, test runner, or local application entry point is configured yet.
-- Use `rg --files docs` to list specifications and `rg 'FR-071|NFR-016' docs` to locate requirements.
-- When introducing implementation tooling, document exact setup, build, run, and test commands alongside its configuration. Do not assume Maven, Gradle, or a frontend framework is already selected.
+Use Node.js 24, npm 11, Java 21, and Maven 3.8.7 or newer. Run the following commands from the **repository root**; there is no root `package.json`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm --prefix frontend ci` | Install frontend dependencies from the lockfile |
+| `npm --prefix frontend run dev` | Start the frontend, normally at `http://localhost:5173` |
+| `npm --prefix frontend run build` | Type-check and build the frontend |
+| `npm --prefix frontend run lint` | Run frontend ESLint checks |
+| `npm --prefix frontend run test:run` | Run Vitest unit/component tests once |
+| `npm --prefix frontend test` | Run Vitest in watch mode |
+| `npm --prefix frontend run test:e2e` | Run Playwright journeys in Chromium and Firefox |
+| `npm --prefix frontend run api:sync` | Export the backend contract and regenerate frontend API code |
+| `npm --prefix frontend run api:generate` | Generate from the saved contract without a running backend |
+| `npm --prefix frontend run api:check` | Detect backend-contract and generated-code drift |
+| `npm --prefix frontend run api:test` | Verify generated types/hooks using a temporary fixture |
+| `mvn -f backend/pom.xml test` | Run backend tests |
+| `mvn -f backend/pom.xml package` | Build the backend artifact |
+| `mvn -f backend/pom.xml spring-boot:run` | Start the backend, normally on port 8080 |
+
+Alternatively, `cd frontend` before using plain `npm run ...`. Install browser binaries from that directory with `npx playwright install chromium firefox`.
+
+- API export/check needs Java, Maven, and free localhost ports 18080 (HTTP) and 19001 (JMX). The script starts and stops its own backend; ordinary frontend development does not need API export.
+- Use installed Maven rather than `backend/mvnw`: the wrapper properties are currently misplaced under `backend/wrapper/` rather than `.mvn/wrapper/`.
+- Swagger UI is at `http://localhost:8080/swagger-ui.html`; the JSON contract is at `/v3/api-docs` when the backend runs normally.
+- See [frontend setup](frontend/README.md) and [backend setup](backend/README.md) for environment configuration, generation, and troubleshooting.
+
+## Frontend Stack & Code Organization
+
+- Use React Router for declarative routing and the existing single TanStack Query provider in `frontend/src/main.tsx`. Do not introduce another router or duplicate QueryClient providers.
+- Use TanStack Query for HTTP server state, React state or `useReducer` for local selections and unsubmitted graph edits, and React Hook Form with Zod / `zodResolver` for forms and structural validation.
+- Use Tailwind CSS v4 through its Vite plugin, existing CSS theme variables, shadcn/ui with Radix primitives, and Lucide React icons. Reuse `frontend/src/components/ui/`; add further shadcn components as needed from `frontend/` with `npx shadcn add <component>`.
+- React Flow (`@xyflow/react`) and its stylesheet are installed. The prototype uses it for residual/original graph views, ordered path selection, manual final-answer selection, and snapshot replacement; browser journeys cover its current fixture-backed behavior.
+- Keep shared UI in `src/components/`, group feature-specific code with its feature as it grows, and keep handwritten transport logic in `src/api/http.ts`. Avoid placing the entire prototype in `App.tsx`.
+- `@/` imports resolve to `frontend/src/` in TypeScript, Vite, and Vitest.
+- `frontend/openapi.json` and `frontend/src/api/generated/` are generated artifacts. Do not hand-edit them or invent backend endpoints to populate them. Change backend controllers/DTOs, run `api:sync`, and commit the contract and generated output together.
+- Generated types are compile-time contracts, not runtime validation. WebSocket event definitions remain separate from OpenAPI.
+
+## Frontend Prototype Guidelines
+
+- The next development focus is an interactive frontend prototype. Implement the requested screens and interactions incrementally; do not expand into backend gameplay, authentication, database design, or cloud deployment without corresponding scope.
+- Use deterministic fixtures and local simulated state where backend capabilities are missing. Keep them separate from production API integration, and document which interactions are simulated. Do not claim real multiplayer, durable storage, authentication, or reconnection from a local demonstration.
+- MSW is currently configured for Node-based tests only. If browser API mocking is needed, configure it explicitly for development; do not enable request interception unconditionally in production.
+- Preserve manually entered residual capacities; do not silently correct the displayed graph (FR-055, FR-062). Undo restores the exact prior player-entered snapshot, including incorrect Challenge Mode values (FR-071, FR-072).
+- Challenge Mode must not reveal mathematical correctness before final submission (FR-075). Keep structural form validation distinct from solution validation.
+- The backend remains authoritative over deadlines, scoring, authorization, correctness, and durable acknowledgments. Prototype timers or simulated saves do not establish those guarantees (FR-042, NFR-015).
+- Make direction, capacity, selection, and forward/reverse residual arcs visually distinguishable. Support keyboard interaction and visible focus; host views should remain readable on a projector (NFR-043, NFR-044, NFR-045).
+- Do not settle unresolved gameplay rules, domain transitions, or API contracts through incidental UI choices. Keep assumptions explicit and preserve existing requirement IDs.
 
 ## Coding Style & Naming Conventions
 
-- Follow the existing Markdown style: descriptive headings, hyphen bullets, and fenced code blocks with language labels.
-- Use lowercase, hyphen-separated documentation filenames, such as `attempt-versioning-and-undo.md`.
-- Preserve existing requirement IDs; reference them in design changes and implementation notes.
-- No source-code indentation rules, formatter, or linter are configured. Establish those conventions with the first implementation.
+- Use TypeScript, two-space indentation, single quotes, and no semicolons in handwritten frontend code. Preserve shadcn CLI source conventions where appropriate.
+- Use Java 21, four-space indentation, and standard Java naming in new backend source.
+- ESLint is configured for the frontend; no repository-wide formatter is configured. Keep configuration changes scoped to the tools being used.
+- Follow the existing Markdown style: descriptive headings, hyphen bullets, fenced code blocks with language labels, and lowercase hyphen-separated documentation filenames.
+- Keep package and lockfile updates together. Check installed library APIs rather than assuming older major-version examples apply; for example, MSW 3 uses `onUnhandledFrame` in its test-server options.
 
 ## Testing Guidelines
 
-- No automated tests or coverage threshold exist yet. For documentation changes, verify requirement references, relative links, and consistency across specifications.
-- Future tests should cover reference maximum-flow validation, reverse arcs, active-branch replay, Undo snapshots, stale revisions, duplicate requests, and Challenge Mode feedback restrictions.
-- Treat latency and concurrency figures as acceptance targets until reproducible measurements demonstrate them.
+- Vitest discovers `frontend/src/**/*.test.ts` and `*.test.tsx`, using jsdom, React Testing Library, user-event, and jest-dom. Shared cleanup and MSW lifecycle setup live in `frontend/src/test/setup.ts`; per-test handlers use `server.use(...)` from `src/test/server.ts`.
+- Playwright discovers specs under `frontend/e2e/` and starts Vite at `http://127.0.0.1:4173`. Persistent fixture-backed journeys cover graph interactions, three-step final answers, light/dark contrast, restrained hover, and responsive layouts. Touch-specific journeys run in Chromium and are explicitly skipped in Firefox; these checks do not establish real backend behavior.
+- Add meaningful interaction tests alongside implemented behavior: form feedback, path selection, manual capacity edits, Undo snapshots, and Challenge Mode feedback restrictions. Test browser interactions in real browsers where graph geometry matters.
+- For frontend changes, run lint, build, and relevant Vitest tests. Run relevant Playwright journeys when added; distinguish fixture-backed UI checks from tests against real backend behavior.
+- When API contracts or generation change, run `api:test` and `api:check`. Run backend tests when backend code changes.
+- Future backend verification must cover reference maximum-flow validation, reverse arcs, active-branch replay, stale revisions, duplicate requests, and recovery. Treat latency and concurrency figures as acceptance targets until reproducibly measured.
+- For documentation-only changes, verify requirement references, relative links, and consistency; application tests are unnecessary.
 
 ## Commit & Pull Request Guidelines
 
-- No Git metadata is present, so historical commit conventions cannot be inferred. Use concise, imperative subjects, for example `docs: clarify undo revision semantics`.
-- Describe the change, reference affected requirement IDs or issues, and state validation performed. Include screenshots for future UI changes.
-- Identify AI co-authors when applicable. Keep unrelated requirement changes separate and explicitly flag unresolved design decisions.
+- Use concise, imperative subjects with a relevant scope, such as `feat(frontend): prototype the player graph view` or `docs: update development instructions`.
+- Describe the behavior changed, reference affected requirement IDs or Jira stories when available, and state validation performed. Include screenshots for UI changes.
+- Identify AI co-authors when applicable. Keep unrelated changes separate, preserve existing user work, and explicitly flag simulated behavior and unresolved design decisions.
