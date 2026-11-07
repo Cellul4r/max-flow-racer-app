@@ -1,0 +1,297 @@
+// Draft design for review, not an executable migration.
+// Paste this entire file into https://dbdiagram.io/d
+Project max_flow_racer {
+  database_type: 'PostgreSQL'
+  Note: 'Proposed logical schema. See entity-relationship-design.md for invariants and open decisions.'
+}
+
+Enum validation_mode {
+  GUIDED
+  CHALLENGE
+}
+
+Enum attempt_status {
+  SOLVING
+  VERIFIED_FINISHED
+  TIMEOUT
+  DNF
+}
+
+Table app_user {
+  id uuid [pk]
+  display_name text [not null]
+  created_at timestamptz [not null]
+  Note: 'Registered identity only. Authentication provider and credential schema remain undecided. Roles belong to a session.'
+}
+
+Table game_configuration {
+  id uuid [pk]
+  owner_user_id uuid [not null]
+  title text [not null]
+  description text
+  difficulty text [not null]
+  mode validation_mode [not null]
+  penalties_enabled boolean [not null]
+  spectating_enabled boolean [not null]
+  revision bigint [not null, default: 0]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    owner_user_id
+  }
+  Note: 'Editable reusable game. Launch requires 1-3 contiguous, validated configuration_round rows.'
+}
+
+Table configuration_round {
+  configuration_id uuid [not null]
+  round_number smallint [not null]
+  problem_id uuid [not null]
+  time_limit_minutes smallint [not null]
+  indexes {
+    (configuration_id, round_number) [pk]
+    problem_id
+  }
+  checks {
+    `round_number BETWEEN 1 AND 3`
+    `time_limit_minutes IN (5, 10, 20, 30, 60)`
+  }
+}
+
+Table graph_problem {
+  id uuid [pk]
+  generation_seed text [not null]
+  generator_version text [not null]
+  reference_max_flow bigint [not null]
+  validated_at timestamptz [not null]
+  created_at timestamptz [not null]
+  checks {
+    `reference_max_flow >= 0`
+  }
+  Note: 'Complete validated immutable problem, including its nodes and edges. Regeneration creates a new problem; referenced problems cannot be changed or deleted.'
+}
+
+Table graph_node {
+  problem_id uuid [not null]
+  node_key bigint [not null]
+  role text [not null, note: 'SOURCE, SINK, or INTERNAL; exactly one source and one sink per problem.']
+  indexes {
+    (problem_id, node_key) [pk]
+  }
+  checks {
+    `node_key > 0`
+    `role IN ('SOURCE', 'SINK', 'INTERNAL')`
+  }
+}
+
+Table graph_edge {
+  id bigint [not null]
+  problem_id uuid [not null]
+  from_node_key bigint [not null]
+  to_node_key bigint [not null]
+  capacity bigint [not null]
+  indexes {
+    (problem_id, id) [pk]
+    (problem_id, from_node_key)
+    (problem_id, to_node_key)
+  }
+  checks {
+    `id > 0`
+    `capacity > 0`
+  }
+  Note: 'Original directed edge with a positive graph-scoped ID. A residual edge is identified within the problem by edge ID plus FORWARD or BACKWARD, including when opposite original edges exist.'
+}
+
+Table game_session {
+  id uuid [pk]
+  source_configuration_id uuid
+  host_user_id uuid [not null]
+  join_code text [not null, unique]
+  title text [not null]
+  description text
+  difficulty text [not null]
+  mode validation_mode [not null]
+  penalties_enabled boolean [not null]
+  spectating_enabled boolean [not null]
+  state text [not null, note: 'Lifecycle states and transitions require a separate design.']
+  host_disconnected_at timestamptz
+  host_grace_ends_at timestamptz
+  host_suspension_ends_at timestamptz
+  launched_at timestamptz [not null]
+  ended_at timestamptz
+  indexes {
+    source_configuration_id
+    host_user_id
+  }
+  Note: 'Copied settings are frozen at launch. Host is authenticated and non-playing. Runtime state and recovery timestamps remain mutable.'
+}
+
+Table session_round {
+  id uuid [pk]
+  session_id uuid [not null]
+  round_number smallint [not null]
+  problem_id uuid [not null]
+  time_limit_minutes smallint [not null]
+  state text [not null]
+  countdown_started_at timestamptz
+  started_at timestamptz
+  deadline_at timestamptz
+  ended_at timestamptz
+  end_reason text
+  indexes {
+    (session_id, round_number) [unique]
+    (session_id, id) [unique]
+    problem_id
+  }
+  checks {
+    `round_number BETWEEN 1 AND 3`
+    `time_limit_minutes IN (5, 10, 20, 30, 60)`
+  }
+  Note: 'Session-specific frozen round number, problem reference, and time limit. All racers use this immutable problem. Runtime timestamps are server-owned.'
+}
+
+Table participant {
+  id uuid [pk]
+  session_id uuid [not null]
+  user_id uuid [note: 'Null for a guest.']
+  nickname text [not null]
+  avatar_key text [not null]
+  reconnect_token_digest text [not null, unique]
+  reconnect_expires_at timestamptz [not null]
+  admitted_at timestamptz [not null]
+  removed_at timestamptz
+  indexes {
+    (session_id, id) [unique]
+    user_id
+  }
+  Note: 'Racer seat in one session, independent of socket connections. Store a credential digest, never the raw reconnection credential. Host has no racer seat in this session.'
+}
+
+Table player_attempt {
+  id uuid [pk]
+  session_id uuid [not null]
+  round_id uuid [not null]
+  participant_id uuid [not null]
+  attempt_revision bigint [not null, default: 0]
+  head_step_id uuid
+  status attempt_status [not null, default: 'SOLVING']
+  incorrect_final_submissions integer [not null, default: 0]
+  completion_points integer
+  verified_finished_at timestamptz
+  ended_at timestamptz
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  indexes {
+    (round_id, participant_id) [unique]
+    (session_id, round_id, status)
+    (session_id, participant_id)
+  }
+  checks {
+    `attempt_revision >= 0`
+    `incorrect_final_submissions >= 0`
+  }
+  Note: 'One logical attempt per racer per round. Restart preserves this identity, revision, and penalty count. Result fields hold the round result; score formula remains undecided.'
+}
+
+Table attempt_command {
+  attempt_id uuid [not null]
+  client_action_id uuid [not null]
+  command_type text [not null, note: 'Augmentation, Undo, restart, or final submission.']
+  request_digest text [not null]
+  expected_revision bigint [not null]
+  resulting_revision bigint [note: 'Null for rejected commands that did not mutate the attempt.']
+  outcome_code text [not null]
+  response_payload jsonb [not null, note: 'Replayable owner response; Challenge draft receipts contain no correctness hints.']
+  received_at timestamptz [not null]
+  recorded_at timestamptz [not null]
+  indexes {
+    (attempt_id, client_action_id) [pk]
+    (attempt_id, resulting_revision) [unique]
+  }
+  Note: 'Immutable idempotency receipt covering Undo and final submissions as well as augmentations. Persist atomically with accepted mutations; identical retries reuse this result.'
+}
+
+Table augmentation_step {
+  id uuid [pk]
+  attempt_id uuid [not null]
+  client_action_id uuid [not null]
+  parent_step_id uuid
+  created_revision bigint [not null]
+  selected_residual_arcs jsonb [not null, note: 'Ordered array of edge ID and direction pairs.']
+  entered_bottleneck bigint [not null]
+  entered_residual_changes jsonb [not null]
+  snapshot_schema_version integer [not null]
+  player_graph_snapshot jsonb [not null, note: 'Complete player-entered residual capacities, including incorrect Challenge values.']
+  server_created_at timestamptz [not null]
+  indexes {
+    (attempt_id, id) [unique]
+    (attempt_id, client_action_id) [unique]
+    (attempt_id, created_revision) [unique]
+    (attempt_id, parent_step_id)
+  }
+  Note: 'Immutable submitted step. Parent is the active predecessor at acceptance. Abandoned steps remain stored and are excluded from active-branch validation.'
+}
+
+Table final_submission {
+  id uuid [pk]
+  attempt_id uuid [not null]
+  client_action_id uuid [not null]
+  submitted_revision bigint [not null]
+  head_step_id uuid
+  entered_max_flow bigint [not null]
+  source_side_node_keys jsonb [not null, note: 'Minimum-cut source partition, using node keys from the round problem.']
+  is_correct boolean [not null]
+  received_at timestamptz [not null]
+  evaluated_at timestamptz [not null]
+  indexes {
+    (attempt_id, client_action_id) [unique]
+  }
+  Note: 'Immutable evaluated final answer tied to the exact reviewed revision and branch. Late or structurally rejected requests receive command receipts without becoming evaluated answers.'
+}
+
+Ref: game_configuration.owner_user_id > app_user.id [delete: restrict]
+Ref: configuration_round.configuration_id > game_configuration.id [delete: cascade]
+Ref: configuration_round.problem_id > graph_problem.id [delete: restrict]
+Ref: graph_node.problem_id > graph_problem.id [delete: restrict]
+Ref: graph_edge.(problem_id, from_node_key) > graph_node.(problem_id, node_key) [delete: restrict]
+Ref: graph_edge.(problem_id, to_node_key) > graph_node.(problem_id, node_key) [delete: restrict]
+
+Ref: game_session.source_configuration_id > game_configuration.id [delete: set null]
+Ref: game_session.host_user_id > app_user.id [delete: restrict]
+Ref: session_round.session_id > game_session.id [delete: restrict]
+Ref: session_round.problem_id > graph_problem.id [delete: restrict]
+Ref: participant.session_id > game_session.id [delete: restrict]
+Ref: participant.user_id > app_user.id [delete: restrict]
+Ref: player_attempt.(session_id, round_id) > session_round.(session_id, id) [delete: restrict]
+Ref: player_attempt.(session_id, participant_id) > participant.(session_id, id) [delete: restrict]
+
+Ref: attempt_command.attempt_id > player_attempt.id [delete: restrict]
+Ref: augmentation_step.(attempt_id, client_action_id) > attempt_command.(attempt_id, client_action_id) [delete: restrict]
+Ref: augmentation_step.(attempt_id, parent_step_id) > augmentation_step.(attempt_id, id) [delete: restrict]
+Ref: player_attempt.(id, head_step_id) > augmentation_step.(attempt_id, id) [delete: restrict]
+Ref: final_submission.(attempt_id, client_action_id) > attempt_command.(attempt_id, client_action_id) [delete: restrict]
+Ref: final_submission.(attempt_id, head_step_id) > augmentation_step.(attempt_id, id) [delete: restrict]
+
+TableGroup identity {
+  app_user
+}
+
+TableGroup saved_games {
+  game_configuration
+  configuration_round
+  graph_problem
+  graph_node
+  graph_edge
+}
+
+TableGroup live_play {
+  game_session
+  session_round
+  participant
+}
+
+TableGroup attempts_and_results {
+  player_attempt
+  attempt_command
+  augmentation_step
+  final_submission
+}

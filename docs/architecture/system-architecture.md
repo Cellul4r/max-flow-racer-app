@@ -85,9 +85,14 @@ Azure infrastructure must fit the **Azure for Students $100 credit** constraint,
 
 Treat five rooms of 100 racers as an **unverified load-testing target**. Run the required reproducible 50- and 100-racer room tests (NFR-039), then test five concurrent full rooms with representative submissions, Undo, reconnects, and spectator traffic. Measure acknowledgment and event latency, database contention, resource use, and cost against NFR-003, NFR-004, NFR-008, and NFR-036 before claiming capacity or increasing replicas.
 
+## Supporting designs
+
+- [Graph generation](graph-generation.md) records the implemented presets, domain boundaries, preview flow, reproducibility, and verification.
+- [Entity-relationship design](entity-relationship-design.md) and its [DBML diagram](max-flow-racer.dbml) propose PostgreSQL tables, relationships, and constraints. They are design proposals, not implemented persistence or approved migrations.
+
 ## Upcoming design topics
 
 - Backend module ownership and interfaces within the modular monolith.
 - Domain state transitions, including round closure, host recovery, and restart reconciliation.
-- ERD and detailed relational schema, building on the existing attempt persistence design.
-- React library selection for graph rendering, state management, routing, and server communication.
+- Refine the proposed relational schema and implement migrations as individual features require them.
+- Production API integration and refinement of the existing React prototype.

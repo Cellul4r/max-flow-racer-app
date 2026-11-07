@@ -3,7 +3,7 @@
 ## Project Structure & Current State
 
 - `frontend/` contains a React 19, TypeScript, and Vite application managed with npm and `package-lock.json`. `src/App.tsx` renders a local single-player max-flow playground with path selection, manual residual editing, Undo, and staged final answers. Multiplayer and production API integration are not implemented.
-- `backend/` contains a Java 21 / Spring Boot 4.1 Maven starter with Springdoc OpenAPI and a context-loading test. Business HTTP endpoints, persistence, and multiplayer behavior are not implemented.
+- `backend/` contains a Java 21 / Spring Boot 4.1 Maven application with domain graph generation, a stateless problem preview endpoint, shared HTTP error handling, Springdoc OpenAPI, and unit/MVC tests. Persistence, authentication, and multiplayer behavior are not implemented.
 - `docs/requirements/functional-requirements.md` defines gameplay and identity requirements using stable `FR-###` identifiers.
 - `docs/requirements/non-functional-requirements.md` defines correctness, security, deployment, and performance targets using `NFR-###` identifiers.
 - `docs/requirements/attempt-versioning-and-undo.md` describes submitted snapshots, immutable augmentation history, concurrency, and Undo behavior.
