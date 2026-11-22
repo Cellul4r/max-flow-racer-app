@@ -5,9 +5,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -35,22 +33,29 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Use-case tests against a mocked repository port. Unstubbed reads return empty results,
+ * so unowned and missing configurations need no setup. Database transaction guarantees
+ * still require future JPA integration tests.
+ */
 class GameConfigurationUseCaseTest {
     private static final long OWNER = 12;
     private static final Instant NOW = Instant.parse("2026-11-08T12:00:00Z");
 
-    private final RepositoryDouble repository = new RepositoryDouble();
+    private final GameConfigurationRepository repository = mock(GameConfigurationRepository.class);
     private final GraphGenerator generator = new GraphGenerator();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final GameConfigurationUseCase useCase = new GameConfigurationUseCase(repository, generator, clock);
 
     @ParameterizedTest
-    @ValueSource(ints = {1, 2, 3})
+    @ValueSource(ints = { 1, 2, 3 })
     void createsCompleteSnapshotsAndReconstructsEveryPreviewInOneWrite(int roundCount) {
+        stubCreate(1, 100);
         var input = new Input();
         input.title = "  Graph night\n";
         input.description = "  Optional description\n";
@@ -64,6 +69,8 @@ class GameConfigurationUseCaseTest {
 
         GameConfiguration result = useCase.create(OWNER, input.command());
 
+        ConfigurationToSave saved = capturedCreate();
+        List<NewProblem> problems = newProblems(saved);
         assertAll(
                 () -> assertEquals(1, result.id()),
                 () -> assertEquals(OWNER, result.ownerId()),
@@ -76,52 +83,42 @@ class GameConfigurationUseCaseTest {
                 () -> assertEquals(0, result.revision()),
                 () -> assertEquals(NOW, result.createdAt()),
                 () -> assertEquals(NOW, result.updatedAt()),
-                () -> assertEquals(1, repository.creates),
-                () -> assertEquals(0, repository.updates),
-                () -> assertEquals(1, repository.configurationAllocations),
-                () -> assertEquals(roundCount, repository.problemAllocations),
-                () -> assertSame(result, repository.lastSaved),
-                () -> assertSame(result, repository.configurations.get(result.id())),
-                () -> assertEquals(roundCount, repository.lastProblems.size()));
+                () -> assertEquals(roundCount, problems.size()));
+        verify(repository, never()).updateIfRevisionMatches(anyLong(), anyLong(), any());
         for (int index = 0; index < roundCount; index++) {
             RoundInput selected = input.rounds.get(index);
             RoundConfiguration round = result.rounds().get(index);
-            var payload = repository.lastProblems.get(index);
+            var payload = problems.get(index);
             var preview = (PreviewProblem) selected.problemSelection();
             GeneratedProblem reconstructed = generator.generate(input.difficulty, preview.requestedSeed());
             assertEquals(new RoundConfiguration(result.id(), index + 1, 100 + index,
                     selected.timeLimitMinutes()), round);
             assertEquals(reconstructed, payload.problem());
-            assertEquals(reconstructed, repository.problems.get(round.problemId()));
             assertEquals(new RoundToSave(selected.roundNumber(), selected.timeLimitMinutes(), payload),
-                    repository.lastConfiguration.rounds().get(index));
+                    saved.rounds().get(index));
             assertEquals(preview.generatorVersion(), payload.problem().provenance().generatorVersion());
             assertNotNull(payload.problem().referenceAnalysis());
             assertEquals(input.difficulty == Difficulty.HARD, payload.problem().cancellationCertificate().isPresent());
         }
-        assertThrows(UnsupportedOperationException.class, () -> repository.lastProblems.clear());
-        assertThrows(UnsupportedOperationException.class, () -> repository.lastConfiguration.rounds().clear());
+        assertThrows(UnsupportedOperationException.class, () -> saved.rounds().clear());
     }
 
     @Test
     void returnsTheSavedConfigurationWithIdsAssignedByTheAdapter() {
-        repository.nextConfigurationId = 83;
-        repository.nextProblemId = 9001;
+        GameConfiguration adapterResult = configuration(83, OWNER, 0);
+        when(repository.create(any())).thenReturn(adapterResult);
 
         GameConfiguration saved = useCase.create(OWNER, new Input().command());
 
-        assertSame(repository.lastSaved, saved);
-        assertEquals(83, saved.id());
-        assertEquals(9001, saved.rounds().getFirst().problemId());
-        assertEquals(83, saved.rounds().getFirst().configurationId());
-        assertInstanceOf(NewProblem.class, repository.lastConfiguration.rounds().getFirst().problem());
-        assertEquals(1, repository.creates);
-        assertEquals(0, repository.reads);
+        assertSame(adapterResult, saved);
+        assertInstanceOf(NewProblem.class, capturedCreate().rounds().getFirst().problem());
+        verify(repository, never()).findByIdAndOwnerId(anyLong(), anyLong());
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {Long.MIN_VALUE, -1, 0, Long.MAX_VALUE})
+    @ValueSource(longs = { Long.MIN_VALUE, -1, 0, Long.MAX_VALUE })
     void acceptsFullSignedSeedRangeAndCustomPositiveMinutes(long seed) {
+        stubCreate(1, 100);
         var input = new Input();
         input.rounds = List.of(previewRound(1, Integer.MAX_VALUE, seed));
 
@@ -129,13 +126,14 @@ class GameConfigurationUseCaseTest {
 
         assertEquals(Long.MAX_VALUE, result.ownerId());
         assertEquals(Integer.MAX_VALUE, result.rounds().getFirst().timeLimitMinutes());
-        assertEquals(seed, repository.lastProblems.getFirst().problem().provenance().requestedSeed());
+        assertEquals(seed, newProblems(capturedCreate()).getFirst().problem().provenance().requestedSeed());
     }
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {"   ", "Description"})
+    @ValueSource(strings = { "   ", "Description" })
     void preservesOptionalDescriptions(String description) {
+        stubCreate(1, 100);
         var input = new Input();
         input.description = description;
 
@@ -144,6 +142,8 @@ class GameConfigurationUseCaseTest {
 
     @Test
     void readsClockExactlyOnceForEachWrite() {
+        stubCreate(1, 100);
+        stubUpdate(200);
         var countingClock = new CountingClock();
         var application = new GameConfigurationUseCase(repository, generator, countingClock);
 
@@ -151,6 +151,7 @@ class GameConfigurationUseCaseTest {
 
         assertEquals(1, countingClock.reads);
         assertEquals(created.createdAt(), created.updatedAt());
+        stubOwned(created);
         GameConfiguration updated = application.updateById(OWNER, created.id(), 0, retainedInput(created).command());
         assertEquals(2, countingClock.reads);
         assertEquals(NOW, updated.updatedAt());
@@ -159,7 +160,7 @@ class GameConfigurationUseCaseTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidCommands")
     void rejectsMalformedCommandsBeforeGenerationOrWrites(String name, Consumer<Input> change) {
-        GameConfiguration existing = storeConfiguration(1, OWNER, 0);
+        GameConfiguration existing = stubOwned(configuration(1, OWNER, 0));
         var mockedGenerator = mock(GraphGenerator.class);
         var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
         var input = new Input();
@@ -170,14 +171,14 @@ class GameConfigurationUseCaseTest {
                 () -> application.updateById(OWNER, existing.id(), 0, input.command()));
 
         verifyNoInteractions(mockedGenerator);
-        assertNoPreparationOrWrites();
+        assertNoWrites();
     }
 
     private static Stream<Arguments> invalidCommands() {
         return Stream.of(
                 invalid("null title", input -> input.title = null),
                 invalid("empty title", input -> input.title = ""),
-                invalid("blank title", input -> input.title = " \t\n\u2003"),
+                invalid("blank title", input -> input.title = " \t\n "),
                 invalid("null difficulty", input -> input.difficulty = null),
                 invalid("null mode", input -> input.mode = null),
                 invalid("Guided penalties", input -> input.penalties = true),
@@ -205,17 +206,17 @@ class GameConfigurationUseCaseTest {
 
     @Test
     void rejectsNullCommandsAndDependencies() {
-        storeConfiguration(1, OWNER, 0);
+        stubOwned(configuration(1, OWNER, 0));
         assertThrows(InvalidGameConfigurationException.class, () -> useCase.create(OWNER, null));
         assertThrows(InvalidGameConfigurationException.class, () -> useCase.updateById(OWNER, 1, 0, null));
         assertThrows(IllegalArgumentException.class, () -> new GameConfigurationUseCase(null, generator, clock));
         assertThrows(IllegalArgumentException.class, () -> new GameConfigurationUseCase(repository, null, clock));
         assertThrows(IllegalArgumentException.class, () -> new GameConfigurationUseCase(repository, generator, null));
-        assertNoPreparationOrWrites();
+        assertNoWrites();
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {0, -1, Long.MIN_VALUE})
+    @ValueSource(longs = { 0, -1, Long.MIN_VALUE })
     void rejectsInvalidCallerAndConfigurationIdsBeforeAccessingRepository(long invalidId) {
         GameConfigurationCommand command = new Input().command();
         assertThrows(InvalidGameConfigurationException.class, () -> useCase.create(invalidId, command));
@@ -224,26 +225,26 @@ class GameConfigurationUseCaseTest {
         assertThrows(InvalidGameConfigurationException.class, () -> useCase.getAllByOwnerId(invalidId));
         assertThrows(InvalidGameConfigurationException.class, () -> useCase.updateById(invalidId, 1, 0, command));
         assertThrows(InvalidGameConfigurationException.class, () -> useCase.updateById(OWNER, invalidId, 0, command));
-        assertEquals(0, repository.reads);
-        assertNoPreparationOrWrites();
+        assertThrows(InvalidGameConfigurationException.class, () -> useCase.deleteById(invalidId, 1));
+        assertThrows(InvalidGameConfigurationException.class, () -> useCase.deleteById(OWNER, invalidId));
+        verifyNoInteractions(repository);
     }
 
     @Test
     void creationRejectsEvenAnExistingProblemBelongingToTheOwner() {
-        var existing = storeConfiguration(1, OWNER, 0);
+        var existing = stubOwned(configuration(1, OWNER, 0));
         assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.create(OWNER, retainedInput(existing).command()));
-        assertNoPreparationOrWrites();
+        assertNoWrites();
     }
 
     @Test
     void readsByBothOwnerAndIdAndHidesUnownedConfigurationsLikeMissingOnes() {
-        GameConfiguration owned = storeConfiguration(1, OWNER, 0);
-        storeConfiguration(2, OWNER + 1, 0);
+        GameConfiguration owned = stubOwned(configuration(1, OWNER, 0));
+        stubOwned(configuration(2, OWNER + 1, 0));
 
         assertSame(owned, useCase.getById(OWNER, 1));
-        assertEquals(1, repository.queriedId);
-        assertEquals(OWNER, repository.queriedOwner);
+        verify(repository).findByIdAndOwnerId(1, OWNER);
         var unowned = assertThrows(GameConfigurationNotFoundException.class, () -> useCase.getById(OWNER, 2));
         var missing = assertThrows(GameConfigurationNotFoundException.class, () -> useCase.getById(OWNER, 999));
         assertEquals(unowned.getMessage(), missing.getMessage());
@@ -251,31 +252,34 @@ class GameConfigurationUseCaseTest {
                 () -> useCase.updateById(OWNER, 2, 0, new Input().command()));
         assertThrows(GameConfigurationNotFoundException.class,
                 () -> useCase.updateById(OWNER, 999, 0, new Input().command()));
-        assertNoPreparationOrWrites();
+        verify(repository, never()).findByIdAndOwnerId(2, OWNER + 1);
+        assertNoWrites();
     }
 
     @Test
     void listsOwnedConfigurationsInRepositoryOrderWithAnImmutableDefensiveCopy() {
-        GameConfiguration second = storeConfiguration(9, OWNER, 0);
-        storeConfiguration(2, OWNER + 1, 0);
-        GameConfiguration first = storeConfiguration(1, OWNER, 0);
+        GameConfiguration second = configuration(9, OWNER, 0);
+        GameConfiguration first = configuration(1, OWNER, 0);
+        var repositoryList = new ArrayList<>(List.of(second, first));
+        when(repository.findAllByOwnerId(OWNER)).thenReturn(repositoryList);
 
         List<GameConfiguration> result = useCase.getAllByOwnerId(OWNER);
 
         assertEquals(List.of(second, first), result);
-        assertEquals(OWNER, repository.queriedOwner);
-        repository.lastReadList.clear();
+        verify(repository).findAllByOwnerId(OWNER);
+        repositoryList.clear();
         assertEquals(List.of(second, first), result);
         assertThrows(UnsupportedOperationException.class, result::clear);
         List<GameConfiguration> empty = useCase.getAllByOwnerId(999);
         assertTrue(empty.isEmpty());
         assertThrows(UnsupportedOperationException.class, () -> empty.add(first));
-        assertNoPreparationOrWrites();
+        assertNoWrites();
     }
 
     @Test
     void updatesMetadataAndDurationsWhileKeepingProblemIdsAndCreationMetadata() {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 7);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 7));
+        stubUpdate(500);
         var input = retainedInput(previous);
         input.title = "Updated title";
         input.description = "Updated description";
@@ -289,6 +293,7 @@ class GameConfigurationUseCaseTest {
 
         GameConfiguration updated = application.updateById(OWNER, 1, 7, input.command());
 
+        ConfigurationToSave saved = capturedUpdate(1, 7);
         assertAll(
                 () -> assertEquals(previous.id(), updated.id()),
                 () -> assertEquals(previous.ownerId(), updated.ownerId()),
@@ -302,48 +307,39 @@ class GameConfigurationUseCaseTest {
                 () -> assertTrue(updated.spectatingEnabled()),
                 () -> assertEquals(List.of(new RoundConfiguration(1, 1, 10, 23),
                         new RoundConfiguration(1, 2, 11, 1)), updated.rounds()),
-                () -> assertEquals(0, repository.creates),
-                () -> assertEquals(1, repository.updates),
-                () -> assertEquals(7, repository.expectedRevision),
-                () -> assertEquals(previous.id(), repository.updatedId),
-                () -> assertSame(repository.lastSaved, updated),
                 () -> assertEquals(List.of(new RoundToSave(1, 23, new RetainedProblem(10)),
-                        new RoundToSave(2, 1, new RetainedProblem(11))), repository.lastConfiguration.rounds()),
-                () -> assertTrue(repository.lastProblems.isEmpty()),
-                () -> assertEquals(0, repository.configurationAllocations),
-                () -> assertEquals(0, repository.problemAllocations));
+                        new RoundToSave(2, 1, new RetainedProblem(11))), saved.rounds()),
+                () -> assertTrue(newProblems(saved).isEmpty()));
+        verify(repository, never()).create(any());
         verifyNoInteractions(mockedGenerator);
     }
 
     @Test
     void regeneratesOnlySelectedRoundsAndPersistsOnlyTheirNewProblems() {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
+        stubUpdate(735);
         var input = retainedInput(previous);
         input.rounds = List.of(input.rounds.getFirst(), previewRound(2), input.rounds.getLast());
-        repository.nextProblemId = 735;
 
         GameConfiguration updated = useCase.updateById(OWNER, 1, 0, input.command());
 
-        assertSame(repository.lastSaved, updated);
+        ConfigurationToSave saved = capturedUpdate(1, 0);
+        List<NewProblem> problems = newProblems(saved);
         assertEquals(List.of(10L, 735L, 12L), updated.rounds().stream().map(RoundConfiguration::problemId).toList());
-        assertEquals(1, repository.problemAllocations);
-        assertEquals(0, repository.configurationAllocations);
-        assertEquals(1, repository.updates);
-        assertEquals(0, repository.creates);
-        assertEquals(1, repository.reads);
-        assertEquals(List.of(new NewProblem(
-                generator.generate(Difficulty.EASY, 42))), repository.lastProblems);
+        assertEquals(List.of(new NewProblem(generator.generate(Difficulty.EASY, 42))), problems);
         assertEquals(List.of(new RoundToSave(1, 7, new RetainedProblem(10)),
-                new RoundToSave(2, 7, repository.lastProblems.getFirst()),
-                new RoundToSave(3, 7, new RetainedProblem(12))), repository.lastConfiguration.rounds());
-        assertEquals(repository.lastProblems.getFirst().problem(), repository.problems.get(735L));
+                new RoundToSave(2, 7, problems.getFirst()),
+                new RoundToSave(3, 7, new RetainedProblem(12))), saved.rounds());
         assertEquals(previous.rounds().getFirst(), updated.rounds().getFirst());
         assertEquals(previous.rounds().getLast(), updated.rounds().getLast());
+        verify(repository, times(1)).findByIdAndOwnerId(1, OWNER);
+        verify(repository, never()).create(any());
     }
 
     @Test
     void allowsReorderingReusingAndRemovingExistingProblemsWithinTheConfiguration() {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
+        stubUpdate(100);
         var input = retainedInput(previous);
         input.rounds = List.of(new RoundInput(1, 7, new ExistingProblem(12)),
                 new RoundInput(2, 9, new ExistingProblem(12)));
@@ -351,17 +347,18 @@ class GameConfigurationUseCaseTest {
         GameConfiguration updated = useCase.updateById(OWNER, 1, 0, input.command());
 
         assertEquals(List.of(12L, 12L), updated.rounds().stream().map(RoundConfiguration::problemId).toList());
-        assertTrue(repository.lastProblems.isEmpty());
+        assertTrue(newProblems(capturedUpdate(1, 0)).isEmpty());
+        stubOwned(updated);
         input.rounds = List.of(new RoundInput(1, 7, new ExistingProblem(10)));
         assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.updateById(OWNER, 1, 1, input.command()));
-        assertEquals(1, repository.updates);
+        verify(repository, times(1)).updateIfRevisionMatches(anyLong(), anyLong(), any());
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {0, -1, Long.MIN_VALUE, 13, 999})
+    @ValueSource(longs = { 0, -1, Long.MIN_VALUE, 13, 999 })
     void rejectsProblemsOutsideTheCurrentConfigurationBeforeGeneratingAnyRound(long problemId) {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
         var mockedGenerator = mock(GraphGenerator.class);
         var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
         var input = retainedInput(previous);
@@ -371,57 +368,60 @@ class GameConfigurationUseCaseTest {
                 () -> application.updateById(OWNER, 1, 0, input.command()));
 
         verifyNoInteractions(mockedGenerator);
-        assertNoPreparationOrWrites();
+        assertNoWrites();
     }
 
     @ParameterizedTest
-    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    @EnumSource(value = Difficulty.class, names = { "MEDIUM", "HARD" })
     void changingDifficultyRequiresPreviewSelectionsForEveryRound(Difficulty difficulty) {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
         var input = retainedInput(previous);
         input.difficulty = difficulty;
         input.rounds = List.of(previewRound(1), input.rounds.get(1));
         assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.updateById(OWNER, 1, 0, input.command()));
-        assertNoPreparationOrWrites();
+        assertNoWrites();
 
+        stubUpdate(100);
         input.rounds = List.of(previewRound(1), previewRound(2), previewRound(3));
         GameConfiguration updated = useCase.updateById(OWNER, 1, 0, input.command());
 
+        List<NewProblem> problems = newProblems(capturedUpdate(1, 0));
         assertEquals(difficulty, updated.difficulty());
         assertEquals(List.of(100L, 101L, 102L), updated.rounds().stream().map(RoundConfiguration::problemId).toList());
-        assertEquals(3, repository.problemAllocations);
-        assertEquals(3, repository.lastProblems.size());
-        assertTrue(repository.lastProblems.stream().allMatch(problem -> problem.problem().difficulty() == difficulty));
-        assertEquals(1, repository.updates);
+        assertEquals(3, problems.size());
+        assertTrue(problems.stream().allMatch(problem -> problem.problem().difficulty() == difficulty));
     }
 
     @Test
     void unchangedValueUpdatesStillIncrementRevisionExactlyOnce() {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
+        stubUpdate(100);
+
         GameConfiguration updated = useCase.updateById(OWNER, 1, 0, retainedInput(previous).command());
+        stubOwned(updated);
         GameConfiguration updatedAgain = useCase.updateById(OWNER, 1, 1, retainedInput(updated).command());
 
         assertEquals(1, updated.revision());
         assertEquals(2, updatedAgain.revision());
         assertEquals(previous.rounds(), updatedAgain.rounds());
         assertEquals(previous.title(), updatedAgain.title());
-        assertEquals(2, repository.updates);
+        verify(repository).updateIfRevisionMatches(eq(1L), eq(0L), any());
+        verify(repository).updateIfRevisionMatches(eq(1L), eq(1L), any());
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {-1, Long.MIN_VALUE})
+    @ValueSource(longs = { -1, Long.MIN_VALUE })
     void rejectsNegativeExpectedRevisionsBeforeReading(long revision) {
         assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.updateById(OWNER, 1, revision, new Input().command()));
-        assertEquals(0, repository.reads);
-        assertNoPreparationOrWrites();
+        verifyNoInteractions(repository);
     }
 
     @Test
     void staleAndExhaustedRevisionsFailBeforeGenerationOrWrites() {
-        storeConfiguration(1, OWNER, 2);
-        storeConfiguration(2, OWNER, Long.MAX_VALUE);
+        stubOwned(configuration(1, OWNER, 2));
+        stubOwned(configuration(2, OWNER, Long.MAX_VALUE));
         var mockedGenerator = mock(GraphGenerator.class);
         var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
 
@@ -433,43 +433,41 @@ class GameConfigurationUseCaseTest {
                 () -> application.updateById(OWNER, 2, Long.MAX_VALUE, new Input().command()));
 
         verifyNoInteractions(mockedGenerator);
-        assertNoPreparationOrWrites();
+        assertNoWrites();
     }
 
     @Test
     void acceptsTheLastRepresentableRevision() {
-        GameConfiguration previous = storeConfiguration(1, OWNER, Long.MAX_VALUE - 1);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, Long.MAX_VALUE - 1));
+        stubUpdate(100);
 
         GameConfiguration updated = useCase.updateById(OWNER, 1, Long.MAX_VALUE - 1, retainedInput(previous).command());
 
         assertEquals(Long.MAX_VALUE, updated.revision());
-        assertEquals(1, repository.updates);
+        assertEquals(Long.MAX_VALUE, capturedUpdate(1, Long.MAX_VALUE - 1).revision());
     }
 
     @Test
     void aConcurrentUpdateRejectionBecomesConflictWithoutFallbackWrites() {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
-        repository.rejectUpdate = true;
+        stubOwned(configuration(1, OWNER, 0));
+        // updateIfRevisionMatches is left unstubbed, so the mock rejects it with Optional.empty().
 
         assertThrows(GameConfigurationConflictException.class,
                 () -> useCase.updateById(OWNER, 1, 0, new Input().command()));
 
-        assertEquals(1, repository.updates);
-        assertEquals(0, repository.creates);
-        assertEquals(0, repository.expectedRevision);
-        assertEquals(1, repository.lastConfiguration.revision());
-        assertEquals(1, repository.lastProblems.size());
-        assertEquals(0, repository.configurationAllocations);
-        assertEquals(0, repository.problemAllocations);
-        assertNull(repository.lastSaved);
-        assertSame(previous, repository.configurations.get(1L));
-        assertTrue(repository.problems.isEmpty());
+        ConfigurationToSave attempted = capturedUpdate(1, 0);
+        assertEquals(1, attempted.revision());
+        assertEquals(1, newProblems(attempted).size());
+        verify(repository, times(1)).findByIdAndOwnerId(1, OWNER);
+        verify(repository, never()).create(any());
+        verifyNoMoreInteractions(repository);
     }
 
     @ParameterizedTest
-    @ValueSource(longs = {-7200, -1, 0, 1, 7200})
+    @ValueSource(longs = { -7200, -1, 0, 1, 7200 })
     void updateTimestampNeverMovesBackwardAndCreationTimeIsPreserved(long offset) {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
+        stubUpdate(100);
         Instant clockTime = previous.updatedAt().plusSeconds(offset);
         var application = new GameConfigurationUseCase(repository, generator, Clock.fixed(clockTime, ZoneOffset.UTC));
 
@@ -481,9 +479,9 @@ class GameConfigurationUseCaseTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
+    @ValueSource(booleans = { false, true })
     void generationFailuresPropagateUnchangedWithoutPartialWrites(boolean update) {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        stubOwned(configuration(1, OWNER, 0));
         var mockedGenerator = mock(GraphGenerator.class);
         var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
         var input = new Input();
@@ -501,20 +499,16 @@ class GameConfigurationUseCaseTest {
         });
 
         assertSame(failure, thrown);
-        assertEquals(0, repository.configurationAllocations);
-        assertEquals(0, repository.problemAllocations);
-        assertEquals(0, repository.creates);
-        assertEquals(0, repository.updates);
-        assertSame(previous, repository.configurations.get(1L));
-        assertTrue(repository.problems.isEmpty());
+        assertNoWrites();
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
+    @ValueSource(booleans = { false, true })
     void storageFailuresPropagateUnchangedWithExactlyOneWriteAttempt(boolean update) {
-        GameConfiguration previous = storeConfiguration(1, OWNER, 0);
+        stubOwned(configuration(1, OWNER, 0));
         var failure = new IllegalArgumentException("Storage failed");
-        repository.writeFailure = failure;
+        when(repository.create(any())).thenThrow(failure);
+        when(repository.updateIfRevisionMatches(anyLong(), anyLong(), any())).thenThrow(failure);
 
         RuntimeException thrown = assertThrows(IllegalArgumentException.class, () -> {
             if (update) {
@@ -525,26 +519,115 @@ class GameConfigurationUseCaseTest {
         });
 
         assertSame(failure, thrown);
-        assertEquals(update ? 0 : 1, repository.creates);
-        assertEquals(update ? 1 : 0, repository.updates);
-        assertSame(previous, repository.configurations.get(1L));
-        assertTrue(repository.problems.isEmpty());
+        verify(repository, times(update ? 0 : 1)).create(any());
+        verify(repository, times(update ? 1 : 0)).updateIfRevisionMatches(anyLong(), anyLong(), any());
     }
 
-    private void assertNoPreparationOrWrites() {
-        assertEquals(0, repository.configurationAllocations);
-        assertEquals(0, repository.problemAllocations);
-        assertEquals(0, repository.creates);
-        assertEquals(0, repository.updates);
+    @Test
+    void deletesOnlyTheOwnedConfigurationWithOneOwnerScopedCall() {
+        when(repository.deleteByIdAndOwnerId(1, OWNER)).thenReturn(true);
+
+        useCase.deleteById(OWNER, 1);
+
+        verify(repository).deleteByIdAndOwnerId(1, OWNER);
+        verifyNoMoreInteractions(repository);
     }
 
-    private GameConfiguration storeConfiguration(long id, long ownerId, long revision) {
-        var configuration = new GameConfiguration(id, ownerId, "Game", null, Difficulty.EASY,
+    @Test
+    void deletingUnownedConfigurationsFailsLikeMissingOnesWithoutRemovingAnything() {
+        // Another owner's configuration 2 exists; deleting it as OWNER must not match it.
+        when(repository.deleteByIdAndOwnerId(2, OWNER + 1)).thenReturn(true);
+
+        var unowned = assertThrows(GameConfigurationNotFoundException.class, () -> useCase.deleteById(OWNER, 2));
+        var missing = assertThrows(GameConfigurationNotFoundException.class, () -> useCase.deleteById(OWNER, 999));
+
+        assertEquals(unowned.getMessage(), missing.getMessage());
+        verify(repository).deleteByIdAndOwnerId(2, OWNER);
+        verify(repository).deleteByIdAndOwnerId(999, OWNER);
+        verify(repository, never()).deleteByIdAndOwnerId(2, OWNER + 1);
+        verifyNoMoreInteractions(repository);
+    }
+
+    @Test
+    void deleteStorageFailuresPropagateUnchangedWithExactlyOneDeleteAttempt() {
+        var failure = new IllegalStateException("Storage failed");
+        when(repository.deleteByIdAndOwnerId(1, OWNER)).thenThrow(failure);
+
+        RuntimeException thrown = assertThrows(IllegalStateException.class, () -> useCase.deleteById(OWNER, 1));
+
+        assertSame(failure, thrown);
+        verify(repository, times(1)).deleteByIdAndOwnerId(1, OWNER);
+        verifyNoMoreInteractions(repository);
+    }
+
+    private void assertNoWrites() {
+        verify(repository, never()).create(any());
+        verify(repository, never()).updateIfRevisionMatches(anyLong(), anyLong(), any());
+        verify(repository, never()).deleteByIdAndOwnerId(anyLong(), anyLong());
+    }
+
+    /** Makes the repository return this configuration for its own ID and owner only. */
+    private GameConfiguration stubOwned(GameConfiguration configuration) {
+        when(repository.findByIdAndOwnerId(configuration.id(), configuration.ownerId()))
+                .thenReturn(Optional.of(configuration));
+        return configuration;
+    }
+
+    /** Makes create return the saved snapshot with the given adapter-assigned IDs. */
+    private void stubCreate(long configurationId, long firstNewProblemId) {
+        when(repository.create(any())).thenAnswer(invocation ->
+                saved(configurationId, invocation.<ConfigurationToSave>getArgument(0), firstNewProblemId));
+    }
+
+    /** Makes every update succeed, assigning sequential IDs to new problems. */
+    private void stubUpdate(long firstNewProblemId) {
+        when(repository.updateIfRevisionMatches(anyLong(), anyLong(), any())).thenAnswer(invocation ->
+                Optional.of(saved(invocation.<Long>getArgument(0), invocation.<ConfigurationToSave>getArgument(2),
+                        firstNewProblemId)));
+    }
+
+    private ConfigurationToSave capturedCreate() {
+        var captor = ArgumentCaptor.forClass(ConfigurationToSave.class);
+        verify(repository).create(captor.capture());
+        return captor.getValue();
+    }
+
+    private ConfigurationToSave capturedUpdate(long id, long expectedRevision) {
+        var captor = ArgumentCaptor.forClass(ConfigurationToSave.class);
+        verify(repository).updateIfRevisionMatches(eq(id), eq(expectedRevision), captor.capture());
+        return captor.getValue();
+    }
+
+    private static List<NewProblem> newProblems(ConfigurationToSave configuration) {
+        return configuration.rounds().stream()
+                .map(RoundToSave::problem)
+                .filter(NewProblem.class::isInstance)
+                .map(NewProblem.class::cast)
+                .toList();
+    }
+
+    /** What an adapter returns after saving: retained problems keep IDs, new ones get sequential IDs. */
+    private static GameConfiguration saved(long id, ConfigurationToSave configuration, long firstNewProblemId) {
+        long nextProblemId = firstNewProblemId;
+        var rounds = new ArrayList<RoundConfiguration>();
+        for (var round : configuration.rounds()) {
+            long problemId = switch (round.problem()) {
+                case RetainedProblem retained -> retained.problemId();
+                case NewProblem ignored -> nextProblemId++;
+            };
+            rounds.add(new RoundConfiguration(id, round.roundNumber(), problemId, round.timeLimitMinutes()));
+        }
+        return new GameConfiguration(id, configuration.ownerId(), configuration.title(),
+                configuration.description(), configuration.difficulty(), configuration.mode(),
+                configuration.penaltiesEnabled(), configuration.spectatingEnabled(), configuration.revision(),
+                configuration.createdAt(), configuration.updatedAt(), rounds);
+    }
+
+    private static GameConfiguration configuration(long id, long ownerId, long revision) {
+        return new GameConfiguration(id, ownerId, "Game", null, Difficulty.EASY,
                 GameMode.GUIDED, false, false, revision, NOW.minusSeconds(3600), NOW.minusSeconds(60),
                 List.of(new RoundConfiguration(id, 1, 10, 7), new RoundConfiguration(id, 2, 11, 7),
                         new RoundConfiguration(id, 3, 12, 7)));
-        repository.configurations.put(id, configuration);
-        return configuration;
     }
 
     private Input retainedInput(GameConfiguration configuration) {
@@ -583,108 +666,6 @@ class GameConfigurationUseCaseTest {
 
         private GameConfigurationCommand command() {
             return new GameConfigurationCommand(title, description, difficulty, mode, penalties, spectating, rounds);
-        }
-    }
-
-    /** Test-only adapter; database transaction guarantees still require future JPA integration tests. */
-    private static final class RepositoryDouble implements GameConfigurationRepository {
-        private final Map<Long, GameConfiguration> configurations = new LinkedHashMap<>();
-        private final Map<Long, GeneratedProblem> problems = new LinkedHashMap<>();
-        private long nextConfigurationId = 1;
-        private long nextProblemId = 100;
-        private int configurationAllocations;
-        private int problemAllocations;
-        private int reads;
-        private long queriedId;
-        private long queriedOwner;
-        private List<GameConfiguration> lastReadList;
-        private int creates;
-        private int updates;
-        private ConfigurationToSave lastConfiguration;
-        private List<NewProblem> lastProblems;
-        private GameConfiguration lastSaved;
-        private long updatedId;
-        private long expectedRevision;
-        private boolean rejectUpdate;
-        private RuntimeException writeFailure;
-
-        @Override
-        public Optional<GameConfiguration> findByIdAndOwnerId(long id, long ownerId) {
-            reads++;
-            queriedId = id;
-            queriedOwner = ownerId;
-            return Optional.ofNullable(configurations.get(id)).filter(configuration -> configuration.ownerId() == ownerId);
-        }
-
-        @Override
-        public List<GameConfiguration> findAllByOwnerId(long ownerId) {
-            reads++;
-            queriedOwner = ownerId;
-            lastReadList = new ArrayList<>(configurations.values().stream()
-                    .filter(configuration -> configuration.ownerId() == ownerId).toList());
-            return lastReadList;
-        }
-
-        @Override
-        public GameConfiguration create(ConfigurationToSave configuration) {
-            creates++;
-            captureWrite(configuration);
-            while (configurations.containsKey(nextConfigurationId)) {
-                nextConfigurationId++;
-            }
-            configurationAllocations++;
-            return commit(nextConfigurationId++, configuration);
-        }
-
-        @Override
-        public Optional<GameConfiguration> updateIfRevisionMatches(
-                long id, long expectedRevision, ConfigurationToSave configuration) {
-            updates++;
-            updatedId = id;
-            this.expectedRevision = expectedRevision;
-            captureWrite(configuration);
-            GameConfiguration previous = configurations.get(id);
-            if (rejectUpdate || previous == null || previous.ownerId() != configuration.ownerId()
-                    || previous.revision() != expectedRevision) {
-                return Optional.empty();
-            }
-            return Optional.of(commit(id, configuration));
-        }
-
-        private void captureWrite(ConfigurationToSave configuration) {
-            lastConfiguration = configuration;
-            lastProblems = configuration.rounds().stream()
-                    .map(RoundToSave::problem)
-                    .filter(NewProblem.class::isInstance)
-                    .map(NewProblem.class::cast)
-                    .toList();
-            if (writeFailure != null) {
-                throw writeFailure;
-            }
-        }
-
-        private GameConfiguration commit(long id, ConfigurationToSave configuration) {
-            var newProblems = new LinkedHashMap<Long, GeneratedProblem>();
-            var rounds = new ArrayList<RoundConfiguration>();
-            for (var round : configuration.rounds()) {
-                long problemId = switch (round.problem()) {
-                    case RetainedProblem retained -> retained.problemId();
-                    case NewProblem generated -> {
-                        problemAllocations++;
-                        long assignedId = nextProblemId++;
-                        newProblems.put(assignedId, generated.problem());
-                        yield assignedId;
-                    }
-                };
-                rounds.add(new RoundConfiguration(id, round.roundNumber(), problemId, round.timeLimitMinutes()));
-            }
-            lastSaved = new GameConfiguration(id, configuration.ownerId(), configuration.title(),
-                    configuration.description(), configuration.difficulty(), configuration.mode(),
-                    configuration.penaltiesEnabled(), configuration.spectatingEnabled(), configuration.revision(),
-                    configuration.createdAt(), configuration.updatedAt(), rounds);
-            configurations.put(id, lastSaved);
-            problems.putAll(newProblems);
-            return lastSaved;
         }
     }
 

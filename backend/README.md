@@ -129,7 +129,7 @@ Incomplete setup remains frontend form state until all problems are ready. These
 
 ## Game configuration application workflow
 
-`gameconfiguration.application.GameConfigurationUseCase` provides `create`, `getById`, `getAllByOwnerId`, and `updateById`. It is plain Java with constructor-injected `GameConfigurationRepository`, `GraphGenerator`, and `Clock`; Spring wiring, controllers, authentication, and a persistence adapter remain future work. A future presentation adapter must obtain the authenticated caller's owner ID rather than trust an owner ID from request content.
+`gameconfiguration.application.GameConfigurationUseCase` provides `create`, `getById`, `getAllByOwnerId`, `updateById`, and `deleteById`. It is plain Java with constructor-injected `GameConfigurationRepository`, `GraphGenerator`, and `Clock`; Spring wiring, controllers, authentication, and a persistence adapter remain future work. A future presentation adapter must obtain the authenticated caller's owner ID rather than trust an owner ID from request content.
 
 `GameConfigurationCommand` contains only editable metadata and an immutable list of nested `RoundInput` records. Each round selects either `PreviewProblem(requestedSeed, generatorVersion)` or `ExistingProblem(problemId)`. Commands never accept graph snapshots, reference answers, ownership, configuration IDs, timestamps, or revisions.
 
@@ -137,6 +137,7 @@ Incomplete setup remains frontend form state until all problems are ready. These
 - Reads use owner-filtered repository queries. Missing and unowned configurations raise the same `GameConfigurationNotFoundException`. Lists are immutable defensive copies in repository order and may be empty.
 - Updates load the owned configuration and check the expected revision before generating any graphs. Existing selections may retain only problem IDs in the current configuration; changing difficulty requires previews for every round. Only new previews are reconstructed; the adapter assigns their problem IDs during persistence. ID, owner, and creation time are preserved. Each accepted update increments revision once, including unchanged-value updates; revision overflow is rejected. The update timestamp is the later of the clock reading and the previous update timestamp.
 - An update submits the target configuration ID, expected revision, and complete replacement data in one `updateIfRevisionMatches` call. The repository returns an `Optional<GameConfiguration>` containing the saved snapshot, including newly assigned problem IDs. An empty result raises `GameConfigurationConflictException` without a fallback write or another read. Invalid commands and input IDs raise `InvalidGameConfigurationException`; unexpected generation and storage failures propagate unchanged.
+- Deletion validates both input IDs, then submits one owner-scoped `deleteByIdAndOwnerId` call without a prior read (FR-015). A `false` result raises the same `GameConfigurationNotFoundException` for missing and unowned configurations. Deletion needs no expected revision, clock reading, or generation; storage failures propagate unchanged.
 
 ### Atomic repository contract
 
@@ -146,9 +147,10 @@ The future persistence adapter must implement each write in one transaction span
 
 - `create` assigns unique positive configuration/problem IDs during persistence, inserts configuration, rounds, and new problems together, and returns the saved domain snapshot. It never overwrites an existing configuration. Failed writes may consume generated IDs and leave gaps.
 - `updateIfRevisionMatches` atomically checks configuration ID, owner ID, and expected revision before committing all configuration, round, and new problem changes. It assigns IDs only to new problems, preserves existing problem IDs and application-supplied metadata, and returns the saved domain snapshot on success or an empty result on mismatch.
+- `deleteByIdAndOwnerId` deletes the configuration only when both its ID and owner ID match, removing its rounds with it, and returns whether a configuration was deleted. Problems referenced by those rounds are kept with their owner.
 - A rejected update or failed write leaves all configuration, round, and new problem rows unchanged. Existing problem snapshots remain immutable.
 
-There are no transaction annotations in the port or use case. The future JPA adapter will use persistence-generated IDs internally and return a mapped domain snapshot; JPA entities stay within the adapter. Plain JUnit tests with repository doubles and fixed clocks verify application orchestration, returned adapter-assigned IDs, owner filtering, deterministic reconstruction, revision conflicts, failure propagation, and single atomic write requests. These tests do not establish database rollback or concurrent transaction behavior; those guarantees require integration tests when the JPA adapter is implemented. There is no production in-memory storage implementation.
+There are no transaction annotations in the port or use case. The future JPA adapter will use persistence-generated IDs internally and return a mapped domain snapshot; JPA entities stay within the adapter. Plain JUnit tests with Mockito repository mocks and fixed clocks verify application orchestration, returned adapter-assigned IDs, owner filtering, deterministic reconstruction, revision conflicts, failure propagation, and single atomic write requests. These tests do not establish database rollback or concurrent transaction behavior; those guarantees require integration tests when the JPA adapter is implemented. There is no production in-memory storage implementation.
 
 ## Persistence design
 

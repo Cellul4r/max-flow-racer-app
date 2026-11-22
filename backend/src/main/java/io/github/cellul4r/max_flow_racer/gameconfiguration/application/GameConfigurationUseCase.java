@@ -20,13 +20,17 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
 
-/** Owner-scoped application operations. The presentation adapter supplies the authenticated owner ID. */
+/**
+ * Owner-scoped application operations. The presentation adapter supplies the
+ * authenticated owner ID.
+ */
 public final class GameConfigurationUseCase {
     private final GameConfigurationRepository repository;
     private final GraphGenerator graphGenerator;
     private final Clock clock;
 
-    public GameConfigurationUseCase(GameConfigurationRepository repository, GraphGenerator graphGenerator, Clock clock) {
+    public GameConfigurationUseCase(GameConfigurationRepository repository, GraphGenerator graphGenerator,
+            Clock clock) {
         if (repository == null || graphGenerator == null || clock == null) {
             throw new IllegalArgumentException("Game configuration dependencies must not be null");
         }
@@ -84,7 +88,17 @@ public final class GameConfigurationUseCase {
                 .orElseThrow(() -> new GameConfigurationConflictException("Game configuration revision has changed"));
     }
 
-    private void validateCommand(GameConfigurationCommand command, Set<Long> existingProblemIds, boolean allowExisting) {
+    public void deleteById(long ownerId, long id) {
+        requirePositiveInputId(ownerId, "Owner ID");
+        requirePositiveInputId(id, "Configuration ID");
+
+        if (!repository.deleteByIdAndOwnerId(id, ownerId)) {
+            throw new GameConfigurationNotFoundException();
+        }
+    }
+
+    private void validateCommand(GameConfigurationCommand command, Set<Long> existingProblemIds,
+            boolean allowExisting) {
         if (command == null) {
             throw new InvalidGameConfigurationException("Game configuration command must not be null");
         }
