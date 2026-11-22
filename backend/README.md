@@ -2,7 +2,7 @@
 
 ## Prerequisites and commands
 
-Use Java 21 and Maven 3.8.7 or newer. The existing Maven wrapper scripts expect `.mvn/wrapper/maven-wrapper.properties`, but the checked-in configuration is currently under `wrapper/`; use the installed `mvn` command until wrapper setup is addressed separately.
+Use Java 21 and either Maven 3.8.7 or newer, or the Maven wrapper. The wrapper (`mvnw`, configured in `.mvn/wrapper/maven-wrapper.properties`) downloads the pinned Maven 3.10.0 on first use; from `backend/`, run `./mvnw verify` for the full build.
 
 Run these commands from the repository root:
 

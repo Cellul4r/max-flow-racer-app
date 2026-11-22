@@ -35,7 +35,7 @@ Use Node.js 24, npm 11, Java 21, and Maven 3.8.7 or newer. Run the following com
 Alternatively, `cd frontend` before using plain `npm run ...`. Install browser binaries from that directory with `npx playwright install chromium firefox`.
 
 - API export/check needs Java, Maven, and free localhost ports 18080 (HTTP) and 19001 (JMX). The script starts and stops its own backend; ordinary frontend development does not need API export.
-- Use installed Maven rather than `backend/mvnw`: the wrapper properties are currently misplaced under `backend/wrapper/` rather than `.mvn/wrapper/`.
+- The Maven wrapper (`backend/mvnw`, configured in `backend/.mvn/wrapper/maven-wrapper.properties`) downloads the pinned Maven 3.10.0 on first use; from `backend/`, `./mvnw verify` runs the full build. Installed `mvn -f backend/pom.xml ...` commands remain equivalent.
 - Swagger UI is at `http://localhost:8080/swagger-ui.html`; the JSON contract is at `/v3/api-docs` when the backend runs normally.
 - See [frontend setup](frontend/README.md) and [backend setup](backend/README.md) for environment configuration, generation, and troubleshooting.
 
