@@ -27,13 +27,13 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-009** — The host shall be able to configure between 1 and 3 rounds.
 
-- **FR-010** — The host shall choose a time limit for each round from **5, 10, 20, 30, or 60 minutes**; an untimed round shall not be offered.
+- **FR-010** — The host shall be able to choose a custom positive whole-minute time limit for each round; zero, negative, and untimed rounds shall not be offered.
 
 - **FR-011** — The host shall be able to set the difficulty level of the game.
 
 - **FR-012** — The host shall be able to select Guided Mode or Challenge Mode.
 
-- **FR-013** — The host shall be able to enable or disable incorrect final-submission score penalties.
+- **FR-013** — The host shall be able to enable or disable incorrect final-submission score penalties in Challenge Mode. Penalties shall be disabled in Guided Mode.
 
 - **FR-014** — The host shall be able to enable or disable spectating after a player finishes.
 
@@ -41,7 +41,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-016** — The host shall be able to launch a live session from a saved, valid game configuration.
 
-- **FR-017** — The host shall prepare and save a reusable game configuration and its graph problems **before** launching the live lobby.
+- **FR-017** — A reusable game configuration shall be saved only when all configured rounds have generated, system-validated problems. Saving shall atomically persist the complete configuration, rounds, and selected problems **before** launching the live lobby; incomplete setup shall remain unsaved.
 
 - **FR-018** — Launching a live session shall freeze a session-specific snapshot of the saved settings and round graphs; subsequent edits to the saved game shall not affect that session.
 
