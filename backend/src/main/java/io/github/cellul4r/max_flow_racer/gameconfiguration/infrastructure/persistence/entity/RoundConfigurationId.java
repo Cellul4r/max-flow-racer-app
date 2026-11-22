@@ -22,6 +22,14 @@ public class RoundConfigurationId implements Serializable {
         this.roundNumber = roundNumber;
     }
 
+    public long getConfigurationId() {
+        return configurationId;
+    }
+
+    public int getRoundNumber() {
+        return roundNumber;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o)

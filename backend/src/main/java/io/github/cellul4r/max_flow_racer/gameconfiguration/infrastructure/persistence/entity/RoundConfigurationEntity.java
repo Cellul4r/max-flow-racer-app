@@ -28,4 +28,33 @@ public class RoundConfigurationEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "problem_id", referencedColumnName = "id", nullable = false, insertable = false, updatable = false)
     private GraphProblemEntity problem;
+
+    protected RoundConfigurationEntity() {
+    }
+
+    RoundConfigurationEntity(GameConfigurationEntity configuration, int roundNumber, long problemId,
+            int timeLimitMinutes) {
+        // @MapsId copies the configuration's generated ID into the key when persisted.
+        this.id = new RoundConfigurationId(0, roundNumber);
+        this.configuration = configuration;
+        this.problemId = problemId;
+        this.timeLimitMinutes = timeLimitMinutes;
+    }
+
+    void update(long problemId, int timeLimitMinutes) {
+        this.problemId = problemId;
+        this.timeLimitMinutes = timeLimitMinutes;
+    }
+
+    public int getRoundNumber() {
+        return id.getRoundNumber();
+    }
+
+    public long getProblemId() {
+        return problemId;
+    }
+
+    public int getTimeLimitMinutes() {
+        return timeLimitMinutes;
+    }
 }
