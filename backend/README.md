@@ -14,6 +14,19 @@ mvn -f backend/pom.xml spring-boot:run
 
 The development backend normally listens at `http://localhost:8080`.
 
+For local PostgreSQL development, start the database services with
+`docker compose --env-file .env.dev up -d --wait`, then run:
+
+```bash
+./scripts/dev-backend.sh
+```
+
+The launcher activates the `dev` Spring profile and imports the root `.env.dev`
+as a Java properties file. Copy `.env.dev.example` to `.env.dev` if needed and
+keep its simple `KEY=value` format. The launcher resolves paths from its own
+location, so it works regardless of the current directory. Additional Maven
+arguments can be appended, such as `-Dspring-boot.run.arguments=--server.port=8081`.
+
 - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 - OpenAPI YAML: `http://localhost:8080/v3/api-docs.yaml`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
@@ -54,7 +67,9 @@ Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire write
 - [HTML coverage report](target/site/jacoco/index.html): open in a browser to inspect coverage by package, class, and source line.
 - `backend/target/site/jacoco/jacoco.xml`: machine-readable coverage for tooling.
 
-The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring; the application context test still starts Spring separately. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
+The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The two full-context tests use the database-free `test` profile, which excludes datasource auto-configuration. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
+
+Migration tests use plain JUnit, Flyway, and JDBC with Boot-managed Testcontainers dependencies. They require a running Docker-compatible daemon and access to the `postgres:18.6` image. Each test migrates a unique schema inside a disposable container, without reading development database credentials or touching Compose volumes. Docker unavailability fails these tests rather than silently skipping them. Checks cover fresh and repeat migration, generated IDs, signed seed boundaries, constraints, scoped graph references, and cascade/restrict behavior. Adapter transaction rollback and concurrent-update guarantees remain untested until the adapter is implemented.
 
 ## Exporting the frontend contract
 
@@ -80,7 +95,7 @@ mvn -f backend/pom.xml -Popenapi spring-boot:stop
 
 The saved contract and generated frontend code are committed together. Frontend code can then be generated without starting the backend. `api:check` detects contract/output drift without rewriting those frontend files.
 
-The OpenAPI Spring profile configures only temporary generation ports and development restart behavior. It does not require Docker or a database in the current starter application. Future stories that introduce infrastructure must also keep this export profile reproducible.
+The OpenAPI Spring profile configures temporary generation ports and development restart behavior, and excludes datasource auto-configuration. Contract export does not require Docker or a database. The normal and `dev` profiles retain datasource, Flyway, and JPA behavior.
 
 ## Domain graph generation
 
@@ -104,9 +119,50 @@ Generated graphs are useful DAGs without direct source-to-sink edges. Hard inclu
 
 The application use case and preview HTTP endpoint expose generated graphs. Persistence and host UI integration remain separate work. Reference answers and certificates are private backend data. See [graph generation](../docs/architecture/graph-generation.md) for exact policies, reproducibility, provenance, and testing.
 
+## Game configuration domain
+
+`gameconfiguration.domain` contains immutable `GameConfiguration` and `RoundConfiguration` records plus `GameMode` (`GUIDED` or `CHALLENGE`). A configuration requires 1-3 complete rounds with matching parent IDs, consecutive ordered round numbers, positive problem IDs, and custom positive whole-minute time limits. Penalties are allowed only in Challenge Mode. The round collection is defensively copied.
+
+Configuration, owner, and problem IDs are positive `long` values; duration is a positive `int`. Title, difficulty, mode, timestamps, and nonnegative revision are validated; optional description text is preserved. These records represent saved snapshots with assigned IDs. The application supplies owner ID, revisions, and timestamps; the persistence adapter assigns new configuration/problem IDs and maps the saved data to these records.
+
+Incomplete setup remains frontend form state until all problems are ready. These domain records do not implement persistence or add an HTTP endpoint.
+
+## Game configuration application workflow
+
+`gameconfiguration.application.GameConfigurationUseCase` provides `create`, `getById`, `getAllByOwnerId`, and `updateById`. It is plain Java with constructor-injected `GameConfigurationRepository`, `GraphGenerator`, and `Clock`; Spring wiring, controllers, authentication, and a persistence adapter remain future work. A future presentation adapter must obtain the authenticated caller's owner ID rather than trust an owner ID from request content.
+
+`GameConfigurationCommand` contains only editable metadata and an immutable list of nested `RoundInput` records. Each round selects either `PreviewProblem(requestedSeed, generatorVersion)` or `ExistingProblem(problemId)`. Commands never accept graph snapshots, reference answers, ownership, configuration IDs, timestamps, or revisions.
+
+- Creation accepts preview selections only. All settings, ordered rounds, custom positive minute limits, and exact generator versions are validated before generation. The server reconstructs each preview with its difficulty and requested seed and submits the configuration data and generated problems without new IDs in one repository `create` call. The adapter assigns IDs during persistence and returns the saved `GameConfiguration`, which the use case returns directly. Revision starts at 0, and one clock reading supplies both timestamps.
+- Reads use owner-filtered repository queries. Missing and unowned configurations raise the same `GameConfigurationNotFoundException`. Lists are immutable defensive copies in repository order and may be empty.
+- Updates load the owned configuration and check the expected revision before generating any graphs. Existing selections may retain only problem IDs in the current configuration; changing difficulty requires previews for every round. Only new previews are reconstructed; the adapter assigns their problem IDs during persistence. ID, owner, and creation time are preserved. Each accepted update increments revision once, including unchanged-value updates; revision overflow is rejected. The update timestamp is the later of the clock reading and the previous update timestamp.
+- An update submits the target configuration ID, expected revision, and complete replacement data in one `updateIfRevisionMatches` call. The repository returns an `Optional<GameConfiguration>` containing the saved snapshot, including newly assigned problem IDs. An empty result raises `GameConfigurationConflictException` without a fallback write or another read. Invalid commands and input IDs raise `InvalidGameConfigurationException`; unexpected generation and storage failures propagate unchanged.
+
+### Atomic repository contract
+
+`gameconfiguration.application.port.GameConfigurationRepository` exposes no ID allocation methods. Its immutable `ConfigurationToSave` record carries metadata, revision, timestamps, and ordered `RoundToSave` records without a new configuration ID. Each round carries a sealed `ProblemToSave` variant: `NewProblem` contains the complete private `GeneratedProblem` without an ID, including graph, provenance, reference analysis, and any cancellation certificate; `RetainedProblem` carries an existing problem ID. This keeps each new problem associated with its round without temporary IDs or nullable IDs in saved domain records.
+
+The future persistence adapter must implement each write in one transaction spanning every participating JPA repository:
+
+- `create` assigns unique positive configuration/problem IDs during persistence, inserts configuration, rounds, and new problems together, and returns the saved domain snapshot. It never overwrites an existing configuration. Failed writes may consume generated IDs and leave gaps.
+- `updateIfRevisionMatches` atomically checks configuration ID, owner ID, and expected revision before committing all configuration, round, and new problem changes. It assigns IDs only to new problems, preserves existing problem IDs and application-supplied metadata, and returns the saved domain snapshot on success or an empty result on mismatch.
+- A rejected update or failed write leaves all configuration, round, and new problem rows unchanged. Existing problem snapshots remain immutable.
+
+There are no transaction annotations in the port or use case. The future JPA adapter will use persistence-generated IDs internally and return a mapped domain snapshot; JPA entities stay within the adapter. Plain JUnit tests with repository doubles and fixed clocks verify application orchestration, returned adapter-assigned IDs, owner filtering, deterministic reconstruction, revision conflicts, failure propagation, and single atomic write requests. These tests do not establish database rollback or concurrent transaction behavior; those guarantees require integration tests when the JPA adapter is implemented. There is no production in-memory storage implementation.
+
 ## Persistence design
 
-The [entity-relationship design](../docs/architecture/entity-relationship-design.md) includes a Mermaid overview and a [full DBML diagram](../docs/architecture/max-flow-racer.dbml). It is a PostgreSQL design proposal covering saved configurations, immutable graphs, sessions, and attempt history. JPA adapters, migrations, and durable storage are not implemented.
+Implemented table names use plural snake case: `graph_problems`, `graph_nodes`, `graph_edges`, `game_configurations`, and `round_configurations`. Foreign-key columns remain singular, such as `problem_id` and `configuration_id`; constraint and index names use their table's plural prefix.
+
+Flyway now applies [V1](src/main/resources/db/migration/V1__create_graph_and_configuration_tables.sql) on normal database-backed startup. It creates five tables: `graph_problems`, `graph_nodes`, `graph_edges`, `game_configurations`, and `round_configurations`. The database generates positive problem/configuration IDs; graph-scoped node/edge keys and explicit ordering preserve the domain graph. Requested generation seeds use the full signed `BIGINT` range. Stored problem data includes owner, difficulty, generator version, and private reference maximum flow; diagnostic JSONB, reference traces, cancellation certificates, and `validated_at` are omitted. Existing Java interfaces remain unchanged; the future adapter must map their data to this stored subset.
+
+The schema checks allowed difficulties/modes/roles, positive keys, ordering, capacities and minute limits, nonnegative revisions and reference flow, timestamp ordering, and Guided Mode penalties. SQL uses `btrim` guards for title and generator version, preserves entered text, and imposes no text length limits or title uniqueness. Configuration timestamps come from the application; problem creation time defaults to the current timestamp.
+
+Node/edge order and directed connections are unique within a problem; opposite edges are allowed. Composite endpoint foreign keys prevent cross-problem links. A partial unique index permits at most one source and one sink per problem. Graph foreign keys restrict deletion; deleting a configuration cascades only its rounds. Round numbers are 1–3 and may select the same problem more than once. Owner IDs are positive without an identity foreign key until identity persistence exists.
+
+There are no triggers. Complete consecutive rounds, exactly one source and sink, graph suitability, matching difficulty, immutable snapshots, and atomic configuration writes remain application/adapter responsibilities (FR-009, FR-010, FR-013, FR-016, FR-017, FR-024, FR-025). JPA entities, repositories, adapters, controllers, and authentication are outside this migration step; no application flow durably saves configurations yet.
+
+The [entity-relationship design](../docs/architecture/entity-relationship-design.md) and [full DBML diagram](../docs/architecture/max-flow-racer.dbml) remain a broader proposal for identity, sessions, and attempt history. Their proposed names and fields are not the executable schema; V1 is authoritative for the five implemented tables.
 
 ## Source conventions
 

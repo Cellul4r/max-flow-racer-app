@@ -1,4 +1,7 @@
 // Draft design for review, not an executable migration.
+// V1 implements only graph_problems, graph_nodes, graph_edges, game_configurations,
+// and round_configurations. Its SQL is authoritative; this broader proposal retains
+// graph_edge/configuration_round names and proposed fields. See entity-relationship-design.md.
 // Paste this entire file into https://dbdiagram.io/d
 Project max_flow_racer {
   database_type: 'PostgreSQL'
@@ -18,15 +21,18 @@ Enum attempt_status {
 }
 
 Table app_user {
-  id uuid [pk]
+  id bigint [pk]
   display_name text [not null]
   created_at timestamptz [not null]
-  Note: 'Registered identity only. Authentication provider and credential schema remain undecided. Roles belong to a session.'
+  checks {
+    `id > 0`
+  }
+  Note: 'Registered identity with a positive long ID. Authentication provider and credential schema remain undecided. Roles belong to a session.'
 }
 
-Table game_configuration {
-  id uuid [pk]
-  owner_user_id uuid [not null]
+Table game_configurations {
+  id bigint [pk]
+  owner_user_id bigint [not null]
   title text [not null]
   description text
   difficulty text [not null]
@@ -39,39 +45,51 @@ Table game_configuration {
   indexes {
     owner_user_id
   }
-  Note: 'Editable reusable game. Launch requires 1-3 contiguous, validated configuration_round rows.'
+  checks {
+    `id > 0`
+    `revision >= 0`
+    `updated_at >= created_at`
+    `mode = 'CHALLENGE' OR NOT penalties_enabled`
+  }
+  Note: 'Complete reusable game, saved atomically with 1-3 contiguous rounds referencing validated problems. Incomplete setup stays unsaved. Revision starts at zero; editing and concurrency behavior require the future save use case.'
 }
 
 Table configuration_round {
-  configuration_id uuid [not null]
+  configuration_id bigint [not null]
   round_number smallint [not null]
-  problem_id uuid [not null]
-  time_limit_minutes smallint [not null]
+  problem_id bigint [not null]
+  time_limit_minutes integer [not null]
   indexes {
     (configuration_id, round_number) [pk]
     problem_id
   }
   checks {
     `round_number BETWEEN 1 AND 3`
-    `time_limit_minutes IN (5, 10, 20, 30, 60)`
+    `time_limit_minutes > 0`
   }
 }
 
-Table graph_problem {
-  id uuid [pk]
+Table graph_problems {
+  id bigint [pk]
+  owner_user_id bigint [not null]
   generation_seed text [not null]
   generator_version text [not null]
   reference_max_flow bigint [not null]
   validated_at timestamptz [not null]
   created_at timestamptz [not null]
+  indexes {
+    owner_user_id
+  }
   checks {
+    `id > 0`
+    `owner_user_id > 0`
     `reference_max_flow >= 0`
   }
   Note: 'Complete validated immutable problem, including its nodes and edges. Regeneration creates a new problem; referenced problems cannot be changed or deleted.'
 }
 
-Table graph_node {
-  problem_id uuid [not null]
+Table graph_nodes {
+  problem_id bigint [not null]
   node_key bigint [not null]
   role text [not null, note: 'SOURCE, SINK, or INTERNAL; exactly one source and one sink per problem.']
   indexes {
@@ -85,7 +103,7 @@ Table graph_node {
 
 Table graph_edge {
   id bigint [not null]
-  problem_id uuid [not null]
+  problem_id bigint [not null]
   from_node_key bigint [not null]
   to_node_key bigint [not null]
   capacity bigint [not null]
@@ -103,8 +121,8 @@ Table graph_edge {
 
 Table game_session {
   id uuid [pk]
-  source_configuration_id uuid
-  host_user_id uuid [not null]
+  source_configuration_id bigint
+  host_user_id bigint [not null]
   join_code text [not null, unique]
   title text [not null]
   description text
@@ -122,6 +140,9 @@ Table game_session {
     source_configuration_id
     host_user_id
   }
+  checks {
+    `mode = 'CHALLENGE' OR NOT penalties_enabled`
+  }
   Note: 'Copied settings are frozen at launch. Host is authenticated and non-playing. Runtime state and recovery timestamps remain mutable.'
 }
 
@@ -129,8 +150,8 @@ Table session_round {
   id uuid [pk]
   session_id uuid [not null]
   round_number smallint [not null]
-  problem_id uuid [not null]
-  time_limit_minutes smallint [not null]
+  problem_id bigint [not null]
+  time_limit_minutes integer [not null]
   state text [not null]
   countdown_started_at timestamptz
   started_at timestamptz
@@ -144,7 +165,7 @@ Table session_round {
   }
   checks {
     `round_number BETWEEN 1 AND 3`
-    `time_limit_minutes IN (5, 10, 20, 30, 60)`
+    `time_limit_minutes > 0`
   }
   Note: 'Session-specific frozen round number, problem reference, and time limit. All racers use this immutable problem. Runtime timestamps are server-owned.'
 }
@@ -152,7 +173,7 @@ Table session_round {
 Table participant {
   id uuid [pk]
   session_id uuid [not null]
-  user_id uuid [note: 'Null for a guest.']
+  user_id bigint [note: 'Null for a guest.']
   nickname text [not null]
   avatar_key text [not null]
   reconnect_token_digest text [not null, unique]
@@ -248,17 +269,18 @@ Table final_submission {
   Note: 'Immutable evaluated final answer tied to the exact reviewed revision and branch. Late or structurally rejected requests receive command receipts without becoming evaluated answers.'
 }
 
-Ref: game_configuration.owner_user_id > app_user.id [delete: restrict]
-Ref: configuration_round.configuration_id > game_configuration.id [delete: cascade]
-Ref: configuration_round.problem_id > graph_problem.id [delete: restrict]
-Ref: graph_node.problem_id > graph_problem.id [delete: restrict]
-Ref: graph_edge.(problem_id, from_node_key) > graph_node.(problem_id, node_key) [delete: restrict]
-Ref: graph_edge.(problem_id, to_node_key) > graph_node.(problem_id, node_key) [delete: restrict]
+Ref: game_configurations.owner_user_id > app_user.id [delete: restrict]
+Ref: graph_problems.owner_user_id > app_user.id [delete: restrict]
+Ref: configuration_round.configuration_id > game_configurations.id [delete: cascade]
+Ref: configuration_round.problem_id > graph_problems.id [delete: restrict]
+Ref: graph_nodes.problem_id > graph_problems.id [delete: restrict]
+Ref: graph_edge.(problem_id, from_node_key) > graph_nodes.(problem_id, node_key) [delete: restrict]
+Ref: graph_edge.(problem_id, to_node_key) > graph_nodes.(problem_id, node_key) [delete: restrict]
 
-Ref: game_session.source_configuration_id > game_configuration.id [delete: set null]
+Ref: game_session.source_configuration_id > game_configurations.id [delete: set null]
 Ref: game_session.host_user_id > app_user.id [delete: restrict]
 Ref: session_round.session_id > game_session.id [delete: restrict]
-Ref: session_round.problem_id > graph_problem.id [delete: restrict]
+Ref: session_round.problem_id > graph_problems.id [delete: restrict]
 Ref: participant.session_id > game_session.id [delete: restrict]
 Ref: participant.user_id > app_user.id [delete: restrict]
 Ref: player_attempt.(session_id, round_id) > session_round.(session_id, id) [delete: restrict]
@@ -276,10 +298,10 @@ TableGroup identity {
 }
 
 TableGroup saved_games {
-  game_configuration
+  game_configurations
   configuration_round
-  graph_problem
-  graph_node
+  graph_problems
+  graph_nodes
   graph_edge
 }
 

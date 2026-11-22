@@ -1,23 +1,29 @@
 # Entity-Relationship Design
 
-> **Status:** Initial PostgreSQL design proposal for review. This is a logical model, not implemented persistence or an approved migration. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review, with an initial five-table graph/configuration migration implemented separately. The remaining identity, session, and attempt model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
+
+## Implemented migration boundary
+
+[V1](../../backend/src/main/resources/db/migration/V1__create_graph_and_configuration_tables.sql) is authoritative for the implemented `graph_problems`, `graph_nodes`, `graph_edges`, `game_configurations`, and `round_configurations` tables. The overview and DBML below retain the broader proposal's `graph_edge` and `configuration_round` names. V1 uses generated positive `BIGINT` problem/configuration IDs, signed `BIGINT` requested seeds, explicit node/edge ordering, `INTEGER` capacities and minute limits, and `TEXT` enum checks. It includes problem difficulty and owner and omits `validated_at`, diagnostic JSONB, reference traces, and cancellation certificates. Problem creation time defaults in SQL; configuration timestamps come from the application.
+
+V1 enforces row checks, unique ordering/directed connections, at most one source and sink, and composite endpoint membership. Graph-related foreign keys restrict deletion; configuration deletion cascades its rounds. Repeated problem selections and opposite edges are allowed. Owner identity persistence has no foreign key yet. Complete consecutive rounds, exactly one source/sink, graph suitability, matching difficulty, and immutable snapshots require application/adapter validation without triggers (FR-009, FR-010, FR-013, FR-016, FR-017, FR-024, FR-025). Existing Java interfaces remain unchanged; persistence adapters, transaction rollback/concurrency guarantees, authentication, and save endpoints remain future work. See [backend setup](../../backend/README.md#persistence-design) for migration verification and startup behavior.
 
 ## Relationship overview
 
 ```mermaid
 erDiagram
-    app_user ||--o{ game_configuration : owns
+    app_user ||--o{ game_configurations : owns
     app_user ||--o{ game_session : hosts
     app_user |o--o{ participant : optional_account
-    game_configuration ||--o{ configuration_round : configures
-    graph_problem ||--o{ configuration_round : selected_for
-    graph_problem ||--|{ graph_node : contains
-    graph_problem ||--|{ graph_edge : contains
-    game_configuration |o--o{ game_session : launched_from
+    game_configurations ||--|{ configuration_round : configures
+    graph_problems ||--o{ configuration_round : selected_for
+    graph_problems ||--|{ graph_nodes : contains
+    graph_problems ||--|{ graph_edge : contains
+    game_configurations |o--o{ game_session : launched_from
     game_session ||--|{ session_round : freezes
-    graph_problem ||--o{ session_round : frozen_problem
+    graph_problems ||--o{ session_round : frozen_problem
     game_session ||--o{ participant : admits
     session_round ||--o{ player_attempt : has
     participant ||--o{ player_attempt : solves
@@ -34,8 +40,8 @@ This overview shows domain relationships. The DBML also includes containment key
 | Area | Tables | Responsibility |
 | --- | --- | --- |
 | Registered identity | `app_user` | Stable identity for configuration owners, hosts, and optional registered racers. Authentication details are deferred. |
-| Saved games | `game_configuration`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
-| Original problems | `graph_problem`, `graph_node`, `graph_edge` | Complete validated immutable graphs, generator seed/version, and private reference maximum flow. |
+| Saved games | `game_configurations`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
+| Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
 | Live play | `game_session`, `session_round` | Frozen settings and problem selections alongside authoritative lifecycle timestamps. |
 | Racer seats | `participant` | Session-local nickname/avatar, optional account link, removal, and private reconnect credential digest. |
 | Solving and round results | `player_attempt` | One racer's active branch, revision, incorrect-final count, status, completion time, and awarded points per round. |
@@ -45,7 +51,11 @@ This overview shows domain relationships. The DBML also includes containment key
 
 ## Saved configurations and frozen sessions
 
-A saved game has up to three round slots. Draft configurations can be incomplete; launch requires one to three contiguous rounds with permitted time limits and validated problems (FR-009, FR-010, FR-016, FR-017).
+A saved game contains one to three complete rounds, ordered and numbered consecutively from 1. Each round has a positive whole-minute time limit and a required reference to a generated, validated problem. The host configures settings and generates all problems before saving; generated problems can be previewed, and incomplete form state stays in the frontend. Graph validation is automatic and does not require manual host review. The future persistence adapter must atomically persist the complete configuration, rounds, and selected validated problems through the existing application workflow (FR-009, FR-010, FR-016, FR-017).
+
+The `gameconfiguration.domain` records validate positive configuration, owner, and problem IDs; required title, difficulty, and mode; nonnegative revision; timestamp ordering; complete round membership; and immutable round collections. These identifiers use Java `long` and PostgreSQL `bigint`. Owner and problem references use the same numeric types throughout the proposal; other entity ID types remain unchanged. Saved domain records receive assigned IDs; the application supplies timestamps, while the future adapter obtains new configuration/problem IDs from SQL identities. New configurations start at revision 0 with equal creation and update times. The plain Java workflow checks expected revisions and submits atomic repository operations; database rollback and concurrent-update guarantees require the future adapter.
+
+Custom durations use Java `int` and SQL `integer`, accepting 1 through `Integer.MAX_VALUE` minutes without a preset list or additional business maximum. Penalties may be enabled only in Challenge Mode; Guided Mode always has penalties disabled (FR-013). Positive problem IDs are references, not proof of graph existence or validation; the future save use case must verify them.
 
 Launching copies the configuration's title, description, difficulty, mode, penalty setting, and spectating setting into `game_session`, and copies each round's number, problem reference, and time limit into `session_round`. These copied fields are then immutable (FR-018).
 
@@ -106,7 +116,7 @@ Round start, deadline, and actual end timestamps are server-owned. Persisted hos
 DBML expresses primary/unique keys, foreign keys, and selected checks. It does not by itself enforce all domain rules. Before implementation, migrations and transactional services must additionally ensure:
 
 - Exactly one source and sink, complete graph suitability, immutable validated graphs, and frozen session settings/problem references.
-- Valid launch configuration, session capacity, admission cutoff, host exclusion from racing, and ownership checks.
+- Atomic saving of complete configurations and selected validated problems; valid launch configuration, session capacity, admission cutoff, host exclusion from racing, and ownership checks.
 - Monotonic attempt revisions; parent steps older than their child; head/parent matching the accepted command; and acyclic active history.
 - JSON document shape, node/edge membership, complete snapshots, and mode-appropriate validation.
 - Atomic agreement between receipts, resulting revisions, final-answer history, counters, finish timestamps, and awarded points.

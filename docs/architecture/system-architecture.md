@@ -6,7 +6,7 @@
 
 MaxFlow Racer targets a public platform with **five simultaneous rooms, each supporting 100 racers**, for up to **500 concurrent racers**, plus a non-playing authenticated host per room. The per-room limit follows FR-032 and NFR-001. Five concurrent rooms is the agreed platform planning target; it does not change the existing requirements or establish measured capacity.
 
-This document records the system shape and responsibility boundaries. Detailed module ownership, domain state transitions, the entity-relationship diagram (ERD), and React library selection remain upcoming design topics.
+This document records the system shape and responsibility boundaries. Detailed module ownership and domain state transitions remain upcoming design topics. The broader ERD is a proposal; the initial graph/configuration migration is implemented as described below.
 
 The supporting specifications are:
 
@@ -88,7 +88,8 @@ Treat five rooms of 100 racers as an **unverified load-testing target**. Run the
 ## Supporting designs
 
 - [Graph generation](graph-generation.md) records the implemented presets, domain boundaries, preview flow, reproducibility, and verification.
-- [Entity-relationship design](entity-relationship-design.md) and its [DBML diagram](max-flow-racer.dbml) propose PostgreSQL tables, relationships, and constraints. They are design proposals, not implemented persistence or approved migrations.
+- [Initial Flyway migration](../../backend/src/main/resources/db/migration/V1__create_graph_and_configuration_tables.sql) implements `graph_problems`, `graph_nodes`, `graph_edges`, `game_configurations`, and `round_configurations`. It stores original graph data, provenance, reference maximum flow, and reusable settings; diagnostic JSONB, reference traces, and cancellation certificates are omitted. SQL constraints cover row validity, scoped endpoints, ordering, uniqueness, and deletion rules. Complete aggregates, immutable snapshots, transaction boundaries, and concurrency remain application/adapter responsibilities. No JPA adapter or durable save endpoint is implemented.
+- [Entity-relationship design](entity-relationship-design.md) and its [DBML diagram](max-flow-racer.dbml) describe the broader proposed identity, session, and attempt schema. V1 is authoritative for the implemented subset; the proposal does not establish durable moves or recovery behavior.
 
 ## Upcoming design topics
 
