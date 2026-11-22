@@ -98,7 +98,10 @@ public interface GameConfigurationRepository {
 
     /**
      * Complete private server output, including the graph, provenance, and
-     * reference data, without an ID.
+     * reference data, without an ID. The adapter persists the graph, difficulty,
+     * requested seed, generator version, and reference maximum flow; the
+     * remaining provenance and reference data are reproducible by regenerating
+     * from the requested seed with the same generator version and are not stored.
      */
     record NewProblem(GeneratedProblem problem) implements ProblemToSave {
         public NewProblem {

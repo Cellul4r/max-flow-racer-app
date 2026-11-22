@@ -26,4 +26,19 @@ public class GraphNodeEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "problem_id", nullable = false)
     private GraphProblemEntity problem;
+
+    protected GraphNodeEntity() {
+    }
+
+    GraphNodeEntity(GraphProblemEntity problem, long nodeKey, int nodeOrder, NodeRole role) {
+        // @MapsId copies the problem's generated ID into the key when persisted.
+        this.id = new GraphNodeId(0, nodeKey);
+        this.problem = problem;
+        this.nodeOrder = nodeOrder;
+        this.role = role;
+    }
+
+    long getNodeKey() {
+        return id.getNodeKey();
+    }
 }

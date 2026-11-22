@@ -22,6 +22,10 @@ public class GraphNodeId implements Serializable {
         this.nodeKey = nodeKey;
     }
 
+    public long getNodeKey() {
+        return nodeKey;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o)

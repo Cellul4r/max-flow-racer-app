@@ -42,4 +42,20 @@ public class GraphEdgeEntity {
             @JoinColumn(name = "to_node_key", referencedColumnName = "node_key", insertable = false, updatable = false)
     })
     private GraphNodeEntity toNode;
+
+    protected GraphEdgeEntity() {
+    }
+
+    GraphEdgeEntity(GraphProblemEntity problem, long edgeKey, int edgeOrder, GraphNodeEntity fromNode,
+            GraphNodeEntity toNode, int capacity) {
+        // @MapsId copies the problem's generated ID into the key when persisted.
+        this.id = new GraphEdgeId(0, edgeKey);
+        this.problem = problem;
+        this.edgeOrder = edgeOrder;
+        this.fromNode = fromNode;
+        this.toNode = toNode;
+        this.fromNodeKey = fromNode.getNodeKey();
+        this.toNodeKey = toNode.getNodeKey();
+        this.capacity = capacity;
+    }
 }
