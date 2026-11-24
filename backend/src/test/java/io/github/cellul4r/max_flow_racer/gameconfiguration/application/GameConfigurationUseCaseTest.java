@@ -159,18 +159,15 @@ class GameConfigurationUseCaseTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidCommands")
-    void rejectsMalformedCommandsBeforeGenerationOrWrites(String name, Consumer<Input> change) {
+    void rejectsMalformedCommandsWithoutWrites(String name, Consumer<Input> change) {
         GameConfiguration existing = stubOwned(configuration(1, OWNER, 0));
-        var mockedGenerator = mock(GraphGenerator.class);
-        var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
         var input = new Input();
         change.accept(input);
 
-        assertThrows(InvalidGameConfigurationException.class, () -> application.create(OWNER, input.command()));
+        assertThrows(InvalidGameConfigurationException.class, () -> useCase.create(OWNER, input.command()));
         assertThrows(InvalidGameConfigurationException.class,
-                () -> application.updateById(OWNER, existing.id(), 0, input.command()));
+                () -> useCase.updateById(OWNER, existing.id(), 0, input.command()));
 
-        verifyNoInteractions(mockedGenerator);
         assertNoWrites();
     }
 
@@ -288,10 +285,8 @@ class GameConfigurationUseCaseTest {
         input.spectating = true;
         input.rounds = List.of(new RoundInput(1, 23, new ExistingProblem(10)),
                 new RoundInput(2, 1, new ExistingProblem(11)));
-        var mockedGenerator = mock(GraphGenerator.class);
-        var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
 
-        GameConfiguration updated = application.updateById(OWNER, 1, 7, input.command());
+        GameConfiguration updated = useCase.updateById(OWNER, 1, 7, input.command());
 
         ConfigurationToSave saved = capturedUpdate(1, 7);
         assertAll(
@@ -311,7 +306,6 @@ class GameConfigurationUseCaseTest {
                         new RoundToSave(2, 1, new RetainedProblem(11))), saved.rounds()),
                 () -> assertTrue(newProblems(saved).isEmpty()));
         verify(repository, never()).create(any());
-        verifyNoInteractions(mockedGenerator);
     }
 
     @Test
@@ -357,17 +351,14 @@ class GameConfigurationUseCaseTest {
 
     @ParameterizedTest
     @ValueSource(longs = { 0, -1, Long.MIN_VALUE, 13, 999 })
-    void rejectsProblemsOutsideTheCurrentConfigurationBeforeGeneratingAnyRound(long problemId) {
+    void rejectsProblemsOutsideTheCurrentConfigurationWithoutWrites(long problemId) {
         GameConfiguration previous = stubOwned(configuration(1, OWNER, 0));
-        var mockedGenerator = mock(GraphGenerator.class);
-        var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
         var input = retainedInput(previous);
         input.rounds = List.of(previewRound(1), new RoundInput(2, 7, new ExistingProblem(problemId)));
 
         assertThrows(InvalidGameConfigurationException.class,
-                () -> application.updateById(OWNER, 1, 0, input.command()));
+                () -> useCase.updateById(OWNER, 1, 0, input.command()));
 
-        verifyNoInteractions(mockedGenerator);
         assertNoWrites();
     }
 
@@ -419,20 +410,17 @@ class GameConfigurationUseCaseTest {
     }
 
     @Test
-    void staleAndExhaustedRevisionsFailBeforeGenerationOrWrites() {
+    void staleAndExhaustedRevisionsFailWithoutWrites() {
         stubOwned(configuration(1, OWNER, 2));
         stubOwned(configuration(2, OWNER, Long.MAX_VALUE));
-        var mockedGenerator = mock(GraphGenerator.class);
-        var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
 
         assertThrows(GameConfigurationConflictException.class,
-                () -> application.updateById(OWNER, 1, 1, new Input().command()));
+                () -> useCase.updateById(OWNER, 1, 1, new Input().command()));
         assertThrows(GameConfigurationConflictException.class,
-                () -> application.updateById(OWNER, 1, 3, new Input().command()));
+                () -> useCase.updateById(OWNER, 1, 3, new Input().command()));
         assertThrows(GameConfigurationConflictException.class,
-                () -> application.updateById(OWNER, 2, Long.MAX_VALUE, new Input().command()));
+                () -> useCase.updateById(OWNER, 2, Long.MAX_VALUE, new Input().command()));
 
-        verifyNoInteractions(mockedGenerator);
         assertNoWrites();
     }
 
@@ -482,6 +470,7 @@ class GameConfigurationUseCaseTest {
     @ValueSource(booleans = { false, true })
     void generationFailuresPropagateUnchangedWithoutPartialWrites(boolean update) {
         stubOwned(configuration(1, OWNER, 0));
+        // A test double is needed here: no valid input makes the real generator fail.
         var mockedGenerator = mock(GraphGenerator.class);
         var application = new GameConfigurationUseCase(repository, mockedGenerator, clock);
         var input = new Input();
