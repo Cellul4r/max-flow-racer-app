@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -19,8 +18,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -88,19 +85,20 @@ class GenerateProblemPreviewControllerTest {
 
     @ParameterizedTest
     @EnumSource(Difficulty.class)
-    void validDifficultyReturnsPreviewWithGeneratedSeedAndNoReferenceAnswers(Difficulty difficulty) throws Exception {
-        var fixture = new GraphGenerator().generate(difficulty, 42);
-        when(useCase.execute(eq(difficulty), anyLong())).thenAnswer(invocation ->
+    void validDifficultyReturnsPreviewWithUseCaseSeedAndNoReferenceAnswers(Difficulty difficulty) throws Exception {
+        long seed = Long.MIN_VALUE;
+        var fixture = new GraphGenerator().generate(difficulty, seed);
+        when(useCase.execute(difficulty)).thenReturn(
                 new GenerateProblemPreviewUseCase.Result(fixture.graph(), difficulty,
-                        invocation.getArgument(1), fixture.provenance().generatorVersion()));
+                        seed, fixture.provenance().generatorVersion()));
 
-        var response = mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"difficulty\":\"" + difficulty.name() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.difficulty").value(difficulty.name()))
                 .andExpect(jsonPath("$.generatorVersion").value("dag-v1"))
-                .andExpect(jsonPath("$.requestedSeed").isString())
+                .andExpect(jsonPath("$.requestedSeed").value(Long.toString(seed)))
                 .andExpect(jsonPath("$.graph.source").value(1))
                 .andExpect(jsonPath("$.graph.sink").value(difficulty.settings().nodeCount()))
                 .andExpect(jsonPath("$.graph.nodes[0].label").value("S"))
@@ -108,9 +106,7 @@ class GenerateProblemPreviewControllerTest {
                 .andExpect(jsonPath("$.graph.edges[0].to").value(2))
                 .andExpect(jsonPath("$.referenceAnalysis").doesNotExist())
                 .andExpect(jsonPath("$.cancellationCertificate").doesNotExist());
-        ArgumentCaptor<Long> seed = ArgumentCaptor.forClass(Long.class);
-        verify(useCase).execute(eq(difficulty), seed.capture());
-        response.andExpect(jsonPath("$.requestedSeed").value(Long.toString(seed.getValue())));
+        verify(useCase).execute(difficulty);
     }
 
     @Test
@@ -136,7 +132,7 @@ class GenerateProblemPreviewControllerTest {
         RuntimeException failure = illegalArgument
                 ? new IllegalArgumentException("private internal constructor failure")
                 : new IllegalStateException("private internal generation failure");
-        when(useCase.execute(eq(Difficulty.EASY), anyLong())).thenThrow(failure);
+        when(useCase.execute(Difficulty.EASY)).thenThrow(failure);
 
         mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"difficulty\":\"EASY\"}"))

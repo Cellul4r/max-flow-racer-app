@@ -1,7 +1,5 @@
 package io.github.cellul4r.max_flow_racer.problem.presentation;
 
-import java.util.Random;
-
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,7 +20,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 public class GenerateProblemPreviewController {
 
     private final GenerateProblemPreviewUseCase useCase;
-    private final Random random = new Random();
 
     public GenerateProblemPreviewController(GenerateProblemPreviewUseCase useCase) {
         if (useCase == null) {
@@ -45,8 +42,7 @@ public class GenerateProblemPreviewController {
     @PostMapping(consumes = "application/json", produces = "application/json")
     public GenerateProblemPreviewResponse generateProblemPreview(
             @Valid @RequestBody GenerateProblemPreviewRequest request) {
-        long seed = random.nextLong();
-        var result = useCase.execute(request.difficulty(), seed);
+        var result = useCase.execute(request.difficulty());
 
         return GenerateProblemPreviewResponse.from(result);
     }
