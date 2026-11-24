@@ -81,6 +81,7 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 
 ## Commit & Pull Request Guidelines
 
+- AI agents commit only when the user explicitly asks in their message. This covers anything that creates, amends, or rewrites commits, including merges and fast-forwards. Approving a plan, finishing a step, or passing tests is not a request to commit: report the finished work, optionally propose a commit message, and ask first.
 - Use concise, imperative subjects with a relevant scope, such as `feat(frontend): prototype the player graph view` or `docs: update development instructions`.
 - Describe the behavior changed, reference affected requirement IDs or Jira stories when available, and state validation performed. Include screenshots for UI changes.
 - Identify AI co-authors when applicable. Keep unrelated changes separate, preserve existing user work, and explicitly flag simulated behavior and unresolved design decisions.
