@@ -3,6 +3,8 @@ package io.github.cellul4r.max_flow_racer.gameconfiguration.application;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 
 /** Editable settings only; graph snapshots and reference answers are supplied by the server. */
@@ -20,6 +22,14 @@ public record GameConfigurationCommand(
             throw new InvalidGameConfigurationException("Rounds must not be null or contain null entries");
         }
         rounds = List.copyOf(rounds);
+    }
+
+    /**
+     * Converts the settings into the domain value object, which enforces their
+     * business rules and throws {@link InvalidGameConfigurationException}.
+     */
+    public GameSettings toSettings() {
+        return new GameSettings(title, description, difficulty, mode, penaltiesEnabled, spectatingEnabled);
     }
 
     public record RoundInput(int roundNumber, int timeLimitMinutes, ProblemSelection problemSelection) {

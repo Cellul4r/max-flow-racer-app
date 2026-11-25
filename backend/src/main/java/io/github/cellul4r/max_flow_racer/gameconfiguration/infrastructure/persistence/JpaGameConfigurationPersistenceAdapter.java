@@ -5,8 +5,14 @@ import java.util.Optional;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.NewProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.ProblemToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RetainedProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RoundToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.entity.GameConfigurationEntity;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.entity.GameConfigurationEntity.RoundValues;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.repository.GameConfigurationJpaRepository;
@@ -14,7 +20,7 @@ import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.Grap
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
 
 /**
- * JPA implementation of the configuration port. Each method runs in one
+ * JPA implementation of the configuration gateways. Each method runs in one
  * adapter-owned transaction covering the configuration, its rounds, and any
  * new problems, so a failure leaves every participating row unchanged.
  *
@@ -22,12 +28,12 @@ import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repo
  * without a DataSource, so no JPA repositories exist there. Register it
  * explicitly where persistence is configured.
  */
-public class JpaGameConfigurationRepositoryAdapter implements GameConfigurationRepository {
+public class JpaGameConfigurationPersistenceAdapter implements GameConfigurationRepository {
 
     private final GameConfigurationJpaRepository configurations;
     private final GraphProblemJpaRepository problems;
 
-    public JpaGameConfigurationRepositoryAdapter(GameConfigurationJpaRepository configurations,
+    public JpaGameConfigurationPersistenceAdapter(GameConfigurationJpaRepository configurations,
             GraphProblemJpaRepository problems) {
         if (configurations == null || problems == null) {
             throw new IllegalArgumentException("Repositories must not be null");
@@ -57,9 +63,10 @@ public class JpaGameConfigurationRepositoryAdapter implements GameConfigurationR
         if (configuration.rounds().stream().anyMatch(round -> !(round.problem() instanceof NewProblem))) {
             throw new IllegalArgumentException("A new configuration accepts only new problems");
         }
+        GameSettings settings = configuration.settings();
         GameConfigurationEntity entity = new GameConfigurationEntity(configuration.ownerId(),
-                configuration.title(), configuration.description(), configuration.difficulty(),
-                configuration.mode(), configuration.penaltiesEnabled(), configuration.spectatingEnabled(),
+                settings.title(), settings.description(), settings.difficulty(),
+                settings.mode(), settings.penaltiesEnabled(), settings.spectatingEnabled(),
                 configuration.revision(), configuration.createdAt(), configuration.updatedAt());
         for (RoundToSave round : configuration.rounds()) {
             entity.addRound(round.roundNumber(), problemId(configuration.ownerId(), round.problem()),
@@ -91,8 +98,9 @@ public class JpaGameConfigurationRepositoryAdapter implements GameConfigurationR
                 .map(round -> new RoundValues(round.roundNumber(),
                         problemId(configuration.ownerId(), round.problem()), round.timeLimitMinutes()))
                 .toList();
-        entity.updateDetails(configuration.title(), configuration.description(), configuration.difficulty(),
-                configuration.mode(), configuration.penaltiesEnabled(), configuration.spectatingEnabled(),
+        GameSettings settings = configuration.settings();
+        entity.updateDetails(settings.title(), settings.description(), settings.difficulty(),
+                settings.mode(), settings.penaltiesEnabled(), settings.spectatingEnabled(),
                 configuration.revision(), configuration.updatedAt());
         entity.replaceRounds(rounds);
         configurations.flush();

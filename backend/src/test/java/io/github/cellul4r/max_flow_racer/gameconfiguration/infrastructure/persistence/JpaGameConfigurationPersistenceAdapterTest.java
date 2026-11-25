@@ -34,13 +34,14 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.ConfigurationToSave;
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.NewProblem;
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.ProblemToSave;
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.RetainedProblem;
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.RoundToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.NewProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.ProblemToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RetainedProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RoundToSave;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
@@ -52,9 +53,9 @@ import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerato
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
-@Import(JpaGameConfigurationRepositoryAdapter.class)
+@Import(JpaGameConfigurationPersistenceAdapter.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class JpaGameConfigurationRepositoryAdapterTest {
+class JpaGameConfigurationPersistenceAdapterTest {
 
     @Container
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.6");
@@ -75,7 +76,7 @@ class JpaGameConfigurationRepositoryAdapterTest {
     private static final GraphGenerator GENERATOR = new GraphGenerator();
 
     @Autowired
-    private JpaGameConfigurationRepositoryAdapter adapter;
+    private JpaGameConfigurationPersistenceAdapter adapter;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -100,12 +101,12 @@ class JpaGameConfigurationRepositoryAdapterTest {
 
         assertTrue(created.id() > 0);
         assertEquals(OWNER, created.ownerId());
-        assertEquals("Title", created.title());
-        assertEquals("Described", created.description());
-        assertEquals(Difficulty.EASY, created.difficulty());
-        assertEquals(GameMode.CHALLENGE, created.mode());
-        assertTrue(created.penaltiesEnabled());
-        assertFalse(created.spectatingEnabled());
+        assertEquals("Title", created.settings().title());
+        assertEquals("Described", created.settings().description());
+        assertEquals(Difficulty.EASY, created.settings().difficulty());
+        assertEquals(GameMode.CHALLENGE, created.settings().mode());
+        assertTrue(created.settings().penaltiesEnabled());
+        assertFalse(created.settings().spectatingEnabled());
         assertEquals(0, created.revision());
         assertEquals(CREATED, created.createdAt());
         assertEquals(UPDATED, created.updatedAt());
@@ -142,8 +143,10 @@ class JpaGameConfigurationRepositoryAdapterTest {
 
     @Test
     void createRollsBackItsNewProblemsWhenTheConfigurationInsertFails() {
-        assertThrows(DataIntegrityViolationException.class, () -> adapter.create(snapshot(OWNER, "   ", 0,
-                UPDATED, round(1, 10, newProblem(11)))));
+        // GameSettings now rejects a blank title before persistence, so the database's
+        // timestamp check provides the late failure that must roll back the new problems.
+        assertThrows(DataIntegrityViolationException.class, () -> adapter.create(snapshot(OWNER, "Title", 0,
+                CREATED.minusSeconds(1), round(1, 10, newProblem(11)))));
 
         assertEquals(0, count("game_configurations"));
         assertEquals(0, count("graph_problems"));
@@ -189,18 +192,18 @@ class JpaGameConfigurationRepositoryAdapterTest {
         long replaced = problemId(created, 2);
 
         GameConfiguration updated = adapter.updateIfRevisionMatches(created.id(), 0, new ConfigurationToSave(
-                OWNER, "Updated", "Now described", Difficulty.EASY, GameMode.GUIDED, false, true, 1, CREATED,
-                UPDATED_LATER, List.of(
+                OWNER, new GameSettings("Updated", "Now described", Difficulty.EASY, GameMode.GUIDED, false, true),
+                1, CREATED, UPDATED_LATER, List.of(
                         round(1, 25, new RetainedProblem(retained)),
                         round(2, 15, newProblem(21)),
                         round(3, 20, newProblem(22))))).orElseThrow();
 
         assertEquals(created.id(), updated.id());
-        assertEquals("Updated", updated.title());
-        assertEquals("Now described", updated.description());
-        assertEquals(GameMode.GUIDED, updated.mode());
-        assertFalse(updated.penaltiesEnabled());
-        assertTrue(updated.spectatingEnabled());
+        assertEquals("Updated", updated.settings().title());
+        assertEquals("Now described", updated.settings().description());
+        assertEquals(GameMode.GUIDED, updated.settings().mode());
+        assertFalse(updated.settings().penaltiesEnabled());
+        assertTrue(updated.settings().spectatingEnabled());
         assertEquals(1, updated.revision());
         assertEquals(CREATED, updated.createdAt());
         assertEquals(UPDATED_LATER, updated.updatedAt());
@@ -299,7 +302,7 @@ class JpaGameConfigurationRepositoryAdapterTest {
             threads.shutdownNow();
         }
         GameConfiguration stored = adapter.findByIdAndOwnerId(created.id(), OWNER).orElseThrow();
-        assertEquals("First", stored.title());
+        assertEquals("First", stored.settings().title());
         assertEquals(1, stored.revision());
     }
 
@@ -333,8 +336,8 @@ class JpaGameConfigurationRepositoryAdapterTest {
 
     private static ConfigurationToSave snapshot(long ownerId, String title, long revision, Instant updatedAt,
             RoundToSave... rounds) {
-        return new ConfigurationToSave(ownerId, title, "Described", Difficulty.EASY, GameMode.CHALLENGE, true,
-                false, revision, CREATED, updatedAt, List.of(rounds));
+        var settings = new GameSettings(title, "Described", Difficulty.EASY, GameMode.CHALLENGE, true, false);
+        return new ConfigurationToSave(ownerId, settings, revision, CREATED, updatedAt, List.of(rounds));
     }
 
     private static RoundToSave round(int roundNumber, int timeLimitMinutes, ProblemToSave problem) {

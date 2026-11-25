@@ -1,7 +1,7 @@
-package io.github.cellul4r.max_flow_racer.gameconfiguration.application.port;
+package io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway;
 
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.NewProblem;
-import io.github.cellul4r.max_flow_racer.gameconfiguration.application.port.GameConfigurationRepository.RetainedProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.NewProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RetainedProblem;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class GameConfigurationRepositoryTest {
+class ConfigurationToSaveTest {
 
     @Test
     void rejectsNewProblemsWithoutGeneratedData() {

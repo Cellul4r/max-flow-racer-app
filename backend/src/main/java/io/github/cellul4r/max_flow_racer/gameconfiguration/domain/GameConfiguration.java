@@ -3,18 +3,16 @@ package io.github.cellul4r.max_flow_racer.gameconfiguration.domain;
 import java.time.Instant;
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
-
-/** A complete configuration snapshot; graph existence is checked by the save use case. */
+/**
+ * A saved configuration snapshot. Its settings are valid by construction
+ * ({@link GameSettings}); the remaining checks guard technical integrity and
+ * signal programming or data errors. Graph existence is checked by the save
+ * use case.
+ */
 public record GameConfiguration(
         long id,
         long ownerId,
-        String title,
-        String description,
-        Difficulty difficulty,
-        GameMode mode,
-        boolean penaltiesEnabled,
-        boolean spectatingEnabled,
+        GameSettings settings,
         long revision,
         Instant createdAt,
         Instant updatedAt,
@@ -27,17 +25,8 @@ public record GameConfiguration(
         if (ownerId <= 0) {
             throw new IllegalArgumentException("Owner ID must be positive");
         }
-        if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Configuration title must not be null or blank");
-        }
-        if (difficulty == null) {
-            throw new IllegalArgumentException("Difficulty must not be null");
-        }
-        if (mode == null) {
-            throw new IllegalArgumentException("Game mode must not be null");
-        }
-        if (mode == GameMode.GUIDED && penaltiesEnabled) {
-            throw new IllegalArgumentException("Penalties can only be enabled in Challenge Mode");
+        if (settings == null) {
+            throw new IllegalArgumentException("Configuration settings must not be null");
         }
         if (revision < 0) {
             throw new IllegalArgumentException("Configuration revision must not be negative");
