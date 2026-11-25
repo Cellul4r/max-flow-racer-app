@@ -4,10 +4,10 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * A saved configuration snapshot. Its settings are valid by construction
- * ({@link GameSettings}); the remaining checks guard technical integrity and
- * signal programming or data errors. Graph existence is checked by the save
- * use case.
+ * A saved configuration snapshot. Its settings ({@link GameSettings}) and
+ * rounds ({@link RoundSchedule}) are valid by construction; the remaining
+ * checks guard technical integrity and signal programming or data errors.
+ * Graph existence is checked by the save use case.
  */
 public record GameConfiguration(
         long id,
@@ -16,7 +16,7 @@ public record GameConfiguration(
         long revision,
         Instant createdAt,
         Instant updatedAt,
-        List<RoundConfiguration> rounds) {
+        RoundSchedule<RoundConfiguration> schedule) {
 
     public GameConfiguration {
         if (id <= 0) {
@@ -37,22 +37,18 @@ public record GameConfiguration(
         if (updatedAt.isBefore(createdAt)) {
             throw new IllegalArgumentException("Updated time must not precede creation time");
         }
-        if (rounds == null || rounds.isEmpty() || rounds.size() > 3) {
-            throw new IllegalArgumentException("Configuration must contain between 1 and 3 rounds");
+        if (schedule == null) {
+            throw new IllegalArgumentException("Configuration rounds must not be null");
         }
-        for (int index = 0; index < rounds.size(); index++) {
-            RoundConfiguration round = rounds.get(index);
-            if (round == null) {
-                throw new IllegalArgumentException("Configuration rounds must not contain null entries");
-            }
+        for (RoundConfiguration round : schedule.rounds()) {
             if (round.configurationId() != id) {
                 throw new IllegalArgumentException("Every round must belong to this configuration");
             }
-            if (round.roundNumber() != index + 1) {
-                throw new IllegalArgumentException(
-                        "Configuration rounds must be ordered and numbered consecutively starting at 1");
-            }
         }
-        rounds = List.copyOf(rounds);
+    }
+
+    /** The scheduled rounds in order, as an unmodifiable list. */
+    public List<RoundConfiguration> rounds() {
+        return schedule.rounds();
     }
 }

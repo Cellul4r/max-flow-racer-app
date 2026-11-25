@@ -32,14 +32,12 @@ class RoundConfigurationTest {
 
     @ParameterizedTest
     @CsvSource({
-            "0, 1, 1, 7", "-1, 1, 1, 7", "-9223372036854775808, 1, 1, 7",
-            "1, 0, 1, 7", "1, -1, 1, 7", "1, 4, 1, 7", "1, 2147483647, 1, 7",
-            "1, 1, 0, 7", "1, 1, -1, 7", "1, 1, -9223372036854775808, 7",
-            "1, 1, 1, 0", "1, 1, 1, -1", "1, 1, 1, -2147483648"
+            "0, 1", "-1, 1", "-9223372036854775808, 1",
+            "1, 0", "1, -1", "1, -9223372036854775808"
     })
-    void rejectsInvalidIdsRoundNumbersAndDurations(long configurationId, int roundNumber,
-                                                  long problemId, int minutes) {
+    void rejectsNonPositiveConfigurationAndProblemIds(long configurationId, long problemId) {
+        // Round numbers and time limits are checked by RoundSchedule (RoundScheduleTest).
         assertThrows(IllegalArgumentException.class,
-                () -> new RoundConfiguration(configurationId, roundNumber, problemId, minutes));
+                () -> new RoundConfiguration(configurationId, 1, problemId, 7));
     }
 }

@@ -33,6 +33,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfigurat
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
 
@@ -108,14 +109,15 @@ final class GameConfigurationFixtures {
             rounds.add(new RoundConfiguration(id, round.roundNumber(), problemId, round.timeLimitMinutes()));
         }
         return new GameConfiguration(id, configuration.ownerId(), configuration.settings(),
-                configuration.revision(), configuration.createdAt(), configuration.updatedAt(), rounds);
+                configuration.revision(), configuration.createdAt(), configuration.updatedAt(),
+                new RoundSchedule<>(rounds));
     }
 
     static GameConfiguration configuration(long id, long ownerId, long revision) {
         var settings = new GameSettings("Game", null, Difficulty.EASY, GameMode.GUIDED, false, false);
         return new GameConfiguration(id, ownerId, settings, revision, NOW.minusSeconds(3600), NOW.minusSeconds(60),
-                List.of(new RoundConfiguration(id, 1, 10, 7), new RoundConfiguration(id, 2, 11, 7),
-                        new RoundConfiguration(id, 3, 12, 7)));
+                new RoundSchedule<>(List.of(new RoundConfiguration(id, 1, 10, 7),
+                        new RoundConfiguration(id, 2, 11, 7), new RoundConfiguration(id, 3, 12, 7))));
     }
 
     static Input retainedInput(GameConfiguration configuration) {

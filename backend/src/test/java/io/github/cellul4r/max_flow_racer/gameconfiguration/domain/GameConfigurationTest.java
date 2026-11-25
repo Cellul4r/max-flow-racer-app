@@ -2,7 +2,6 @@ package io.github.cellul4r.max_flow_racer.gameconfiguration.domain;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -21,7 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Technical integrity and round membership of a saved configuration. The
- * settings business rules are covered by {@link GameSettingsTest}.
+ * business rules are covered by {@link GameSettingsTest} and
+ * {@link RoundScheduleTest}.
  */
 class GameConfigurationTest {
 
@@ -92,25 +92,20 @@ class GameConfigurationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("invalidRounds")
-    void rejectsIncompleteOrInconsistentRoundMembership(String name, List<RoundConfiguration> rounds) {
+    @MethodSource("inconsistentRounds")
+    void rejectsMissingSchedulesAndRoundsOfAnotherConfiguration(String name, List<RoundConfiguration> rounds) {
         var input = new Input();
         input.rounds = rounds;
 
         assertThrows(IllegalArgumentException.class, input::build);
     }
 
-    private static Stream<Arguments> invalidRounds() {
+    private static Stream<Arguments> inconsistentRounds() {
         return Stream.of(
-                Arguments.of("null rounds", (List<RoundConfiguration>) null),
-                Arguments.of("empty rounds", List.of()),
-                Arguments.of("four rounds", List.of(round(1), round(2), round(3), round(1))),
-                Arguments.of("null round", Arrays.asList(round(1), null)),
+                Arguments.of("null schedule", (List<RoundConfiguration>) null),
                 Arguments.of("another parent", List.of(new RoundConfiguration(2, 1, 42, 7))),
-                Arguments.of("duplicate round number", List.of(round(1), round(1))),
-                Arguments.of("out of order", List.of(round(2), round(1))),
-                Arguments.of("missing first round", List.of(round(2))),
-                Arguments.of("numbering gap", List.of(round(1), round(3))));
+                Arguments.of("another parent in a later round",
+                        List.of(round(1), new RoundConfiguration(2, 2, 42, 7))));
     }
 
     @Test
@@ -142,7 +137,8 @@ class GameConfigurationTest {
         private List<RoundConfiguration> rounds = List.of(round(1));
 
         private GameConfiguration build() {
-            return new GameConfiguration(id, ownerId, settings, revision, createdAt, updatedAt, rounds);
+            RoundSchedule<RoundConfiguration> schedule = rounds == null ? null : new RoundSchedule<>(rounds);
+            return new GameConfiguration(id, ownerId, settings, revision, createdAt, updatedAt, schedule);
         }
     }
 }

@@ -11,6 +11,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.C
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.ProblemToSave;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RetainedProblem;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.ConfigurationToSave.RoundToSave;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
 
 /**
@@ -43,6 +44,7 @@ public final class ConfigurationSnapshotFactory {
 
     public ConfigurationToSave assemble(long ownerId, GameConfigurationCommand command, long revision,
             Instant createdAt, Instant updatedAt, List<RoundToSave> rounds) {
-        return new ConfigurationToSave(ownerId, command.toSettings(), revision, createdAt, updatedAt, rounds);
+        return new ConfigurationToSave(ownerId, command.toSettings(), revision, createdAt, updatedAt,
+                new RoundSchedule<>(rounds));
     }
 }

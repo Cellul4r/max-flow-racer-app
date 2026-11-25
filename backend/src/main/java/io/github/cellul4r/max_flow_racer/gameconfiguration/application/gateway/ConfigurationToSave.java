@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.ScheduledRound;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GeneratedProblem;
 
 /**
@@ -16,17 +18,25 @@ public record ConfigurationToSave(
         long revision,
         Instant createdAt,
         Instant updatedAt,
-        List<RoundToSave> rounds) {
+        RoundSchedule<RoundToSave> schedule) {
 
     public ConfigurationToSave {
-        rounds = List.copyOf(rounds);
+        if (schedule == null) {
+            throw new IllegalArgumentException("Configuration rounds must not be null");
+        }
+    }
+
+    /** The scheduled rounds in order, as an unmodifiable list. */
+    public List<RoundToSave> rounds() {
+        return schedule.rounds();
     }
 
     /**
      * A complete round whose problem ID is either retained or assigned during
      * persistence.
      */
-    public record RoundToSave(int roundNumber, int timeLimitMinutes, ProblemToSave problem) {
+    public record RoundToSave(int roundNumber, int timeLimitMinutes, ProblemToSave problem)
+            implements ScheduledRound {
     }
 
     public sealed interface ProblemToSave permits NewProblem, RetainedProblem {

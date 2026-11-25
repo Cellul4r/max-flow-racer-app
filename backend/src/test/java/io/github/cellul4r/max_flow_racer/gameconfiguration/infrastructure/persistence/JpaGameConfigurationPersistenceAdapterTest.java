@@ -43,6 +43,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfigurat
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
 
@@ -193,10 +194,10 @@ class JpaGameConfigurationPersistenceAdapterTest {
 
         GameConfiguration updated = adapter.updateIfRevisionMatches(created.id(), 0, new ConfigurationToSave(
                 OWNER, new GameSettings("Updated", "Now described", Difficulty.EASY, GameMode.GUIDED, false, true),
-                1, CREATED, UPDATED_LATER, List.of(
+                1, CREATED, UPDATED_LATER, new RoundSchedule<>(List.of(
                         round(1, 25, new RetainedProblem(retained)),
                         round(2, 15, newProblem(21)),
-                        round(3, 20, newProblem(22))))).orElseThrow();
+                        round(3, 20, newProblem(22)))))).orElseThrow();
 
         assertEquals(created.id(), updated.id());
         assertEquals("Updated", updated.settings().title());
@@ -263,9 +264,12 @@ class JpaGameConfigurationPersistenceAdapterTest {
         GameConfiguration created = adapter.create(snapshot(OWNER, "Title", 0, UPDATED,
                 round(1, 10, newProblem(11))));
 
+        // RoundSchedule now rejects invalid rounds before persistence, so a retained problem
+        // that does not exist provides the late foreign-key failure, after the revision claim
+        // and after round 2's new problem was inserted.
         assertThrows(DataIntegrityViolationException.class, () -> adapter.updateIfRevisionMatches(created.id(), 0,
                 snapshot(OWNER, "Broken", 1, UPDATED_LATER, round(1, 10, problemRetainedFrom(created, 1)),
-                        round(2, 0, newProblem(21)))));
+                        round(2, 10, newProblem(21)), round(3, 10, new RetainedProblem(MISSING_ID)))));
 
         assertEquals(Optional.of(created), adapter.findByIdAndOwnerId(created.id(), OWNER));
         assertEquals(1, count("graph_problems"));
@@ -337,7 +341,8 @@ class JpaGameConfigurationPersistenceAdapterTest {
     private static ConfigurationToSave snapshot(long ownerId, String title, long revision, Instant updatedAt,
             RoundToSave... rounds) {
         var settings = new GameSettings(title, "Described", Difficulty.EASY, GameMode.CHALLENGE, true, false);
-        return new ConfigurationToSave(ownerId, settings, revision, CREATED, updatedAt, List.of(rounds));
+        return new ConfigurationToSave(ownerId, settings, revision, CREATED, updatedAt,
+                new RoundSchedule<>(List.of(rounds)));
     }
 
     private static RoundToSave round(int roundNumber, int timeLimitMinutes, ProblemToSave problem) {
