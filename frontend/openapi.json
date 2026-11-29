@@ -290,6 +290,11 @@
           },
           "propertyName": "type"
         },
+        "example": {
+          "generatorVersion": "dag-v1",
+          "requestedSeed": "42",
+          "type": "PREVIEW"
+        },
         "oneOf": [
           {
             "$ref": "#/components/schemas/PreviewProblemRequest"

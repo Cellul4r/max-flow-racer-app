@@ -29,15 +29,10 @@ export const ExistingProblemRequestType = {
   EXISTING: 'EXISTING',
 } as const;
 
-export type ExistingProblemRequest = {
-  problemId?: number;
-} & {
+export type ExistingProblemRequest = unknown & {
   type: ExistingProblemRequestType;
-} & Required<Pick<{
-  problemId?: number;
-} & {
-  type: ExistingProblemRequestType;
-}, 'problemId'>>;
+  problemId: number;
+};
 
 export type GameConfigurationRequestDifficulty = typeof GameConfigurationRequestDifficulty[keyof typeof GameConfigurationRequestDifficulty];
 
@@ -63,17 +58,11 @@ export const PreviewProblemRequestType = {
   PREVIEW: 'PREVIEW',
 } as const;
 
-export type PreviewProblemRequest = {
-  generatorVersion?: string;
-  requestedSeed?: string;
-} & {
+export type PreviewProblemRequest = unknown & {
   type: PreviewProblemRequestType;
-} & Required<Pick<{
-  generatorVersion?: string;
-  requestedSeed?: string;
-} & {
-  type: PreviewProblemRequestType;
-}, 'generatorVersion' | 'requestedSeed'>>;
+  generatorVersion: string;
+  requestedSeed: string;
+};
 
 export type ProblemSelectionRequest = (PreviewProblemRequest & {
   type: string;

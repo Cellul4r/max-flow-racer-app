@@ -24,8 +24,14 @@ import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.context.request.ServletWebRequest;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
 import tools.jackson.core.JacksonException.Reference;
+import tools.jackson.databind.JavaType;
 import tools.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.InvalidTypeIdException;
+import tools.jackson.databind.type.TypeFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -117,6 +123,58 @@ class ApiExceptionHandlerUnitTest {
                 response.getBody());
     }
 
+    /** A missing (null) or unknown discriminator names the property at its path and the allowed subtypes. */
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "TRIANGLE")
+    void reportsAnInvalidDiscriminatorAtItsPathWithTheAnnotatedSubtypeNames(String typeId) {
+        var invalidType = new InvalidTypeIdException(null, "Private type details", type(Shape.class), typeId);
+        invalidType.prependPath(new Object(), 1);
+        invalidType.prependPath(new Object(), "shapes");
+
+        ResponseEntity<Object> response = handler.handleHttpMessageNotReadable(
+                unreadable(invalidType), HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
+
+        assertNotNull(response);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertEquals(new ApiErrorResponse("One or more request fields are invalid.", List.of(
+                new FieldViolation("shapes[1].kind", "Must be one of: CIRCLE, SQUARE."))), response.getBody());
+    }
+
+    @Test
+    void reportsAnInvalidRootDiscriminatorWithJacksonsDefaultPropertyName() {
+        var invalidType = new InvalidTypeIdException(null, "Private type details", type(Animal.class), null);
+
+        ResponseEntity<Object> response = handler.handleHttpMessageNotReadable(
+                unreadable(invalidType), HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
+
+        assertNotNull(response);
+        assertEquals(new ApiErrorResponse("One or more request fields are invalid.", List.of(
+                new FieldViolation("@type", "Must be one of: CAT."))), response.getBody());
+    }
+
+    /** Without both Jackson annotations there are no names to offer, so the generic message is kept. */
+    @ParameterizedTest
+    @MethodSource("typesWithoutDeclaredSubtypes")
+    void usesTheGenericParsingErrorWhenTheBaseTypeDeclaresNoSubtypeNames(JavaType baseType) {
+        var invalidType = new InvalidTypeIdException(null, "Private type details", baseType, "X");
+
+        ResponseEntity<Object> response = handler.handleHttpMessageNotReadable(
+                unreadable(invalidType), HttpHeaders.EMPTY, HttpStatus.BAD_REQUEST, request);
+
+        assertNotNull(response);
+        assertEquals(new ApiErrorResponse("Provide a JSON request body with valid syntax and field types."),
+                response.getBody());
+    }
+
+    private static Stream<JavaType> typesWithoutDeclaredSubtypes() {
+        return Stream.of(null, type(String.class), type(Unnamed.class));
+    }
+
+    private static JavaType type(Class<?> type) {
+        return TypeFactory.createDefaultInstance().constructType(type);
+    }
+
     private HttpMessageNotReadableException unreadable(Throwable cause) {
         return new HttpMessageNotReadableException("Unreadable request", cause, new MockHttpInputMessage(new byte[0]));
     }
@@ -129,6 +187,32 @@ class ApiExceptionHandlerUnitTest {
 
     enum Format {
         JSON, TEXT
+    }
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")
+    @JsonSubTypes({@JsonSubTypes.Type(value = Circle.class, name = "CIRCLE"),
+            @JsonSubTypes.Type(value = Square.class, name = "SQUARE")})
+    sealed interface Shape permits Circle, Square {
+    }
+
+    record Circle() implements Shape {
+    }
+
+    record Square() implements Shape {
+    }
+
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
+    @JsonSubTypes(@JsonSubTypes.Type(value = Cat.class, name = "CAT"))
+    interface Animal {
+    }
+
+    record Cat() implements Animal {
+    }
+
+    /** Subtypes named elsewhere (for example with @JsonTypeName), so the base type lists no names. */
+    @JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
+    @JsonSubTypes(@JsonSubTypes.Type(Cat.class))
+    interface Unnamed {
     }
 
     private static class ValidationEndpoint {

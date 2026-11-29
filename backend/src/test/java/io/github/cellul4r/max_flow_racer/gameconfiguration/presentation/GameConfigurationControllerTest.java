@@ -313,12 +313,13 @@ class GameConfigurationControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"{ \"requestedSeed\": \"1\", \"generatorVersion\": \"dag-v1\" }",
             "{ \"type\": \"RANDOM\", \"requestedSeed\": \"1\", \"generatorVersion\": \"dag-v1\" }"})
-    void createRejectsAMissingOrUnknownProblemTypeAsUnreadable(String problem) throws Exception {
+    void createReportsAMissingOrUnknownProblemTypeAtItsPathWithTheAllowedTypes(String problem) throws Exception {
         postCreate(validBody().replace(PROBLEM, problem))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(
-                        "Provide a JSON request body with valid syntax and field types."));
+                .andExpect(jsonPath("$.message").value("One or more request fields are invalid."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("rounds[0].problem.type"))
+                .andExpect(jsonPath("$.errors[0].message").value("Must be one of: PREVIEW, EXISTING."));
         verifyNoInteractions(create);
     }
 
@@ -469,9 +470,10 @@ class GameConfigurationControllerTest {
 
     @Test
     void updateRejectsMalformedInputWithoutCallingTheUseCase() throws Exception {
-        putUpdate(42, validUpdateBody().replace("\"PREVIEW\"", "\"RANDOM\""))
+        putUpdate(42, validUpdateBody().replace(PROBLEM, "{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Provide a JSON request body with valid syntax and field types."));
+                .andExpect(jsonPath("$.errors[0].field").value("configuration.rounds[0].problem.type"))
+                .andExpect(jsonPath("$.errors[0].message").value("Must be one of: PREVIEW, EXISTING."));
         putUpdate(42, validUpdateBody().replace("\"requestedSeed\": \"42\"",
                 "\"requestedSeed\": \"9223372036854775808\""))
                 .andExpect(status().isBadRequest())

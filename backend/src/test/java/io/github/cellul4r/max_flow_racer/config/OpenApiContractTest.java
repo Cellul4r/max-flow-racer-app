@@ -111,7 +111,11 @@ class OpenApiContractTest extends PostgresContainerTest {
                         "#/components/schemas/PreviewProblemRequest", "#/components/schemas/ExistingProblemRequest")))
                 .andExpect(jsonPath(schemas + ".PreviewProblemRequest.required")
                         .value(hasItems("requestedSeed", "generatorVersion")))
-                .andExpect(jsonPath(schemas + ".ExistingProblemRequest.required").value(hasItem("problemId")));
+                .andExpect(jsonPath(schemas + ".ExistingProblemRequest.required").value(hasItem("problemId")))
+                // Swagger UI cannot build an example for this oneOf, so "Try it out" would start from {}.
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.example.type").value("PREVIEW"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.example.requestedSeed").value("42"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.example.generatorVersion").value("dag-v1"));
     }
 
     @Test

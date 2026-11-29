@@ -38,7 +38,8 @@
         "Problem selections in requests are polymorphic with a type discriminator: { \"type\": \"PREVIEW\", \"requestedSeed\": \"<string>\", \"generatorVersion\": \"...\" } or { \"type\": \"EXISTING\", \"problemId\": n }. Seeds are strings because JavaScript loses precision on 64-bit integers.",
         "Create/update rules (create uses only new problems, revision + 1, retained problems must belong to the configuration and keep its difficulty) stay in the use cases and GameConfigurationCommandValidator, not in a domain aggregate method.",
         "Work proceeds one step at a time with TDD: write the controller tests first, then the code.",
-        "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch."
+        "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch.",
+        "A missing or unknown problem type is reported as a field error, e.g. rounds[0].problem.type 'Must be one of: PREVIEW, EXISTING.' (configuration.-prefixed on PUT). The shared ApiExceptionHandler translates Jackson's InvalidTypeIdException using the base type's @JsonTypeInfo property and @JsonSubTypes names, so new subtypes need no handler change; other unreadable bodies keep the generic message. ProblemSelectionRequest carries a PREVIEW schema example so Swagger UI's Try it out does not start from {}."
       ],
       "openQuestions": [
         "Generated frontend hooks do not take X-Owner-Id because orval omits header parameters by default. Either enable orval's headers option or pass the header through request options.",
