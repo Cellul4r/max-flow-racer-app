@@ -22,6 +22,118 @@ export interface Edge {
   to?: number;
 }
 
+export type ExistingProblemRequestType = typeof ExistingProblemRequestType[keyof typeof ExistingProblemRequestType];
+
+
+export const ExistingProblemRequestType = {
+  EXISTING: 'EXISTING',
+} as const;
+
+export type ExistingProblemRequest = {
+  problemId?: number;
+} & {
+  type: ExistingProblemRequestType;
+} & Required<Pick<{
+  problemId?: number;
+} & {
+  type: ExistingProblemRequestType;
+}, 'problemId'>>;
+
+export type GameConfigurationRequestDifficulty = typeof GameConfigurationRequestDifficulty[keyof typeof GameConfigurationRequestDifficulty];
+
+
+export const GameConfigurationRequestDifficulty = {
+  EASY: 'EASY',
+  MEDIUM: 'MEDIUM',
+  HARD: 'HARD',
+} as const;
+
+export type GameConfigurationRequestMode = typeof GameConfigurationRequestMode[keyof typeof GameConfigurationRequestMode];
+
+
+export const GameConfigurationRequestMode = {
+  GUIDED: 'GUIDED',
+  CHALLENGE: 'CHALLENGE',
+} as const;
+
+export type PreviewProblemRequestType = typeof PreviewProblemRequestType[keyof typeof PreviewProblemRequestType];
+
+
+export const PreviewProblemRequestType = {
+  PREVIEW: 'PREVIEW',
+} as const;
+
+export type PreviewProblemRequest = {
+  generatorVersion?: string;
+  requestedSeed?: string;
+} & {
+  type: PreviewProblemRequestType;
+} & Required<Pick<{
+  generatorVersion?: string;
+  requestedSeed?: string;
+} & {
+  type: PreviewProblemRequestType;
+}, 'generatorVersion' | 'requestedSeed'>>;
+
+export type ProblemSelectionRequest = (PreviewProblemRequest & {
+  type: string;
+}) | (ExistingProblemRequest & {
+  type: string;
+});
+
+export interface RoundRequest {
+  problem: ProblemSelectionRequest;
+  roundNumber: number;
+  timeLimitMinutes: number;
+}
+
+export interface GameConfigurationRequest {
+  description?: string;
+  difficulty: GameConfigurationRequestDifficulty;
+  mode: GameConfigurationRequestMode;
+  penaltiesEnabled: boolean;
+  rounds: RoundRequest[];
+  spectatingEnabled: boolean;
+  title: string;
+}
+
+export type GameConfigurationResponseDifficulty = typeof GameConfigurationResponseDifficulty[keyof typeof GameConfigurationResponseDifficulty];
+
+
+export const GameConfigurationResponseDifficulty = {
+  EASY: 'EASY',
+  MEDIUM: 'MEDIUM',
+  HARD: 'HARD',
+} as const;
+
+export type GameConfigurationResponseMode = typeof GameConfigurationResponseMode[keyof typeof GameConfigurationResponseMode];
+
+
+export const GameConfigurationResponseMode = {
+  GUIDED: 'GUIDED',
+  CHALLENGE: 'CHALLENGE',
+} as const;
+
+export interface Round {
+  problemId: number;
+  roundNumber: number;
+  timeLimitMinutes: number;
+}
+
+export interface GameConfigurationResponse {
+  createdAt: string;
+  description?: string;
+  difficulty: GameConfigurationResponseDifficulty;
+  id: number;
+  mode: GameConfigurationResponseMode;
+  penaltiesEnabled: boolean;
+  revision: number;
+  rounds: Round[];
+  spectatingEnabled: boolean;
+  title: string;
+  updatedAt: string;
+}
+
 export type GenerateProblemPreviewRequestDifficulty = typeof GenerateProblemPreviewRequestDifficulty[keyof typeof GenerateProblemPreviewRequestDifficulty];
 
 

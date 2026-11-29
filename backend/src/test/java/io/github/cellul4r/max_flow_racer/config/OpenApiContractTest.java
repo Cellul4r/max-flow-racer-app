@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,5 +40,76 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath("$.components.schemas.FieldViolation.properties.length()").value(2))
                 .andExpect(jsonPath("$.components.schemas.FieldViolation.required")
                         .value(hasItems("field", "message")));
+    }
+
+    @Test
+    void documentsGameConfigurationReadsWithTheOwnerHeaderAndErrorSchemas() throws Exception {
+        String list = "$.paths['/api/game-configurations'].get";
+        String get = "$.paths['/api/game-configurations/{id}'].get";
+        String response = "#/components/schemas/GameConfigurationResponse";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String json = ".content['application/json'].schema";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(list + ".operationId").value("listGameConfigurations"))
+                .andExpect(jsonPath(list + ".responses['200']" + json + ".type").value("array"))
+                .andExpect(jsonPath(list + ".responses['200']" + json + ".items['$ref']").value(response))
+                .andExpect(jsonPath(list + ".responses['400']" + json + "['$ref']").value(error))
+                .andExpect(jsonPath(list + ".responses['500']" + json + "['$ref']").value(error));
+        result.andExpect(jsonPath(get + ".operationId").value("getGameConfiguration"))
+                .andExpect(jsonPath(get + ".responses['200']" + json + "['$ref']").value(response))
+                .andExpect(jsonPath(get + ".responses['400']" + json + "['$ref']").value(error))
+                .andExpect(jsonPath(get + ".responses['404']" + json + "['$ref']").value(error))
+                .andExpect(jsonPath(get + ".responses['500']" + json + "['$ref']").value(error));
+        for (String operation : new String[] {list, get}) {
+            result.andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].in")
+                            .value(hasItem("header")))
+                    .andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                            .value(hasItem(true)));
+        }
+        result.andExpect(jsonPath("$.components.schemas.GameConfigurationResponse.required").value(hasItems(
+                        "id", "revision", "title", "difficulty", "mode", "penaltiesEnabled", "spectatingEnabled",
+                        "createdAt", "updatedAt", "rounds")))
+                .andExpect(jsonPath("$.components.schemas.GameConfigurationResponse.required")
+                        .value(not(hasItem("description"))))
+                .andExpect(jsonPath("$.components.schemas.Round.required")
+                        .value(hasItems("roundNumber", "timeLimitMinutes", "problemId")));
+    }
+
+    @Test
+    void documentsGameConfigurationCreationWithADiscriminatedProblemSelection() throws Exception {
+        String create = "$.paths['/api/game-configurations'].post";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "$.components.schemas";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(create + ".operationId").value("createGameConfiguration"))
+                .andExpect(jsonPath(create + ".requestBody.required").value(true))
+                .andExpect(jsonPath(create + ".requestBody" + json)
+                        .value("#/components/schemas/GameConfigurationRequest"))
+                .andExpect(jsonPath(create + ".responses['201']" + json)
+                        .value("#/components/schemas/GameConfigurationResponse"))
+                .andExpect(jsonPath(create + ".responses['400']" + json)
+                        .value("#/components/schemas/ApiErrorResponse"))
+                .andExpect(jsonPath(create + ".responses['500']" + json)
+                        .value("#/components/schemas/ApiErrorResponse"))
+                .andExpect(jsonPath(create + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                        .value(hasItem(true)))
+                .andExpect(jsonPath(schemas + ".GameConfigurationRequest.required").value(hasItems(
+                        "title", "difficulty", "mode", "penaltiesEnabled", "spectatingEnabled", "rounds")))
+                .andExpect(jsonPath(schemas + ".GameConfigurationRequest.required")
+                        .value(not(hasItem("description"))))
+                .andExpect(jsonPath(schemas + ".RoundRequest.required")
+                        .value(hasItems("roundNumber", "timeLimitMinutes", "problem")))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.discriminator.propertyName").value("type"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.discriminator.mapping.PREVIEW")
+                        .value("#/components/schemas/PreviewProblemRequest"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.discriminator.mapping.EXISTING")
+                        .value("#/components/schemas/ExistingProblemRequest"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.oneOf[*]['$ref']").value(hasItems(
+                        "#/components/schemas/PreviewProblemRequest", "#/components/schemas/ExistingProblemRequest")))
+                .andExpect(jsonPath(schemas + ".PreviewProblemRequest.required")
+                        .value(hasItems("requestedSeed", "generatorVersion")))
+                .andExpect(jsonPath(schemas + ".ExistingProblemRequest.required").value(hasItem("problemId")));
     }
 }

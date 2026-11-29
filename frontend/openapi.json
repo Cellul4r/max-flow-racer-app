@@ -39,6 +39,25 @@
         },
         "type": "object"
       },
+      "ExistingProblemRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProblemSelectionRequest"
+          },
+          {
+            "properties": {
+              "problemId": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "required": [
+          "problemId"
+        ]
+      },
       "FieldViolation": {
         "properties": {
           "field": {
@@ -51,6 +70,118 @@
         "required": [
           "field",
           "message"
+        ],
+        "type": "object"
+      },
+      "GameConfigurationRequest": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "enum": [
+              "EASY",
+              "MEDIUM",
+              "HARD"
+            ],
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "GUIDED",
+              "CHALLENGE"
+            ],
+            "type": "string"
+          },
+          "penaltiesEnabled": {
+            "type": "boolean"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundRequest"
+            },
+            "type": "array"
+          },
+          "spectatingEnabled": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "difficulty",
+          "mode",
+          "penaltiesEnabled",
+          "rounds",
+          "spectatingEnabled",
+          "title"
+        ],
+        "type": "object"
+      },
+      "GameConfigurationResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "enum": [
+              "EASY",
+              "MEDIUM",
+              "HARD"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "GUIDED",
+              "CHALLENGE"
+            ],
+            "type": "string"
+          },
+          "penaltiesEnabled": {
+            "type": "boolean"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/Round"
+            },
+            "type": "array"
+          },
+          "spectatingEnabled": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "difficulty",
+          "id",
+          "mode",
+          "penaltiesEnabled",
+          "revision",
+          "rounds",
+          "spectatingEnabled",
+          "title",
+          "updatedAt"
         ],
         "type": "object"
       },
@@ -128,6 +259,96 @@
           }
         },
         "type": "object"
+      },
+      "PreviewProblemRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProblemSelectionRequest"
+          },
+          {
+            "properties": {
+              "generatorVersion": {
+                "type": "string"
+              },
+              "requestedSeed": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "required": [
+          "generatorVersion",
+          "requestedSeed"
+        ]
+      },
+      "ProblemSelectionRequest": {
+        "discriminator": {
+          "mapping": {
+            "EXISTING": "#/components/schemas/ExistingProblemRequest",
+            "PREVIEW": "#/components/schemas/PreviewProblemRequest"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PreviewProblemRequest"
+          },
+          {
+            "$ref": "#/components/schemas/ExistingProblemRequest"
+          }
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "Round": {
+        "properties": {
+          "problemId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timeLimitMinutes": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "problemId",
+          "roundNumber",
+          "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
+      "RoundRequest": {
+        "properties": {
+          "problem": {
+            "$ref": "#/components/schemas/ProblemSelectionRequest"
+          },
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timeLimitMinutes": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "problem",
+          "roundNumber",
+          "timeLimitMinutes"
+        ],
+        "type": "object"
       }
     }
   },
@@ -138,6 +359,192 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/game-configurations": {
+      "get": {
+        "operationId": "listGameConfigurations",
+        "parameters": [
+          {
+            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GameConfigurationResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The owner's game configurations"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid owner"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "game-configuration-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createGameConfiguration",
+        "parameters": [
+          {
+            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameConfigurationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameConfigurationResponse"
+                }
+              }
+            },
+            "description": "The created game configuration at revision 0"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request or configuration"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "game-configuration-controller"
+        ]
+      }
+    },
+    "/api/game-configurations/{id}": {
+      "get": {
+        "operationId": "getGameConfiguration",
+        "parameters": [
+          {
+            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameConfigurationResponse"
+                }
+              }
+            },
+            "description": "The game configuration"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid owner or configuration ID"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Configuration missing or owned by someone else"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "game-configuration-controller"
+        ]
+      }
+    },
     "/api/problem-previews": {
       "post": {
         "operationId": "generateProblemPreview",

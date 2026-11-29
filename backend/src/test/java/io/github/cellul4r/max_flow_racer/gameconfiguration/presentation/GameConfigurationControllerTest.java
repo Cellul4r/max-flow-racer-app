@@ -1,0 +1,397 @@
+package io.github.cellul4r.max_flow_racer.gameconfiguration.presentation;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.CreateGameConfigurationUseCase;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand.ExistingProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand.PreviewProblem;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand.RoundInput;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationNotFoundException;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GetGameConfigurationUseCase;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.ListGameConfigurationsUseCase;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
+
+/**
+ * HTTP behaviour only: the use cases are mocks, so ownership and ID rules are
+ * covered by the use case tests. X-Owner-Id is a temporary stand-in for host
+ * authentication (FR-006).
+ */
+@WebMvcTest(GameConfigurationController.class)
+@Import({ApiExceptionHandler.class, GameConfigurationExceptionHandler.class})
+class GameConfigurationControllerTest {
+
+    private static final String URL = "/api/game-configurations";
+    private static final String OWNER_HEADER = "X-Owner-Id";
+    private static final long OWNER = 7;
+    private static final Instant CREATED = Instant.parse("2026-11-08T11:00:00Z");
+    private static final Instant UPDATED = Instant.parse("2026-11-08T12:30:00Z");
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private ListGameConfigurationsUseCase list;
+
+    @MockitoBean
+    private GetGameConfigurationUseCase get;
+
+    @MockitoBean
+    private CreateGameConfigurationUseCase create;
+
+    @Test
+    void getReturnsTheOwnedConfigurationWithExactlyThePublicFields() throws Exception {
+        when(get.execute(OWNER, 42)).thenReturn(configuration(42, "Week 3 practice"));
+
+        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(11))
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.revision").value(3))
+                .andExpect(jsonPath("$.title").value("Week 3 quiz"))
+                .andExpect(jsonPath("$.description").value("Week 3 practice"))
+                .andExpect(jsonPath("$.difficulty").value("MEDIUM"))
+                .andExpect(jsonPath("$.mode").value("CHALLENGE"))
+                .andExpect(jsonPath("$.penaltiesEnabled").value(true))
+                .andExpect(jsonPath("$.spectatingEnabled").value(false))
+                .andExpect(jsonPath("$.createdAt").value("2026-11-08T11:00:00Z"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-11-08T12:30:00Z"))
+                .andExpect(jsonPath("$.rounds.length()").value(2))
+                .andExpect(jsonPath("$.rounds[0].length()").value(3))
+                .andExpect(jsonPath("$.rounds[0].roundNumber").value(1))
+                .andExpect(jsonPath("$.rounds[0].timeLimitMinutes").value(5))
+                .andExpect(jsonPath("$.rounds[0].problemId").value(100))
+                .andExpect(jsonPath("$.rounds[1].roundNumber").value(2))
+                .andExpect(jsonPath("$.rounds[1].timeLimitMinutes").value(8))
+                .andExpect(jsonPath("$.rounds[1].problemId").value(101))
+                .andExpect(jsonPath("$.ownerId").doesNotExist());
+        verify(get).execute(OWNER, 42);
+    }
+
+    @Test
+    void getKeepsAMissingDescriptionAsNull() throws Exception {
+        when(get.execute(OWNER, 42)).thenReturn(configuration(42, null));
+
+        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(11))
+                .andExpect(jsonPath("$.description").isEmpty());
+    }
+
+    @Test
+    void getReportsMissingAndUnownedConfigurationsAs404() throws Exception {
+        when(get.execute(OWNER, 42)).thenThrow(new GameConfigurationNotFoundException());
+
+        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("Game configuration not found"));
+    }
+
+    @Test
+    void getReportsIdsRejectedByTheUseCaseAs400() throws Exception {
+        when(get.execute(0, 42)).thenThrow(new InvalidGameConfigurationException("Owner ID must be positive"));
+
+        mvc.perform(get(URL + "/42").header(OWNER_HEADER, 0))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("Owner ID must be positive"));
+    }
+
+    @Test
+    void getRequiresTheOwnerHeader() throws Exception {
+        mvc.perform(get(URL + "/42"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
+        verifyNoInteractions(get);
+    }
+
+    @Test
+    void getRejectsANonNumericOwnerHeader() throws Exception {
+        mvc.perform(get(URL + "/42").header(OWNER_HEADER, "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+        verifyNoInteractions(get);
+    }
+
+    @Test
+    void getRejectsANonNumericConfigurationId() throws Exception {
+        mvc.perform(get(URL + "/abc").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+        verifyNoInteractions(get);
+    }
+
+    @Test
+    void getHidesUnexpectedFailuresBehindAGeneric500() throws Exception {
+        when(get.execute(OWNER, 42)).thenThrow(new IllegalStateException("private internal detail"));
+
+        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("An unexpected server error occurred."))
+                .andExpect(content().string(not(containsString("private internal detail"))));
+    }
+
+    @Test
+    void listReturnsTheOwnersConfigurationsInUseCaseOrder() throws Exception {
+        when(list.execute(OWNER)).thenReturn(List.of(configuration(42, "first"), configuration(43, "second")));
+
+        mvc.perform(get(URL).header(OWNER_HEADER, OWNER))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].length()").value(11))
+                .andExpect(jsonPath("$[0].id").value(42))
+                .andExpect(jsonPath("$[0].description").value("first"))
+                .andExpect(jsonPath("$[0].rounds[1].problemId").value(101))
+                .andExpect(jsonPath("$[0].ownerId").doesNotExist())
+                .andExpect(jsonPath("$[1].id").value(43))
+                .andExpect(jsonPath("$[1].description").value("second"));
+        verify(list).execute(OWNER);
+    }
+
+    @Test
+    void listReturnsAnEmptyArrayWhenTheOwnerHasNoConfigurations() throws Exception {
+        when(list.execute(OWNER)).thenReturn(List.of());
+
+        mvc.perform(get(URL).header(OWNER_HEADER, OWNER))
+                .andExpect(status().isOk())
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    void listReportsOwnersRejectedByTheUseCaseAs400() throws Exception {
+        when(list.execute(-1)).thenThrow(new InvalidGameConfigurationException("Owner ID must be positive"));
+
+        mvc.perform(get(URL).header(OWNER_HEADER, -1))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("Owner ID must be positive"));
+    }
+
+    @Test
+    void listRequiresTheOwnerHeader() throws Exception {
+        mvc.perform(get(URL))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
+        verifyNoInteractions(list);
+    }
+
+    @Test
+    void createPassesTheOwnerAndTranslatedCommandAndAnswers201WithLocation() throws Exception {
+        when(create.execute(anyLong(), any())).thenReturn(configuration(55, "Practice"));
+
+        mvc.perform(post(URL).header(OWNER_HEADER, OWNER).contentType(MediaType.APPLICATION_JSON).content("""
+                        {
+                          "title": "Week 3 quiz", "description": "Practice",
+                          "difficulty": "MEDIUM", "mode": "CHALLENGE",
+                          "penaltiesEnabled": true, "spectatingEnabled": false,
+                          "rounds": [
+                            { "roundNumber": 1, "timeLimitMinutes": 5,
+                              "problem": { "type": "PREVIEW", "requestedSeed": "-9223372036854775808",
+                                           "generatorVersion": "dag-v1" } },
+                            { "roundNumber": 2, "timeLimitMinutes": 8,
+                              "problem": { "type": "EXISTING", "problemId": 77 } }
+                          ]
+                        }
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", endsWith("/api/game-configurations/55")))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(11))
+                .andExpect(jsonPath("$.id").value(55))
+                .andExpect(jsonPath("$.rounds[1].problemId").value(101))
+                .andExpect(jsonPath("$.ownerId").doesNotExist());
+
+        var command = ArgumentCaptor.forClass(GameConfigurationCommand.class);
+        verify(create).execute(eq(OWNER), command.capture());
+        assertEquals(new GameConfigurationCommand("Week 3 quiz", "Practice", Difficulty.MEDIUM, GameMode.CHALLENGE,
+                true, false, List.of(
+                        new RoundInput(1, 5, new PreviewProblem(Long.MIN_VALUE, "dag-v1")),
+                        new RoundInput(2, 8, new ExistingProblem(77)))), command.getValue());
+    }
+
+    @Test
+    void createReportsBusinessRulesRejectedByTheUseCaseAs400() throws Exception {
+        when(create.execute(anyLong(), any())).thenThrow(new InvalidGameConfigurationException(
+                "Existing problems must belong to this configuration and retain its difficulty"));
+
+        postCreate(validBody())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value(
+                        "Existing problems must belong to this configuration and retain its difficulty"));
+    }
+
+    @Test
+    void createReportsEveryMissingTopLevelFieldWithoutCallingTheUseCase() throws Exception {
+        postCreate("{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("One or more request fields are invalid."))
+                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder(
+                        "title", "difficulty", "mode", "penaltiesEnabled", "spectatingEnabled", "rounds")));
+        verifyNoInteractions(create);
+    }
+
+    @Test
+    void createReportsMissingRoundFieldsAndNullRoundsWithTheirPaths() throws Exception {
+        postCreate(validBody().replace(ROUNDS, "[ {}, null ]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder(
+                        "rounds[0].roundNumber", "rounds[0].timeLimitMinutes", "rounds[0].problem", "rounds[1]")));
+        verifyNoInteractions(create);
+    }
+
+    @Test
+    void createReportsMissingProblemSelectionFieldsWithTheirPaths() throws Exception {
+        postCreate(validBody().replace(ROUNDS, """
+                [ { "roundNumber": 1, "timeLimitMinutes": 5, "problem": { "type": "PREVIEW" } },
+                  { "roundNumber": 2, "timeLimitMinutes": 5, "problem": { "type": "EXISTING" } } ]
+                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(containsInAnyOrder(
+                        "rounds[0].problem.requestedSeed", "rounds[0].problem.generatorVersion",
+                        "rounds[1].problem.problemId")));
+        verifyNoInteractions(create);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{ \"requestedSeed\": \"1\", \"generatorVersion\": \"dag-v1\" }",
+            "{ \"type\": \"RANDOM\", \"requestedSeed\": \"1\", \"generatorVersion\": \"dag-v1\" }"})
+    void createRejectsAMissingOrUnknownProblemTypeAsUnreadable(String problem) throws Exception {
+        postCreate(validBody().replace(PROBLEM, problem))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value(
+                        "Provide a JSON request body with valid syntax and field types."));
+        verifyNoInteractions(create);
+    }
+
+    @Test
+    void createRejectsASeedThatIsNotA64BitIntegerWithoutCallingTheUseCase() throws Exception {
+        postCreate(validBody().replace("\"requestedSeed\": \"42\"", "\"requestedSeed\": \"9223372036854775808\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("Requested seed must be a signed 64-bit integer"));
+        verifyNoInteractions(create);
+    }
+
+    @Test
+    void createRejectsAnUnknownModeWithTheAllowedValues() throws Exception {
+        postCreate(validBody().replace("\"GUIDED\"", "\"RACE\""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("mode"))
+                .andExpect(jsonPath("$.errors[0].message").value("Must be one of: GUIDED, CHALLENGE."));
+        verifyNoInteractions(create);
+    }
+
+    @Test
+    void createRequiresTheOwnerHeaderAndAJsonBody() throws Exception {
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(validBody()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
+        mvc.perform(post(URL).header(OWNER_HEADER, OWNER).contentType(MediaType.TEXT_PLAIN).content("title"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.length()").value(1));
+        verifyNoInteractions(create);
+    }
+
+    @Test
+    void createHidesUnexpectedFailuresBehindAGeneric500() throws Exception {
+        when(create.execute(anyLong(), any())).thenThrow(new IllegalStateException("private generator failure"));
+
+        postCreate(validBody())
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("An unexpected server error occurred."))
+                .andExpect(content().string(not(containsString("private generator failure"))));
+    }
+
+    @Test
+    void rejectsNullUseCases() {
+        var listUseCase = mock(ListGameConfigurationsUseCase.class);
+        var getUseCase = mock(GetGameConfigurationUseCase.class);
+        var createUseCase = mock(CreateGameConfigurationUseCase.class);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameConfigurationController(null, getUseCase, createUseCase));
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameConfigurationController(listUseCase, null, createUseCase));
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameConfigurationController(listUseCase, getUseCase, null));
+    }
+
+    private static final String PROBLEM =
+            "{ \"type\": \"PREVIEW\", \"requestedSeed\": \"42\", \"generatorVersion\": \"dag-v1\" }";
+    private static final String ROUNDS = "[ { \"roundNumber\": 1, \"timeLimitMinutes\": 5, \"problem\": " + PROBLEM + " } ]";
+
+    /** A structurally valid one-round Guided Mode request body. */
+    private static String validBody() {
+        return """
+                { "title": "Game", "description": null, "difficulty": "EASY", "mode": "GUIDED",
+                  "penaltiesEnabled": false, "spectatingEnabled": true, "rounds": %s }
+                """.formatted(ROUNDS);
+    }
+
+    private ResultActions postCreate(String body) throws Exception {
+        return mvc.perform(post(URL).header(OWNER_HEADER, OWNER).contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    /** A saved Challenge Mode configuration owned by {@link #OWNER} with two rounds. */
+    private static GameConfiguration configuration(long id, String description) {
+        var settings = new GameSettings("Week 3 quiz", description, Difficulty.MEDIUM, GameMode.CHALLENGE,
+                true, false);
+        return new GameConfiguration(id, OWNER, settings, 3, CREATED, UPDATED,
+                new RoundSchedule<>(List.of(new RoundConfiguration(id, 1, 100, 5),
+                        new RoundConfiguration(id, 2, 101, 8))));
+    }
+}

@@ -6,17 +6,28 @@
  * OpenAPI spec version: 0.0.1
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
   ApiErrorResponse,
+  GameConfigurationRequest,
+  GameConfigurationResponse,
   GenerateProblemPreviewRequest,
   GenerateProblemPreviewResponse
 } from './models';
@@ -24,6 +35,293 @@ import type {
 import { apiFetch } from '../http';
 import type { ErrorType } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
+
+export const getListGameConfigurationsUrl = () => {
+
+
+
+
+  return `/api/game-configurations`
+}
+
+export const listGameConfigurations = async ( options?: Parameters<typeof apiFetch>[1]): Promise<GameConfigurationResponse[]> => {
+
+  return apiFetch<GameConfigurationResponse[]>(getListGameConfigurationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGameConfigurationsQueryKey = () => {
+    return [
+    `/api/game-configurations`
+    ] as const;
+    }
+
+
+export const getListGameConfigurationsQueryOptions = <TData = Awaited<ReturnType<typeof listGameConfigurations>>, TError = ErrorType<ApiErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGameConfigurations>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGameConfigurationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGameConfigurations>>> = ({ signal }) => listGameConfigurations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGameConfigurations>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGameConfigurationsQueryResult = NonNullable<Awaited<ReturnType<typeof listGameConfigurations>>>
+export type ListGameConfigurationsQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useListGameConfigurations<TData = Awaited<ReturnType<typeof listGameConfigurations>>, TError = ErrorType<ApiErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGameConfigurations>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGameConfigurations>>,
+          TError,
+          Awaited<ReturnType<typeof listGameConfigurations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGameConfigurations<TData = Awaited<ReturnType<typeof listGameConfigurations>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGameConfigurations>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGameConfigurations>>,
+          TError,
+          Awaited<ReturnType<typeof listGameConfigurations>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListGameConfigurations<TData = Awaited<ReturnType<typeof listGameConfigurations>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGameConfigurations>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListGameConfigurations<TData = Awaited<ReturnType<typeof listGameConfigurations>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGameConfigurations>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListGameConfigurationsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateGameConfigurationUrl = () => {
+
+
+
+
+  return `/api/game-configurations`
+}
+
+export const createGameConfiguration = async (gameConfigurationRequest: GameConfigurationRequest, options?: Parameters<typeof apiFetch>[1]): Promise<GameConfigurationResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<GameConfigurationResponse>(getCreateGameConfigurationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(gameConfigurationRequest)
+  }
+);}
+
+
+
+
+
+export const getCreateGameConfigurationMutationKey = () => ['createGameConfiguration'] as const;
+
+export const getCreateGameConfigurationMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGameConfiguration>>, TError,CreateGameConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGameConfiguration>>, TError,CreateGameConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getCreateGameConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGameConfiguration>>, CreateGameConfigurationMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGameConfiguration(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGameConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof createGameConfiguration>>>
+    export type CreateGameConfigurationMutationBody = GameConfigurationRequest
+    export type CreateGameConfigurationMutationError = ErrorType<ApiErrorResponse>
+    export type CreateGameConfigurationMutationVariables = {data: GameConfigurationRequest}
+
+    export const useCreateGameConfiguration = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGameConfiguration>>, TError,CreateGameConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGameConfiguration>>,
+        TError,
+        CreateGameConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGameConfigurationMutationOptions(options), queryClient);
+    }
+
+export const getGetGameConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/game-configurations/${id}`
+}
+
+export const getGameConfiguration = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameConfigurationResponse> => {
+
+  return apiFetch<GameConfigurationResponse>(getGetGameConfigurationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGameConfigurationQueryKey = (id: number,) => {
+    return [
+    `/api/game-configurations/${id}`
+    ] as const;
+    }
+
+
+export const getGetGameConfigurationQueryOptions = <TData = Awaited<ReturnType<typeof getGameConfiguration>>, TError = ErrorType<ApiErrorResponse>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameConfiguration>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGameConfigurationQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGameConfiguration>>> = ({ signal }) => getGameConfiguration(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGameConfiguration>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGameConfigurationQueryResult = NonNullable<Awaited<ReturnType<typeof getGameConfiguration>>>
+export type GetGameConfigurationQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetGameConfiguration<TData = Awaited<ReturnType<typeof getGameConfiguration>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameConfiguration>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGameConfiguration>>,
+          TError,
+          Awaited<ReturnType<typeof getGameConfiguration>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGameConfiguration<TData = Awaited<ReturnType<typeof getGameConfiguration>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameConfiguration>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGameConfiguration>>,
+          TError,
+          Awaited<ReturnType<typeof getGameConfiguration>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGameConfiguration<TData = Awaited<ReturnType<typeof getGameConfiguration>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameConfiguration>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetGameConfiguration<TData = Awaited<ReturnType<typeof getGameConfiguration>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameConfiguration>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGameConfigurationQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 
