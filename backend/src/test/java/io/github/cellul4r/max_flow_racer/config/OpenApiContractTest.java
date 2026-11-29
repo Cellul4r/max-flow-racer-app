@@ -113,4 +113,30 @@ class OpenApiContractTest extends PostgresContainerTest {
                         .value(hasItems("requestedSeed", "generatorVersion")))
                 .andExpect(jsonPath(schemas + ".ExistingProblemRequest.required").value(hasItem("problemId")));
     }
+
+    @Test
+    void documentsGameConfigurationUpdateWithExpectedRevisionAndConflict() throws Exception {
+        String update = "$.paths['/api/game-configurations/{id}'].put";
+        String json = ".content['application/json'].schema['$ref']";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(update + ".operationId").value("updateGameConfiguration"))
+                .andExpect(jsonPath(update + ".requestBody.required").value(true))
+                .andExpect(jsonPath(update + ".requestBody" + json)
+                        .value("#/components/schemas/UpdateGameConfigurationRequest"))
+                .andExpect(jsonPath(update + ".responses['200']" + json)
+                        .value("#/components/schemas/GameConfigurationResponse"))
+                .andExpect(jsonPath(update + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
+                .andExpect(jsonPath(update + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                        .value(hasItem(true)))
+                .andExpect(jsonPath(schemas + ".UpdateGameConfigurationRequest.required")
+                        .value(hasItems("expectedRevision", "configuration")))
+                .andExpect(jsonPath(schemas + ".UpdateGameConfigurationRequest.properties.configuration['$ref']")
+                        .value("#/components/schemas/GameConfigurationRequest"));
+        for (String status : new String[] {"400", "404", "409", "500"}) {
+            result.andExpect(jsonPath(update + ".responses['" + status + "']" + json).value(error));
+        }
+    }
 }

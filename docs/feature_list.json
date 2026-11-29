@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Task status values: todo, in_progress, done.",
-  "updated": "2026-11-26",
+  "updated": "2026-11-29",
   "features": [
     {
       "id": "GC-API",
@@ -166,7 +166,7 @@
         {
           "id": "GC-API-4",
           "title": "PUT endpoint: update a configuration with optimistic concurrency",
-          "status": "todo",
+          "status": "done",
           "requirements": [
             "FR-015",
             "FR-024",
@@ -175,13 +175,26 @@
           "relatedNonFunctionalRequirements": [
             "NFR-016"
           ],
-          "description": "PUT /api/game-configurations/{id} with UpdateGameConfigurationRequest { expectedRevision, configuration }. Regenerating one round (FR-024) is an update that keeps the other rounds as EXISTING selections and sends PREVIEW for the regenerated round.",
+          "description": "PUT /api/game-configurations/{id} with UpdateGameConfigurationRequest { expectedRevision, configuration }, where configuration reuses the create body (GameConfigurationRequest) and its toCommand(). The controller passes the owner header, path ID, expectedRevision, and command to UpdateGameConfigurationUseCase unchanged and answers 200 with the saved configuration, so the client has the next expectedRevision without another GET. Regenerating one round (FR-024) is an update that keeps the other rounds as EXISTING selections and sends PREVIEW for the regenerated round.",
           "acceptanceCriteria": [
-            "Given expectedRevision matches the stored revision, then 200 with revision + 1 and the updated settings.",
-            "Given a stale expectedRevision, then 409 and nothing changes.",
-            "Given the configuration is missing or owned by someone else, then 404.",
-            "Given EXISTING problems from this configuration with the same difficulty, then they are kept; with a changed difficulty or a problem from another configuration, then 400.",
-            "Given a negative or missing expectedRevision, then 400."
+            "Given expectedRevision matches the stored revision, when PUT with X-Owner-Id, then 200 with the updated configuration at revision + 1 as GameConfigurationResponse (no ownerId).",
+            "The owner header, path ID, expectedRevision, and translated command (EXISTING and PREVIEW rounds in order, seed parsed exactly including Long.MIN_VALUE) reach UpdateGameConfigurationUseCase unchanged.",
+            "Given a stale expectedRevision ('Game configuration revision has changed') or an exhausted revision ('Game configuration revision is exhausted'), then 409 with that message, and the stored configuration is unchanged.",
+            "Given the configuration is missing or owned by someone else, then 404 'Game configuration not found'.",
+            "Given EXISTING problems from this configuration with the same difficulty, then they are kept; with a changed difficulty or a problem from another configuration, then 400 with the use case's message.",
+            "Given a negative expectedRevision, the controller passes it through and the use case answers 400 'Expected revision must not be negative'; given a missing expectedRevision or configuration, then 400 with fields expectedRevision / configuration and the use case is not called.",
+            "Nested validation errors carry the configuration prefix, such as configuration.title, configuration.rounds[0].timeLimitMinutes, configuration.rounds[0].problem.requestedSeed.",
+            "Given an unknown problem type, a seed that is not a signed 64-bit integer, a non-numeric expectedRevision or path ID, a missing X-Owner-Id (400), or a non-JSON content type (415), the use case is not called; unexpected failures answer a generic 500.",
+            "OpenAPI documents operationId updateGameConfiguration, a required UpdateGameConfigurationRequest body (expectedRevision and configuration required, configuration referencing GameConfigurationRequest), 200 GameConfigurationResponse, 400/404/409/500 ApiErrorResponse, and the X-Owner-Id header; the frontend client exposes useUpdateGameConfiguration."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationController.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationExceptionHandler.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/UpdateGameConfigurationRequest.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
           ]
         },
         {

@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationConflictException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
@@ -28,5 +29,11 @@ public class GameConfigurationExceptionHandler {
     @ExceptionHandler(GameConfigurationNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(GameConfigurationNotFoundException exception) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(exception.getMessage()));
+    }
+
+    /** A stale expected revision: the client must reload instead of overwriting a newer edit. */
+    @ExceptionHandler(GameConfigurationConflictException.class)
+    public ResponseEntity<ApiErrorResponse> handleConflict(GameConfigurationConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(exception.getMessage()));
     }
 }

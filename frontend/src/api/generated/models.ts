@@ -175,3 +175,8 @@ export interface GenerateProblemPreviewResponse {
   requestedSeed?: string;
 }
 
+export interface UpdateGameConfigurationRequest {
+  configuration: GameConfigurationRequest;
+  expectedRevision: number;
+}
+
