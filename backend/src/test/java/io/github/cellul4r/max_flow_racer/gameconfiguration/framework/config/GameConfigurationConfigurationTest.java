@@ -42,30 +42,19 @@ class GameConfigurationConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(ClockConfiguration.class, ProblemConfiguration.class,
-                    GameConfigurationConfiguration.class);
+                    GameConfigurationConfiguration.class)
+            .withBean(GameConfigurationJpaRepository.class, () -> mock(GameConfigurationJpaRepository.class))
+            .withBean(GraphProblemJpaRepository.class, () -> mock(GraphProblemJpaRepository.class));
 
     @Test
-    void registersNoGameConfigurationBeansWithoutADatasourceUrl() {
+    void wiresOneJpaRepositoryForEveryGatewayAndEachUseCase() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(GameConfigurationRepository.class);
-            GATEWAYS.forEach(gateway -> assertThat(context).doesNotHaveBean(gateway));
-            USE_CASES.forEach(useCase -> assertThat(context).doesNotHaveBean(useCase));
+            GameConfigurationRepository repository = context.getBean(GameConfigurationRepository.class);
+            assertThat(repository).isInstanceOf(JpaGameConfigurationPersistenceAdapter.class);
+            GATEWAYS.forEach(gateway -> assertThat(context.getBean(gateway)).isSameAs(repository));
+            USE_CASES.forEach(useCase -> assertThat(context).hasSingleBean(useCase));
         });
-    }
-
-    @Test
-    void wiresOneJpaRepositoryForEveryGatewayAndEachUseCaseWhenADatasourceUrlIsConfigured() {
-        runner.withPropertyValues("spring.datasource.url=jdbc:postgresql://localhost:5432/unused")
-                .withBean(GameConfigurationJpaRepository.class, () -> mock(GameConfigurationJpaRepository.class))
-                .withBean(GraphProblemJpaRepository.class, () -> mock(GraphProblemJpaRepository.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    GameConfigurationRepository repository = context.getBean(GameConfigurationRepository.class);
-                    assertThat(repository).isInstanceOf(JpaGameConfigurationPersistenceAdapter.class);
-                    GATEWAYS.forEach(gateway -> assertThat(context.getBean(gateway)).isSameAs(repository));
-                    USE_CASES.forEach(useCase -> assertThat(context).hasSingleBean(useCase));
-                });
     }
 
     @Test

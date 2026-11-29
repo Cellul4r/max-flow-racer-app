@@ -67,14 +67,14 @@ Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire write
 - [HTML coverage report](target/site/jacoco/index.html): open in a browser to inspect coverage by package, class, and source line.
 - `backend/target/site/jacoco/jacoco.xml`: machine-readable coverage for tooling.
 
-The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The two full-context tests use the database-free `test` profile, which excludes datasource auto-configuration. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
+The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the two full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it. They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
 
 Migration tests use plain JUnit, Flyway, and JDBC with Boot-managed Testcontainers dependencies. They require a running Docker-compatible daemon and access to the `postgres:18.6` image. Each test migrates a unique schema inside a disposable container, without reading development database credentials or touching Compose volumes. Docker unavailability fails these tests rather than silently skipping them. Checks cover fresh and repeat migration, generated IDs, signed seed boundaries, constraints, scoped graph references, and cascade/restrict behavior. Adapter transaction rollback and concurrent-update guarantees remain untested until the adapter is implemented.
 
 ## Exporting the frontend contract
 
 ```bash
-mvn -B -f backend/pom.xml -Popenapi -DskipTests verify
+SPRING_CONFIG_IMPORT="file:$PWD/.env.dev[.properties]" mvn -B -f backend/pom.xml -Popenapi -DskipTests verify
 ```
 
 The `openapi` Maven profile compiles/packages the backend, starts it with the `openapi` Spring profile, exports `backend/target/openapi.json`, and stops it. It uses localhost HTTP port 18080 and JMX port 19001; both must be free. Tests are intentionally skipped by this export command; run the test command above separately.
@@ -95,7 +95,7 @@ mvn -f backend/pom.xml -Popenapi spring-boot:stop
 
 The saved contract and generated frontend code are committed together. Frontend code can then be generated without starting the backend. `api:check` detects contract/output drift without rewriting those frontend files.
 
-The OpenAPI Spring profile configures temporary generation ports and development restart behavior, and excludes datasource auto-configuration. Contract export does not require Docker or a database. The normal and `dev` profiles retain datasource, Flyway, and JPA behavior.
+The OpenAPI Spring profile configures temporary generation ports and development restart behavior, and connects to the dev Postgres using the credentials in `.env.dev`. Contract export therefore needs `.env.dev` and a running database (`docker compose --env-file .env.dev up -d`); startup runs Flyway migrations against it, as `scripts/dev-backend.sh` does. The frontend scripts import `.env.dev` automatically.
 
 ## Domain graph generation
 

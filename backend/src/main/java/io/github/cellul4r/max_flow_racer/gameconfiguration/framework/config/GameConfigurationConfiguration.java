@@ -2,7 +2,6 @@ package io.github.cellul4r.max_flow_racer.gameconfiguration.framework.config;
 
 import java.time.Clock;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -24,15 +23,13 @@ import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerato
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
 
 /**
- * Registers game configuration persistence and its use cases only when a
- * database is configured. The {@code test} and {@code openapi} profiles start
- * without a DataSource, so no JPA repositories exist there.
+ * Registers game configuration persistence and its use cases. The application
+ * always runs with a database, so these beans exist in every profile.
  *
  * <p>The single repository bean satisfies every role gateway; each use case
  * asks only for the roles it calls.
  */
 @Configuration
-@ConditionalOnProperty(name = "spring.datasource.url")
 public class GameConfigurationConfiguration {
 
     @Bean

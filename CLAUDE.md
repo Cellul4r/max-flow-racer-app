@@ -33,7 +33,7 @@ The working tree is adding PostgreSQL persistence (Spring Data JPA, Flyway migra
 
 - Copy `.env.dev.example` to `.env.dev`, then start Postgres (and pgAdmin on `127.0.0.1:5050`) with `docker compose --env-file .env.dev up -d`.
 - Run the backend against it with `scripts/dev-backend.sh`, which imports `.env.dev` and activates the `dev` Spring profile.
-- Persistence tests need a running Docker daemon for Testcontainers.
+- The application always runs with a database. Persistence tests and the full-context tests (via `support/PostgresContainerTest`) need a running Docker daemon for Testcontainers; API export/check needs `.env.dev` and the dev Postgres.
 - Schema changes go in new `V<n>__description.sql` Flyway migrations; never edit an applied migration. Keep `docs/architecture/entity-relationship-design.md` and `max-flow-racer.dbml` consistent with the schema.
 
 ## Project Skills
