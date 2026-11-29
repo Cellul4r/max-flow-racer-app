@@ -1,0 +1,223 @@
+{
+  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Task status values: todo, in_progress, done.",
+  "updated": "2026-11-26",
+  "features": [
+    {
+      "id": "GC-API",
+      "title": "Game configuration HTTP API (create, read, update, delete)",
+      "status": "in_progress",
+      "requirements": [
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-017",
+        "FR-024"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-016",
+        "NFR-019",
+        "NFR-021",
+        "NFR-046"
+      ],
+      "description": "Expose the existing game configuration use cases (Create, Get, List, Update, Delete in backend/.../gameconfiguration/application) over HTTP at /api/game-configurations so a host can save, view, edit, and delete reusable game configurations. The presentation layer only translates HTTP to use-case calls and exceptions to status codes; business rules stay in the use cases and the GameSettings / RoundSchedule value objects.",
+      "decisions": [
+        "Owner identity comes from a temporary X-Owner-Id request header until host authentication (FR-006) exists. It is documented as not being authentication.",
+        "Update sends the optimistic-concurrency revision as an expectedRevision field in the request body: { \"expectedRevision\": n, \"configuration\": { ... } }.",
+        "The application always runs with a database. There is no database-free mode: full-context tests use Testcontainers (support/PostgresContainerTest) and the OpenAPI export uses the dev Postgres configured in .env.dev.",
+        "Controllers receive the use cases they call through the constructor. No use-case bundles, ObjectProvider indirection, or stand-in repositories.",
+        "Feature exceptions are mapped by GameConfigurationExceptionHandler (@RestControllerAdvice scoped to GameConfigurationController, @Order HIGHEST_PRECEDENCE): InvalidGameConfigurationException -> 400, GameConfigurationNotFoundException -> 404, GameConfigurationConflictException -> 409. Framework errors and unexpected failures fall through to shared ApiExceptionHandler. Every error body is ApiErrorResponse { message, errors? }.",
+        "Missing and someone else's configurations both return 404, so ownership is not revealed.",
+        "Responses do not expose ownerId or graphs. Showing a saved configuration's graphs (FR-023) is a separate, later endpoint.",
+        "Problem selections in requests are polymorphic with a type discriminator: { \"type\": \"PREVIEW\", \"requestedSeed\": \"<string>\", \"generatorVersion\": \"...\" } or { \"type\": \"EXISTING\", \"problemId\": n }. Seeds are strings because JavaScript loses precision on 64-bit integers.",
+        "Create/update rules (create uses only new problems, revision + 1, retained problems must belong to the configuration and keep its difficulty) stay in the use cases and GameConfigurationCommandValidator, not in a domain aggregate method.",
+        "Work proceeds one step at a time with TDD: write the controller tests first, then the code.",
+        "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch."
+      ],
+      "openQuestions": [
+        "Generated frontend hooks do not take X-Owner-Id because orval omits header parameters by default. Either enable orval's headers option or pass the header through request options.",
+        "description is always serialized (null when absent) but the generated TypeScript type is description?: string. Decide whether to mark it required and nullable (string | null).",
+        "Duplicating a configuration (FR-015): new problem copies from the original seeds (the API would need to expose seeds) versus sharing problem IDs, which conflicts with 'create uses only new problems'. Leave to the duplicate feature's design.",
+        "The generated TypeScript union types the discriminator as type: string intersected with literal subtypes ('PREVIEW' | 'EXISTING'); narrowing works, but the springdoc schema has subtypes allOf the parent, which loops back through oneOf."
+      ],
+      "tasks": [
+        {
+          "id": "GC-API-0",
+          "title": "Domain, use cases, and JPA persistence for game configurations",
+          "status": "done",
+          "requirements": [
+            "FR-007",
+            "FR-008",
+            "FR-009",
+            "FR-010",
+            "FR-011",
+            "FR-012",
+            "FR-013",
+            "FR-015",
+            "FR-017",
+            "FR-024"
+          ],
+          "description": "Prerequisite already in main: GameSettings and RoundSchedule value objects, the five use cases with role gateways, and the JPA persistence adapter with owner-scoped queries and optimistic concurrency.",
+          "acceptanceCriteria": [
+            "Settings and round rules are enforced by GameSettings (FR-008, FR-011 to FR-013) and RoundSchedule (FR-009, FR-010).",
+            "Each write runs in one adapter-owned transaction covering the configuration, its rounds, and new problems.",
+            "Update succeeds only when the expected revision matches and increments it by one."
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/application/*UseCaseTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/infrastructure/persistence/JpaGameConfigurationPersistenceAdapterTest.java"
+          ]
+        },
+        {
+          "id": "GC-API-1",
+          "title": "Always run the application with a database",
+          "status": "done",
+          "requirements": [],
+          "description": "Remove the database-free mode so the game configuration use cases are always registered and a controller can inject them directly.",
+          "acceptanceCriteria": [
+            "GameConfigurationConfiguration no longer has @ConditionalOnProperty; all five use cases and the JPA repository bean exist in every profile.",
+            "MaxFlowRacerApplicationTests and OpenApiContractTest start against a Testcontainers Postgres through support/PostgresContainerTest.",
+            "npm run api:sync / api:check export the contract against the dev Postgres from .env.dev.",
+            "Without .env.dev, the export fails with: Missing .env.dev. Copy .env.dev.example to .env.dev and configure your local database credentials."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/framework/config/GameConfigurationConfiguration.java",
+            "backend/src/main/resources/application-openapi.properties",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/support/PostgresContainerTest.java",
+            "frontend/scripts/api.mjs"
+          ]
+        },
+        {
+          "id": "GC-API-2",
+          "title": "GET endpoints: list the owner's configurations and get one by ID",
+          "status": "done",
+          "requirements": [
+            "FR-015",
+            "FR-006"
+          ],
+          "description": "GET /api/game-configurations returns the owner's configurations; GET /api/game-configurations/{id} returns one owned configuration as GameConfigurationResponse { id, revision, title, description, difficulty, mode, penaltiesEnabled, spectatingEnabled, createdAt, updatedAt, rounds[{ roundNumber, timeLimitMinutes, problemId }] }.",
+          "acceptanceCriteria": [
+            "Given owner 7 owns configuration 42, when GET /api/game-configurations/42 with X-Owner-Id: 7, then 200 with exactly the 11 public fields, ISO-8601 timestamps, ordered rounds, and no ownerId.",
+            "Given the configuration has no description, then the response contains \"description\": null.",
+            "Given configuration 42 is missing or owned by someone else, then 404 with { \"message\": \"Game configuration not found\" }.",
+            "Given X-Owner-Id: 0, then 400 with { \"message\": \"Owner ID must be positive\" } (rule enforced by the use case).",
+            "Given the X-Owner-Id header is missing or non-numeric, or the path ID is non-numeric, then 400 and the use case is not called.",
+            "Given an unexpected failure, then 500 with \"An unexpected server error occurred.\" and no internal details.",
+            "Given owner 7 has configurations 42 and 43, when GET /api/game-configurations, then 200 with both in use-case order; with none, then 200 [].",
+            "OpenAPI documents operationIds listGameConfigurations and getGameConfiguration, the required X-Owner-Id header, 400/404/500 ApiErrorResponse schemas, and all response fields except description as required."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationController.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationExceptionHandler.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/GameConfigurationResponse.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
+          ]
+        },
+        {
+          "id": "GC-API-3",
+          "title": "POST endpoint: create a configuration",
+          "status": "done",
+          "requirements": [
+            "FR-007",
+            "FR-008",
+            "FR-009",
+            "FR-010",
+            "FR-011",
+            "FR-012",
+            "FR-013",
+            "FR-014",
+            "FR-017"
+          ],
+          "description": "POST /api/game-configurations with GameConfigurationRequest { title, description, difficulty, mode, penaltiesEnabled, spectatingEnabled, rounds[{ roundNumber, timeLimitMinutes, problem }] }. The request DTO converts to GameConfigurationCommand via toCommand(); problems are regenerated server-side from the previewed seed.",
+          "acceptanceCriteria": [
+            "Given a valid body whose rounds use PREVIEW selections with the current generator version, when POST with X-Owner-Id, then 201 with a Location header ending /api/game-configurations/{id} and the saved configuration (revision 0) as GameConfigurationResponse.",
+            "The owner header and the translated GameConfigurationCommand (settings, rounds in order, PREVIEW seed parsed exactly including Long.MIN_VALUE, EXISTING problem ID) are passed to CreateGameConfigurationUseCase unchanged.",
+            "Given a rule the use case rejects (EXISTING selection on create, blank title, 0 or 4 rounds, non-consecutive round numbers, non-positive time limit, penalties in Guided Mode, unsupported generator version), then 400 with the use case's message.",
+            "Given missing required fields, then 400 'One or more request fields are invalid.' with field paths such as title, rounds[0].timeLimitMinutes, rounds[1] (null round), rounds[0].problem.requestedSeed; the use case is not called.",
+            "Given a missing or unknown problem type, then 400 'Provide a JSON request body with valid syntax and field types.'; given a requestedSeed that is not a signed 64-bit integer, then 400 'Requested seed must be a signed 64-bit integer'; the use case is not called.",
+            "Given an unknown enum value such as mode RACE, then 400 with field mode and 'Must be one of: GUIDED, CHALLENGE.'.",
+            "Given a missing X-Owner-Id header, then 400; given a non-JSON content type, then 415; the use case is not called.",
+            "Given an unexpected failure such as a generator error, then 500 with a generic message and no internal details.",
+            "OpenAPI documents operationId createGameConfiguration, a required GameConfigurationRequest body, 201 GameConfigurationResponse, 400/500 ApiErrorResponse, the X-Owner-Id header, required fields, and ProblemSelectionRequest as oneOf PreviewProblemRequest / ExistingProblemRequest with discriminator type (PREVIEW, EXISTING)."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationController.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/GameConfigurationRequest.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/RoundRequest.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/ProblemSelectionRequest.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/PreviewProblemRequest.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/ExistingProblemRequest.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/GameConfigurationRequestTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
+          ]
+        },
+        {
+          "id": "GC-API-4",
+          "title": "PUT endpoint: update a configuration with optimistic concurrency",
+          "status": "todo",
+          "requirements": [
+            "FR-015",
+            "FR-024",
+            "FR-017"
+          ],
+          "relatedNonFunctionalRequirements": [
+            "NFR-016"
+          ],
+          "description": "PUT /api/game-configurations/{id} with UpdateGameConfigurationRequest { expectedRevision, configuration }. Regenerating one round (FR-024) is an update that keeps the other rounds as EXISTING selections and sends PREVIEW for the regenerated round.",
+          "acceptanceCriteria": [
+            "Given expectedRevision matches the stored revision, then 200 with revision + 1 and the updated settings.",
+            "Given a stale expectedRevision, then 409 and nothing changes.",
+            "Given the configuration is missing or owned by someone else, then 404.",
+            "Given EXISTING problems from this configuration with the same difficulty, then they are kept; with a changed difficulty or a problem from another configuration, then 400.",
+            "Given a negative or missing expectedRevision, then 400."
+          ]
+        },
+        {
+          "id": "GC-API-5",
+          "title": "DELETE endpoint: delete a configuration",
+          "status": "todo",
+          "requirements": [
+            "FR-015"
+          ],
+          "description": "DELETE /api/game-configurations/{id} removes an owned configuration and its rounds.",
+          "acceptanceCriteria": [
+            "Given owner 7 owns configuration 42, when DELETE with X-Owner-Id: 7, then 204 with no body.",
+            "Given the configuration is missing, already deleted, or owned by someone else, then 404.",
+            "After a successful delete, GET /api/game-configurations/42 returns 404."
+          ]
+        },
+        {
+          "id": "GC-API-6",
+          "title": "End-to-end test against Postgres",
+          "status": "todo",
+          "requirements": [
+            "FR-015",
+            "FR-017"
+          ],
+          "relatedNonFunctionalRequirements": [
+            "NFR-016"
+          ],
+          "description": "A @SpringBootTest extending PostgresContainerTest that drives the real HTTP API and database through the full lifecycle, plus a backend README note that X-Owner-Id is temporary.",
+          "acceptanceCriteria": [
+            "POST then GET returns the created configuration with server-generated problem IDs.",
+            "PUT with the current revision succeeds; repeating it with the old revision returns 409.",
+            "Another owner's X-Owner-Id gets 404 for GET, PUT, and DELETE.",
+            "DELETE then GET returns 404."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@
 - `docs/requirements/functional-requirements.md` defines gameplay and identity requirements using stable `FR-###` identifiers.
 - `docs/requirements/non-functional-requirements.md` defines correctness, security, deployment, and performance targets using `NFR-###` identifiers.
 - `docs/requirements/attempt-versioning-and-undo.md` describes submitted snapshots, immutable augmentation history, concurrency, and Undo behavior.
+- `docs/feature_list.json` tracks the feature currently in development: its `FR-###`/`NFR-###` IDs, agreed decisions, open questions, and per-step status and acceptance criteria. Read it before continuing feature work, and update a task's status and criteria when a step is finished or a decision changes.
 - `docs/design/color-system.md` defines the Cobalt & Slate light/dark tokens, interaction states, and accessibility checks. Light remains the default; a theme switch is not implemented.
 - `docs/architecture/system-architecture.md` records the React / Spring Boot modular monolith / PostgreSQL architecture and Azure deployment direction. Capacity remains an unverified target.
 - User stories and acceptance criteria are maintained by the project owner in Jira. Do not duplicate that backlog in repository documents unless requested. Refine backend boundaries and domain transitions as each story needs them.
