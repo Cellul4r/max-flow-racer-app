@@ -16,7 +16,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+/** API docs are off by default, so this test turns them on like the dev and openapi profiles do. */
+@SpringBootTest(properties = "springdoc.api-docs.enabled=true")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 class OpenApiContractTest extends PostgresContainerTest {

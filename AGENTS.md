@@ -37,7 +37,7 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 
 - API export/check needs Java, Maven, free localhost ports 18080 (HTTP) and 19001 (JMX), `.env.dev`, and the dev Postgres running (`docker compose --env-file .env.dev up -d`). The script starts and stops its own backend; ordinary frontend development does not need API export.
 - The Maven wrapper (`backend/mvnw`, configured in `backend/.mvn/wrapper/maven-wrapper.properties`) downloads the pinned Maven 3.10.0 on first use; from `backend/`, `./mvnw verify` runs the full build. Installed `mvn -f backend/pom.xml ...` commands remain equivalent.
-- Swagger UI is at `http://localhost:8080/swagger-ui.html`; the JSON contract is at `/v3/api-docs` when the backend runs normally.
+- With the `dev` profile (`scripts/dev-backend.sh`), Swagger UI is at `http://localhost:8080/swagger-ui.html` and the JSON contract is at `/v3/api-docs`. API docs are off by default in every other profile.
 - See [frontend setup](frontend/README.md) and [backend setup](backend/README.md) for environment configuration, generation, and troubleshooting.
 
 ## Frontend Stack & Code Organization

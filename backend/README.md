@@ -31,6 +31,8 @@ arguments can be appended, such as `-Dspring-boot.run.arguments=--server.port=80
 - OpenAPI YAML: `http://localhost:8080/v3/api-docs.yaml`
 - Swagger UI: `http://localhost:8080/swagger-ui.html`
 
+These URLs are served only with the `dev` profile (used by `scripts/dev-backend.sh`) and the internal `openapi` export profile. `application.properties` turns `springdoc.api-docs.enabled` and `springdoc.swagger-ui.enabled` off by default, so any other profile, including a future production one, exposes no API docs unless it opts in.
+
 Springdoc 3.2.0 is configured for the existing Spring Boot 4.1 backend. Controllers and request/response DTOs define the HTTP contract; annotations supplement response schemas, errors, and stable operation IDs. The preview endpoint below generates a graph without saving it or creating a room.
 
 ## Preview API and error responses
