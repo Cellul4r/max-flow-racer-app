@@ -62,6 +62,28 @@ Example for `{"difficulty":"MEDIMUM"}` (HTTP 400):
 }
 ```
 
+## Game configuration API
+
+Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). Every request needs an `X-Owner-Id` header with a positive owner ID.
+
+> **`X-Owner-Id` is temporary and is not authentication.** Any caller can claim any owner ID. It stands in for the host identity until host authentication (FR-006) exists, and will then be replaced by the authenticated user.
+
+| Operation | Request | Success | Errors |
+| --- | --- | --- | --- |
+| List the owner's configurations | `GET /api/game-configurations` | 200, array in creation order (`[]` when none) | 400 |
+| Get one | `GET /api/game-configurations/{id}` | 200 | 400, 404 |
+| Create | `POST /api/game-configurations` with `GameConfigurationRequest` | 201 with `Location`, revision 0 | 400 |
+| Update | `PUT /api/game-configurations/{id}` with `{ "expectedRevision": n, "configuration": GameConfigurationRequest }` | 200, revision n + 1 | 400, 404, 409 |
+| Delete | `DELETE /api/game-configurations/{id}` | 204, no body | 400, 404 |
+
+- **Ownership:** a configuration that is missing or belongs to another owner returns 404 in both cases, so ownership is not revealed. Responses never include the owner ID.
+- **Problem selection:** each round's `problem` names its kind in `type`. `{ "type": "PREVIEW", "requestedSeed": "<signed 64-bit integer as a string>", "generatorVersion": "dag-v1" }` regenerates the previewed graph on the server and saves it. `{ "type": "EXISTING", "problemId": n }` keeps a problem that this configuration already uses, and is accepted only on update and only at the same difficulty. Regenerating one round (FR-024) is an update that keeps the other rounds as `EXISTING`. A missing or unknown `type` returns a field error such as `rounds[0].problem.type`.
+- **Optimistic concurrency:** `expectedRevision` must equal the stored revision. Otherwise the update returns 409 and changes nothing; reload, then retry. Delete takes no revision.
+- **Deletion** removes the configuration and its rounds; generated problems are kept because they are immutable.
+- **Timestamps** have microsecond precision, matching PostgreSQL `timestamptz`, so a create or update response reports the same `createdAt`/`updatedAt` as later reads.
+
+`GameConfigurationControllerTest` covers HTTP behaviour with mocked use cases. `GameConfigurationApiIntegrationTest` runs the whole application against a disposable Postgres container through MockMvc: create and read back, update and a stale retry, another owner's requests, deletion, and rejected creations that save nothing.
+
 ## Tests and coverage
 
 Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire writes test results to `backend/target/surefire-reports/`, and JaCoCo generates coverage reports:
@@ -69,7 +91,7 @@ Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire write
 - [HTML coverage report](target/site/jacoco/index.html): open in a browser to inspect coverage by package, class, and source line.
 - `backend/target/site/jacoco/jacoco.xml`: machine-readable coverage for tooling.
 
-The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the two full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it. They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
+The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`, `GameConfigurationApiIntegrationTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it. They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
 
 Migration tests use plain JUnit, Flyway, and JDBC with Boot-managed Testcontainers dependencies. They require a running Docker-compatible daemon and access to the `postgres:18.6` image. Each test migrates a unique schema inside a disposable container, without reading development database credentials or touching Compose volumes. Docker unavailability fails these tests rather than silently skipping them. Checks cover fresh and repeat migration, generated IDs, signed seed boundaries, constraints, scoped graph references, and cascade/restrict behavior. Adapter transaction rollback and concurrent-update guarantees remain untested until the adapter is implemented.
 

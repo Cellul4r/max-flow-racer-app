@@ -5,7 +5,7 @@
     {
       "id": "GC-API",
       "title": "Game configuration HTTP API (create, read, update, delete)",
-      "status": "in_progress",
+      "status": "done",
       "requirements": [
         "FR-006",
         "FR-007",
@@ -40,7 +40,8 @@
         "Work proceeds one step at a time with TDD: write the controller tests first, then the code.",
         "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch.",
         "A missing or unknown problem type is reported as a field error, e.g. rounds[0].problem.type 'Must be one of: PREVIEW, EXISTING.' (configuration.-prefixed on PUT). The shared ApiExceptionHandler translates Jackson's InvalidTypeIdException using the base type's @JsonTypeInfo property and @JsonSubTypes names, so new subtypes need no handler change; other unreadable bodies keep the generic message. ProblemSelectionRequest carries a PREVIEW schema example so Swagger UI's Try it out does not start from {}.",
-        "DELETE takes no expectedRevision: the owner's delete always succeeds. It removes the configuration and its rounds; generated problems are kept because they are immutable and may be referenced elsewhere."
+        "DELETE takes no expectedRevision: the owner's delete always succeeds. It removes the configuration and its rounds; generated problems are kept because they are immutable and may be referenced elsewhere.",
+        "The application Clock ticks in whole microseconds (config/ClockConfiguration), the precision of PostgreSQL timestamptz, so create/update responses report the same createdAt/updatedAt as later reads. Found by the GC-API-6 integration test: responses previously carried nanoseconds while the database stored rounded microseconds."
       ],
       "openQuestions": [
         "Generated frontend hooks do not take X-Owner-Id because orval omits header parameters by default. Either enable orval's headers option or pass the header through request options.",
@@ -211,7 +212,7 @@
           "acceptanceCriteria": [
             "Given owner 7 owns configuration 42, when DELETE with X-Owner-Id: 7, then 204 with no body, and the owner and ID reach DeleteGameConfigurationUseCase unchanged.",
             "Given the configuration is missing, already deleted, or owned by someone else, then 404 'Game configuration not found'; a repeated delete answers 404, not 204.",
-            "After a successful delete, GET /api/game-configurations/42 returns 404. Covered against Postgres by JpaGameConfigurationPersistenceAdapterTest (deleteRemovesTheConfigurationAndItsRoundsButKeepsItsProblems, deleteForAnotherOwnerOrMissingIdReturnsFalseAndKeepsAllRows) and over HTTP by GC-API-6, not by a mocked controller test.",
+            "After a successful delete, GET /api/game-configurations/42 returns 404. Covered against Postgres by JpaGameConfigurationPersistenceAdapterTest (deleteRemovesTheConfigurationAndItsRoundsButKeepsItsProblems, deleteForAnotherOwnerOrMissingIdReturnsFalseAndKeepsAllRows) and through the API by the GC-API-6 integration test, not by a mocked controller test.",
             "Given an ID the use case rejects (for example 0), then 400 with its message; given a missing X-Owner-Id or a non-numeric ID, then 400 and the use case is not called.",
             "Given an unexpected failure, then 500 with a generic message and no internal details.",
             "OpenAPI documents operationId deleteGameConfiguration, a 204 response without content, 400/404/500 ApiErrorResponse, the required X-Owner-Id header, and no request body; the frontend client exposes useDeleteGameConfiguration."
@@ -226,8 +227,8 @@
         },
         {
           "id": "GC-API-6",
-          "title": "End-to-end test against Postgres",
-          "status": "todo",
+          "title": "API integration test against Postgres",
+          "status": "done",
           "requirements": [
             "FR-015",
             "FR-017"
@@ -235,12 +236,23 @@
           "relatedNonFunctionalRequirements": [
             "NFR-016"
           ],
-          "description": "A @SpringBootTest extending PostgresContainerTest that drives the real HTTP API and database through the full lifecycle, plus a backend README note that X-Owner-Id is temporary.",
+          "description": "GameConfigurationApiIntegrationTest (@SpringBootTest + @AutoConfigureMockMvc, extends PostgresContainerTest) runs the whole application against a disposable postgres:18.6 container and sends requests through MockMvc without a real server. It never touches the dev database. Each test uses fresh owner IDs, so tests share no rows and need no clean-up. A browser end-to-end test (Playwright) comes later, once the frontend uses these endpoints. The backend README documents the API and that X-Owner-Id is temporary.",
           "acceptanceCriteria": [
-            "POST then GET returns the created configuration with server-generated problem IDs.",
-            "PUT with the current revision succeeds; repeating it with the old revision returns 409.",
-            "Another owner's X-Owner-Id gets 404 for GET, PUT, and DELETE.",
-            "DELETE then GET returns 404."
+            "POST with PREVIEW rounds returns 201 with Location, revision 0, and distinct positive server-generated problem IDs; GET of that configuration returns exactly the created body (including timestamps), and the owner's list contains only it.",
+            "PUT with the current revision returns 200 at revision 1, keeps an EXISTING round's problem ID and gives a regenerated PREVIEW round a new one (FR-024); repeating it with the old revision returns 409, and a GET shows the first update unchanged.",
+            "Another owner's X-Owner-Id gets 404 for GET, PUT, and DELETE and an empty list; the configuration stays unchanged for its owner.",
+            "DELETE returns 204 with no body; afterwards GET and a second DELETE return 404 and the owner's list is empty.",
+            "Rejected creations (unsupported generator version, EXISTING problem on create) return 400 and save nothing: the owner's list stays empty (FR-017).",
+            "A sanity run with one expectation flipped per scenario fails all five tests, so none passes vacuously.",
+            "backend/README.md documents the endpoints, the update body and 409 rule, problem selections, delete behaviour, and that X-Owner-Id is a temporary stand-in for host authentication (FR-006), not authentication."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/ClockConfiguration.java",
+            "backend/README.md"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/GameConfigurationApiIntegrationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/ClockConfigurationTest.java"
           ]
         }
       ]
