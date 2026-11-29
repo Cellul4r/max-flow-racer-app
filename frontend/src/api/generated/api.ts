@@ -231,6 +231,74 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateGameConfigurationMutationOptions(options), queryClient);
     }
 
+export const getDeleteGameConfigurationUrl = (id: number,) => {
+
+
+
+
+  return `/api/game-configurations/${id}`
+}
+
+export const deleteGameConfiguration = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteGameConfigurationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteGameConfigurationMutationKey = () => ['deleteGameConfiguration'] as const;
+
+export const getDeleteGameConfigurationMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGameConfiguration>>, TError,DeleteGameConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteGameConfiguration>>, TError,DeleteGameConfigurationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteGameConfigurationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGameConfiguration>>, DeleteGameConfigurationMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteGameConfiguration(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteGameConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGameConfiguration>>>
+
+    export type DeleteGameConfigurationMutationError = ErrorType<ApiErrorResponse>
+    export type DeleteGameConfigurationMutationVariables = {id: number}
+
+    export const useDeleteGameConfiguration = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGameConfiguration>>, TError,DeleteGameConfigurationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteGameConfiguration>>,
+        TError,
+        DeleteGameConfigurationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteGameConfigurationMutationOptions(options), queryClient);
+    }
+
 export const getGetGameConfigurationUrl = (id: number,) => {
 
 

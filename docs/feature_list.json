@@ -39,13 +39,15 @@
         "Create/update rules (create uses only new problems, revision + 1, retained problems must belong to the configuration and keep its difficulty) stay in the use cases and GameConfigurationCommandValidator, not in a domain aggregate method.",
         "Work proceeds one step at a time with TDD: write the controller tests first, then the code.",
         "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch.",
-        "A missing or unknown problem type is reported as a field error, e.g. rounds[0].problem.type 'Must be one of: PREVIEW, EXISTING.' (configuration.-prefixed on PUT). The shared ApiExceptionHandler translates Jackson's InvalidTypeIdException using the base type's @JsonTypeInfo property and @JsonSubTypes names, so new subtypes need no handler change; other unreadable bodies keep the generic message. ProblemSelectionRequest carries a PREVIEW schema example so Swagger UI's Try it out does not start from {}."
+        "A missing or unknown problem type is reported as a field error, e.g. rounds[0].problem.type 'Must be one of: PREVIEW, EXISTING.' (configuration.-prefixed on PUT). The shared ApiExceptionHandler translates Jackson's InvalidTypeIdException using the base type's @JsonTypeInfo property and @JsonSubTypes names, so new subtypes need no handler change; other unreadable bodies keep the generic message. ProblemSelectionRequest carries a PREVIEW schema example so Swagger UI's Try it out does not start from {}.",
+        "DELETE takes no expectedRevision: the owner's delete always succeeds. It removes the configuration and its rounds; generated problems are kept because they are immutable and may be referenced elsewhere."
       ],
       "openQuestions": [
         "Generated frontend hooks do not take X-Owner-Id because orval omits header parameters by default. Either enable orval's headers option or pass the header through request options.",
         "description is always serialized (null when absent) but the generated TypeScript type is description?: string. Decide whether to mark it required and nullable (string | null).",
         "Duplicating a configuration (FR-015): new problem copies from the original seeds (the API would need to expose seeds) versus sharing problem IDs, which conflicts with 'create uses only new problems'. Leave to the duplicate feature's design.",
-        "The generated TypeScript union types the discriminator as type: string intersected with literal subtypes ('PREVIEW' | 'EXISTING'); narrowing works, but the springdoc schema has subtypes allOf the parent, which loops back through oneOf."
+        "The generated TypeScript union types the discriminator as type: string intersected with literal subtypes ('PREVIEW' | 'EXISTING'); narrowing works, but the springdoc schema has subtypes allOf the parent, which loops back through oneOf.",
+        "Game sessions (FR-016, FR-018): launching should copy the configuration's settings and rounds into the session and reference the immutable problems, so later edits or deletion do not affect a running session (see docs/architecture/entity-relationship-design.md, 'Saved configurations and frozen sessions'). Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain."
       ],
       "tasks": [
         {
@@ -201,15 +203,25 @@
         {
           "id": "GC-API-5",
           "title": "DELETE endpoint: delete a configuration",
-          "status": "todo",
+          "status": "done",
           "requirements": [
             "FR-015"
           ],
-          "description": "DELETE /api/game-configurations/{id} removes an owned configuration and its rounds.",
+          "description": "DELETE /api/game-configurations/{id} removes an owned configuration and, by cascade, its rounds; its problems are kept. The controller passes the owner header and path ID to DeleteGameConfigurationUseCase unchanged and answers 204 with no body. No expectedRevision is required.",
           "acceptanceCriteria": [
-            "Given owner 7 owns configuration 42, when DELETE with X-Owner-Id: 7, then 204 with no body.",
-            "Given the configuration is missing, already deleted, or owned by someone else, then 404.",
-            "After a successful delete, GET /api/game-configurations/42 returns 404."
+            "Given owner 7 owns configuration 42, when DELETE with X-Owner-Id: 7, then 204 with no body, and the owner and ID reach DeleteGameConfigurationUseCase unchanged.",
+            "Given the configuration is missing, already deleted, or owned by someone else, then 404 'Game configuration not found'; a repeated delete answers 404, not 204.",
+            "After a successful delete, GET /api/game-configurations/42 returns 404. Covered against Postgres by JpaGameConfigurationPersistenceAdapterTest (deleteRemovesTheConfigurationAndItsRoundsButKeepsItsProblems, deleteForAnotherOwnerOrMissingIdReturnsFalseAndKeepsAllRows) and over HTTP by GC-API-6, not by a mocked controller test.",
+            "Given an ID the use case rejects (for example 0), then 400 with its message; given a missing X-Owner-Id or a non-numeric ID, then 400 and the use case is not called.",
+            "Given an unexpected failure, then 500 with a generic message and no internal details.",
+            "OpenAPI documents operationId deleteGameConfiguration, a 204 response without content, 400/404/500 ApiErrorResponse, the required X-Owner-Id header, and no request body; the frontend client exposes useDeleteGameConfiguration."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationController.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
           ]
         },
         {

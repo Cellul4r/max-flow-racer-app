@@ -143,4 +143,24 @@ class OpenApiContractTest extends PostgresContainerTest {
             result.andExpect(jsonPath(update + ".responses['" + status + "']" + json).value(error));
         }
     }
+
+    @Test
+    void documentsGameConfigurationDeletionWithNoContent() throws Exception {
+        String delete = "$.paths['/api/game-configurations/{id}'].delete";
+        String json = ".content['application/json'].schema['$ref']";
+        String error = "#/components/schemas/ApiErrorResponse";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(delete + ".operationId").value("deleteGameConfiguration"))
+                .andExpect(jsonPath(delete + ".requestBody").doesNotExist())
+                .andExpect(jsonPath(delete + ".responses['204']").exists())
+                .andExpect(jsonPath(delete + ".responses['204'].content").doesNotExist())
+                .andExpect(jsonPath(delete + ".responses['200']").doesNotExist())
+                .andExpect(jsonPath(delete + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
+                .andExpect(jsonPath(delete + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                        .value(hasItem(true)));
+        for (String status : new String[] {"400", "404", "500"}) {
+            result.andExpect(jsonPath(delete + ".responses['" + status + "']" + json).value(error));
+        }
+    }
 }

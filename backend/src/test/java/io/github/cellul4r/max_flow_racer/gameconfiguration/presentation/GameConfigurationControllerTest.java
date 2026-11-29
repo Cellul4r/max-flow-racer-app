@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameconfiguration.presentation;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -16,6 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.CreateGameConfigurationUseCase;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.DeleteGameConfigurationUseCase;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand.ExistingProblem;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand.PreviewProblem;
@@ -84,6 +88,9 @@ class GameConfigurationControllerTest {
 
     @MockitoBean
     private UpdateGameConfigurationUseCase update;
+
+    @MockitoBean
+    private DeleteGameConfigurationUseCase deleteUseCase;
 
     @Test
     void getReturnsTheOwnedConfigurationWithExactlyThePublicFields() throws Exception {
@@ -511,20 +518,79 @@ class GameConfigurationControllerTest {
     }
 
     @Test
+    void deleteByTheOwnerAnswers204WithNoBody() throws Exception {
+        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+        verify(deleteUseCase).execute(OWNER, 42);
+    }
+
+    /** Missing, someone else's, and already deleted all look the same, so ownership is not revealed. */
+    @Test
+    void deleteReportsAnAlreadyDeletedOrUnownedConfigurationAs404() throws Exception {
+        doNothing().doThrow(new GameConfigurationNotFoundException()).when(deleteUseCase).execute(OWNER, 42);
+
+        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER)).andExpect(status().isNoContent());
+        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("Game configuration not found"));
+    }
+
+    @Test
+    void deletePassesARejectedIdToTheUseCaseAndAnswers400() throws Exception {
+        doThrow(new InvalidGameConfigurationException("Configuration ID must be positive"))
+                .when(deleteUseCase).execute(OWNER, 0);
+
+        mvc.perform(delete(URL + "/0").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value("Configuration ID must be positive"));
+        verify(deleteUseCase).execute(OWNER, 0);
+    }
+
+    @Test
+    void deleteRequiresTheOwnerHeaderAndANumericId() throws Exception {
+        mvc.perform(delete(URL + "/42"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
+        mvc.perform(delete(URL + "/abc").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+        verifyNoInteractions(deleteUseCase);
+    }
+
+    @Test
+    void deleteHidesUnexpectedFailuresBehindAGeneric500() throws Exception {
+        doThrow(new IllegalStateException("private constraint failure")).when(deleteUseCase).execute(OWNER, 42);
+
+        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("An unexpected server error occurred."))
+                .andExpect(content().string(not(containsString("private constraint failure"))));
+    }
+
+    @Test
     void rejectsNullUseCases() {
         var listUseCase = mock(ListGameConfigurationsUseCase.class);
         var getUseCase = mock(GetGameConfigurationUseCase.class);
         var createUseCase = mock(CreateGameConfigurationUseCase.class);
         var updateUseCase = mock(UpdateGameConfigurationUseCase.class);
+        var removeUseCase = mock(DeleteGameConfigurationUseCase.class);
 
         assertThrows(IllegalArgumentException.class,
-                () -> new GameConfigurationController(null, getUseCase, createUseCase, updateUseCase));
+                () -> new GameConfigurationController(null, getUseCase, createUseCase, updateUseCase, removeUseCase));
         assertThrows(IllegalArgumentException.class,
-                () -> new GameConfigurationController(listUseCase, null, createUseCase, updateUseCase));
+                () -> new GameConfigurationController(listUseCase, null, createUseCase, updateUseCase, removeUseCase));
         assertThrows(IllegalArgumentException.class,
-                () -> new GameConfigurationController(listUseCase, getUseCase, null, updateUseCase));
+                () -> new GameConfigurationController(listUseCase, getUseCase, null, updateUseCase, removeUseCase));
         assertThrows(IllegalArgumentException.class,
-                () -> new GameConfigurationController(listUseCase, getUseCase, createUseCase, null));
+                () -> new GameConfigurationController(listUseCase, getUseCase, createUseCase, null, removeUseCase));
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameConfigurationController(listUseCase, getUseCase, createUseCase, updateUseCase, null));
     }
 
     private static final String PROBLEM =
