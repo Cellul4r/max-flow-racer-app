@@ -63,4 +63,16 @@ class ResidualEdgeIdTest {
 
         assertNotEquals(first, second);
     }
+
+    @Test
+    void oppositeOfAForwardEdgeIsTheBackwardEdgeOfTheSameEdgeAndViceVersa() {
+        EdgeId edgeId = new EdgeId(7);
+        ResidualEdgeId forward = new ResidualEdgeId(edgeId, ResidualDirection.FORWARD);
+        ResidualEdgeId backward = new ResidualEdgeId(edgeId, ResidualDirection.BACKWARD);
+
+        assertAll(
+                () -> assertEquals(backward, forward.opposite()),
+                () -> assertEquals(forward, backward.opposite()),
+                () -> assertEquals(forward, forward.opposite().opposite()));
+    }
 }

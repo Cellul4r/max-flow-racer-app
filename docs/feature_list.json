@@ -519,7 +519,11 @@
         "Entered-number limit: the bottleneck is 1 to 9,999 and edited capacities are 0 to 9,999 (MoveLimits.MAX_ENTERED_VALUE; owner, 2026-12-01). Generated edge capacities are at most 20, so the limit is far above any correct value and 'too large' never hints at the answer in Challenge Mode.",
         "Record or class: a record when the type is just data compared by value (ResidualEdit, AugmentationMove, MoveContext); a class when it must protect a rule a public record constructor cannot (PlayerSnapshot always holds exactly the problem's residual edges, each >= 0, created only by initial() and changed only by withEdits(), which returns a new snapshot), when it has behaviour but no data (rules, MoveStructureChecker, ResidualEdgeIndex, ResidualEdgeNames), or when it must extend a class (InvalidMoveException).",
         "Structural checks are MoveRule implementations (one check each, returning a message or empty, never throwing for player input) that MoveStructureChecker runs in a fixed order, reporting only the first violation: PathNotEmptyRule, KnownResidualEdgesRule, SimplePathRule, BottleneckRangeRule, EditRangeRule, UniqueEditsRule. A new check is a new rule in the list (open/closed). MoveContext gives rules no snapshot, so structural rules cannot see capacities or leak correctness. GP-2's Guided checks reuse the MoveRule idea with their own list.",
-        "First message wording (GP-1): 'Select a path from S to T.', 'The move uses an edge that is not part of this problem.', 'The path must start at S.', 'Edge 3->T does not continue from 2.', 'The path visits 2 more than once.', 'The path must end at T.', 'The bottleneck must be a whole number from 1 to 9,999.', 'Edge 2->S must be a whole number from 0 to 9,999.', 'Edge 2->S is edited more than once.'"
+        "First message wording (GP-1): 'Select a path from S to T.', 'The move uses an edge that is not part of this problem.', 'The path must start at S.', 'Edge 3->T does not continue from 2.', 'The path visits 2 more than once.', 'The path must end at T.', 'The bottleneck must be a whole number from 1 to 9,999.', 'Edge 2->S must be a whole number from 0 to 9,999.', 'Edge 2->S is edited more than once.'",
+        "One MoveValidation per mode, chosen once per round so callers never branch on the mode: ChallengeMoveValidation checks only the structure (wrong moves are accepted with no hint, FR-075); GuidedMoveValidation checks the structure, then correctness against the player's previous snapshot. GuidedMoveChecker and its rules are package-private, so the Guided checks can only run after the structure check they rely on.",
+        "Two failure types: InvalidMoveException = malformed (both modes; fix your input); IncorrectMoveException = well-formed but mathematically wrong (Guided only; rethink your move). It carries IncorrectMove { stage PATH | BOTTLENECK | RESIDUALS, optional residual edge, message } so the UI can show 'Go to step N' and highlight the field. Nothing is saved and no penalty applies (FR-066, FR-079).",
+        "Guided rules (GuidedMoveRule, a separate interface from MoveRule because it needs the snapshot that structural rules must never see), in order: PositiveCapacityPathRule, ExactBottleneckRule, ExactEditsRule; the first problem wins. A missing edit is caught as 'subtract/add the bottleneck' because an unedited residual edge keeps its old value. An edit that keeps a value unchanged is not a change.",
+        "First Guided message wording (GP-2; residual-edit wording chosen by the owner on 2026-12-01 as 'action + reason'): 'Edge 3->2 has no capacity left, so it cannot be on the path.', 'Bottleneck 3 is more than Edge 2->T can carry.', 'Bottleneck 1 is less than the smallest capacity on the path.', 'Edge S->2 is on the path: subtract the bottleneck (2) from its capacity.', 'Edge 2->S is the backward edge of a path edge: add the bottleneck (2) to its capacity.' (or 'forward edge' when the path uses a backward edge), 'Edge 3->T is not on the path: keep its capacity unchanged.' Messages repeat only the bottleneck the player typed and say which action to take, never the resulting value."
       ],
       "openQuestions": [
         "Exact wording of each message. GP-1 recorded a first version (see decisions); refine before players see it.",
@@ -640,9 +644,38 @@
         },
         {
           "id": "GP-2",
-          "title": "Guided Mode move checker",
-          "status": "todo",
-          "description": "Path, bottleneck, and edit correctness with 'Edge a->b' explanations that give no correct values."
+          "title": "Guided Mode move checker and one validation per mode",
+          "status": "done",
+          "description": "MoveValidation strategy (ChallengeMoveValidation, GuidedMoveValidation); Guided correctness rules for the path, the exact bottleneck, and exact edits, reported as IncorrectMove with the editor stage and residual edge; ResidualEdgeId.opposite() in the problem module.",
+          "acceptanceCriteria": [
+            "Guided accepts the exactly right move S->2->T (bottleneck 2) and a correct later move through a backward edge.",
+            "Guided rejects, with the exact message, stage, and residual edge: a residual edge with no capacity on the path (PATH); a bottleneck larger than an edge can carry, naming the first such edge (BOTTLENECK); a bottleneck smaller than the smallest capacity, naming no edge (BOTTLENECK); a path edge not edited or down by the wrong amount, a wrong opposite edge, and a change off the path (RESIDUALS).",
+            "The first problem wins in the order path, bottleneck, residual edits; no message states the correct value.",
+            "A malformed move gets InvalidMoveException in Guided Mode too, because the structure is checked first.",
+            "Challenge accepts every mathematically wrong but well-formed move without any exception, still rejects malformed moves, and never throws IncorrectMoveException.",
+            "ResidualEdgeId.opposite() swaps FORWARD and BACKWARD on the same edge."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/MoveValidation.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/ChallengeMoveValidation.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GuidedMoveValidation.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GuidedMoveChecker.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GuidedMoveRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GuidedMoveContext.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/PositiveCapacityPathRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/ExactBottleneckRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/ExactEditsRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/IncorrectMove.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/IncorrectMoveException.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/MoveStage.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/MoveContext.java (added MoveContext.of)",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/domain/residual/ResidualEdgeId.java (added opposite())"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GuidedMoveValidationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/ChallengeMoveValidationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/domain/residual/ResidualEdgeIdTest.java"
+          ]
         },
         {
           "id": "GP-3",

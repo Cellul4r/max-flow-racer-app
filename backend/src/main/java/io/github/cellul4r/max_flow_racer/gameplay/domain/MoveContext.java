@@ -7,4 +7,10 @@ import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
  * so structural rules cannot see capacities and cannot hint at correctness.
  */
 record MoveContext(FlowNetwork network, ResidualEdgeIndex edges, ResidualEdgeNames names, AugmentationMove move) {
+
+    /** Builds the edge index and names for this network. */
+    static MoveContext of(FlowNetwork network, AugmentationMove move) {
+        ResidualEdgeIndex edges = new ResidualEdgeIndex(network);
+        return new MoveContext(network, edges, new ResidualEdgeNames(network, edges), move);
+    }
 }
