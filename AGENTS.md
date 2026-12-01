@@ -59,13 +59,14 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 - Preserve manually entered residual capacities; do not silently correct the displayed graph (FR-055, FR-062). Undo restores the exact prior player-entered snapshot, including incorrect Challenge Mode values (FR-071, FR-072).
 - Challenge Mode must not reveal mathematical correctness before final submission (FR-075). Keep structural form validation distinct from solution validation.
 - The backend remains authoritative over deadlines, scoring, authorization, correctness, and durable acknowledgments. Prototype timers or simulated saves do not establish those guarantees (FR-042, NFR-015).
-- Make direction, capacity, selection, and forward/reverse residual arcs visually distinguishable. Support keyboard interaction and visible focus; host views should remain readable on a projector (NFR-043, NFR-044, NFR-045).
+- Make direction, capacity, selection, and forward/backward residual edges visually distinguishable. Support keyboard interaction and visible focus; host views should remain readable on a projector (NFR-043, NFR-044, NFR-045).
 - Do not settle unresolved gameplay rules, domain transitions, or API contracts through incidental UI choices. Keep assumptions explicit and preserve existing requirement IDs.
 
 ## Coding Style & Naming Conventions
 
 - Use TypeScript, two-space indentation, single quotes, and no semicolons in handwritten frontend code. Preserve shadcn CLI source conventions where appropriate.
 - Use Java 21, four-space indentation, and standard Java naming in new backend source.
+- Terminology: never use the word "arc". A residual edge is a **forward edge** (same direction as the original edge, `ResidualDirection.FORWARD`) or a **backward edge** (opposite direction, `BACKWARD`); "residual edge" covers both. Use this in identifiers, messages, tests, and documentation. Player-facing messages write `Edge a->b` in the direction the edge points, with S and T for the source and sink, and never say "reverse". Older prototype code and documents that still say "arc" are renamed only as a scheduled refactor.
 - ESLint is configured for the frontend; no repository-wide formatter is configured. Keep configuration changes scoped to the tools being used.
 - Follow the existing Markdown style: descriptive headings, hyphen bullets, fenced code blocks with language labels, and lowercase hyphen-separated documentation filenames.
 - Keep package and lockfile updates together. Check installed library APIs rather than assuming older major-version examples apply; for example, MSW 3 uses `onUnhandledFrame` in its test-server options.
@@ -77,7 +78,7 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 - Add meaningful interaction tests alongside implemented behavior: form feedback, path selection, manual capacity edits, Undo snapshots, and Challenge Mode feedback restrictions. Test browser interactions in real browsers where graph geometry matters.
 - For frontend changes, run lint, build, and relevant Vitest tests. Run relevant Playwright journeys when added; distinguish fixture-backed UI checks from tests against real backend behavior.
 - When API contracts or generation change, run `api:test` and `api:check`. Run backend tests when backend code changes.
-- Future backend verification must cover reference maximum-flow validation, reverse arcs, active-branch replay, stale revisions, duplicate requests, and recovery. Treat latency and concurrency figures as acceptance targets until reproducibly measured.
+- Future backend verification must cover reference maximum-flow validation, backward edges, active-branch replay, stale revisions, duplicate requests, and recovery. Treat latency and concurrency figures as acceptance targets until reproducibly measured.
 - For documentation-only changes, verify requirement references, relative links, and consistency; application tests are unnecessary.
 
 ## Commit & Pull Request Guidelines
