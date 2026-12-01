@@ -38,7 +38,11 @@ public class GraphNodeEntity {
         this.role = role;
     }
 
-    long getNodeKey() {
+    public long getNodeKey() {
         return id.getNodeKey();
+    }
+
+    public NodeRole getRole() {
+        return role;
     }
 }

@@ -16,10 +16,10 @@ export interface ApiErrorResponse {
 }
 
 export interface Edge {
-  capacity?: number;
-  from?: number;
-  id?: number;
-  to?: number;
+  capacity: number;
+  from: number;
+  id: number;
+  to: number;
 }
 
 export type ExistingProblemRequestType = typeof ExistingProblemRequestType[keyof typeof ExistingProblemRequestType];
@@ -146,15 +146,15 @@ export const GenerateProblemPreviewResponseDifficulty = {
 } as const;
 
 export interface Node {
-  id?: number;
-  label?: string;
+  id: number;
+  label: string;
 }
 
 export interface Graph {
-  edges?: Edge[];
-  nodes?: Node[];
-  sink?: number;
-  source?: number;
+  edges: Edge[];
+  nodes: Node[];
+  sink: number;
+  source: number;
 }
 
 export interface GenerateProblemPreviewResponse {
@@ -162,6 +162,24 @@ export interface GenerateProblemPreviewResponse {
   generatorVersion?: string;
   graph?: Graph;
   requestedSeed?: string;
+}
+
+export type ProblemResponseDifficulty = typeof ProblemResponseDifficulty[keyof typeof ProblemResponseDifficulty];
+
+
+export const ProblemResponseDifficulty = {
+  EASY: 'EASY',
+  MEDIUM: 'MEDIUM',
+  HARD: 'HARD',
+} as const;
+
+export interface ProblemResponse {
+  createdAt: string;
+  difficulty: ProblemResponseDifficulty;
+  generatorVersion: string;
+  graph: Graph;
+  id: number;
+  requestedSeed: string;
 }
 
 export interface UpdateGameConfigurationRequest {

@@ -21,6 +21,10 @@ public class GraphEdgeId implements Serializable {
         this.edgeKey = edgeKey;
     }
 
+    public long getEdgeKey() {
+        return edgeKey;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o)

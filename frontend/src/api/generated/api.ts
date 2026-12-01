@@ -30,6 +30,7 @@ import type {
   GameConfigurationResponse,
   GenerateProblemPreviewRequest,
   GenerateProblemPreviewResponse,
+  ProblemResponse,
   UpdateGameConfigurationRequest
 } from './models';
 
@@ -558,3 +559,92 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getGenerateProblemPreviewMutationOptions(options), queryClient);
     }
+
+export const getGetProblemUrl = (id: number,) => {
+
+
+
+
+  return `/api/problems/${id}`
+}
+
+export const getProblem = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<ProblemResponse> => {
+
+  return apiFetch<ProblemResponse>(getGetProblemUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProblemQueryKey = (id: number,) => {
+    return [
+    `/api/problems/${id}`
+    ] as const;
+    }
+
+
+export const getGetProblemQueryOptions = <TData = Awaited<ReturnType<typeof getProblem>>, TError = ErrorType<ApiErrorResponse>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProblem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProblemQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProblem>>> = ({ signal }) => getProblem(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProblem>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetProblemQueryResult = NonNullable<Awaited<ReturnType<typeof getProblem>>>
+export type GetProblemQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetProblem<TData = Awaited<ReturnType<typeof getProblem>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProblem>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProblem>>,
+          TError,
+          Awaited<ReturnType<typeof getProblem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProblem<TData = Awaited<ReturnType<typeof getProblem>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProblem>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProblem>>,
+          TError,
+          Awaited<ReturnType<typeof getProblem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProblem<TData = Awaited<ReturnType<typeof getProblem>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProblem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetProblem<TData = Awaited<ReturnType<typeof getProblem>>, TError = ErrorType<ApiErrorResponse>>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProblem>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetProblemQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

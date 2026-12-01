@@ -163,4 +163,30 @@ class OpenApiContractTest extends PostgresContainerTest {
             result.andExpect(jsonPath(delete + ".responses['" + status + "']" + json).value(error));
         }
     }
+
+    @Test
+    void documentsTheProblemReadWithTheOwnerHeaderAndErrorSchemas() throws Exception {
+        String get = "$.paths['/api/problems/{id}'].get";
+        String json = ".content['application/json'].schema['$ref']";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(get + ".operationId").value("getProblem"))
+                .andExpect(jsonPath(get + ".responses['200']" + json).value("#/components/schemas/ProblemResponse"))
+                .andExpect(jsonPath(get + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
+                .andExpect(jsonPath(get + ".parameters[?(@.name == 'X-Owner-Id')].required").value(hasItem(true)));
+        for (String status : new String[] {"400", "404", "500"}) {
+            result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error));
+        }
+        result.andExpect(jsonPath(schemas + ".ProblemResponse.required").value(hasItems(
+                        "id", "difficulty", "requestedSeed", "generatorVersion", "createdAt", "graph")))
+                .andExpect(jsonPath(schemas + ".ProblemResponse.properties.ownerId").doesNotExist())
+                .andExpect(jsonPath(schemas + ".ProblemResponse.properties.referenceMaxFlow").doesNotExist())
+                .andExpect(jsonPath(schemas + ".ProblemResponse.properties.graph['$ref']")
+                        .value("#/components/schemas/Graph"))
+                .andExpect(jsonPath(schemas + ".Graph.required").value(hasItems("nodes", "edges", "source", "sink")))
+                .andExpect(jsonPath(schemas + ".Node.required").value(hasItems("id", "label")))
+                .andExpect(jsonPath(schemas + ".Edge.required").value(hasItems("id", "from", "to", "capacity")));
+    }
 }

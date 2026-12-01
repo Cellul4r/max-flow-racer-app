@@ -37,6 +37,12 @@
             "type": "integer"
           }
         },
+        "required": [
+          "capacity",
+          "from",
+          "id",
+          "to"
+        ],
         "type": "object"
       },
       "ExistingProblemRequest": {
@@ -246,6 +252,12 @@
             "type": "integer"
           }
         },
+        "required": [
+          "edges",
+          "nodes",
+          "sink",
+          "source"
+        ],
         "type": "object"
       },
       "Node": {
@@ -258,6 +270,10 @@
             "type": "string"
           }
         },
+        "required": [
+          "id",
+          "label"
+        ],
         "type": "object"
       },
       "PreviewProblemRequest": {
@@ -281,6 +297,44 @@
           "generatorVersion",
           "requestedSeed"
         ]
+      },
+      "ProblemResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "difficulty": {
+            "enum": [
+              "EASY",
+              "MEDIUM",
+              "HARD"
+            ],
+            "type": "string"
+          },
+          "generatorVersion": {
+            "type": "string"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedSeed": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "difficulty",
+          "generatorVersion",
+          "graph",
+          "id",
+          "requestedSeed"
+        ],
+        "type": "object"
       },
       "ProblemSelectionRequest": {
         "discriminator": {
@@ -764,6 +818,77 @@
         },
         "tags": [
           "generate-problem-preview-controller"
+        ]
+      }
+    },
+    "/api/problems/{id}": {
+      "get": {
+        "operationId": "getProblem",
+        "parameters": [
+          {
+            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description": "The saved problem and its graph"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid owner or problem ID"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Problem missing or owned by someone else"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "problem-controller"
         ]
       }
     }

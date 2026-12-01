@@ -6,6 +6,7 @@ import io.github.cellul4r.max_flow_racer.problem.application.GenerateProblemPrev
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.NodeId;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 public record GenerateProblemPreviewResponse(
         Difficulty difficulty,
@@ -13,17 +14,48 @@ public record GenerateProblemPreviewResponse(
         String generatorVersion,
         Graph graph) {
 
+    /** Graph shape shared by problem previews and saved problems, so the frontend draws both alike. */
     public record Graph(
-            List<Node> nodes,
-            List<Edge> edges,
-            long source,
-            long sink) {
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Node> nodes,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<Edge> edges,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long source,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long sink) {
+
+        /** Keeps node and edge order; labels the source S, the sink T, and other nodes by number. */
+        public static Graph from(FlowNetwork graph) {
+            return new Graph(
+                    graph.nodes().stream()
+                            .map(node -> new Node(node.value(), labelFor(node, graph)))
+                            .toList(),
+                    graph.edges().stream()
+                            .map(edge -> new Edge(edge.id().value(), edge.from().value(), edge.to().value(),
+                                    edge.capacity()))
+                            .toList(),
+                    graph.source().value(),
+                    graph.sink().value());
+        }
+
+        private static String labelFor(NodeId node, FlowNetwork graph) {
+            if (node.equals(graph.source())) {
+                return "S";
+            } else if (node.equals(graph.sink())) {
+                return "T";
+            } else {
+                return Long.toString(node.value());
+            }
+        }
     }
 
-    public record Node(long id, String label) {
+    public record Node(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String label) {
     }
 
-    public record Edge(long id, long from, long to, long capacity) {
+    public record Edge(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long from,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long to,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long capacity) {
     }
 
     public static GenerateProblemPreviewResponse from(
@@ -33,25 +65,6 @@ public record GenerateProblemPreviewResponse(
                 result.difficulty(),
                 String.valueOf(result.requestedSeed()),
                 result.generatorVersion(),
-                new Graph(
-                        result.graph().nodes().stream()
-                                .map(node -> new Node(node.value(), labelFor(node, result.graph())))
-                                .toList(),
-                        result.graph().edges().stream()
-                                .map(edge -> new Edge(edge.id().value(), edge.from().value(), edge.to().value(),
-                                        edge.capacity()))
-                                .toList(),
-                        result.graph().source().value(),
-                        result.graph().sink().value()));
-    }
-
-    private static String labelFor(NodeId node, FlowNetwork graph) {
-        if (node.equals(graph.source())) {
-            return "S";
-        } else if (node.equals(graph.sink())) {
-            return "T";
-        } else {
-            return Long.toString(node.value());
-        }
+                Graph.from(result.graph()));
     }
 }
