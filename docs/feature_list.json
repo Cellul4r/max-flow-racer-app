@@ -455,7 +455,7 @@
     {
       "id": "GAMEPLAY-CORE",
       "title": "Player attempt and move checking (domain and use cases)",
-      "status": "in_progress",
+      "status": "done",
       "requirements": [
         "FR-041",
         "FR-050",
@@ -600,30 +600,6 @@
           ]
         }
       ],
-      "uiPrototype": {
-        "status": "todo",
-        "requirements": [
-          "FR-062",
-          "FR-071",
-          "FR-072",
-          "FR-073",
-          "FR-074",
-          "FR-075",
-          "NFR-044",
-          "NFR-045"
-        ],
-        "target": "docs/design/stitch-prompts.md: prompt 1 (its 'History sheet' paragraph, currently move 1 plus 'Undo last move'), prompt 1b (desktop history panel under the move editor), and prompt 2 (Challenge Mode variant). Edit the existing Stitch screens rather than generating new ones. The React prototype (frontend/src) is not part of this change.",
-        "changes": [
-          "Replace the single 'Undo last move' with a move history: Undo and Redo buttons above a numbered list. Rows: 'Start · original graph', then one row per move with its number, path, and bottleneck exactly as entered.",
-          "The current move row is marked with a cobalt left bar and the text 'Current'. Moves after the current one are 'Undone': secondary text, dashed outline, and the word 'Undone', never colour alone. Undone rows stay tappable.",
-          "Tapping a row previews it: the graph shows that move's residual values read-only, with a slim banner 'Previewing move N · your entered values' and the buttons 'Continue from here' (primary) and 'Back to current' (text). The move editor is disabled while previewing. Previewing sends nothing to the server.",
-          "'Continue from here' makes that move current; the moves after it become Undone and Redo is enabled. A note under the list says 'Recording a new move removes undone moves.'",
-          "After recording a new move from an earlier one, the undone moves disappear and the new move takes the next number.",
-          "Redo is disabled when nothing is undone; Undo is disabled at Start. The same history appears in Guided and Challenge Mode; Restart stays a Challenge-only action.",
-          "No checkmarks, crosses, green/red, or correctness wording on any move in either mode; show only what the player entered (FR-075). Rows are buttons with visible keyboard focus rings."
-        ],
-        "stitchEditPrompt": "Edit the existing player gameplay screen. Only change the move history: the sheet opened from the \"Moves\" button on mobile and the history panel under the move editor on desktop. Keep the graph, colors, move editor, and all other content unchanged. Replace \"Undo last move\" with a move history: a row of two buttons, \"Undo\" (arrow-left icon) and \"Redo\" (arrow-right icon), above a numbered list. List rows, top to bottom: \"Start · original graph\"; \"1  S → A → C → T · bottleneck 4\"; \"2  S → B → D → T · bottleneck 3\"; \"3  S → A → B → D → T · bottleneck 1\". Each row is a full-width button with a visible focus ring. Show four frames. Frame 1: move 3 has a cobalt #2563EB left bar and the label \"Current\"; Redo is disabled. Frame 2 (preview): the player tapped move 1; row 1 uses the selected surface #EFF6FF with text #1D4ED8; a slim banner above the graph reads \"Previewing move 1 · your entered values\" with a primary button \"Continue from here\" and a text button \"Back to current\"; the graph shows move 1's residual numbers; the move editor is greyed out. Frame 3: after \"Continue from here\", move 1 is \"Current\"; moves 2 and 3 use secondary text #475569, a dashed outline, and the label \"Undone\"; Redo is enabled; a small note under the list reads \"Recording a new move removes undone moves.\" Frame 4: after recording a new move from move 1, the list is \"Start\", \"1  S → A → C → T · bottleneck 4\", \"2  S → B → D → T · bottleneck 5\" (Current); the undone moves are gone and Redo is disabled. Use the same history in the Challenge Mode variant. Never show checkmarks, crosses, green or red, or words like correct or incorrect on any move; show only the values the player entered. Flat style, no shadows or glow."
-      },
       "tasks": [
         {
           "id": "GP-1",
