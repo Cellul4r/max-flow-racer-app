@@ -78,6 +78,7 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 - Add meaningful interaction tests alongside implemented behavior: form feedback, path selection, manual capacity edits, Undo snapshots, and Challenge Mode feedback restrictions. Test browser interactions in real browsers where graph geometry matters.
 - For frontend changes, run lint, build, and relevant Vitest tests. Run relevant Playwright journeys when added; distinguish fixture-backed UI checks from tests against real backend behavior.
 - When API contracts or generation change, run `api:test` and `api:check`. Run backend tests when backend code changes.
+- Backend CI (`.github/workflows/backend-ci.yml`) runs `./mvnw -B -ntp verify` on every pull request into `main` or `dev`. `verify` runs the tests (Testcontainers needs Docker) and `jacoco:check`, which fails when backend line or branch coverage is below `coverage.minimum` (0.80) in `backend/pom.xml`; the job summary shows the coverage table. Run `./mvnw verify` locally before opening a pull request.
 - Future backend verification must cover reference maximum-flow validation, backward edges, active-branch replay, stale revisions, duplicate requests, and recovery. Treat latency and concurrency figures as acceptance targets until reproducibly measured.
 - For documentation-only changes, verify requirement references, relative links, and consistency; application tests are unnecessary.
 
