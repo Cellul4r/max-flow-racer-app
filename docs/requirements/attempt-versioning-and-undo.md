@@ -23,13 +23,13 @@ UNDO Step C
     -> set active head back to B      revision 4, head B, visible graph G2
 
 New Step D: different path P3', bottle b3', player snapshot G3'
-    -> parent_step_id = B             revision 5, head D, visible graph G3'
+    -> parent_step_number = B         revision 5, head D, visible graph G3'
 
 Old Step C remains in audit history, but is NOT on the active branch.
 No redo from C is allowed after submitting D.
 ```
 
-**Key idea:** `attempt_revision` never goes backward, even when Undo moves the graph back to an older snapshot. `head_step_id` selects the currently active branch.
+**Key idea:** `attempt_revision` never goes backward, even when Undo moves the graph back to an older snapshot. `head_step_number` selects the current step and `tail_step_number` the end of the active line.
 
 ## Suggested persistence model
 
@@ -39,8 +39,9 @@ No redo from C is allowed after submitting D.
 | --- | --- |
 | `id`, `round_id`, `participant_id` | Owner of one player's round attempt |
 | `attempt_revision` | Monotonically increasing integer; increment for every accepted mutation |
-| `head_step_id` | Last step on the active branch; null at G0 |
-| `status` | `SOLVING`, `VERIFIED_FINISHED`, `TIMEOUT`, `DNF` |
+| `head_step_number` | Where the player is now; null at G0 |
+| `tail_step_number` | Furthest step on the active line; steps after the head are undone and can be redone; null at G0 |
+| `status` | `SOLVING`, `VERIFIED_FINISHED`, `TIMEOUT`, `ENDED_BY_HOST` (host ended the round by hand; formerly `DNF`) |
 | `incorrect_final_submissions` | Counts score penalties independent of Undo |
 | `updated_at` | Server-side timestamp |
 
@@ -48,9 +49,9 @@ No redo from C is allowed after submitting D.
 
 | Field | Purpose |
 | --- | --- |
-| `id`, `attempt_id`, `parent_step_id` | Unique step and its active predecessor |
+| `id`, `attempt_id`, `step_number`, `parent_step_number` | Unique step and its active predecessor |
 | `created_revision` | Revision at which the step was created |
-| `selected_residual_arc_ids` | Exact ordered path (edge identity + direction) |
+| `selected_residual_edges` | Exact ordered path (edge identity + direction) |
 | `entered_bottleneck` | User-entered exact bottleneck |
 | `entered_residual_changes` | Edited capacities entered by player |
 | `player_graph_snapshot` | Full resulting user-entered residual state |
@@ -107,7 +108,7 @@ Never return `correct`, `expectedBottleneck`, `expectedResidual`, or other mathe
 }
 ```
 
-Server atomically changes `head_step_id` to the previous active step and increments `attempt_revision`. The response includes the new revision, head step ID, and saved **player-entered graph snapshot** (or a snapshot reference).
+Server atomically changes `head_step_number` to the previous active step and increments `attempt_revision`. The response includes the new revision, head step ID, and saved **player-entered graph snapshot** (or a snapshot reference).
 
 ## Transaction algorithm
 
@@ -159,7 +160,7 @@ finalSubmission(command):
 1. Undo is allowed only while the player is solving, not after verified finish or round close.
 2. Undo restores the exact prior **player-entered** state, even if mathematically wrong.
 3. Each Undo increments revision and changes the active head pointer.
-4. The next augmentation's `parent_step_id` is the current head, **not** the abandoned step.
+4. The next augmentation's `parent_step_number` is the current head, **not** the abandoned step.
 5. Abandoned steps may remain for auditing/replays; they are excluded from final validation and active graph rendering.
 6. If redo is implemented, it is available only until a different new augmentation is submitted; after branching, clear the redo path.
 7. Undo does not change the timer or decrease incorrect final submission count.

@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "features": [
     {
       "id": "GC-API",
@@ -506,11 +506,11 @@
         "Structural checks run in both modes and never give correctness hints: every residual edge belongs to the problem; the path is a connected chain from source to sink that visits no node twice; the bottleneck is a whole number from 1 to 9,999; edited capacities are whole numbers from 0 to 9,999 and no residual edge is edited twice; the attempt is SOLVING; the expected revision and parent step match.",
         "Guided Mode correctness: every residual edge on the path has positive capacity; the bottleneck equals the smallest capacity on the path; the edits are exactly right (each residual edge on the path decreases by the bottleneck, its opposite residual edge increases by the bottleneck, no other residual edge changes). A wrong move is rejected, nothing changes, and the message names what is wrong and the faulty residual edge but not the correct value (FR-065, FR-066). A wrong move costs no penalty (FR-079).",
         "Challenge Mode runs only the structural checks and answers { revision, headStepId, saved: true }, with nothing about correctness (FR-075).",
-        "The attempt keeps two step pointers: head (where the player is now) and tip (the furthest step on the current line). The visible history is the straight chain Start (G0) -> step 1 -> ... -> tip, numbered by position; head is always on it. Steps outside that chain (abandoned branches) are kept for the record but never shown or reachable (FR-073, NFR-017).",
-        "MoveToStep(target) is the one history move, allowed in both modes while SOLVING: target is Start or any step on the visible chain other than head; it sets head = target, keeps tip, increments the revision, and replies with the exact player-entered snapshot at target (the G0 residual for Start). A target outside the visible chain or equal to head is rejected. It never changes the timer or the incorrect-final-submission count (FR-071, FR-072, FR-074).",
-        "Undo = MoveToStep(head's parent); rejected when head is Start. Redo = MoveToStep(the next step from head towards tip); rejected when head == tip. Redo was added by the owner on 2026-12-01; it re-activates only steps the player already submitted, so it needs no new validation and reveals nothing in Challenge Mode.",
-        "A new move after Undo, Redo, or MoveToStep is created with parent = head, and then head = tip = the new step: the undone steps after the old head leave the visible chain and never return (FR-073). This is how 'submit again shows the new step history' works.",
-        "Restart is Challenge Mode only: head and tip become Start (so Redo is cleared) and the revision increments; step history and the incorrect-final-submission count are kept, and the timer is untouched (FR-069, FR-074). Moving to Start through the history list (both modes) keeps tip, so Redo still works.",
+        "The attempt keeps two step pointers: head (where the player is now) and tail (the furthest step on the current line). The visible history is the straight chain Start (G0) -> step 1 -> ... -> tail, numbered by position; head is always on it. Steps outside that chain (abandoned branches) are kept for the record but never shown or reachable (FR-073, NFR-017).",
+        "MoveToStep(target) is the one history move, allowed in both modes while SOLVING: target is Start or any step on the visible chain other than head; it sets head = target, keeps tail, increments the revision, and replies with the exact player-entered snapshot at target (the G0 residual for Start). A target outside the visible chain or equal to head is rejected. It never changes the timer or the incorrect-final-submission count (FR-071, FR-072, FR-074).",
+        "Undo = MoveToStep(head's parent); rejected when head is Start. Redo = MoveToStep(the next step from head towards tail); rejected when head == tail. Redo was added by the owner on 2026-12-01; it re-activates only steps the player already submitted, so it needs no new validation and reveals nothing in Challenge Mode.",
+        "A new move after Undo, Redo, or MoveToStep is created with parent = head, and then head = tail = the new step: the undone steps after the old head leave the visible chain and never return (FR-073). This is how 'submit again shows the new step history' works.",
+        "Restart is Challenge Mode only: head and tail become Start (so Redo is cleared) and the revision increments; step history and the incorrect-final-submission count are kept, and the timer is untouched (FR-069, FR-074). Moving to Start through the history list (both modes) keeps tail, so Redo still works.",
         "Previewing a listed move happens only in the client: the frontend shows that step's stored snapshot read-only and changes nothing on the server. Only 'Continue from here' sends MoveToStep. The move list shows only what the player entered (path, bottleneck, their residual values), with no correctness marks in either mode (FR-075).",
         "The final answer is checked in order: (1) moves: replay the active chain from G0, every step valid with the exact bottleneck and exactly correct edits; (2) flow: the submitted value equals the sum of bottlenecks, which equals the reference maximum flow; (3) cut: S contains the source but not the sink, and the capacity of original edges leaving S equals the maximum flow. Any valid minimum cut is accepted.",
         "A correct final answer sets VERIFIED_FINISHED with the finish time from the server Clock; later actions are rejected.",
@@ -523,7 +523,13 @@
         "One MoveValidation per mode, chosen once per round so callers never branch on the mode: ChallengeMoveValidation checks only the structure (wrong moves are accepted with no hint, FR-075); GuidedMoveValidation checks the structure, then correctness against the player's previous snapshot. GuidedMoveChecker and its rules are package-private, so the Guided checks can only run after the structure check they rely on.",
         "Two failure types: InvalidMoveException = malformed (both modes; fix your input); IncorrectMoveException = well-formed but mathematically wrong (Guided only; rethink your move). It carries IncorrectMove { stage PATH | BOTTLENECK | RESIDUALS, optional residual edge, message } so the UI can show 'Go to step N' and highlight the field. Nothing is saved and no penalty applies (FR-066, FR-079).",
         "Guided rules (GuidedMoveRule, a separate interface from MoveRule because it needs the snapshot that structural rules must never see), in order: PositiveCapacityPathRule, ExactBottleneckRule, ExactEditsRule; the first problem wins. A missing edit is caught as 'subtract/add the bottleneck' because an unedited residual edge keeps its old value. An edit that keeps a value unchanged is not a change.",
-        "First Guided message wording (GP-2; residual-edit wording chosen by the owner on 2026-12-01 as 'action + reason'): 'Edge 3->2 has no capacity left, so it cannot be on the path.', 'Bottleneck 3 is more than Edge 2->T can carry.', 'Bottleneck 1 is less than the smallest capacity on the path.', 'Edge S->2 is on the path: subtract the bottleneck (2) from its capacity.', 'Edge 2->S is the backward edge of a path edge: add the bottleneck (2) to its capacity.' (or 'forward edge' when the path uses a backward edge), 'Edge 3->T is not on the path: keep its capacity unchanged.' Messages repeat only the bottleneck the player typed and say which action to take, never the resulting value."
+        "First Guided message wording (GP-2; residual-edit wording chosen by the owner on 2026-12-01 as 'action + reason'): 'Edge 3->2 has no capacity left, so it cannot be on the path.', 'Bottleneck 3 is more than Edge 2->T can carry.', 'Bottleneck 1 is less than the smallest capacity on the path.', 'Edge S->2 is on the path: subtract the bottleneck (2) from its capacity.', 'Edge 2->S is the backward edge of a path edge: add the bottleneck (2) to its capacity.' (or 'forward edge' when the path uses a backward edge), 'Edge 3->T is not on the path: keep its capacity unchanged.' Messages repeat only the bottleneck the player typed and say which action to take, never the resulting value.",
+        "History pointers are head (where the player is now) and tail (the furthest step on the visible line); 'tail' replaced 'tip' (owner, 2026-12-02).",
+        "State (GP-3): PlayerAttempt is the aggregate root and the only way to change an attempt. It holds an immutable AttemptHistory (append-only steps plus head and tail; every change returns a new history), a revision that only goes up, the status, and CommandReceipts. Undo and Redo are shortcuts of MoveToStep, so Undo keeps the tail.",
+        "Guard order for every action: (1) receipt: a retried action (same ClientActionId, equal command record) gets its earlier AttemptReply, even after the revision has moved on; a reused ID with a different command is rejected (ClientActionIdReusedException); (2) status must be SOLVING (AttemptNotSolvingException, 'This attempt is finished.'); (3) expectedRevision must match, and Submit's expectedHead must match (StaleAttemptException, 'Your game has changed. Reload to continue.'); (4) the action's rule (HistoryActionRejectedException: 'Nothing to undo.', 'Nothing to redo.', 'That move is not in your history.', 'You are already at that move.', 'Restart is only available in Challenge Mode.', 'Nothing to restart.'; or the mode's MoveValidation for Submit); (5) commit: new history, revision + 1, receipt. Rejected actions are not recorded, so a retry of one is evaluated again and still changes nothing.",
+        "Each player action (Submit, Undo, Redo, MoveToStep, Restart) gets a new random ClientActionId in the browser; the same ID is sent again only to retry that same action after a lost reply.",
+        "The mode's MoveValidation is passed to PlayerAttempt.submit per call, not stored; the attempt keeps the GameMode only for the Restart rule. StepId is the per-attempt step number (1, 2, 3...), stored as augmentation_step.step_number.",
+        "Identifiers (owner, 2026-12-02): every table with its own id uses an auto-increment bigint (BIGINT GENERATED ALWAYS AS IDENTITY); steps are addressed by (attempt_id, step_number); player_attempt stores head_step_number and tail_step_number; client_action_id is the only UUID, because the browser must create it before the server answers. The attempt status for a host-ended round is ENDED_BY_HOST (formerly DNF)."
       ],
       "openQuestions": [
         "Exact wording of each message. GP-1 recorded a first version (see decisions); refine before players see it.",
@@ -549,7 +555,7 @@
           "story": "As a player, I want to undo my last move, redo it, or (in Challenge Mode) restart, so that I can try a different path without losing time to a mistake.",
           "acceptanceCriteria": [
             "After steps A -> B -> C, Undo restores the exact snapshot after B and the revision goes 3 -> 4.",
-            "After Undo, Redo restores the exact snapshot after C, the revision goes 4 -> 5, and Redo again is rejected because head is the tip.",
+            "After Undo, Redo restores the exact snapshot after C, the revision goes 4 -> 5, and Redo again is rejected because head is the tail.",
             "After A -> B -> C, Undo twice, then Redo twice, the head is back at C with C's exact snapshot.",
             "After Undo and a new step D, the active chain is A -> B -> D, Redo is rejected, and C never returns.",
             "Undo with nothing to undo (head at Start) is rejected.",
@@ -562,7 +568,7 @@
           "title": "Player browses the move history and continues from an earlier move",
           "story": "As a player, I want to see my moves as a numbered list, preview any of them, and continue from the one I choose, so that I can go back several moves at once and try a new path from there.",
           "acceptanceCriteria": [
-            "The visible history is Start, then steps 1..n on the current line (up to the tip), each with its path and bottleneck as entered; the current step is marked; steps after the head are marked as undone; abandoned branches are never listed.",
+            "The visible history is Start, then steps 1..n on the current line (up to the tail), each with its path and bottleneck as entered; the current step is marked; steps after the head are marked as undone; abandoned branches are never listed.",
             "Previewing a step shows its stored player-entered snapshot read-only and sends nothing to the server.",
             "After A -> B -> C -> D, MoveToStep(A) sets head = A, keeps B, C, D as undone (Redo-able), increments the revision once, and replies with A's exact snapshot; MoveToStep(D) then returns to D.",
             "MoveToStep(Start) shows the G0 residual and keeps Redo; Restart is different because it clears Redo.",
@@ -680,8 +686,36 @@
         {
           "id": "GP-3",
           "title": "Attempt history aggregate",
-          "status": "todo",
-          "description": "Steps, head and tip pointers, revision, the visible history (Start -> ... -> tip), MoveToStep with Undo and Redo as shortcuts, branching on a new move, Restart (clears Redo), status, and command receipts."
+          "status": "done",
+          "description": "Steps, head and tail pointers, revision, the visible history (Start -> ... -> tail), MoveToStep with Undo and Redo as shortcuts, branching on a new move, Restart (clears Redo), status, and command receipts.",
+          "acceptanceCriteria": [
+            "After A -> B -> C (revision 3), Undo restores B's exact snapshot at revision 4, Redo restores C's at revision 5 (a wrong Challenge value comes back exactly), and Redo again is rejected without changing the revision.",
+            "Undo twice then Redo twice returns to C; Undo at Start is rejected.",
+            "After Undo and a new move D, the visible line is 1, 2, 4 (A, B, D); Redo is rejected and moving to C is rejected as not in the history; C stays stored.",
+            "MoveToStep goes back several steps and forward again with one revision each; moving to Start shows the original graph and keeps Redo; moving to the current or an unknown step is rejected without changing the revision.",
+            "visibleHistory numbers the line and marks the current row and the undone rows, with only what the player entered.",
+            "Restart in Challenge Mode returns to the original graph, clears Redo, and advances the revision; in Guided Mode it is rejected.",
+            "A stale revision or a move from a stale head is rejected with no change.",
+            "A retried action gets the same reply with no second step, even after the state has moved on; reusing an ID for a different action is rejected.",
+            "A wrong Guided move and a malformed move change nothing; a wrong Challenge move is saved exactly as typed; Undo and Redo work in both modes.",
+            "Deferred to GP-4: finished attempts rejecting actions, and Restart keeping the incorrect-final-submission count (the status transitions and the count arrive with the final answer)."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/PlayerAttempt.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/AttemptHistory.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/CommandReceipts.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/AttemptCommand.java (SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt)",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/{AttemptReply, HistoryEntry, AugmentationStep, StepId, ClientActionId, AttemptStatus}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/{StaleAttemptException, AttemptNotSolvingException, HistoryActionRejectedException, ClientActionIdReusedException}.java",
+            "docs/architecture/max-flow-racer.dbml",
+            "docs/architecture/entity-relationship-design.md",
+            "docs/requirements/attempt-versioning-and-undo.md"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/AttemptHistoryTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/CommandReceiptsTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/PlayerAttemptTest.java"
+          ]
         },
         {
           "id": "GP-4",
