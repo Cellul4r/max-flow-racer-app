@@ -19,16 +19,16 @@ import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
  * edge 3: 2 -> 3 capacity 1
  * </pre>
  */
-final class GameplayFixtures {
-    static final NodeId S = new NodeId(1);
-    static final NodeId TWO = new NodeId(2);
-    static final NodeId THREE = new NodeId(3);
-    static final NodeId T = new NodeId(4);
+public final class GameplayFixtures {
+    public static final NodeId S = new NodeId(1);
+    public static final NodeId TWO = new NodeId(2);
+    public static final NodeId THREE = new NodeId(3);
+    public static final NodeId T = new NodeId(4);
 
     private GameplayFixtures() {
     }
 
-    static FlowNetwork network() {
+    public static FlowNetwork network() {
         return new FlowNetwork(
                 List.of(S, TWO, THREE, T),
                 List.of(
@@ -41,11 +41,11 @@ final class GameplayFixtures {
                 T);
     }
 
-    static ResidualEdgeId forward(long edgeId) {
+    public static ResidualEdgeId forward(long edgeId) {
         return new ResidualEdgeId(new EdgeId(edgeId), ResidualDirection.FORWARD);
     }
 
-    static ResidualEdgeId backward(long edgeId) {
+    public static ResidualEdgeId backward(long edgeId) {
         return new ResidualEdgeId(new EdgeId(edgeId), ResidualDirection.BACKWARD);
     }
 }

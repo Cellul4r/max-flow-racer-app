@@ -1,0 +1,50 @@
+package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
+
+import static io.github.cellul4r.max_flow_racer.gameplay.domain.GameplayFixtures.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.Optional;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientActionId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RedoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
+
+class CommandReceiptsTest {
+    private final CommandReceipts receipts = new CommandReceipts();
+    private final ClientActionId id = new ClientActionId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+    private final AttemptReply reply = new AttemptReply(1, Optional.of(new StepId(1)), PlayerSnapshot.initial(network()));
+
+    @Test
+    void anUnseenActionHasNoEarlierReply() {
+        assertEquals(Optional.empty(), receipts.replay(new UndoAugmentation(id, 0)));
+    }
+
+    @Test
+    void theSameActionAgainGetsTheEarlierReply() {
+        receipts.record(new UndoAugmentation(id, 0), reply);
+
+        assertEquals(Optional.of(reply), receipts.replay(new UndoAugmentation(id, 0)));
+    }
+
+    @Test
+    void reusingAnActionIdForADifferentCommandIsRejected() {
+        receipts.record(new UndoAugmentation(id, 0), reply);
+
+        var failure = assertThrows(ClientActionIdReusedException.class,
+                () -> receipts.replay(new RedoAugmentation(id, 0)));
+        assertEquals("This action ID was already used for a different action.", failure.getMessage());
+        assertThrows(ClientActionIdReusedException.class, () -> receipts.replay(new UndoAugmentation(id, 1)));
+    }
+
+    @Test
+    void rejectsMissingInput() {
+        assertThrows(IllegalArgumentException.class, () -> receipts.replay(null));
+        assertThrows(IllegalArgumentException.class, () -> receipts.record(null, reply));
+        assertThrows(IllegalArgumentException.class, () -> receipts.record(new UndoAugmentation(id, 0), null));
+        assertThrows(IllegalArgumentException.class, () -> new ClientActionId(null));
+    }
+}
