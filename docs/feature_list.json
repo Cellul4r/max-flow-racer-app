@@ -512,7 +512,7 @@
         "A new move after Undo, Redo, or MoveToStep is created with parent = head, and then head = tail = the new step: the undone steps after the old head leave the visible chain and never return (FR-073). This is how 'submit again shows the new step history' works.",
         "Restart is Challenge Mode only: head and tail become Start (so Redo is cleared) and the revision increments; step history and the incorrect-final-submission count are kept, and the timer is untouched (FR-069, FR-074). Moving to Start through the history list (both modes) keeps tail, so Redo still works.",
         "Previewing a listed move happens only in the client: the frontend shows that step's stored snapshot read-only and changes nothing on the server. Only 'Continue from here' sends MoveToStep. The move list shows only what the player entered (path, bottleneck, their residual values), with no correctness marks in either mode (FR-075).",
-        "The final answer is checked in order: (1) moves: replay the active chain from G0, every step valid with the exact bottleneck and exactly correct edits; (2) flow: the submitted value equals the sum of bottlenecks, which equals the reference maximum flow; (3) cut: S contains the source but not the sink, and the capacity of original edges leaving S equals the maximum flow. Any valid minimum cut is accepted.",
+        "The final answer is checked in order: (1) moves: replay the active chain (Start -> head) from G0, every step passing the Guided rules (positive-capacity path, exact bottleneck, exactly correct edits); (2) flow: the submitted value equals the sum of bottlenecks and no path with capacity left goes from the source to the sink in the final residual graph, which (because every replayed snapshot is exact) means it equals the reference maximum flow; (3) cut: the source side S contains the source but not the sink, the cut edges are exactly the original edges going out of S (edges coming back into S do not count), and their capacities add up to the flow. Any valid minimum cut is accepted.",
         "A correct final answer sets VERIFIED_FINISHED with the finish time from the server Clock; later actions are rejected.",
         "An incorrect final answer increments the incorrect-final-submission count (FR-083) and the player stays SOLVING. The reply names only the first part that failed: 'An augmentation is incorrect', 'The flow is not maximum', or 'The cut is not a minimum cut'. The penalty min(count x 50, 250) applies only when penalties are enabled; computing scores is out of scope.",
         "Idempotency: repeating a clientActionId with the same payload returns the earlier result; reusing it with a different payload is rejected. The revision only increases (NFR-012, NFR-016).",
@@ -530,7 +530,12 @@
         "Each player action (Submit, Undo, Redo, MoveToStep, Restart) gets a new random ClientActionId in the browser; the same ID is sent again only to retry that same action after a lost reply.",
         "The mode's MoveValidation is passed to PlayerAttempt.submit per call, not stored; the attempt keeps the GameMode only for the Restart rule. StepId is the per-attempt step number (1, 2, 3...), stored as augmentation_step.step_number.",
         "Identifiers (owner, 2026-12-02): every table with its own id uses an auto-increment bigint (BIGINT GENERATED ALWAYS AS IDENTITY); steps are addressed by (attempt_id, step_number); player_attempt stores head_step_number and tail_step_number; client_action_id is the only UUID, because the browser must create it before the server answers. The attempt status for a host-ended round is ENDED_BY_HOST (formerly DNF).",
-        "Package layout (2026-12-02), grouped by what each part answers: gameplay/domain/move (what the player sends and sees: AugmentationMove, ResidualEdit, PlayerSnapshot, ResidualEdgeIndex, ResidualEdgeNames); validation (MoveValidation, ChallengeMoveValidation) with validation/structure (well-formed? both modes) and validation/guided (right? Guided only); attempt (PlayerAttempt, AttemptHistory, CommandReceipts, steps, replies, status, exceptions) with attempt/command (the player's actions and ClientActionId). Rules, contexts, and checkers stay package-private inside their folder; GuidedMoveContext no longer wraps the structure MoveContext."
+        "Package layout (2026-12-02), grouped by what each part answers: gameplay/domain/move (what the player sends and sees: AugmentationMove, ResidualEdit, PlayerSnapshot, ResidualEdgeIndex, ResidualEdgeNames); validation (MoveValidation, ChallengeMoveValidation) with validation/structure (well-formed? both modes) and validation/guided (right? Guided only); attempt (PlayerAttempt, AttemptHistory, CommandReceipts, steps, replies, status, exceptions) with attempt/command (the player's actions and ClientActionId). Rules, contexts, and checkers stay package-private inside their folder; GuidedMoveContext no longer wraps the structure MoveContext.",
+        "Final answer contents (owner, 2026-12-02): the player submits the maximum-flow value, the source side S, and the cut edges, matching the prototype's three stages (FR-060 updated).",
+        "A wrong final answer names only the first failing part, never the move number, edge, or correct value (owner, 2026-12-02). Naming the step would make repeated final submissions a move-by-move checker: free when penalties are off, and free again once the 250-point cap is reached. More help, if wanted, belongs in a future host setting.",
+        "Final answer design (GP-4): FinalAnswerChecker (gameplay/domain/finalanswer) is built with GuidedMoveValidation and reuses it for the replay; it needs no stored reference value. PlayerAttempt.submitFinalAnswer(command, checker, now) receives the checker and the server time; the use case supplies now from the Clock in GP-5.",
+        "A malformed final answer (flow outside 0 to 9,999, or a node or edge not in the problem) is rejected with InvalidFinalAnswerException before marking: nothing changes and it is not counted. A well-formed wrong answer, including an S without the source, is counted.",
+        "Receipts cover final answers: CommandReceipts stores any AttemptResult (AttemptReply or FinalAnswerReply), so a retried final answer returns the same verdict, is never counted twice, and still works after the attempt finished."
       ],
       "openQuestions": [
         "Exact wording of each message. GP-1 recorded a first version (see decisions); refine before players see it.",
@@ -699,7 +704,7 @@
             "A stale revision or a move from a stale head is rejected with no change.",
             "A retried action gets the same reply with no second step, even after the state has moved on; reusing an ID for a different action is rejected.",
             "A wrong Guided move and a malformed move change nothing; a wrong Challenge move is saved exactly as typed; Undo and Redo work in both modes.",
-            "Deferred to GP-4: finished attempts rejecting actions, and Restart keeping the incorrect-final-submission count (the status transitions and the count arrive with the final answer)."
+            "Deferred to GP-4 and covered there: finished attempts reject actions, and Restart keeps the incorrect-final-submission count."
           ],
           "files": [
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/PlayerAttempt.java",
@@ -721,8 +726,33 @@
         {
           "id": "GP-4",
           "title": "Final answer checker",
-          "status": "todo",
-          "description": "Replay of the active chain, maximum flow, minimum cut, and the first failing part."
+          "status": "done",
+          "description": "Replay of the active chain, maximum flow, minimum cut, and the first failing part.",
+          "acceptanceCriteria": [
+            "The exact moves, the maximum flow 5, and any minimum cut ({S}, {S, 2}, or {S, 2, 3} with exactly their leaving edges) pass; the result agrees with ReferenceFlowAnalyzer.",
+            "Only the first failing part is named: a wrong earlier move gives MOVES even when flow and cut are also wrong; a wrong flow gives FLOW before a wrong cut.",
+            "Stopping while a path with capacity is left fails the flow even when every move is right.",
+            "A cut fails when S lacks the source, contains the sink, or its edges are not exactly the edges leaving S, even when the capacities add up to the flow; a non-minimum S fails.",
+            "A correct answer sets VERIFIED_FINISHED with the given server time; afterwards every new action is rejected, while a retry of the winning submission gets the same reply.",
+            "A wrong answer increments the count once (a retry is not counted again), keeps SOLVING, and the player can keep playing and still finish; Restart keeps the count.",
+            "A stale revision or head, or a malformed answer, changes nothing and is not counted.",
+            "Only Start -> head is marked: a wrong undone move after the head does not fail the answer; the same check applies in Guided Mode."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/{FinalAnswer, FinalAnswerChecker, FinalAnswerFailure, ResidualReachability, InvalidFinalAnswerException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{PlayerAttempt, AttemptHistory, CommandReceipts, AttemptResult, AttemptReply, FinalAnswerReply}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/command/{AttemptCommand, SubmitFinalAnswer}.java",
+            "docs/requirements/functional-requirements.md (FR-060)",
+            "docs/architecture/max-flow-racer.dbml (final_submission.cut_edge_ids, failed_part)",
+            "docs/architecture/entity-relationship-design.md"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/ResidualReachabilityTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/FinalAnswerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/FinalAnswerCheckerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{AttemptHistoryTest, CommandReceiptsTest, PlayerAttemptTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GameplayFixtures.java (solution())"
+          ]
         },
         {
           "id": "GP-5",

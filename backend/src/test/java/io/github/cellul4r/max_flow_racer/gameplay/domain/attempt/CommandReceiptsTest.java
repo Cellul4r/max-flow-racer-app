@@ -4,13 +4,17 @@ import static io.github.cellul4r.max_flow_racer.gameplay.domain.GameplayFixtures
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientActionId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RedoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerFailure;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
 
 class CommandReceiptsTest {
@@ -28,6 +32,17 @@ class CommandReceiptsTest {
         receipts.record(new UndoAugmentation(id, 0), reply);
 
         assertEquals(Optional.of(reply), receipts.replay(new UndoAugmentation(id, 0)));
+    }
+
+    @Test
+    void aFinalAnswerGetsItsEarlierVerdictBack() {
+        SubmitFinalAnswer command = new SubmitFinalAnswer(id, 3, Optional.empty(),
+                new FinalAnswer(4, Set.of(S), Set.of()));
+        FinalAnswerReply verdict = new FinalAnswerReply(4, AttemptStatus.SOLVING,
+                Optional.of(FinalAnswerFailure.FLOW));
+        receipts.record(command, verdict);
+
+        assertEquals(Optional.of(verdict), receipts.replay(command));
     }
 
     @Test

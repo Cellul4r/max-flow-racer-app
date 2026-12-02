@@ -6,7 +6,8 @@ package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command;
  * Commands are records, so a retry is recognised by comparing values.
  */
 public sealed interface AttemptCommand
-        permits SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt {
+        permits SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt,
+        SubmitFinalAnswer {
 
     ClientActionId clientActionId();
 

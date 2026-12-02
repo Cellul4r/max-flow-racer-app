@@ -138,6 +138,16 @@ class AttemptHistoryTest {
     }
 
     @Test
+    void activeMovesRunFromStartToTheHeadAndLeaveOutUndoneAndAbandonedMoves() {
+        AttemptHistory branched = start.append(A).append(B).append(C).undo().append(D);   // C abandoned
+
+        assertEquals(List.of(), start.activeMoves());
+        assertEquals(List.of(A, B, D), branched.activeMoves());
+        assertEquals(List.of(A), branched.moveTo(Optional.of(new StepId(1))).activeMoves(), "B and D are undone");
+        assertEquals(List.of(), branched.restart().activeMoves());
+    }
+
+    @Test
     void neverChangesAnExistingHistory() {
         AttemptHistory a = start.append(A);
         a.append(B);

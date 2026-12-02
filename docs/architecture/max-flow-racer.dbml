@@ -27,6 +27,12 @@ Enum attempt_status {
   ENDED_BY_HOST
 }
 
+Enum final_answer_part {
+  MOVES
+  FLOW
+  CUT
+}
+
 Table app_user {
   id bigint [pk, increment]
   display_name text [not null]
@@ -273,7 +279,9 @@ Table final_submission {
   head_step_number integer
   entered_max_flow bigint [not null]
   source_side_node_keys jsonb [not null, note: 'Minimum-cut source partition, using node keys from the round problem.']
+  cut_edge_ids jsonb [not null, note: 'Original edges the player cut, using graph_edge ids from the round problem; must be exactly the edges leaving the source side.']
   is_correct boolean [not null]
+  failed_part final_answer_part [note: 'First part that failed (moves, flow, cut); null when correct. The only feedback the player receives.']
   received_at timestamptz [not null]
   evaluated_at timestamptz [not null]
   indexes {

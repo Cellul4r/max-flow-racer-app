@@ -3,8 +3,10 @@ package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
 import static io.github.cellul4r.max_flow_racer.gameplay.domain.GameplayFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -16,7 +18,12 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.MoveToS
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RedoAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RestartAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerFailure;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.InvalidFinalAnswerException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.ResidualEdit;
@@ -26,6 +33,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.Guide
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.IncorrectMoveException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.InvalidMoveException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.MoveStructureChecker;
+import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
+import io.github.cellul4r.max_flow_racer.problem.domain.graph.NodeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 
 /**
@@ -37,6 +46,13 @@ class PlayerAttemptTest {
     private final MoveValidation challenge = new ChallengeMoveValidation(new MoveStructureChecker());
     private final MoveValidation guided = new GuidedMoveValidation(new MoveStructureChecker());
     private final PlayerAttempt attempt = PlayerAttempt.start(network(), GameMode.CHALLENGE);
+    private final FinalAnswerChecker checker = new FinalAnswerChecker(
+            new GuidedMoveValidation(new MoveStructureChecker()));
+
+    private static final Instant NOW = Instant.parse("2026-12-02T10:15:30Z");
+    // {S} with S->2 and S->3 is a minimum cut of the fixture network; its maximum flow is 5.
+    private static final FinalAnswer RIGHT = new FinalAnswer(5, Set.of(S), Set.of(new EdgeId(1), new EdgeId(2)));
+    private static final FinalAnswer WRONG_FLOW = new FinalAnswer(4, Set.of(S), Set.of(new EdgeId(1), new EdgeId(2)));
 
     // Well-formed Challenge moves with different typed values, so their snapshots differ.
     private static final AugmentationMove A = move(List.of(forward(1), forward(4)), new ResidualEdit(forward(1), 2));
@@ -268,18 +284,192 @@ class PlayerAttemptTest {
         assertEquals(first.snapshot(), guidedAttempt.redo(new RedoAugmentation(newId(), 2)).snapshot());
     }
 
+    // ---- US3: the final answer ----
+
+    @Test
+    void aCorrectFinalAnswerFinishesTheAttemptAtTheServerTime() {
+        solve();
+
+        FinalAnswerReply reply = finalAnswer(RIGHT);
+
+        assertEquals(new FinalAnswerReply(4, AttemptStatus.VERIFIED_FINISHED, Optional.empty()), reply);
+        assertEquals(AttemptStatus.VERIFIED_FINISHED, attempt.status());
+        assertEquals(Optional.of(NOW), attempt.finishedAt());
+        assertEquals(0, attempt.incorrectFinalSubmissions());
+    }
+
+    @Test
+    void aFinishedAttemptRejectsEveryNewAction() {
+        solve();
+        finalAnswer(RIGHT);
+
+        assertAll(
+                () -> assertFinished(() -> submit(A)),
+                () -> assertFinished(() -> attempt.undo(new UndoAugmentation(newId(), 4))),
+                () -> assertFinished(() -> attempt.redo(new RedoAugmentation(newId(), 4))),
+                () -> assertFinished(() -> attempt.moveTo(new MoveToStep(newId(), 4, Optional.empty()))),
+                () -> assertFinished(() -> attempt.restart(new RestartAttempt(newId(), 4))),
+                () -> assertFinished(() -> finalAnswer(RIGHT)));
+        assertEquals(4, attempt.revision());
+    }
+
+    @Test
+    void aRetryOfTheWinningSubmissionGetsTheSameReply() {
+        solve();
+        SubmitFinalAnswer command = new SubmitFinalAnswer(newId(), 3, attempt.head(), RIGHT);
+        FinalAnswerReply first = attempt.submitFinalAnswer(command, checker, NOW);
+
+        FinalAnswerReply retried = attempt.submitFinalAnswer(command, checker, NOW.plusSeconds(5));
+
+        assertEquals(first, retried);
+        assertEquals(Optional.of(NOW), attempt.finishedAt(), "the retry does not move the finish time");
+    }
+
+    @Test
+    void aWrongFinalAnswerIsCountedAndNamesOnlyTheFirstFailingPart() {
+        solve();
+
+        FinalAnswerReply reply = finalAnswer(WRONG_FLOW);
+
+        assertEquals(new FinalAnswerReply(4, AttemptStatus.SOLVING, Optional.of(FinalAnswerFailure.FLOW)), reply);
+        assertEquals(1, attempt.incorrectFinalSubmissions());
+        assertEquals(Optional.empty(), attempt.finishedAt());
+    }
+
+    @Test
+    void afterAWrongFinalAnswerThePlayerKeepsPlayingAndCanStillFinish() {
+        solve();
+        finalAnswer(WRONG_FLOW);
+
+        attempt.undo(new UndoAugmentation(newId(), 4));
+        attempt.redo(new RedoAugmentation(newId(), 5));
+        FinalAnswerReply reply = finalAnswer(RIGHT);
+
+        assertEquals(AttemptStatus.VERIFIED_FINISHED, reply.status());
+        assertEquals(7, reply.revision());
+        assertEquals(1, attempt.incorrectFinalSubmissions(), "the earlier wrong answer still counts");
+    }
+
+    @Test
+    void aRetriedWrongAnswerIsNotCountedTwice() {
+        solve();
+        SubmitFinalAnswer command = new SubmitFinalAnswer(newId(), 3, attempt.head(), WRONG_FLOW);
+        FinalAnswerReply first = attempt.submitFinalAnswer(command, checker, NOW);
+
+        assertEquals(first, attempt.submitFinalAnswer(command, checker, NOW));
+        assertEquals(1, attempt.incorrectFinalSubmissions());
+        assertEquals(4, attempt.revision());
+    }
+
+    @Test
+    void restartKeepsTheIncorrectFinalSubmissionCount() {
+        solve();
+        finalAnswer(WRONG_FLOW);
+
+        attempt.restart(new RestartAttempt(newId(), 4));
+
+        assertEquals(1, attempt.incorrectFinalSubmissions());
+        assertEquals(Optional.of(FinalAnswerFailure.FLOW), finalAnswer(RIGHT).failure(), "nothing is solved yet");
+        assertEquals(2, attempt.incorrectFinalSubmissions());
+    }
+
+    @Test
+    void aStaleFinalAnswerChangesNothingAndIsNotCounted() {
+        solve();
+
+        assertThrows(StaleAttemptException.class, () -> attempt.submitFinalAnswer(
+                new SubmitFinalAnswer(newId(), 2, attempt.head(), RIGHT), checker, NOW));
+        assertThrows(StaleAttemptException.class, () -> attempt.submitFinalAnswer(
+                new SubmitFinalAnswer(newId(), 3, Optional.of(new StepId(2)), RIGHT), checker, NOW));
+        assertEquals(3, attempt.revision());
+        assertEquals(AttemptStatus.SOLVING, attempt.status());
+        assertEquals(0, attempt.incorrectFinalSubmissions());
+    }
+
+    @Test
+    void aMalformedFinalAnswerChangesNothingAndIsNotCounted() {
+        solve();
+
+        assertThrows(InvalidFinalAnswerException.class,
+                () -> finalAnswer(new FinalAnswer(5, Set.of(S, new NodeId(9)), Set.of())));
+        assertEquals(3, attempt.revision());
+        assertEquals(0, attempt.incorrectFinalSubmissions());
+    }
+
+    @Test
+    void onlyTheActiveLineIsMarked() {
+        solve();
+        submit(C);   // a wrong Challenge move after the solution...
+        attempt.undo(new UndoAugmentation(newId(), 4));   // ...that is undone, so it is not on the active line
+
+        assertEquals(AttemptStatus.VERIFIED_FINISHED, finalAnswer(RIGHT).status());
+    }
+
+    @Test
+    void aWrongChallengeMoveOnTheActiveLineFailsTheMoves() {
+        submit(C);
+        for (AugmentationMove move : solution()) {
+            submit(move);
+        }
+
+        assertEquals(Optional.of(FinalAnswerFailure.MOVES), finalAnswer(RIGHT).failure());
+    }
+
+    @Test
+    void guidedModeFinishesTheSameWay() {
+        PlayerAttempt guidedAttempt = PlayerAttempt.start(network(), GameMode.GUIDED);
+        for (AugmentationMove move : solution()) {
+            guidedAttempt.submit(new SubmitAugmentation(newId(), guidedAttempt.revision(), guidedAttempt.head(),
+                    move), guided);
+        }
+
+        FinalAnswerReply reply = guidedAttempt.submitFinalAnswer(
+                new SubmitFinalAnswer(newId(), 3, guidedAttempt.head(), RIGHT), checker, NOW);
+
+        assertEquals(AttemptStatus.VERIFIED_FINISHED, reply.status());
+    }
+
     @Test
     void rejectsMissingInput() {
+        SubmitFinalAnswer finalCommand = new SubmitFinalAnswer(newId(), 0, Optional.empty(), RIGHT);
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class, () -> PlayerAttempt.start(null, GameMode.GUIDED)),
                 () -> assertThrows(IllegalArgumentException.class, () -> PlayerAttempt.start(network(), null)),
                 () -> assertThrows(IllegalArgumentException.class, () -> attempt.undo(null)),
                 () -> assertThrows(IllegalArgumentException.class, () -> attempt.submit(
-                        new SubmitAugmentation(newId(), 0, Optional.empty(), A), null)));
+                        new SubmitAugmentation(newId(), 0, Optional.empty(), A), null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> attempt.submitFinalAnswer(finalCommand, null, NOW)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> attempt.submitFinalAnswer(finalCommand, checker, null)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> attempt.submitFinalAnswer(null, checker, NOW)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> new SubmitFinalAnswer(newId(), 0, null, RIGHT)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> new SubmitFinalAnswer(newId(), 0, Optional.empty(), null)));
         assertEquals(AttemptStatus.SOLVING, attempt.status());
+        assertEquals(0, attempt.revision());
     }
 
     // ---- helpers ----
+
+    /** Submits the three exactly right moves (revisions 1 to 3); the head is step 3. */
+    private void solve() {
+        for (AugmentationMove move : solution()) {
+            submit(move);
+        }
+    }
+
+    private FinalAnswerReply finalAnswer(FinalAnswer answer) {
+        return attempt.submitFinalAnswer(
+                new SubmitFinalAnswer(newId(), attempt.revision(), attempt.head(), answer), checker, NOW);
+    }
+
+    private static void assertFinished(Executable action) {
+        var failure = assertThrows(AttemptNotSolvingException.class, action);
+        assertEquals("This attempt is finished.", failure.getMessage());
+    }
 
     private AttemptReply submit(AugmentationMove move) {
         return attempt.submit(new SubmitAugmentation(newId(), attempt.revision(), attempt.head(), move), challenge);

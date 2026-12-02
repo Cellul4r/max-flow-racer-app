@@ -136,6 +136,13 @@ public final class AttemptHistory {
         return List.copyOf(entries);
     }
 
+    /** The moves from Start to the head, in order: what a final answer is marked against. */
+    public List<AugmentationMove> activeMoves() {
+        List<StepId> line = line();
+        int headIndex = head.map(line::indexOf).orElse(-1);
+        return line.subList(0, headIndex + 1).stream().map(id -> steps.get(id).move()).toList();
+    }
+
     private List<StepId> line() {
         List<StepId> line = new ArrayList<>();
         for (Optional<StepId> at = tail; at.isPresent(); at = steps.get(at.get()).parent()) {

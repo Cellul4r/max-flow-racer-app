@@ -13,7 +13,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientA
  * (FR-111, NFR-012). Only idempotency lives here.
  */
 final class CommandReceipts {
-    private record Receipt(AttemptCommand command, AttemptReply reply) {
+    private record Receipt(AttemptCommand command, AttemptResult reply) {
     }
 
     private final Map<ClientActionId, Receipt> receipts = new HashMap<>();
@@ -22,7 +22,7 @@ final class CommandReceipts {
      * The earlier reply when this exact command was already accepted; empty for
      * a new action ID. A known ID with a different command is rejected.
      */
-    Optional<AttemptReply> replay(AttemptCommand command) {
+    Optional<AttemptResult> replay(AttemptCommand command) {
         if (command == null) {
             throw new IllegalArgumentException("Command must not be null");
         }
@@ -36,7 +36,7 @@ final class CommandReceipts {
         return Optional.of(receipt.reply());
     }
 
-    void record(AttemptCommand command, AttemptReply reply) {
+    void record(AttemptCommand command, AttemptResult reply) {
         if (command == null || reply == null) {
             throw new IllegalArgumentException("Command and reply must not be null");
         }
