@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "features": [
     {
       "id": "GC-API",
@@ -543,10 +543,10 @@
         "MoveValidations maps every GameMode to its MoveValidation, so use cases look the validation up by the attempt's mode instead of branching on it. Replies stay the domain's AttemptReply and FinalAnswerReply, which hold only what the player entered; Challenge Mode's 'saved: true' is a presentation detail for LIVE-SESSION.",
         "Before a JPA adapter can rebuild an attempt from rows, PlayerAttempt, AttemptHistory, and CommandReceipts need restore factories (LIVE-SESSION).",
         "Message review (owner, 2026-12-02): the first-version wording is kept, with three changes. A wrong earlier move in a final answer says 'One of your moves is incorrect.' (players know 'moves', not 'augmentations'). A missing attempt says \"We couldn't find your game.\". A clientActionId reused for a different action, which only a client bug causes, says 'Something went wrong. Reload to continue.'.",
-        "Forward and backward edges are drawn as docs/design/color-system.md and docs/design/stitch-prompts.md define (settled 2026-12-02; the prototype's FlowCanvas already follows it): forward edges slate and solid; backward edges amber with long dashes, kept even when selected; the selected path cobalt and thicker; zero-capacity edges their own grey. Dashes, arrowheads, and the 'Forward edge' / 'Backward edge' labels carry the difference as well as colour (NFR-043)."
+        "Forward and backward edges are drawn as docs/design/color-system.md and docs/design/stitch-prompts.md define (settled 2026-12-02; the prototype's FlowCanvas already follows it): forward edges slate and solid; backward edges amber with long dashes, kept even when selected; the selected path cobalt and thicker; zero-capacity edges their own grey. Dashes, arrowheads, and the 'Forward edge' / 'Backward edge' labels carry the difference as well as colour (NFR-043).",
+        "The completion-point formula and tie-break (FR-077, FR-084) were settled in LIVE-SESSION on 2026-12-03."
       ],
       "openQuestions": [
-        "Completion-point formula and tie-breaking (FR-077, FR-084).",
         "Spectator updates (FR-087 to FR-093) come with LIVE-SESSION."
       ],
       "userStories": [
@@ -810,17 +810,69 @@
         "NFR-015",
         "NFR-020"
       ],
-      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). Launching freezes a copy of the configuration into game_session and session_round, which reference the immutable problems; join codes; a WebSocket lobby; a server-authoritative round timer; attempt tables (player_attempt, augmentation_step, attempt_command); and connecting the GAMEPLAY-CORE gateways to real rounds. Depends on GAMEPLAY-CORE.",
+      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). A host launches a session from a saved configuration, which freezes a copy of its settings into game_session and session_round (both reference the immutable problems) and creates a join code. Players join the lobby with the code and a nickname. The host starts each round; a server-authoritative deadline ends it. A player's attempt is created on their first action in that round and saved through the GAMEPLAY-CORE gateways with JPA. Live updates use a WebSocket. Split into LS-1 to LS-7; LS-1 to LS-5 make the game playable over plain HTTP. Depends on GAMEPLAY-CORE.",
       "decisions": [
         "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
-        "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest."
+        "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest.",
+        "Hosts are identified by the temporary X-Owner-Id header, as in GC-API, until HOST-AUTH (owner, 2026-12-03). game_session.host_user_id stores that value with no foreign key; HOST-AUTH replaces the header and adds the key. The check that a host cannot also be a racer in their own session comes with HOST-AUTH, because guests have no account to compare.",
+        "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs; ActiveRoundGateway finds the round through the attempt row.",
+        "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, an admitted player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
+        "Players prove their seat with a secret seat token set at join as an HttpOnly, Secure, SameSite=Strict cookie on /api; only its SHA-256 digest is stored (participant.reconnect_token_digest). A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
+        "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
+        "Join codes: 6 characters drawn with SecureRandom from the 32 uppercase letters and digits left after removing the look-alikes 0, O, 1, and I (32^6, about 1.07 billion codes). Codes stay unique for all time (unique column); a collision draws again.",
+        "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds."
       ],
       "openQuestions": [
-        "The open decisions in docs/architecture/entity-relationship-design.md: session and round states, join-code format, reconnect credential lifecycle, and restart permissions.",
-        "How hosts are identified before HOST-AUTH exists, for example by keeping the temporary X-Owner-Id header that GC-API uses, and which LIVE-SESSION parts HOST-AUTH must revisit."
+        "Restart permissions: whether a player may restart an attempt in every round and mode.",
+        "Seat cookie lifetime and rotation: how long reconnect_expires_at lasts after the session ends (LS-7).",
+        "Nickname rules: allowed length and characters, and whether nicknames must be unique within a session.",
+        "WebSocket protocol for LS-6. Leaning to STOMP over Spring WebSocket: its topics fit the lobby, round, and leaderboard broadcasts. The seat cookie, and the host session cookie after HOST-AUTH, ride on the handshake automatically."
       ],
       "userStories": [],
-      "tasks": []
+      "tasks": [
+        {
+          "id": "LS-1",
+          "title": "Launch a session",
+          "status": "todo",
+          "description": "Host side (FR-016, FR-018, FR-029, FR-030). Flyway migration for game_session and session_round. Domain GameSession and SessionRound with the session and round states, and a JoinCode generator. LaunchSessionUseCase loads the X-Owner-Id host's configuration and freezes its settings and rounds into the session. POST /api/sessions and GET /api/sessions/{id} for the host. Deleting the configuration later sets the session's source link to NULL and keeps the session."
+        },
+        {
+          "id": "LS-2",
+          "title": "Join the lobby",
+          "status": "todo",
+          "description": "Player side (FR-031, FR-032, FR-034, FR-037). Flyway migration for participant. JoinSessionUseCase takes a join code, nickname, and avatar, admits the player only while the session is in LOBBY and has fewer than 100 racers, and sets the seat cookie. The host lists the lobby and removes a player, after which that seat cookie no longer works. Adds the Vite /api proxy."
+        },
+        {
+          "id": "LS-3",
+          "title": "Save attempts in Postgres",
+          "status": "todo",
+          "description": "Flyway migration for player_attempt, augmentation_step, attempt_command, and final_submission. restore(...) factories on PlayerAttempt, AttemptHistory, and CommandReceipts. The JPA adapter for PlayerAttemptRepository loads by round and participant, inserts on the first save, and otherwise updates with WHERE attempt_revision = expected in one adapter-owned transaction (FR-110, FR-111, NFR-015, NFR-016). Testcontainers tests cover a round trip of every history shape, a duplicate command, two saves racing, and two first actions racing."
+        },
+        {
+          "id": "LS-4",
+          "title": "Run a round",
+          "status": "todo",
+          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every admitted racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047)."
+        },
+        {
+          "id": "LS-5",
+          "title": "Gameplay endpoints",
+          "status": "todo",
+          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the current round (NFR-020, NFR-025); domain errors become ProblemDetail responses. Then api:sync."
+        },
+        {
+          "id": "LS-6",
+          "title": "Live updates over WebSocket",
+          "status": "todo",
+          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039). The seat cookie authenticates the handshake. A scheduled job closes rounds whose deadline has passed even when no player acts."
+        },
+        {
+          "id": "LS-7",
+          "title": "Reconnect and host recovery",
+          "status": "todo",
+          "description": "A player's seat cookie restores their seat and last saved move after a disconnect, including during a round (FR-037, FR-102, FR-103, FR-110). A disconnected host gets a 2-minute grace period and up to 5 minutes of recoverable suspension before graceful closure, without resetting an active round or starting another (FR-104 to FR-109); completed results are kept. Large enough to become its own feature if LS-1 to LS-6 run long."
+        }
+      ]
     },
     {
       "id": "HOST-AUTH",
@@ -835,15 +887,62 @@
         "NFR-019",
         "NFR-022"
       ],
-      "description": "Planned last of the current features. Hosts register, log in, and log out. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, and GC-DUP. Adds an app_user table, foreign keys from owner_user_id columns to it, and a migration plan for existing development rows. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION.",
-      "decisions": [],
+      "description": "Planned after LIVE-SESSION and before WEB-SECURITY. Hosts register, log in, and log out. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, and GC-DUP. Adds an app_user table, foreign keys from owner_user_id columns to it, and a migration plan for existing development rows. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION.",
+      "decisions": [
+        "Login method: a server session in an HttpOnly, Secure, SameSite=Strict cookie, stored in Postgres with Spring Session JDBC (owner, 2026-12-03; JWT was considered and dropped). One server and one database gain nothing from stateless tokens; sessions give instant logout by deleting the row, survive page reloads and server restarts, are shared by several Azure instances, ride on the WebSocket handshake automatically, and match the players' seat cookie. Login creates the session row; Spring Security reads the host's user ID from the session, replacing X-Owner-Id; logout deletes the row; an idle timeout expires it and Spring Session's cleanup job removes expired rows. The SPRING_SESSION and SPRING_SESSION_ATTRIBUTES tables come from a Flyway migration, with Spring's own schema initialization turned off."
+      ],
       "openQuestions": [
-        "Login method: server session cookie, JWT, or OAuth.",
+        "Idle timeout and absolute session lifetime, and whether a host's open WebSocket is closed when their session expires or they log out.",
         "Credential storage and account schema.",
         "What happens to development rows whose owner_user_id has no matching user."
       ],
       "userStories": [],
       "tasks": []
+    },
+    {
+      "id": "WEB-SECURITY",
+      "title": "Web security hardening (CSRF, CORS, headers, rate limits)",
+      "status": "todo",
+      "requirements": [],
+      "relatedNonFunctionalRequirements": [
+        "NFR-019",
+        "NFR-021",
+        "NFR-022",
+        "NFR-023",
+        "NFR-025"
+      ],
+      "description": "Planned after LIVE-SESSION and HOST-AUTH (owner, 2026-12-03), once every cookie and endpoint exists. Until then the seat and host cookies use SameSite=Strict, which already blocks most cross-site requests, and development runs on one origin through the Vite proxy.",
+      "decisions": [],
+      "openQuestions": [
+        "Production hosting: whether the frontend and API share one origin on Azure, which decides how much CORS configuration is needed."
+      ],
+      "userStories": [],
+      "tasks": [
+        {
+          "id": "SEC-1",
+          "title": "CSRF protection",
+          "status": "todo",
+          "description": "Spring Security CSRF tokens for every state-changing request, since both the players' seat cookie and the host's session cookie are sent automatically: a readable XSRF-TOKEN cookie whose value the frontend sends back in an X-XSRF-TOKEN header, including on the WebSocket handshake and the STOMP CONNECT frame."
+        },
+        {
+          "id": "SEC-2",
+          "title": "CORS allowlist",
+          "status": "todo",
+          "description": "Allow only the configured frontend origin, with credentials, per environment; reject every other origin for HTTP and the WebSocket handshake."
+        },
+        {
+          "id": "SEC-3",
+          "title": "Cookie and response headers",
+          "status": "todo",
+          "description": "Review the Secure, HttpOnly, SameSite, Path, and lifetime of every cookie; add Content-Security-Policy, HSTS, X-Content-Type-Options, and frame-ancestors; HTTPS and wss:// in production (NFR-022)."
+        },
+        {
+          "id": "SEC-4",
+          "title": "Rate limits",
+          "status": "todo",
+          "description": "Limit join attempts per address (guessing join codes), WebSocket messages, and repeated submissions (NFR-023)."
+        }
+      ]
     },
     {
       "id": "NETWORK-SKINS",
