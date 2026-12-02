@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.entity;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -8,6 +9,9 @@ import jakarta.persistence.Embeddable;
 
 @Embeddable
 public class GraphEdgeId implements Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     @Column(name = "problem_id")
     private long problemId;
     @Column(name = "edge_key")

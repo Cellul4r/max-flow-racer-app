@@ -1,5 +1,7 @@
 package io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided;
 
+import java.io.Serial;
+
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.InvalidMoveException;
 
 /**
@@ -9,6 +11,9 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.In
  * (FR-066, FR-079).
  */
 public final class IncorrectMoveException extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
     private final transient IncorrectMove incorrectMove;
 
     public IncorrectMoveException(IncorrectMove incorrectMove) {

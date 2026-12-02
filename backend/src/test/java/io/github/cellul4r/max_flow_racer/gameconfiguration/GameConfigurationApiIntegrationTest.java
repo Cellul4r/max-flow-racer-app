@@ -21,6 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -68,7 +69,7 @@ class GameConfigurationApiIntegrationTest extends PostgresContainerTest {
 
         mvc.perform(get(URL + "/" + id).header(OWNER_HEADER, owner))
                 .andExpect(status().isOk())
-                .andExpect(content().json(created.getResponse().getContentAsString(), true));
+                .andExpect(content().json(created.getResponse().getContentAsString(), JsonCompareMode.STRICT));
         mvc.perform(get(URL).header(OWNER_HEADER, owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
@@ -131,7 +132,7 @@ class GameConfigurationApiIntegrationTest extends PostgresContainerTest {
 
         mvc.perform(get(URL + "/" + id).header(OWNER_HEADER, owner))
                 .andExpect(status().isOk())
-                .andExpect(content().json(created.getResponse().getContentAsString(), true));
+                .andExpect(content().json(created.getResponse().getContentAsString(), JsonCompareMode.STRICT));
     }
 
     @Test
