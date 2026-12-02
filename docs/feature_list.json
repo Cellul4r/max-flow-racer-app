@@ -535,7 +535,13 @@
         "A wrong final answer names only the first failing part, never the move number, edge, or correct value (owner, 2026-12-02). Naming the step would make repeated final submissions a move-by-move checker: free when penalties are off, and free again once the 250-point cap is reached. More help, if wanted, belongs in a future host setting.",
         "Final answer design (GP-4): FinalAnswerChecker (gameplay/domain/finalanswer) is built with GuidedMoveValidation and reuses it for the replay; it needs no stored reference value. PlayerAttempt.submitFinalAnswer(command, checker, now) receives the checker and the server time; the use case supplies now from the Clock in GP-5.",
         "A malformed final answer (flow outside 0 to 9,999, or a node or edge not in the problem) is rejected with InvalidFinalAnswerException before marking: nothing changes and it is not counted. A well-formed wrong answer, including an S without the source, is counted.",
-        "Receipts cover final answers: CommandReceipts stores any AttemptResult (AttemptReply or FinalAnswerReply), so a retried final answer returns the same verdict, is never counted twice, and still works after the attempt finished."
+        "Receipts cover final answers: CommandReceipts stores any AttemptResult (AttemptReply or FinalAnswerReply), so a retried final answer returns the same verdict, is never counted twice, and still works after the attempt finished.",
+        "No Spring beans in GP-5 (owner, 2026-12-02): nothing can implement the gateways until the attempt tables exist, and a use-case bean without its gateway stops the application from starting. GP-5 ships plain use cases and gateway interfaces tested with in-memory fakes; LIVE-SESSION adds gameplay/framework/config/GameplayConfiguration, the JPA adapters, and an ApplicationContextRunner wiring test, as GameConfigurationConfiguration does.",
+        "Gateways (GP-5): LoadPlayerAttemptGateway.findByIdAndParticipantId (another participant's attempt looks missing), SavePlayerAttemptGateway.saveIfRevisionMatches (conditional on the revision the attempt was loaded at; FR-111, NFR-016), the combined PlayerAttemptRepository whose adapter owns one transaction per save and rebuilds a new PlayerAttempt on every load, and ActiveRoundGateway.isOpen(attemptId, now), the round port LIVE-SESSION implements (FR-042).",
+        "AttemptActionRunner holds the steps every action shares, in this order: positive IDs, load ('Attempt not found'), round open at the Clock's time ('This round has ended.'), the attempt's own guards and rule, then a save only when the revision moved; a lost save race is StaleAttemptException. Each use case is one class per action that passes the runner one call on PlayerAttempt. The runner is a helper composed into use cases, like GameConfigurationCommandValidator, not a use case itself.",
+        "The round check runs before the attempt's receipt replay, so a retry sent after the deadline gets 'This round has ended.' rather than its earlier reply; the action was still saved once, and reconnection (LIVE-SESSION) shows it.",
+        "MoveValidations maps every GameMode to its MoveValidation, so use cases look the validation up by the attempt's mode instead of branching on it. Replies stay the domain's AttemptReply and FinalAnswerReply, which hold only what the player entered; Challenge Mode's 'saved: true' is a presentation detail for LIVE-SESSION.",
+        "Before a JPA adapter can rebuild an attempt from rows, PlayerAttempt, AttemptHistory, and CommandReceipts need restore factories (LIVE-SESSION)."
       ],
       "openQuestions": [
         "Exact wording of each message. GP-1 recorded a first version (see decisions); refine before players see it.",
@@ -757,8 +763,24 @@
         {
           "id": "GP-5",
           "title": "Use cases and gateways",
-          "status": "todo",
-          "description": "SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt, SubmitFinalAnswer with mode-dependent replies that give no hints."
+          "status": "in_progress",
+          "description": "SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt, SubmitFinalAnswer with mode-dependent replies that give no hints. Built step by step: (1) gateways, AttemptActionRunner, MoveValidations, and SubmitAugmentationUseCase (done); (2) Undo, Redo, MoveToStep, and Restart use cases (done); (3) SubmitFinalAnswerUseCase with the Clock's time; (4) close GP-5 here.",
+          "acceptanceCriteria": [
+            "A move from a changed attempt is saved from the revision the attempt was loaded at; an unchanged attempt (a retry) is not saved again; a lost save race is rejected as a stale game.",
+            "Every action checks positive IDs, then the participant's attempt (another participant's attempt looks missing), then that the round is open at the server time, before the attempt is changed.",
+            "Challenge Mode saves a well-formed wrong move exactly as typed with no hint; Guided Mode saves the exactly right move and rejects a wrong one naming the faulty residual edge, saving nothing; malformed and stale moves are rejected in both modes.",
+            "Undo, Redo, MoveToStep, and Restart save the attempt's new position from the loaded revision and return the exact player-entered snapshot (Challenge Mode's wrong values included); a rejected history action, including Restart in Guided Mode, saves nothing; Restart keeps the incorrect-final-submission count."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{LoadPlayerAttemptGateway, SavePlayerAttemptGateway, PlayerAttemptRepository, ActiveRoundGateway}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, AttemptNotFoundException, RoundClosedException, InvalidAttemptRequestException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidations.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunnerTest, SubmitAugmentationUseCaseTest, UndoAugmentationUseCaseTest, RedoAugmentationUseCaseTest, MoveToStepUseCaseTest, RestartAttemptUseCaseTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{InMemoryPlayerAttemptRepository, FakeActiveRoundGateway, AttemptUseCaseFixtures}.java (test fakes and shared setup)",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidationsTest.java"
+          ]
         }
       ]
     },
