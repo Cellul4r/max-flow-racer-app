@@ -26,9 +26,9 @@ All application colors originate in `frontend/src/index.css`; handwritten compon
 | On selection / `--accent-foreground` | `#1D4ED8` | `#BFDBFE` |
 | Decorative borders and grid / `--border` | `#D6DEEB` | `#2B3B52` |
 | Control boundaries / `--input` | `#64748B` | `#64748B` |
-| Ordinary arcs / `--graph-arc` | `#64748B` | `#94A3B8` |
+| Forward edges / `--graph-arc` | `#64748B` | `#94A3B8` |
 | Zero-capacity arrows / `--graph-arc-zero` | `#7B879A` | `#64748B` |
-| Reverse arcs / `--residual-reverse` | `#B45309` | `#FBBF24` |
+| Backward edges / `--residual-reverse` | `#B45309` | `#FBBF24` |
 | Keyboard focus / `--ring` | `#2563EB` | `#93C5FD` |
 | Future award accents / `--award` | `#A16207` | `#FACC15` |
 | Success text / `--success` | `#15803D` | `#4ADE80` |
