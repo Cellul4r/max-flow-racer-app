@@ -514,7 +514,7 @@
         "Previewing a listed move happens only in the client: the frontend shows that step's stored snapshot read-only and changes nothing on the server. Only 'Continue from here' sends MoveToStep. The move list shows only what the player entered (path, bottleneck, their residual values), with no correctness marks in either mode (FR-075).",
         "The final answer is checked in order: (1) moves: replay the active chain (Start -> head) from G0, every step passing the Guided rules (positive-capacity path, exact bottleneck, exactly correct edits); (2) flow: the submitted value equals the sum of bottlenecks and no path with capacity left goes from the source to the sink in the final residual graph, which (because every replayed snapshot is exact) means it equals the reference maximum flow; (3) cut: the source side S contains the source but not the sink, the cut edges are exactly the original edges going out of S (edges coming back into S do not count), and their capacities add up to the flow. Any valid minimum cut is accepted.",
         "A correct final answer sets VERIFIED_FINISHED with the finish time from the server Clock; later actions are rejected.",
-        "An incorrect final answer increments the incorrect-final-submission count (FR-083) and the player stays SOLVING. The reply names only the first part that failed: 'An augmentation is incorrect', 'The flow is not maximum', or 'The cut is not a minimum cut'. The penalty min(count x 50, 250) applies only when penalties are enabled; computing scores is out of scope.",
+        "An incorrect final answer increments the incorrect-final-submission count (FR-083) and the player stays SOLVING. The reply names only the first part that failed: 'One of your moves is incorrect.', 'The flow is not maximum', or 'The cut is not a minimum cut'. The penalty min(count x 50, 250) applies only when penalties are enabled; computing scores is out of scope.",
         "Idempotency: repeating a clientActionId with the same payload returns the earlier result; reusing it with a different payload is rejected. The revision only increases (NFR-012, NFR-016).",
         "Entered-number limit: the bottleneck is 1 to 9,999 and edited capacities are 0 to 9,999 (MoveLimits.MAX_ENTERED_VALUE; owner, 2026-12-01). Generated edge capacities are at most 20, so the limit is far above any correct value and 'too large' never hints at the answer in Challenge Mode.",
         "Record or class: a record when the type is just data compared by value (ResidualEdit, AugmentationMove, MoveContext); a class when it must protect a rule a public record constructor cannot (PlayerSnapshot always holds exactly the problem's residual edges, each >= 0, created only by initial() and changed only by withEdits(), which returns a new snapshot), when it has behaviour but no data (rules, MoveStructureChecker, ResidualEdgeIndex, ResidualEdgeNames), or when it must extend a class (InvalidMoveException).",
@@ -538,14 +538,14 @@
         "Receipts cover final answers: CommandReceipts stores any AttemptResult (AttemptReply or FinalAnswerReply), so a retried final answer returns the same verdict, is never counted twice, and still works after the attempt finished.",
         "No Spring beans in GP-5 (owner, 2026-12-02): nothing can implement the gateways until the attempt tables exist, and a use-case bean without its gateway stops the application from starting. GP-5 ships plain use cases and gateway interfaces tested with in-memory fakes; LIVE-SESSION adds gameplay/framework/config/GameplayConfiguration, the JPA adapters, and an ApplicationContextRunner wiring test, as GameConfigurationConfiguration does.",
         "Gateways (GP-5): LoadPlayerAttemptGateway.findByIdAndParticipantId (another participant's attempt looks missing), SavePlayerAttemptGateway.saveIfRevisionMatches (conditional on the revision the attempt was loaded at; FR-111, NFR-016), the combined PlayerAttemptRepository whose adapter owns one transaction per save and rebuilds a new PlayerAttempt on every load, and ActiveRoundGateway.isOpen(attemptId, now), the round port LIVE-SESSION implements (FR-042).",
-        "AttemptActionRunner holds the steps every action shares, in this order: positive IDs, load ('Attempt not found'), round open at the Clock's time ('This round has ended.'), the attempt's own guards and rule, then a save only when the revision moved; a lost save race is StaleAttemptException. Each use case is one class per action that passes the runner one call on PlayerAttempt. The runner is a helper composed into use cases, like GameConfigurationCommandValidator, not a use case itself.",
+        "AttemptActionRunner holds the steps every action shares, in this order: positive IDs, load (\"We couldn't find your game.\"), round open at the Clock's time ('This round has ended.'), the attempt's own guards and rule, then a save only when the revision moved; a lost save race is StaleAttemptException. Each use case is one class per action that passes the runner one call on PlayerAttempt. The runner is a helper composed into use cases, like GameConfigurationCommandValidator, not a use case itself.",
         "The round check runs before the attempt's receipt replay, so a retry sent after the deadline gets 'This round has ended.' rather than its earlier reply; the action was still saved once, and reconnection (LIVE-SESSION) shows it.",
         "MoveValidations maps every GameMode to its MoveValidation, so use cases look the validation up by the attempt's mode instead of branching on it. Replies stay the domain's AttemptReply and FinalAnswerReply, which hold only what the player entered; Challenge Mode's 'saved: true' is a presentation detail for LIVE-SESSION.",
-        "Before a JPA adapter can rebuild an attempt from rows, PlayerAttempt, AttemptHistory, and CommandReceipts need restore factories (LIVE-SESSION)."
+        "Before a JPA adapter can rebuild an attempt from rows, PlayerAttempt, AttemptHistory, and CommandReceipts need restore factories (LIVE-SESSION).",
+        "Message review (owner, 2026-12-02): the first-version wording is kept, with three changes. A wrong earlier move in a final answer says 'One of your moves is incorrect.' (players know 'moves', not 'augmentations'). A missing attempt says \"We couldn't find your game.\". A clientActionId reused for a different action, which only a client bug causes, says 'Something went wrong. Reload to continue.'.",
+        "Forward and backward edges are drawn as docs/design/color-system.md and docs/design/stitch-prompts.md define (settled 2026-12-02; the prototype's FlowCanvas already follows it): forward edges slate and solid; backward edges amber with long dashes, kept even when selected; the selected path cobalt and thicker; zero-capacity edges their own grey. Dashes, arrowheads, and the 'Forward edge' / 'Backward edge' labels carry the difference as well as colour (NFR-043)."
       ],
       "openQuestions": [
-        "Exact wording of each message. GP-1 recorded a first version (see decisions); refine before players see it.",
-        "How the frontend draws forward and backward edges differently, for example solid versus dotted lines (NFR-043).",
         "Completion-point formula and tie-breaking (FR-077, FR-084).",
         "Spectator updates (FR-087 to FR-093) come with LIVE-SESSION."
       ],
@@ -763,32 +763,9 @@
       ]
     },
     {
-      "id": "HOST-AUTH",
-      "title": "Host registration and login",
-      "status": "todo",
-      "requirements": [
-        "FR-002",
-        "FR-006",
-        "FR-036"
-      ],
-      "relatedNonFunctionalRequirements": [
-        "NFR-019",
-        "NFR-022"
-      ],
-      "description": "Planned last of the current features. Hosts register, log in, and log out. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, and GC-DUP. Adds an app_user table, foreign keys from owner_user_id columns to it, and a migration plan for existing development rows. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION.",
-      "decisions": [],
-      "openQuestions": [
-        "Login method: server session cookie, JWT, or OAuth.",
-        "Credential storage and account schema.",
-        "What happens to development rows whose owner_user_id has no matching user."
-      ],
-      "userStories": [],
-      "tasks": []
-    },
-    {
       "id": "LIVE-SESSION",
       "title": "Live sessions, lobby, and rounds",
-      "status": "deferred",
+      "status": "todo",
       "requirements": [
         "FR-016",
         "FR-018",
@@ -833,13 +810,37 @@
         "NFR-015",
         "NFR-020"
       ],
-      "description": "Recorded, not planned for implementation yet. Launching freezes a copy of the configuration into game_session and session_round, which reference the immutable problems; join codes; a WebSocket lobby; a server-authoritative round timer; attempt tables (player_attempt, augmentation_step, attempt_command); and connecting the GAMEPLAY-CORE gateways to real rounds. Depends on HOST-AUTH and GAMEPLAY-CORE.",
+      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). Launching freezes a copy of the configuration into game_session and session_round, which reference the immutable problems; join codes; a WebSocket lobby; a server-authoritative round timer; attempt tables (player_attempt, augmentation_step, attempt_command); and connecting the GAMEPLAY-CORE gateways to real rounds. Depends on GAMEPLAY-CORE.",
       "decisions": [
         "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
         "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest."
       ],
       "openQuestions": [
-        "The open decisions in docs/architecture/entity-relationship-design.md: session and round states, join-code format, reconnect credential lifecycle, and restart permissions."
+        "The open decisions in docs/architecture/entity-relationship-design.md: session and round states, join-code format, reconnect credential lifecycle, and restart permissions.",
+        "How hosts are identified before HOST-AUTH exists, for example by keeping the temporary X-Owner-Id header that GC-API uses, and which LIVE-SESSION parts HOST-AUTH must revisit."
+      ],
+      "userStories": [],
+      "tasks": []
+    },
+    {
+      "id": "HOST-AUTH",
+      "title": "Host registration and login",
+      "status": "todo",
+      "requirements": [
+        "FR-002",
+        "FR-006",
+        "FR-036"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-019",
+        "NFR-022"
+      ],
+      "description": "Planned last of the current features. Hosts register, log in, and log out. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, and GC-DUP. Adds an app_user table, foreign keys from owner_user_id columns to it, and a migration plan for existing development rows. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION.",
+      "decisions": [],
+      "openQuestions": [
+        "Login method: server session cookie, JWT, or OAuth.",
+        "Credential storage and account schema.",
+        "What happens to development rows whose owner_user_id has no matching user."
       ],
       "userStories": [],
       "tasks": []

@@ -25,11 +25,11 @@ mvn -f backend/pom.xml test -Dtest='OpenApiContractTest#methodName'
 
 ## Backend Layout
 
-Backend packages under `backend/src/main/java/io/github/cellul4r/max_flow_racer/` are organized by feature module (`problem`, `gameconfiguration`), each split into `domain`, `application` (use cases and gateways), `infrastructure` (persistence adapters and JPA entities), and `presentation` (controllers). Cross-cutting HTTP error handling lives in `shared/presentation/error`. Keep domain code free of Spring/JPA dependencies and add new features following the same layering.
+Backend packages under `backend/src/main/java/io/github/cellul4r/max_flow_racer/` are organized by feature module (`problem`, `gameconfiguration`, `gameplay`), each split into `domain`, `application` (use cases and gateways), `infrastructure` (persistence adapters and JPA entities), `presentation` (controllers), and `framework/config` (`@Configuration` classes that register the use cases and adapters as `@Bean`s; no `@Component`/`@Service` scanning). `gameplay` has only `domain` and `application` until LIVE-SESSION adds its adapters, beans, and endpoints. Application-wide beans such as the `Clock` live in `config/`, and cross-cutting HTTP error handling lives in `shared/presentation/error`. Keep domain code free of Spring/JPA dependencies and add new features following the same layering.
 
-## Local Database (Work in Progress)
+## Local Database
 
-The working tree is adding PostgreSQL persistence (Spring Data JPA, Flyway migrations in `backend/src/main/resources/db/migration/`, Testcontainers-based tests). This supersedes the "persistence is not implemented" note in `AGENTS.md` once committed.
+The backend persists to PostgreSQL with Spring Data JPA and Flyway migrations in `backend/src/main/resources/db/migration/`, and tests it with Testcontainers.
 
 - Copy `.env.dev.example` to `.env.dev`, then start Postgres (and pgAdmin on `127.0.0.1:5050`) with `docker compose --env-file .env.dev up -d`.
 - Run the backend against it with `scripts/dev-backend.sh`, which imports `.env.dev` and activates the `dev` Spring profile.
