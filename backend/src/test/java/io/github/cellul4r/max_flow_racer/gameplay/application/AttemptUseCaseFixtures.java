@@ -7,18 +7,22 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientActionId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.ResidualEdit;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.ChallengeMoveValidation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.MoveValidations;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.GuidedMoveValidation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.MoveStructureChecker;
+import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 
 /**
@@ -35,6 +39,13 @@ final class AttemptUseCaseFixtures {
     static final MoveValidations VALIDATIONS = new MoveValidations(Map.of(
             GameMode.GUIDED, new GuidedMoveValidation(new MoveStructureChecker()),
             GameMode.CHALLENGE, new ChallengeMoveValidation(new MoveStructureChecker())));
+
+    /** The one final-answer checker; every answer is marked strictly, in either mode. */
+    static final FinalAnswerChecker CHECKER = new FinalAnswerChecker(
+            new GuidedMoveValidation(new MoveStructureChecker()));
+    /** {S} with its leaving edges S->2 and S->3 is a minimum cut; the maximum flow is 5. */
+    static final FinalAnswer RIGHT = new FinalAnswer(5, Set.of(S), Set.of(new EdgeId(1), new EdgeId(2)));
+    static final FinalAnswer WRONG_FLOW = new FinalAnswer(4, Set.of(S), Set.of(new EdgeId(1), new EdgeId(2)));
 
     // Well-formed Challenge moves with different typed values, so their snapshots differ.
     static final AugmentationMove A = move(List.of(forward(1), forward(4)), new ResidualEdit(forward(1), 2));

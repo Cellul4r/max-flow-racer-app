@@ -5,7 +5,6 @@ import static io.github.cellul4r.max_flow_racer.gameplay.domain.GameplayFixtures
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,12 +14,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRe
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RestartAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.GuidedMoveValidation;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.MoveStructureChecker;
-import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 
 /** GAMEPLAY-CORE US2: Restart, in Challenge Mode only, returns to the original graph and clears Redo. */
 class RestartAttemptUseCaseTest {
@@ -30,9 +24,7 @@ class RestartAttemptUseCaseTest {
     @Test
     void returnsToTheOriginalGraphClearsRedoKeepsTheCountAndSaves() {
         PlayerAttempt attempt = played(GameMode.CHALLENGE, A, B);
-        attempt.submitFinalAnswer(new SubmitFinalAnswer(newId(), 2, attempt.head(),
-                new FinalAnswer(4, Set.of(S), Set.of(new EdgeId(1), new EdgeId(2)))),
-                new FinalAnswerChecker(new GuidedMoveValidation(new MoveStructureChecker())), NOW);
+        attempt.submitFinalAnswer(new SubmitFinalAnswer(newId(), 2, attempt.head(), WRONG_FLOW), CHECKER, NOW);
         attempts.add(ATTEMPT, PARTICIPANT, attempt);
 
         AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT, new RestartAttempt(newId(), 3));

@@ -763,21 +763,23 @@
         {
           "id": "GP-5",
           "title": "Use cases and gateways",
-          "status": "in_progress",
-          "description": "SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt, SubmitFinalAnswer with mode-dependent replies that give no hints. Built step by step: (1) gateways, AttemptActionRunner, MoveValidations, and SubmitAugmentationUseCase (done); (2) Undo, Redo, MoveToStep, and Restart use cases (done); (3) SubmitFinalAnswerUseCase with the Clock's time; (4) close GP-5 here.",
+          "status": "done",
+          "description": "Application layer for the six player actions: SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt, and SubmitFinalAnswer, one use case each. Every use case passes AttemptActionRunner one call on PlayerAttempt; the runner checks the IDs, loads the participant's attempt, checks that the round is open at the server time, and saves only a change, conditional on the loaded revision. MoveValidations picks the mode's move validation. Replies are the domain's AttemptReply and FinalAnswerReply, which hold only what the player entered and, for a final answer, only the first failing part. Gateways are interfaces tested with in-memory fakes; no Spring beans until LIVE-SESSION.",
           "acceptanceCriteria": [
-            "A move from a changed attempt is saved from the revision the attempt was loaded at; an unchanged attempt (a retry) is not saved again; a lost save race is rejected as a stale game.",
-            "Every action checks positive IDs, then the participant's attempt (another participant's attempt looks missing), then that the round is open at the server time, before the attempt is changed.",
-            "Challenge Mode saves a well-formed wrong move exactly as typed with no hint; Guided Mode saves the exactly right move and rejects a wrong one naming the faulty residual edge, saving nothing; malformed and stale moves are rejected in both modes.",
-            "Undo, Redo, MoveToStep, and Restart save the attempt's new position from the loaded revision and return the exact player-entered snapshot (Challenge Mode's wrong values included); a rejected history action, including Restart in Guided Mode, saves nothing; Restart keeps the incorrect-final-submission count."
+            "MoveValidations gives each game mode its own validation and rejects a map that misses a mode.",
+            "Every action checks positive IDs, then loads the participant's own attempt (another participant's attempt looks missing), then checks that the round is open at the server time, before the attempt changes.",
+            "A changed attempt is saved from the revision it was loaded at; an unchanged one (a retry) is not saved again; a lost save race is rejected as a stale game; a rejected action saves nothing.",
+            "Challenge Mode saves a well-formed wrong move exactly as typed with no hint; Guided Mode saves only the exactly right move and rejects a wrong one naming the faulty residual edge; malformed and stale moves are rejected in both modes.",
+            "Undo, Redo, and MoveToStep return the exact player-entered snapshot (Challenge Mode's wrong values included) and keep Redo; Restart (Challenge Mode only) returns to G0, clears Redo, and keeps the incorrect-final-submission count.",
+            "A correct final answer finishes the attempt at the server Clock's time; a wrong one is counted once, names only the first failing part (a wrong Challenge move fails as MOVES), and is saved; a retry of the winning answer gets its verdict, and any new action afterwards is rejected; a malformed or stale answer saves nothing."
           ],
           "files": [
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{LoadPlayerAttemptGateway, SavePlayerAttemptGateway, PlayerAttemptRepository, ActiveRoundGateway}.java",
-            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, AttemptNotFoundException, RoundClosedException, InvalidAttemptRequestException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase, AttemptNotFoundException, RoundClosedException, InvalidAttemptRequestException}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidations.java"
           ],
           "tests": [
-            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunnerTest, SubmitAugmentationUseCaseTest, UndoAugmentationUseCaseTest, RedoAugmentationUseCaseTest, MoveToStepUseCaseTest, RestartAttemptUseCaseTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunnerTest, SubmitAugmentationUseCaseTest, UndoAugmentationUseCaseTest, RedoAugmentationUseCaseTest, MoveToStepUseCaseTest, RestartAttemptUseCaseTest, SubmitFinalAnswerUseCaseTest}.java",
             "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{InMemoryPlayerAttemptRepository, FakeActiveRoundGateway, AttemptUseCaseFixtures}.java (test fakes and shared setup)",
             "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidationsTest.java"
           ]
@@ -857,7 +859,8 @@
       ],
       "description": "Recorded, not planned for implementation yet. Launching freezes a copy of the configuration into game_session and session_round, which reference the immutable problems; join codes; a WebSocket lobby; a server-authoritative round timer; attempt tables (player_attempt, augmentation_step, attempt_command); and connecting the GAMEPLAY-CORE gateways to real rounds. Depends on HOST-AUTH and GAMEPLAY-CORE.",
       "decisions": [
-        "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions)."
+        "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
+        "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest."
       ],
       "openQuestions": [
         "The open decisions in docs/architecture/entity-relationship-design.md: session and round states, join-code format, reconnect credential lifecycle, and restart permissions."
