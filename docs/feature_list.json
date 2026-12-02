@@ -765,7 +765,7 @@
     {
       "id": "LIVE-SESSION",
       "title": "Live sessions, lobby, and rounds",
-      "status": "todo",
+      "status": "in_progress",
       "requirements": [
         "FR-016",
         "FR-018",
@@ -819,22 +819,23 @@
         "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, an admitted player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
         "Players prove their seat with a secret seat token set at join as an HttpOnly, Secure, SameSite=Strict cookie on /api; only its SHA-256 digest is stored (participant.reconnect_token_digest). A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
         "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
-        "Join codes: 6 characters drawn with SecureRandom from the 32 uppercase letters and digits left after removing the look-alikes 0, O, 1, and I (32^6, about 1.07 billion codes). Codes stay unique for all time (unique column); a collision draws again.",
+        "Join codes (owner, 2026-12-03): a 6-digit numeric PIN like Kahoot and Wayground, from 000000 to 999999 (1,000,000 codes), drawn with SecureRandom. A leading 0 is part of the code, so the code is always text, never a number: TEXT in the database, a JSON string in the API, and a text input with inputMode=\"numeric\" (not type=\"number\") in the frontend. A code is unique only among unfinished sessions and is reused once a session is FINISHED; a collision draws again, up to 5 times. Because a 6-digit PIN can be guessed by trying many numbers, joining is open only in LOBBY and the join rate limit (WEB-SECURITY SEC-4) matters.",
         "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
         "Seat cookie lifetime and rotation: how long reconnect_expires_at lasts after the session ends (LS-7).",
         "Nickname rules: allowed length and characters, and whether nicknames must be unique within a session.",
-        "WebSocket protocol for LS-6. Leaning to STOMP over Spring WebSocket: its topics fit the lobby, round, and leaderboard broadcasts. The seat cookie, and the host session cookie after HOST-AUTH, ride on the handshake automatically."
+        "WebSocket protocol for LS-6. Leaning to STOMP over Spring WebSocket: its topics fit the lobby, round, and leaderboard broadcasts. The seat cookie, and the host session cookie after HOST-AUTH, ride on the handshake automatically.",
+        "When an abandoned session that never left LOBBY is closed, so its join code is freed (LS-4 or LS-7)."
       ],
       "userStories": [],
       "tasks": [
         {
           "id": "LS-1",
           "title": "Launch a session",
-          "status": "todo",
-          "description": "Host side (FR-016, FR-018, FR-029, FR-030). Flyway migration for game_session and session_round. Domain GameSession and SessionRound with the session and round states, and a JoinCode generator. LaunchSessionUseCase loads the X-Owner-Id host's configuration and freezes its settings and rounds into the session. POST /api/sessions and GET /api/sessions/{id} for the host. Deleting the configuration later sets the session's source link to NULL and keeps the session."
+          "status": "in_progress",
+          "description": "Host side (FR-016, FR-018, FR-029, FR-030). Flyway migration for game_session and session_round. Domain GameSession and SessionRound with the session and round states, and a JoinCode generator. LaunchSessionUseCase loads the X-Owner-Id host's configuration and freezes its settings and rounds into the session. POST /api/sessions and GET /api/sessions/{id} for the host. Deleting the configuration later sets the session's source link to NULL and keeps the session. Progress: step 1 (domain: JoinCode, RandomJoinCodeGenerator, SessionRound, NewGameSession.launch, GameSession) is done; steps 2 (use cases), 3 (Flyway V2 and JPA adapter), and 4 (HTTP and beans) follow."
         },
         {
           "id": "LS-2",
