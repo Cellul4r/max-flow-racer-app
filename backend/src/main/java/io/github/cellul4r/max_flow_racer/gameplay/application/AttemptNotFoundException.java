@@ -8,6 +8,6 @@ public final class AttemptNotFoundException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     public AttemptNotFoundException() {
-        super("Attempt not found");
+        super("We couldn't find your game.");
     }
 }

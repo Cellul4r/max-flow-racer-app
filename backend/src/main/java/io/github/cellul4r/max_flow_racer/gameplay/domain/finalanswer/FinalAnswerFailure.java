@@ -7,7 +7,7 @@ package io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer;
  * into a move-by-move checker, which is what Guided Mode is for.
  */
 public enum FinalAnswerFailure {
-    MOVES("An augmentation is incorrect."),
+    MOVES("One of your moves is incorrect."),
     FLOW("The flow is not maximum."),
     CUT("The cut is not a minimum cut.");
 

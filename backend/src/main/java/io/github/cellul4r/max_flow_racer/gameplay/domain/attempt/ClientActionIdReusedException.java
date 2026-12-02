@@ -8,6 +8,6 @@ public final class ClientActionIdReusedException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     public ClientActionIdReusedException() {
-        super("This action ID was already used for a different action.");
+        super("Something went wrong. Reload to continue.");
     }
 }

@@ -135,7 +135,7 @@ class FinalAnswerCheckerTest {
 
     @Test
     void eachFailureHasAMessageThatNamesOnlyThePart() {
-        assertEquals("An augmentation is incorrect.", FinalAnswerFailure.MOVES.message());
+        assertEquals("One of your moves is incorrect.", FinalAnswerFailure.MOVES.message());
         assertEquals("The flow is not maximum.", FinalAnswerFailure.FLOW.message());
         assertEquals("The cut is not a minimum cut.", FinalAnswerFailure.CUT.message());
     }

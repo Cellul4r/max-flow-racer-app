@@ -51,7 +51,7 @@ class CommandReceiptsTest {
 
         var failure = assertThrows(ClientActionIdReusedException.class,
                 () -> receipts.replay(new RedoAugmentation(id, 0)));
-        assertEquals("This action ID was already used for a different action.", failure.getMessage());
+        assertEquals("Something went wrong. Reload to continue.", failure.getMessage());
         assertThrows(ClientActionIdReusedException.class, () -> receipts.replay(new UndoAugmentation(id, 1)));
     }
 

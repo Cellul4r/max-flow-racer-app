@@ -108,7 +108,7 @@ class AttemptActionRunnerTest {
         var missing = assertThrows(AttemptNotFoundException.class,
                 () -> runner.run(PARTICIPANT, 999, LOOK));
 
-        assertEquals("Attempt not found", otherOwner.getMessage());
+        assertEquals("We couldn't find your game.", otherOwner.getMessage());
         assertEquals(otherOwner.getMessage(), missing.getMessage());
         assertEquals(List.of(), rounds.askedAt(), "the round is not revealed for an attempt that is not yours");
     }
