@@ -3,9 +3,11 @@ package io.github.cellul4r.max_flow_racer.gameconfiguration.presentation;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,10 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.CreateGameConfigurationUseCase;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.DeleteGameConfigurationUseCase;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GetGameConfigurationUseCase;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.ListGameConfigurationsUseCase;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.application.UpdateGameConfigurationUseCase;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.presentation.dto.GameConfigurationRequest;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.presentation.dto.GameConfigurationResponse;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.presentation.dto.UpdateGameConfigurationRequest;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -46,15 +51,21 @@ public class GameConfigurationController {
     private final ListGameConfigurationsUseCase listUseCase;
     private final GetGameConfigurationUseCase getUseCase;
     private final CreateGameConfigurationUseCase createUseCase;
+    private final UpdateGameConfigurationUseCase updateUseCase;
+    private final DeleteGameConfigurationUseCase deleteUseCase;
 
     public GameConfigurationController(ListGameConfigurationsUseCase listUseCase,
-            GetGameConfigurationUseCase getUseCase, CreateGameConfigurationUseCase createUseCase) {
-        if (listUseCase == null || getUseCase == null || createUseCase == null) {
+            GetGameConfigurationUseCase getUseCase, CreateGameConfigurationUseCase createUseCase,
+            UpdateGameConfigurationUseCase updateUseCase, DeleteGameConfigurationUseCase deleteUseCase) {
+        if (listUseCase == null || getUseCase == null || createUseCase == null || updateUseCase == null
+                || deleteUseCase == null) {
             throw new IllegalArgumentException("Game configuration use cases must not be null");
         }
         this.listUseCase = listUseCase;
         this.getUseCase = getUseCase;
         this.createUseCase = createUseCase;
+        this.updateUseCase = updateUseCase;
+        this.deleteUseCase = deleteUseCase;
     }
 
     @Operation(operationId = "listGameConfigurations")
@@ -117,5 +128,54 @@ public class GameConfigurationController {
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
                 .buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(created);
+    }
+
+    @Operation(operationId = "updateGameConfiguration")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The updated game configuration at the next revision",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = GameConfigurationResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid request or configuration",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Configuration missing or owned by someone else",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Expected revision is stale; reload and retry",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PutMapping(path = "/{id}", consumes = "application/json", produces = "application/json")
+    public GameConfigurationResponse updateGameConfiguration(
+            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId,
+            @PathVariable long id,
+            @Valid @RequestBody UpdateGameConfigurationRequest request) {
+        return GameConfigurationResponse.from(updateUseCase.execute(ownerId, id, request.expectedRevision(),
+                request.configuration().toCommand()));
+    }
+
+    @Operation(operationId = "deleteGameConfiguration")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Deleted, with its rounds; its problems are kept"),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid owner or configuration ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404",
+                    description = "Configuration missing, already deleted, or owned by someone else",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteGameConfiguration(
+            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId,
+            @PathVariable long id) {
+        deleteUseCase.execute(ownerId, id);
+        return ResponseEntity.noContent().build();
     }
 }

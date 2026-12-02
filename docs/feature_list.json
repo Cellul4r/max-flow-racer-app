@@ -1,11 +1,11 @@
 {
-  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Task status values: todo, in_progress, done.",
-  "updated": "2026-11-26",
+  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
+  "updated": "2026-12-02",
   "features": [
     {
       "id": "GC-API",
       "title": "Game configuration HTTP API (create, read, update, delete)",
-      "status": "in_progress",
+      "status": "done",
       "requirements": [
         "FR-006",
         "FR-007",
@@ -38,13 +38,17 @@
         "Problem selections in requests are polymorphic with a type discriminator: { \"type\": \"PREVIEW\", \"requestedSeed\": \"<string>\", \"generatorVersion\": \"...\" } or { \"type\": \"EXISTING\", \"problemId\": n }. Seeds are strings because JavaScript loses precision on 64-bit integers.",
         "Create/update rules (create uses only new problems, revision + 1, retained problems must belong to the configuration and keep its difficulty) stay in the use cases and GameConfigurationCommandValidator, not in a domain aggregate method.",
         "Work proceeds one step at a time with TDD: write the controller tests first, then the code.",
-        "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch."
+        "Request DTOs check only that required values are present (@NotNull, @Valid); content rules stay in the use case. Each ProblemSelectionRequest subtype converts itself with toSelection(), so a new selection kind adds a class instead of changing a switch.",
+        "A missing or unknown problem type is reported as a field error, e.g. rounds[0].problem.type 'Must be one of: PREVIEW, EXISTING.' (configuration.-prefixed on PUT). The shared ApiExceptionHandler translates Jackson's InvalidTypeIdException using the base type's @JsonTypeInfo property and @JsonSubTypes names, so new subtypes need no handler change; other unreadable bodies keep the generic message. ProblemSelectionRequest carries a PREVIEW schema example so Swagger UI's Try it out does not start from {}.",
+        "DELETE takes no expectedRevision: the owner's delete always succeeds. It removes the configuration and its rounds; generated problems are kept because they are immutable and may be referenced elsewhere.",
+        "The application Clock ticks in whole microseconds (config/ClockConfiguration), the precision of PostgreSQL timestamptz, so create/update responses report the same createdAt/updatedAt as later reads. Found by the GC-API-6 integration test: responses previously carried nanoseconds while the database stored rounded microseconds."
       ],
       "openQuestions": [
         "Generated frontend hooks do not take X-Owner-Id because orval omits header parameters by default. Either enable orval's headers option or pass the header through request options.",
         "description is always serialized (null when absent) but the generated TypeScript type is description?: string. Decide whether to mark it required and nullable (string | null).",
         "Duplicating a configuration (FR-015): new problem copies from the original seeds (the API would need to expose seeds) versus sharing problem IDs, which conflicts with 'create uses only new problems'. Leave to the duplicate feature's design.",
-        "The generated TypeScript union types the discriminator as type: string intersected with literal subtypes ('PREVIEW' | 'EXISTING'); narrowing works, but the springdoc schema has subtypes allOf the parent, which loops back through oneOf."
+        "The generated TypeScript union types the discriminator as type: string intersected with literal subtypes ('PREVIEW' | 'EXISTING'); narrowing works, but the springdoc schema has subtypes allOf the parent, which loops back through oneOf.",
+        "Game sessions (FR-016, FR-018): launching should copy the configuration's settings and rounds into the session and reference the immutable problems, so later edits or deletion do not affect a running session (see docs/architecture/entity-relationship-design.md, 'Saved configurations and frozen sessions'). Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain."
       ],
       "tasks": [
         {
@@ -166,7 +170,7 @@
         {
           "id": "GC-API-4",
           "title": "PUT endpoint: update a configuration with optimistic concurrency",
-          "status": "todo",
+          "status": "done",
           "requirements": [
             "FR-015",
             "FR-024",
@@ -175,33 +179,56 @@
           "relatedNonFunctionalRequirements": [
             "NFR-016"
           ],
-          "description": "PUT /api/game-configurations/{id} with UpdateGameConfigurationRequest { expectedRevision, configuration }. Regenerating one round (FR-024) is an update that keeps the other rounds as EXISTING selections and sends PREVIEW for the regenerated round.",
+          "description": "PUT /api/game-configurations/{id} with UpdateGameConfigurationRequest { expectedRevision, configuration }, where configuration reuses the create body (GameConfigurationRequest) and its toCommand(). The controller passes the owner header, path ID, expectedRevision, and command to UpdateGameConfigurationUseCase unchanged and answers 200 with the saved configuration, so the client has the next expectedRevision without another GET. Regenerating one round (FR-024) is an update that keeps the other rounds as EXISTING selections and sends PREVIEW for the regenerated round.",
           "acceptanceCriteria": [
-            "Given expectedRevision matches the stored revision, then 200 with revision + 1 and the updated settings.",
-            "Given a stale expectedRevision, then 409 and nothing changes.",
-            "Given the configuration is missing or owned by someone else, then 404.",
-            "Given EXISTING problems from this configuration with the same difficulty, then they are kept; with a changed difficulty or a problem from another configuration, then 400.",
-            "Given a negative or missing expectedRevision, then 400."
+            "Given expectedRevision matches the stored revision, when PUT with X-Owner-Id, then 200 with the updated configuration at revision + 1 as GameConfigurationResponse (no ownerId).",
+            "The owner header, path ID, expectedRevision, and translated command (EXISTING and PREVIEW rounds in order, seed parsed exactly including Long.MIN_VALUE) reach UpdateGameConfigurationUseCase unchanged.",
+            "Given a stale expectedRevision ('Game configuration revision has changed') or an exhausted revision ('Game configuration revision is exhausted'), then 409 with that message, and the stored configuration is unchanged.",
+            "Given the configuration is missing or owned by someone else, then 404 'Game configuration not found'.",
+            "Given EXISTING problems from this configuration with the same difficulty, then they are kept; with a changed difficulty or a problem from another configuration, then 400 with the use case's message.",
+            "Given a negative expectedRevision, the controller passes it through and the use case answers 400 'Expected revision must not be negative'; given a missing expectedRevision or configuration, then 400 with fields expectedRevision / configuration and the use case is not called.",
+            "Nested validation errors carry the configuration prefix, such as configuration.title, configuration.rounds[0].timeLimitMinutes, configuration.rounds[0].problem.requestedSeed.",
+            "Given an unknown problem type, a seed that is not a signed 64-bit integer, a non-numeric expectedRevision or path ID, a missing X-Owner-Id (400), or a non-JSON content type (415), the use case is not called; unexpected failures answer a generic 500.",
+            "OpenAPI documents operationId updateGameConfiguration, a required UpdateGameConfigurationRequest body (expectedRevision and configuration required, configuration referencing GameConfigurationRequest), 200 GameConfigurationResponse, 400/404/409/500 ApiErrorResponse, and the X-Owner-Id header; the frontend client exposes useUpdateGameConfiguration."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationController.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationExceptionHandler.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/dto/UpdateGameConfigurationRequest.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
           ]
         },
         {
           "id": "GC-API-5",
           "title": "DELETE endpoint: delete a configuration",
-          "status": "todo",
+          "status": "done",
           "requirements": [
             "FR-015"
           ],
-          "description": "DELETE /api/game-configurations/{id} removes an owned configuration and its rounds.",
+          "description": "DELETE /api/game-configurations/{id} removes an owned configuration and, by cascade, its rounds; its problems are kept. The controller passes the owner header and path ID to DeleteGameConfigurationUseCase unchanged and answers 204 with no body. No expectedRevision is required.",
           "acceptanceCriteria": [
-            "Given owner 7 owns configuration 42, when DELETE with X-Owner-Id: 7, then 204 with no body.",
-            "Given the configuration is missing, already deleted, or owned by someone else, then 404.",
-            "After a successful delete, GET /api/game-configurations/42 returns 404."
+            "Given owner 7 owns configuration 42, when DELETE with X-Owner-Id: 7, then 204 with no body, and the owner and ID reach DeleteGameConfigurationUseCase unchanged.",
+            "Given the configuration is missing, already deleted, or owned by someone else, then 404 'Game configuration not found'; a repeated delete answers 404, not 204.",
+            "After a successful delete, GET /api/game-configurations/42 returns 404. Covered against Postgres by JpaGameConfigurationPersistenceAdapterTest (deleteRemovesTheConfigurationAndItsRoundsButKeepsItsProblems, deleteForAnotherOwnerOrMissingIdReturnsFalseAndKeepsAllRows) and through the API by the GC-API-6 integration test, not by a mocked controller test.",
+            "Given an ID the use case rejects (for example 0), then 400 with its message; given a missing X-Owner-Id or a non-numeric ID, then 400 and the use case is not called.",
+            "Given an unexpected failure, then 500 with a generic message and no internal details.",
+            "OpenAPI documents operationId deleteGameConfiguration, a 204 response without content, 400/404/500 ApiErrorResponse, the required X-Owner-Id header, and no request body; the frontend client exposes useDeleteGameConfiguration."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationController.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
           ]
         },
         {
           "id": "GC-API-6",
-          "title": "End-to-end test against Postgres",
-          "status": "todo",
+          "title": "API integration test against Postgres",
+          "status": "done",
           "requirements": [
             "FR-015",
             "FR-017"
@@ -209,13 +236,711 @@
           "relatedNonFunctionalRequirements": [
             "NFR-016"
           ],
-          "description": "A @SpringBootTest extending PostgresContainerTest that drives the real HTTP API and database through the full lifecycle, plus a backend README note that X-Owner-Id is temporary.",
+          "description": "GameConfigurationApiIntegrationTest (@SpringBootTest + @AutoConfigureMockMvc, extends PostgresContainerTest) runs the whole application against a disposable postgres:18.6 container and sends requests through MockMvc without a real server. It never touches the dev database. Each test uses fresh owner IDs, so tests share no rows and need no clean-up. A browser end-to-end test (Playwright) comes later, once the frontend uses these endpoints. The backend README documents the API and that X-Owner-Id is temporary.",
           "acceptanceCriteria": [
-            "POST then GET returns the created configuration with server-generated problem IDs.",
-            "PUT with the current revision succeeds; repeating it with the old revision returns 409.",
-            "Another owner's X-Owner-Id gets 404 for GET, PUT, and DELETE.",
-            "DELETE then GET returns 404."
+            "POST with PREVIEW rounds returns 201 with Location, revision 0, and distinct positive server-generated problem IDs; GET of that configuration returns exactly the created body (including timestamps), and the owner's list contains only it.",
+            "PUT with the current revision returns 200 at revision 1, keeps an EXISTING round's problem ID and gives a regenerated PREVIEW round a new one (FR-024); repeating it with the old revision returns 409, and a GET shows the first update unchanged.",
+            "Another owner's X-Owner-Id gets 404 for GET, PUT, and DELETE and an empty list; the configuration stays unchanged for its owner.",
+            "DELETE returns 204 with no body; afterwards GET and a second DELETE return 404 and the owner's list is empty.",
+            "Rejected creations (unsupported generator version, EXISTING problem on create) return 400 and save nothing: the owner's list stays empty (FR-017).",
+            "A sanity run with one expectation flipped per scenario fails all five tests, so none passes vacuously.",
+            "backend/README.md documents the endpoints, the update body and 409 rule, problem selections, delete behaviour, and that X-Owner-Id is a temporary stand-in for host authentication (FR-006), not authentication."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/ClockConfiguration.java",
+            "backend/README.md"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/GameConfigurationApiIntegrationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/ClockConfigurationTest.java"
           ]
+        }
+      ]
+    },
+    {
+      "id": "PROBLEM-API",
+      "title": "View a saved problem's graph",
+      "status": "done",
+      "requirements": [
+        "FR-023",
+        "FR-025",
+        "FR-006"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-019",
+        "NFR-021",
+        "NFR-046"
+      ],
+      "description": "GET /api/problems/{id} returns one saved, immutable problem and its graph to the host who owns it, so the host can see each round of a saved configuration (configuration responses carry only problemId). Lives in the problem module: problem/application (GetProblemUseCase, LoadProblemGateway), problem/infrastructure (JPA adapter), problem/presentation (controller). The presentation layer only translates HTTP to the use case and exceptions to status codes.",
+      "decisions": [
+        "Owner identity comes from the temporary X-Owner-Id header, as in GC-API. It is not authentication; HOST-AUTH replaces it (FR-006, NFR-019).",
+        "Ownership is read from the problem row (graph_problems.owner_user_id), not from a configuration. A problem stays readable to its owner after its configuration is deleted or its round is regenerated, because problems are immutable and kept.",
+        "A missing problem and another owner's problem both return 404 'Problem not found', so existence is not revealed.",
+        "The response is ProblemResponse { id, difficulty, requestedSeed (string), generatorVersion, createdAt, graph { nodes[{ id, label }], edges[{ id, from, to, capacity }], source, sink } }. graph reuses the preview response shape (labels S, T, or the node number), so the frontend renders both with one component. Nodes and edges keep their stored order.",
+        "The response never includes ownerId or referenceMaxFlow: the reference maximum flow is the answer and stays private (entity-relationship-design.md, Access and transient state).",
+        "Players never use this endpoint. In LIVE-SESSION they receive a round graph through their session only once that round starts (FR-027).",
+        "Graph, Node, and Edge are one OpenAPI schema shared by problem previews and saved problems, built by GenerateProblemPreviewResponse.Graph.from(FlowNetwork), and every field is required. This made the preview's generated TypeScript graph fields non-optional; no frontend code used them yet.",
+        "No separate API integration test (the planned PROBLEM-API-4 was dropped by the owner). Coverage comes from GetProblemUseCaseTest, JpaProblemPersistenceAdapterTest (Postgres: owner scoping, stored order, generated graphs round-trip exactly), ProblemControllerTest, and OpenApiContractTest. 'Still readable after the configuration is deleted' holds by design, because ownership is read from the problem row and deletes keep problems, but no test exercises it end to end."
+      ],
+      "openQuestions": [
+        "Generated getProblem / useGetProblem take no X-Owner-Id parameter, the same orval header question as GC-API."
+      ],
+      "userStories": [
+        {
+          "id": "PROBLEM-API-US1",
+          "title": "Host views a saved round's graph",
+          "story": "As a host, I want to open the graph of a problem saved in my game configuration, so that I can check each round's network before I edit or host the game.",
+          "acceptanceCriteria": [
+            "Given owner 7 owns problem 15, when GET /api/problems/15 with X-Owner-Id: 7, then 200 with exactly id, difficulty, requestedSeed (a string), generatorVersion, createdAt, and graph; nodes and edges are in stored order and the source and sink are labelled S and T.",
+            "Given a problem saved from preview seed X with dag-v1, then its graph equals what POST /api/problem-previews returned for that seed (FR-025).",
+            "Given problem 15 is missing or owned by owner 8, then 404 with { \"message\": \"Problem not found\" }.",
+            "Given X-Owner-Id: 0 or path ID 0, then 400 with 'Owner ID must be positive' or 'Problem ID must be positive'.",
+            "Given the X-Owner-Id header is missing or non-numeric, or the path ID is non-numeric, then 400 and the use case is not called.",
+            "Given the configuration that used problem 15 was deleted, then its owner still gets 200.",
+            "The response never contains ownerId or referenceMaxFlow.",
+            "Given an unexpected failure, then 500 with a generic message and no internal details.",
+            "OpenAPI documents operationId getProblem, 200 ProblemResponse with every field required, 400/404/500 ApiErrorResponse, and the required X-Owner-Id header; after api:sync the frontend client exposes useGetProblem and api:check passes."
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "PROBLEM-API-1",
+          "title": "Use case and load gateway",
+          "status": "done",
+          "description": "SavedProblem domain record (id, difficulty, requested seed, generator version, createdAt, FlowNetwork); LoadProblemGateway.findByIdAndOwnerId(id, ownerId); GetProblemUseCase with positive-ID checks, ProblemNotFoundException, and InvalidProblemRequestException. Unit tests mock the gateway with Mockito, like the game configuration use-case tests. No Spring bean yet: the GetProblemUseCase bean is registered in PROBLEM-API-2 together with the adapter it needs.",
+          "acceptanceCriteria": [
+            "SavedProblem carries neither ownerId nor referenceMaxFlow; it accepts any signed 64-bit requested seed and rejects a non-positive ID, a null difficulty, createdAt, or graph, and a null or blank generator version.",
+            "Given owner 7 owns problem 15, GetProblemUseCase.execute(7, 15) returns the gateway's problem, looked up by both problem ID and owner ID.",
+            "A missing problem and another owner's problem both throw ProblemNotFoundException 'Problem not found'.",
+            "A non-positive owner ID or problem ID throws InvalidProblemRequestException 'Owner ID must be positive' / 'Problem ID must be positive' before the gateway is called.",
+            "A null gateway is rejected."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/domain/SavedProblem.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/application/gateway/LoadProblemGateway.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/application/GetProblemUseCase.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/application/ProblemNotFoundException.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/application/InvalidProblemRequestException.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/domain/SavedProblemTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/domain/SavedProblemFixtures.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/application/GetProblemUseCaseTest.java"
+          ]
+        },
+        {
+          "id": "PROBLEM-API-2",
+          "title": "JPA adapter",
+          "status": "done",
+          "description": "GraphProblemJpaRepository.findByIdAndOwnerUserId, entity getters, GraphProblemEntityMapper.toDomain, and JpaProblemPersistenceAdapter (implements LoadProblemGateway) with an adapter-owned read-only transaction. ProblemConfiguration registers the adapter as the LoadProblemGateway bean and the GetProblemUseCase bean. Nodes and edges load lazily inside that transaction (problem, nodes, edges: three queries); no entity graph fetches both lists, because joining two list collections makes Hibernate throw MultipleBagFetchException. Tested against a Testcontainers Postgres.",
+          "acceptanceCriteria": [
+            "Given owner 7 saved a problem, findByIdAndOwnerId(id, 7) returns it with id, difficulty, the requested seed (not the accepted candidate seed), generator version, the stored created_at, and a graph equal to the saved one: nodes and edges in stored order, source and sink taken from the node roles.",
+            "For every difficulty, a generated problem with seed Long.MIN_VALUE loads with exactly the generated graph and seed (FR-025).",
+            "Another owner's problem and a missing ID both return empty.",
+            "A stored problem without a SOURCE (or SINK) node fails with IllegalStateException 'Stored problem <id> has no SOURCE node' instead of loading a wrong graph; the schema allows at most one of each, not exactly one.",
+            "The test class is non-transactional, so the adapter's own transaction is the only one open; without the adapter's @Transactional every load fails with LazyInitializationException (checked once by removing it).",
+            "The loaded SavedProblem never carries ownerId or referenceMaxFlow, and the entity exposes no getters for them.",
+            "The full application context starts with the new LoadProblemGateway and GetProblemUseCase beans (MaxFlowRacerApplicationTests)."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/JpaProblemPersistenceAdapter.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/GraphProblemEntityMapper.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/repository/GraphProblemJpaRepository.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/entity/GraphProblemEntity.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/entity/GraphNodeEntity.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/entity/GraphEdgeEntity.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/entity/GraphEdgeId.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/framework/config/ProblemConfiguration.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/JpaProblemPersistenceAdapterTest.java"
+          ]
+        },
+        {
+          "id": "PROBLEM-API-3",
+          "title": "GET endpoint and OpenAPI",
+          "status": "done",
+          "description": "ProblemController (GET /api/problems/{id}) and ProblemExceptionHandler (@RestControllerAdvice scoped to ProblemController, @Order HIGHEST_PRECEDENCE): InvalidProblemRequestException -> 400, ProblemNotFoundException -> 404; framework errors and unexpected failures fall through to the shared ApiExceptionHandler. ProblemResponse (problem/dto) reuses GenerateProblemPreviewResponse.Graph through the extracted Graph.from(FlowNetwork), so previews and saved problems share one graph mapping and one OpenAPI Graph/Node/Edge schema. OpenAPI annotations and api:sync. MockMvc tests and OpenApiContractTest.",
+          "acceptanceCriteria": [
+            "Given owner 7 owns problem 15, GET /api/problems/15 with X-Owner-Id: 7 answers 200 with exactly id, difficulty, requestedSeed (a string, exact for Long.MIN_VALUE), generatorVersion, createdAt (ISO-8601, microseconds kept), and graph; the owner and ID reach GetProblemUseCase unchanged.",
+            "graph keeps stored node and edge order, labels the source S, the sink T, and other nodes by number even when the source is not the first node, and has exactly nodes, edges, source, sink; edges have exactly id, from, to, capacity.",
+            "The response has no ownerId and no referenceMaxFlow.",
+            "ProblemNotFoundException answers 404 { \"message\": \"Problem not found\" }; InvalidProblemRequestException answers 400 with its message ('Owner ID must be positive' / 'Problem ID must be positive'). Without ProblemExceptionHandler both answered 500 (checked as the TDD red step).",
+            "A missing X-Owner-Id (message names the header), a non-numeric header, or a non-numeric path ID answers 400 and the use case is not called.",
+            "An unexpected failure answers 500 'An unexpected server error occurred.' without internal details.",
+            "OpenAPI documents operationId getProblem, 200 ProblemResponse with all six fields required, 400/404/500 ApiErrorResponse, and the required X-Owner-Id header; Graph, Node, and Edge list every field as required.",
+            "After api:sync, the frontend client exposes getProblem / useGetProblem and the ProblemResponse model; api:check and api:test pass, and frontend lint and build pass."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/presentation/ProblemController.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/presentation/ProblemExceptionHandler.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/dto/ProblemResponse.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/dto/GenerateProblemPreviewResponse.java",
+            "frontend/openapi.json",
+            "frontend/src/api/generated/api.ts",
+            "frontend/src/api/generated/models.ts"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/presentation/ProblemControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/presentation/GenerateProblemPreviewControllerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GC-DUP",
+      "title": "Duplicate a game configuration",
+      "status": "deferred",
+      "requirements": [
+        "FR-015",
+        "FR-006"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-019",
+        "NFR-046"
+      ],
+      "description": "Deferred by the owner on 2026-12-01: not important or useful for the current prototype. The design below is kept for later. POST /api/game-configurations/{id}/duplicates (no body) copies an owned configuration into a new one at revision 0 with fresh timestamps and answers 201 with a Location header and the new configuration as GameConfigurationResponse.",
+      "decisions": [
+        "The copy shares the original's problem IDs instead of copying or regenerating problems. This is safe because problems are immutable: regenerating a round in either configuration creates a new problem for that configuration only, the update rule already checks only the configuration's own rounds, and deleting a configuration keeps its problems. Live sessions share problems the same way.",
+        "'Create uses only new problems' still applies to POST create. Duplicate is its own use case with its own role gateway, because the adapter's create rejects retained problems.",
+        "Owner identity comes from the temporary X-Owner-Id header until HOST-AUTH."
+      ],
+      "openQuestions": [
+        "The copy's title: keep the same title, append ' (copy)', or accept an optional body that overrides it."
+      ],
+      "userStories": [
+        {
+          "id": "GC-DUP-US1",
+          "title": "Host duplicates a saved configuration",
+          "story": "As a host, I want to duplicate a saved game configuration, so that I can make a variation without rebuilding every round.",
+          "acceptanceCriteria": [
+            "Given owner 7 owns configuration 42, when POST /api/game-configurations/42/duplicates with X-Owner-Id: 7, then 201 with a Location header and a new configuration at revision 0 with fresh createdAt/updatedAt.",
+            "The copy has the same settings, the same rounds in order, the same time limits, and the same problem IDs, and a new ID.",
+            "The original configuration is unchanged.",
+            "Given configuration 42 is missing or owned by someone else, then 404 'Game configuration not found'.",
+            "Updating or regenerating a round in the copy leaves the original unchanged, and the reverse.",
+            "Deleting the original leaves the copy and its problems readable."
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "GC-DUP-1",
+          "title": "Use case and duplicate gateway",
+          "status": "todo",
+          "description": "DuplicateGameConfigurationUseCase and a DuplicateGameConfigurationGateway that saves a configuration whose rounds retain existing problems. Unit tests with fakes."
+        },
+        {
+          "id": "GC-DUP-2",
+          "title": "JPA adapter",
+          "status": "todo",
+          "description": "Adapter-owned transaction that inserts the new configuration and rounds referencing the same problem IDs. Tested against Postgres."
+        },
+        {
+          "id": "GC-DUP-3",
+          "title": "POST endpoint and OpenAPI",
+          "status": "todo",
+          "description": "Controller method, OpenAPI annotations, api:sync. MockMvc tests and OpenApiContractTest."
+        },
+        {
+          "id": "GC-DUP-4",
+          "title": "API integration test",
+          "status": "todo",
+          "description": "Duplicate, then edit and delete each side independently against a Testcontainers Postgres."
+        }
+      ]
+    },
+    {
+      "id": "GAMEPLAY-CORE",
+      "title": "Player attempt and move checking (domain and use cases)",
+      "status": "done",
+      "requirements": [
+        "FR-041",
+        "FR-050",
+        "FR-051",
+        "FR-052",
+        "FR-053",
+        "FR-054",
+        "FR-055",
+        "FR-056",
+        "FR-057",
+        "FR-058",
+        "FR-059",
+        "FR-060",
+        "FR-061",
+        "FR-062",
+        "FR-063",
+        "FR-064",
+        "FR-065",
+        "FR-066",
+        "FR-067",
+        "FR-068",
+        "FR-069",
+        "FR-070",
+        "FR-071",
+        "FR-072",
+        "FR-073",
+        "FR-074",
+        "FR-075",
+        "FR-079",
+        "FR-083",
+        "FR-111"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-012",
+        "NFR-016",
+        "NFR-017",
+        "NFR-018",
+        "NFR-021",
+        "NFR-045",
+        "NFR-046"
+      ],
+      "description": "The game flow for one player in one round. (1) The round starts and the player receives the original graph G0; in the starting residual network each forward edge equals its edge capacity and each backward edge is 0. (2) The player selects a source-to-sink path of residual edges, enters the bottleneck, and edits residual capacities; this stays in the client until sent. (3) Submit move: Guided Mode checks it and commits it only when correct, otherwise rejects it with an explanation and changes nothing; Challenge Mode checks only its structure, stores it as a draft, and answers saved without any hint. (4) Move history (both modes): the player sees a numbered list of their moves, can Undo, Redo, or preview any listed move and continue from it; Restart (Challenge Mode only) goes back to G0. (5) Final answer: the maximum-flow value and a source-side node set S; a correct answer finishes the player, an incorrect one lets them retry. Player actions: SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt (Challenge only), SubmitFinalAnswer. Reading the current state for reconnection comes with LIVE-SESSION. See docs/requirements/attempt-versioning-and-undo.md for the attempt history model.",
+      "decisions": [
+        "Scope: pure domain and use cases only. Gateways are interfaces, and tests use in-memory fakes. No migration, HTTP, or WebSocket until LIVE-SESSION. Whether the round is active, and its deadline, come through a port that LIVE-SESSION implements.",
+        "Residual edges are identified by the existing ResidualEdgeId (edge ID plus FORWARD or BACKWARD). Terminology (owner, 2026-12-01, also in AGENTS.md): never say 'arc'; a residual edge is a forward edge (FORWARD) or a backward edge (BACKWARD).",
+        "Messages always use the single word 'Edge', written in the direction the edge points: for an original edge 3->5 the forward edge (FORWARD) is 'Edge 3->5' and the backward edge (BACKWARD) is 'Edge 5->3'; the source and sink are written S and T (owner, 2026-12-01), e.g. 'Edge S->2'. Messages never say 'reverse'.",
+        "A move contains the ordered residual edges of the path, the entered bottleneck, and only the residual edges the player edited as { residualEdge, capacity }. The server applies the edits to the previous player-entered snapshot and stores the resulting full snapshot exactly as entered, without correcting it (FR-055, FR-062).",
+        "Structural checks run in both modes and never give correctness hints: every residual edge belongs to the problem; the path is a connected chain from source to sink that visits no node twice; the bottleneck is a whole number from 1 to 9,999; edited capacities are whole numbers from 0 to 9,999 and no residual edge is edited twice; the attempt is SOLVING; the expected revision and parent step match.",
+        "Guided Mode correctness: every residual edge on the path has positive capacity; the bottleneck equals the smallest capacity on the path; the edits are exactly right (each residual edge on the path decreases by the bottleneck, its opposite residual edge increases by the bottleneck, no other residual edge changes). A wrong move is rejected, nothing changes, and the message names what is wrong and the faulty residual edge but not the correct value (FR-065, FR-066). A wrong move costs no penalty (FR-079).",
+        "Challenge Mode runs only the structural checks and answers { revision, headStepId, saved: true }, with nothing about correctness (FR-075).",
+        "The attempt keeps two step pointers: head (where the player is now) and tail (the furthest step on the current line). The visible history is the straight chain Start (G0) -> step 1 -> ... -> tail, numbered by position; head is always on it. Steps outside that chain (abandoned branches) are kept for the record but never shown or reachable (FR-073, NFR-017).",
+        "MoveToStep(target) is the one history move, allowed in both modes while SOLVING: target is Start or any step on the visible chain other than head; it sets head = target, keeps tail, increments the revision, and replies with the exact player-entered snapshot at target (the G0 residual for Start). A target outside the visible chain or equal to head is rejected. It never changes the timer or the incorrect-final-submission count (FR-071, FR-072, FR-074).",
+        "Undo = MoveToStep(head's parent); rejected when head is Start. Redo = MoveToStep(the next step from head towards tail); rejected when head == tail. Redo was added by the owner on 2026-12-01; it re-activates only steps the player already submitted, so it needs no new validation and reveals nothing in Challenge Mode.",
+        "A new move after Undo, Redo, or MoveToStep is created with parent = head, and then head = tail = the new step: the undone steps after the old head leave the visible chain and never return (FR-073). This is how 'submit again shows the new step history' works.",
+        "Restart is Challenge Mode only: head and tail become Start (so Redo is cleared) and the revision increments; step history and the incorrect-final-submission count are kept, and the timer is untouched (FR-069, FR-074). Moving to Start through the history list (both modes) keeps tail, so Redo still works.",
+        "Previewing a listed move happens only in the client: the frontend shows that step's stored snapshot read-only and changes nothing on the server. Only 'Continue from here' sends MoveToStep. The move list shows only what the player entered (path, bottleneck, their residual values), with no correctness marks in either mode (FR-075).",
+        "The final answer is checked in order: (1) moves: replay the active chain (Start -> head) from G0, every step passing the Guided rules (positive-capacity path, exact bottleneck, exactly correct edits); (2) flow: the submitted value equals the sum of bottlenecks and no path with capacity left goes from the source to the sink in the final residual graph, which (because every replayed snapshot is exact) means it equals the reference maximum flow; (3) cut: the source side S contains the source but not the sink, the cut edges are exactly the original edges going out of S (edges coming back into S do not count), and their capacities add up to the flow. Any valid minimum cut is accepted.",
+        "A correct final answer sets VERIFIED_FINISHED with the finish time from the server Clock; later actions are rejected.",
+        "An incorrect final answer increments the incorrect-final-submission count (FR-083) and the player stays SOLVING. The reply names only the first part that failed: 'One of your moves is incorrect.', 'The flow is not maximum', or 'The cut is not a minimum cut'. The penalty min(count x 50, 250) applies only when penalties are enabled; computing scores is out of scope.",
+        "Idempotency: repeating a clientActionId with the same payload returns the earlier result; reusing it with a different payload is rejected. The revision only increases (NFR-012, NFR-016).",
+        "Entered-number limit: the bottleneck is 1 to 9,999 and edited capacities are 0 to 9,999 (MoveLimits.MAX_ENTERED_VALUE; owner, 2026-12-01). Generated edge capacities are at most 20, so the limit is far above any correct value and 'too large' never hints at the answer in Challenge Mode.",
+        "Record or class: a record when the type is just data compared by value (ResidualEdit, AugmentationMove, MoveContext); a class when it must protect a rule a public record constructor cannot (PlayerSnapshot always holds exactly the problem's residual edges, each >= 0, created only by initial() and changed only by withEdits(), which returns a new snapshot), when it has behaviour but no data (rules, MoveStructureChecker, ResidualEdgeIndex, ResidualEdgeNames), or when it must extend a class (InvalidMoveException).",
+        "Structural checks are MoveRule implementations (one check each, returning a message or empty, never throwing for player input) that MoveStructureChecker runs in a fixed order, reporting only the first violation: PathNotEmptyRule, KnownResidualEdgesRule, SimplePathRule, BottleneckRangeRule, EditRangeRule, UniqueEditsRule. A new check is a new rule in the list (open/closed). MoveContext gives rules no snapshot, so structural rules cannot see capacities or leak correctness. GP-2's Guided checks reuse the MoveRule idea with their own list.",
+        "First message wording (GP-1): 'Select a path from S to T.', 'The move uses an edge that is not part of this problem.', 'The path must start at S.', 'Edge 3->T does not continue from 2.', 'The path visits 2 more than once.', 'The path must end at T.', 'The bottleneck must be a whole number from 1 to 9,999.', 'Edge 2->S must be a whole number from 0 to 9,999.', 'Edge 2->S is edited more than once.'",
+        "One MoveValidation per mode, chosen once per round so callers never branch on the mode: ChallengeMoveValidation checks only the structure (wrong moves are accepted with no hint, FR-075); GuidedMoveValidation checks the structure, then correctness against the player's previous snapshot. GuidedMoveChecker and its rules are package-private, so the Guided checks can only run after the structure check they rely on.",
+        "Two failure types: InvalidMoveException = malformed (both modes; fix your input); IncorrectMoveException = well-formed but mathematically wrong (Guided only; rethink your move). It carries IncorrectMove { stage PATH | BOTTLENECK | RESIDUALS, optional residual edge, message } so the UI can show 'Go to step N' and highlight the field. Nothing is saved and no penalty applies (FR-066, FR-079).",
+        "Guided rules (GuidedMoveRule, a separate interface from MoveRule because it needs the snapshot that structural rules must never see), in order: PositiveCapacityPathRule, ExactBottleneckRule, ExactEditsRule; the first problem wins. A missing edit is caught as 'subtract/add the bottleneck' because an unedited residual edge keeps its old value. An edit that keeps a value unchanged is not a change.",
+        "First Guided message wording (GP-2; residual-edit wording chosen by the owner on 2026-12-01 as 'action + reason'): 'Edge 3->2 has no capacity left, so it cannot be on the path.', 'Bottleneck 3 is more than Edge 2->T can carry.', 'Bottleneck 1 is less than the smallest capacity on the path.', 'Edge S->2 is on the path: subtract the bottleneck (2) from its capacity.', 'Edge 2->S is the backward edge of a path edge: add the bottleneck (2) to its capacity.' (or 'forward edge' when the path uses a backward edge), 'Edge 3->T is not on the path: keep its capacity unchanged.' Messages repeat only the bottleneck the player typed and say which action to take, never the resulting value.",
+        "History pointers are head (where the player is now) and tail (the furthest step on the visible line); 'tail' replaced 'tip' (owner, 2026-12-02).",
+        "State (GP-3): PlayerAttempt is the aggregate root and the only way to change an attempt. It holds an immutable AttemptHistory (append-only steps plus head and tail; every change returns a new history), a revision that only goes up, the status, and CommandReceipts. Undo and Redo are shortcuts of MoveToStep, so Undo keeps the tail.",
+        "Guard order for every action: (1) receipt: a retried action (same ClientActionId, equal command record) gets its earlier AttemptReply, even after the revision has moved on; a reused ID with a different command is rejected (ClientActionIdReusedException); (2) status must be SOLVING (AttemptNotSolvingException, 'This attempt is finished.'); (3) expectedRevision must match, and Submit's expectedHead must match (StaleAttemptException, 'Your game has changed. Reload to continue.'); (4) the action's rule (HistoryActionRejectedException: 'Nothing to undo.', 'Nothing to redo.', 'That move is not in your history.', 'You are already at that move.', 'Restart is only available in Challenge Mode.', 'Nothing to restart.'; or the mode's MoveValidation for Submit); (5) commit: new history, revision + 1, receipt. Rejected actions are not recorded, so a retry of one is evaluated again and still changes nothing.",
+        "Each player action (Submit, Undo, Redo, MoveToStep, Restart) gets a new random ClientActionId in the browser; the same ID is sent again only to retry that same action after a lost reply.",
+        "The mode's MoveValidation is passed to PlayerAttempt.submit per call, not stored; the attempt keeps the GameMode only for the Restart rule. StepId is the per-attempt step number (1, 2, 3...), stored as augmentation_step.step_number.",
+        "Identifiers (owner, 2026-12-02): every table with its own id uses an auto-increment bigint (BIGINT GENERATED ALWAYS AS IDENTITY); steps are addressed by (attempt_id, step_number); player_attempt stores head_step_number and tail_step_number; client_action_id is the only UUID, because the browser must create it before the server answers. The attempt status for a host-ended round is ENDED_BY_HOST (formerly DNF).",
+        "Package layout (2026-12-02), grouped by what each part answers: gameplay/domain/move (what the player sends and sees: AugmentationMove, ResidualEdit, PlayerSnapshot, ResidualEdgeIndex, ResidualEdgeNames); validation (MoveValidation, ChallengeMoveValidation) with validation/structure (well-formed? both modes) and validation/guided (right? Guided only); attempt (PlayerAttempt, AttemptHistory, CommandReceipts, steps, replies, status, exceptions) with attempt/command (the player's actions and ClientActionId). Rules, contexts, and checkers stay package-private inside their folder; GuidedMoveContext no longer wraps the structure MoveContext.",
+        "Final answer contents (owner, 2026-12-02): the player submits the maximum-flow value, the source side S, and the cut edges, matching the prototype's three stages (FR-060 updated).",
+        "A wrong final answer names only the first failing part, never the move number, edge, or correct value (owner, 2026-12-02). Naming the step would make repeated final submissions a move-by-move checker: free when penalties are off, and free again once the 250-point cap is reached. More help, if wanted, belongs in a future host setting.",
+        "Final answer design (GP-4): FinalAnswerChecker (gameplay/domain/finalanswer) is built with GuidedMoveValidation and reuses it for the replay; it needs no stored reference value. PlayerAttempt.submitFinalAnswer(command, checker, now) receives the checker and the server time; the use case supplies now from the Clock in GP-5.",
+        "A malformed final answer (flow outside 0 to 9,999, or a node or edge not in the problem) is rejected with InvalidFinalAnswerException before marking: nothing changes and it is not counted. A well-formed wrong answer, including an S without the source, is counted.",
+        "Receipts cover final answers: CommandReceipts stores any AttemptResult (AttemptReply or FinalAnswerReply), so a retried final answer returns the same verdict, is never counted twice, and still works after the attempt finished.",
+        "No Spring beans in GP-5 (owner, 2026-12-02): nothing can implement the gateways until the attempt tables exist, and a use-case bean without its gateway stops the application from starting. GP-5 ships plain use cases and gateway interfaces tested with in-memory fakes; LIVE-SESSION adds gameplay/framework/config/GameplayConfiguration, the JPA adapters, and an ApplicationContextRunner wiring test, as GameConfigurationConfiguration does.",
+        "Gateways (GP-5): LoadPlayerAttemptGateway.findByIdAndParticipantId (another participant's attempt looks missing), SavePlayerAttemptGateway.saveIfRevisionMatches (conditional on the revision the attempt was loaded at; FR-111, NFR-016), the combined PlayerAttemptRepository whose adapter owns one transaction per save and rebuilds a new PlayerAttempt on every load, and ActiveRoundGateway.isOpen(attemptId, now), the round port LIVE-SESSION implements (FR-042).",
+        "AttemptActionRunner holds the steps every action shares, in this order: positive IDs, load (\"We couldn't find your game.\"), round open at the Clock's time ('This round has ended.'), the attempt's own guards and rule, then a save only when the revision moved; a lost save race is StaleAttemptException. Each use case is one class per action that passes the runner one call on PlayerAttempt. The runner is a helper composed into use cases, like GameConfigurationCommandValidator, not a use case itself.",
+        "The round check runs before the attempt's receipt replay, so a retry sent after the deadline gets 'This round has ended.' rather than its earlier reply; the action was still saved once, and reconnection (LIVE-SESSION) shows it.",
+        "MoveValidations maps every GameMode to its MoveValidation, so use cases look the validation up by the attempt's mode instead of branching on it. Replies stay the domain's AttemptReply and FinalAnswerReply, which hold only what the player entered; Challenge Mode's 'saved: true' is a presentation detail for LIVE-SESSION.",
+        "Before a JPA adapter can rebuild an attempt from rows, PlayerAttempt, AttemptHistory, and CommandReceipts need restore factories (LIVE-SESSION).",
+        "Message review (owner, 2026-12-02): the first-version wording is kept, with three changes. A wrong earlier move in a final answer says 'One of your moves is incorrect.' (players know 'moves', not 'augmentations'). A missing attempt says \"We couldn't find your game.\". A clientActionId reused for a different action, which only a client bug causes, says 'Something went wrong. Reload to continue.'.",
+        "Forward and backward edges are drawn as docs/design/color-system.md and docs/design/stitch-prompts.md define (settled 2026-12-02; the prototype's FlowCanvas already follows it): forward edges slate and solid; backward edges amber with long dashes, kept even when selected; the selected path cobalt and thicker; zero-capacity edges their own grey. Dashes, arrowheads, and the 'Forward edge' / 'Backward edge' labels carry the difference as well as colour (NFR-043)."
+      ],
+      "openQuestions": [
+        "Completion-point formula and tie-breaking (FR-077, FR-084).",
+        "Spectator updates (FR-087 to FR-093) come with LIVE-SESSION."
+      ],
+      "userStories": [
+        {
+          "id": "GAMEPLAY-CORE-US1",
+          "title": "Player submits an augmentation",
+          "story": "As a player, I want to submit a path, its bottleneck, and my residual edits as one move, so that my progress is saved and, in Guided Mode, checked.",
+          "acceptanceCriteria": [
+            "Given a structurally valid move in Challenge Mode, then it is saved as entered, the revision increments, and the reply contains no correctness information.",
+            "Given a correct move in Guided Mode, then it is committed; given a wrong bottleneck or residual edit, then it is rejected, the state is unchanged, and the message names the faulty residual edge (for example 'Edge 5->3') without the correct value.",
+            "Given a stale revision or parent step, or a malformed move, then it is rejected in both modes without revealing correctness.",
+            "Given the same clientActionId and payload again, then no second step is created."
+          ]
+        },
+        {
+          "id": "GAMEPLAY-CORE-US2",
+          "title": "Player undoes, redoes, or restarts",
+          "story": "As a player, I want to undo my last move, redo it, or (in Challenge Mode) restart, so that I can try a different path without losing time to a mistake.",
+          "acceptanceCriteria": [
+            "After steps A -> B -> C, Undo restores the exact snapshot after B and the revision goes 3 -> 4.",
+            "After Undo, Redo restores the exact snapshot after C, the revision goes 4 -> 5, and Redo again is rejected because head is the tail.",
+            "After A -> B -> C, Undo twice, then Redo twice, the head is back at C with C's exact snapshot.",
+            "After Undo and a new step D, the active chain is A -> B -> D, Redo is rejected, and C never returns.",
+            "Undo with nothing to undo (head at Start) is rejected.",
+            "Undo and Redo work in both Guided and Challenge Mode, keep Challenge Mode's incorrect values exactly as entered, and change neither the timer nor the incorrect-final-submission count.",
+            "Restart in Challenge Mode returns to the G0 residual, clears Redo, keeps the incorrect-final-submission count, and increments the revision; Restart in Guided Mode is rejected."
+          ]
+        },
+        {
+          "id": "GAMEPLAY-CORE-US4",
+          "title": "Player browses the move history and continues from an earlier move",
+          "story": "As a player, I want to see my moves as a numbered list, preview any of them, and continue from the one I choose, so that I can go back several moves at once and try a new path from there.",
+          "acceptanceCriteria": [
+            "The visible history is Start, then steps 1..n on the current line (up to the tail), each with its path and bottleneck as entered; the current step is marked; steps after the head are marked as undone; abandoned branches are never listed.",
+            "Previewing a step shows its stored player-entered snapshot read-only and sends nothing to the server.",
+            "After A -> B -> C -> D, MoveToStep(A) sets head = A, keeps B, C, D as undone (Redo-able), increments the revision once, and replies with A's exact snapshot; MoveToStep(D) then returns to D.",
+            "MoveToStep(Start) shows the G0 residual and keeps Redo; Restart is different because it clears Redo.",
+            "MoveToStep to the current head, to an abandoned step, or to a step of another attempt is rejected without changing the revision.",
+            "After MoveToStep(A) and a new step E, the visible history is Start, 1 A, 2 E (current); B, C, D are gone for good.",
+            "Works the same in Guided and Challenge Mode; in Challenge Mode the list and the reply contain no correctness information (FR-075)."
+          ]
+        },
+        {
+          "id": "GAMEPLAY-CORE-US3",
+          "title": "Player submits the final answer",
+          "story": "As a player, I want to submit my maximum-flow value and minimum cut, so that the server verifies my solution and records my finish.",
+          "acceptanceCriteria": [
+            "Given a correct active chain, a maximum flow, and any valid minimum cut, then the attempt becomes VERIFIED_FINISHED with the server finish time.",
+            "Given an incorrect answer, then the count increments, the player stays SOLVING, and the reply names only the first failing part.",
+            "Only the active chain is validated; abandoned steps are ignored."
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "id": "GP-1",
+          "title": "Residual snapshot and move value objects",
+          "status": "done",
+          "description": "Pure domain in gameplay/domain: PlayerSnapshot (the player's own residual graph, created from G0 and changed only by withEdits, exactly as typed), the input records ResidualEdit and AugmentationMove, ResidualEdgeIndex and ResidualEdgeNames ('Edge a->b' with S/T), and MoveStructureChecker with its MoveRule list. No Spring, database, or HTTP.",
+          "acceptanceCriteria": [
+            "PlayerSnapshot.initial gives every forward edge its capacity and every backward edge 0, in ResidualNetworkFactory order.",
+            "withEdits returns a new snapshot with only the edited residual edges replaced exactly as typed (a wrong value such as 99 is kept), leaves the original unchanged, and snapshots compare by value; capacities() is read-only.",
+            "AugmentationMove copies its lists and compares by value; null lists or entries are rejected.",
+            "The checker accepts a forward-only path, a path through a backward edge, a zero-capacity residual edge on the path, empty edits, and edits off the path (correctness is GP-2).",
+            "The checker rejects, with the exact first-version message and only the first problem found: an empty path, a residual edge outside the problem, a path not starting at S, a gap, a repeated node, a path not ending at T, a bottleneck outside 1..9,999, an edited capacity outside 0..9,999, and a residual edge edited twice.",
+            "Edge names follow the edge's direction ('Edge 2->3' forward, 'Edge 3->2' backward) with S and T for the source and sink, and never say 'reverse'.",
+            "Structural rules receive no snapshot, so their messages cannot reveal any capacity."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/PlayerSnapshot.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/AugmentationMove.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/ResidualEdit.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/ResidualEdgeIndex.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/ResidualEdgeNames.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/MoveStructureChecker.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/MoveRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/MoveContext.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/MoveLimits.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/InvalidMoveException.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/*Rule.java (PathNotEmpty, KnownResidualEdges, SimplePath, BottleneckRange, EditRange, UniqueEdits)"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/MoveStructureCheckerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/PlayerSnapshotTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/AugmentationMoveTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/move/ResidualEdgeNamesTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GameplayFixtures.java"
+          ]
+        },
+        {
+          "id": "GP-2",
+          "title": "Guided Mode move checker and one validation per mode",
+          "status": "done",
+          "description": "MoveValidation strategy (ChallengeMoveValidation, GuidedMoveValidation); Guided correctness rules for the path, the exact bottleneck, and exact edits, reported as IncorrectMove with the editor stage and residual edge; ResidualEdgeId.opposite() in the problem module.",
+          "acceptanceCriteria": [
+            "Guided accepts the exactly right move S->2->T (bottleneck 2) and a correct later move through a backward edge.",
+            "Guided rejects, with the exact message, stage, and residual edge: a residual edge with no capacity on the path (PATH); a bottleneck larger than an edge can carry, naming the first such edge (BOTTLENECK); a bottleneck smaller than the smallest capacity, naming no edge (BOTTLENECK); a path edge not edited or down by the wrong amount, a wrong opposite edge, and a change off the path (RESIDUALS).",
+            "The first problem wins in the order path, bottleneck, residual edits; no message states the correct value.",
+            "A malformed move gets InvalidMoveException in Guided Mode too, because the structure is checked first.",
+            "Challenge accepts every mathematically wrong but well-formed move without any exception, still rejects malformed moves, and never throws IncorrectMoveException.",
+            "ResidualEdgeId.opposite() swaps FORWARD and BACKWARD on the same edge."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidation.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/ChallengeMoveValidation.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/GuidedMoveValidation.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/GuidedMoveChecker.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/GuidedMoveRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/GuidedMoveContext.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/PositiveCapacityPathRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/ExactBottleneckRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/ExactEditsRule.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/IncorrectMove.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/IncorrectMoveException.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/MoveStage.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/structure/MoveContext.java (added MoveContext.of)",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/domain/residual/ResidualEdgeId.java (added opposite())"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/guided/GuidedMoveValidationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/ChallengeMoveValidationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/domain/residual/ResidualEdgeIdTest.java"
+          ]
+        },
+        {
+          "id": "GP-3",
+          "title": "Attempt history aggregate",
+          "status": "done",
+          "description": "Steps, head and tail pointers, revision, the visible history (Start -> ... -> tail), MoveToStep with Undo and Redo as shortcuts, branching on a new move, Restart (clears Redo), status, and command receipts.",
+          "acceptanceCriteria": [
+            "After A -> B -> C (revision 3), Undo restores B's exact snapshot at revision 4, Redo restores C's at revision 5 (a wrong Challenge value comes back exactly), and Redo again is rejected without changing the revision.",
+            "Undo twice then Redo twice returns to C; Undo at Start is rejected.",
+            "After Undo and a new move D, the visible line is 1, 2, 4 (A, B, D); Redo is rejected and moving to C is rejected as not in the history; C stays stored.",
+            "MoveToStep goes back several steps and forward again with one revision each; moving to Start shows the original graph and keeps Redo; moving to the current or an unknown step is rejected without changing the revision.",
+            "visibleHistory numbers the line and marks the current row and the undone rows, with only what the player entered.",
+            "Restart in Challenge Mode returns to the original graph, clears Redo, and advances the revision; in Guided Mode it is rejected.",
+            "A stale revision or a move from a stale head is rejected with no change.",
+            "A retried action gets the same reply with no second step, even after the state has moved on; reusing an ID for a different action is rejected.",
+            "A wrong Guided move and a malformed move change nothing; a wrong Challenge move is saved exactly as typed; Undo and Redo work in both modes.",
+            "Deferred to GP-4 and covered there: finished attempts reject actions, and Restart keeps the incorrect-final-submission count."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/PlayerAttempt.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/AttemptHistory.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/CommandReceipts.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/command/AttemptCommand.java (SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt)",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{AttemptReply, HistoryEntry, AugmentationStep, StepId, AttemptStatus}.java and attempt/command/ClientActionId.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{StaleAttemptException, AttemptNotSolvingException, HistoryActionRejectedException, ClientActionIdReusedException}.java",
+            "docs/architecture/max-flow-racer.dbml",
+            "docs/architecture/entity-relationship-design.md",
+            "docs/requirements/attempt-versioning-and-undo.md"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/AttemptHistoryTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/CommandReceiptsTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/PlayerAttemptTest.java"
+          ]
+        },
+        {
+          "id": "GP-4",
+          "title": "Final answer checker",
+          "status": "done",
+          "description": "Replay of the active chain, maximum flow, minimum cut, and the first failing part.",
+          "acceptanceCriteria": [
+            "The exact moves, the maximum flow 5, and any minimum cut ({S}, {S, 2}, or {S, 2, 3} with exactly their leaving edges) pass; the result agrees with ReferenceFlowAnalyzer.",
+            "Only the first failing part is named: a wrong earlier move gives MOVES even when flow and cut are also wrong; a wrong flow gives FLOW before a wrong cut.",
+            "Stopping while a path with capacity is left fails the flow even when every move is right.",
+            "A cut fails when S lacks the source, contains the sink, or its edges are not exactly the edges leaving S, even when the capacities add up to the flow; a non-minimum S fails.",
+            "A correct answer sets VERIFIED_FINISHED with the given server time; afterwards every new action is rejected, while a retry of the winning submission gets the same reply.",
+            "A wrong answer increments the count once (a retry is not counted again), keeps SOLVING, and the player can keep playing and still finish; Restart keeps the count.",
+            "A stale revision or head, or a malformed answer, changes nothing and is not counted.",
+            "Only Start -> head is marked: a wrong undone move after the head does not fail the answer; the same check applies in Guided Mode."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/{FinalAnswer, FinalAnswerChecker, FinalAnswerFailure, ResidualReachability, InvalidFinalAnswerException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{PlayerAttempt, AttemptHistory, CommandReceipts, AttemptResult, AttemptReply, FinalAnswerReply}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/command/{AttemptCommand, SubmitFinalAnswer}.java",
+            "docs/requirements/functional-requirements.md (FR-060)",
+            "docs/architecture/max-flow-racer.dbml (final_submission.cut_edge_ids, failed_part)",
+            "docs/architecture/entity-relationship-design.md"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/ResidualReachabilityTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/FinalAnswerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/finalanswer/FinalAnswerCheckerTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{AttemptHistoryTest, CommandReceiptsTest, PlayerAttemptTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/GameplayFixtures.java (solution())"
+          ]
+        },
+        {
+          "id": "GP-5",
+          "title": "Use cases and gateways",
+          "status": "done",
+          "description": "Application layer for the six player actions: SubmitAugmentation, UndoAugmentation, RedoAugmentation, MoveToStep, RestartAttempt, and SubmitFinalAnswer, one use case each. Every use case passes AttemptActionRunner one call on PlayerAttempt; the runner checks the IDs, loads the participant's attempt, checks that the round is open at the server time, and saves only a change, conditional on the loaded revision. MoveValidations picks the mode's move validation. Replies are the domain's AttemptReply and FinalAnswerReply, which hold only what the player entered and, for a final answer, only the first failing part. Gateways are interfaces tested with in-memory fakes; no Spring beans until LIVE-SESSION.",
+          "acceptanceCriteria": [
+            "MoveValidations gives each game mode its own validation and rejects a map that misses a mode.",
+            "Every action checks positive IDs, then loads the participant's own attempt (another participant's attempt looks missing), then checks that the round is open at the server time, before the attempt changes.",
+            "A changed attempt is saved from the revision it was loaded at; an unchanged one (a retry) is not saved again; a lost save race is rejected as a stale game; a rejected action saves nothing.",
+            "Challenge Mode saves a well-formed wrong move exactly as typed with no hint; Guided Mode saves only the exactly right move and rejects a wrong one naming the faulty residual edge; malformed and stale moves are rejected in both modes.",
+            "Undo, Redo, and MoveToStep return the exact player-entered snapshot (Challenge Mode's wrong values included) and keep Redo; Restart (Challenge Mode only) returns to G0, clears Redo, and keeps the incorrect-final-submission count.",
+            "A correct final answer finishes the attempt at the server Clock's time; a wrong one is counted once, names only the first failing part (a wrong Challenge move fails as MOVES), and is saved; a retry of the winning answer gets its verdict, and any new action afterwards is rejected; a malformed or stale answer saves nothing."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{LoadPlayerAttemptGateway, SavePlayerAttemptGateway, PlayerAttemptRepository, ActiveRoundGateway}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase, AttemptNotFoundException, RoundClosedException, InvalidAttemptRequestException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidations.java"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunnerTest, SubmitAugmentationUseCaseTest, UndoAugmentationUseCaseTest, RedoAugmentationUseCaseTest, MoveToStepUseCaseTest, RestartAttemptUseCaseTest, SubmitFinalAnswerUseCaseTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{InMemoryPlayerAttemptRepository, FakeActiveRoundGateway, AttemptUseCaseFixtures}.java (test fakes and shared setup)",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidationsTest.java"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "LIVE-SESSION",
+      "title": "Live sessions, lobby, and rounds",
+      "status": "todo",
+      "requirements": [
+        "FR-016",
+        "FR-018",
+        "FR-027",
+        "FR-029",
+        "FR-030",
+        "FR-031",
+        "FR-032",
+        "FR-033",
+        "FR-034",
+        "FR-035",
+        "FR-036",
+        "FR-037",
+        "FR-038",
+        "FR-039",
+        "FR-040",
+        "FR-041",
+        "FR-042",
+        "FR-043",
+        "FR-044",
+        "FR-045",
+        "FR-046",
+        "FR-047",
+        "FR-048",
+        "FR-049",
+        "FR-102",
+        "FR-103",
+        "FR-104",
+        "FR-105",
+        "FR-106",
+        "FR-107",
+        "FR-108",
+        "FR-109",
+        "FR-110",
+        "FR-111",
+        "FR-112"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-012",
+        "NFR-013",
+        "NFR-014",
+        "NFR-015",
+        "NFR-020"
+      ],
+      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). Launching freezes a copy of the configuration into game_session and session_round, which reference the immutable problems; join codes; a WebSocket lobby; a server-authoritative round timer; attempt tables (player_attempt, augmentation_step, attempt_command); and connecting the GAMEPLAY-CORE gateways to real rounds. Depends on GAMEPLAY-CORE.",
+      "decisions": [
+        "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
+        "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest."
+      ],
+      "openQuestions": [
+        "The open decisions in docs/architecture/entity-relationship-design.md: session and round states, join-code format, reconnect credential lifecycle, and restart permissions.",
+        "How hosts are identified before HOST-AUTH exists, for example by keeping the temporary X-Owner-Id header that GC-API uses, and which LIVE-SESSION parts HOST-AUTH must revisit."
+      ],
+      "userStories": [],
+      "tasks": []
+    },
+    {
+      "id": "HOST-AUTH",
+      "title": "Host registration and login",
+      "status": "todo",
+      "requirements": [
+        "FR-002",
+        "FR-006",
+        "FR-036"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-019",
+        "NFR-022"
+      ],
+      "description": "Planned last of the current features. Hosts register, log in, and log out. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, and GC-DUP. Adds an app_user table, foreign keys from owner_user_id columns to it, and a migration plan for existing development rows. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION.",
+      "decisions": [],
+      "openQuestions": [
+        "Login method: server session cookie, JWT, or OAuth.",
+        "Credential storage and account schema.",
+        "What happens to development rows whose owner_user_id has no matching user."
+      ],
+      "userStories": [],
+      "tasks": []
+    },
+    {
+      "id": "NETWORK-SKINS",
+      "title": "Player-selected network skins (cosmetic)",
+      "status": "todo",
+      "requirements": [],
+      "relatedNonFunctionalRequirements": [
+        "NFR-043",
+        "NFR-044"
+      ],
+      "description": "A player may pick an optional network skin that restyles their own graph as a real-world network (data network, city water, delivery, power grid, road traffic) instead of plain lettered nodes. It is purely cosmetic: every player still receives the identical graph (FR-027, FR-040), and the skin changes only node icon badges, source/sink icons, a legend unit word, and one line of story text on that player's screen. The picker sits on the join screen beside the avatar choice (FR-003) and can be changed during play. No functional requirement covers this yet; it is recorded here as a proposal for the owner's review. Frontend only: no backend, API, or database change.",
+      "decisions": [
+        "A skin never changes the graph, capacities, node positions, node letters (S, A, B, ... stay visible), edge styles (forward slate solid, backward amber dashed, selected path thicker cobalt), or move editor wording (path, bottleneck, forward edge, backward edge).",
+        "First skin set: Classic (default, letters only), Data network (server, router, laptop; Mbps), City water (water tower, pipe junction, house; L/s), Delivery (factory, warehouse, store; trucks/day), Power grid (power plant, substation, house; MW), Road traffic (entrance, junction, destination flag; cars/min). Icons come from Lucide and use the existing node colors; skins add no new colors.",
+        "Units appear only in the graph legend, never on edge labels, so a skin cannot suggest different numbers.",
+        "Backward edges keep their abstract amber dashed style in every skin and get no story meaning.",
+        "The skin is a personal display preference kept in the browser and never sent to the server. Switching skins keeps the selected path, typed values, and move history.",
+        "Host projector views stay Classic (NFR-044). A spectator sees the watched player's graph in the spectator's own skin."
+      ],
+      "openQuestions": [
+        "The functional requirement text and ID for skins, to be added by the owner (Jira story or FR).",
+        "Node rendering on mobile: letter in the center with a small icon badge, or the icon as the node with a letter tag. Decide after the Stitch S2 mockup at 390px.",
+        "Whether a registered user's skin choice should follow their account instead of the browser.",
+        "Whether a host may later set a story skin for a whole round; out of scope for the first version."
+      ],
+      "userStories": [
+        {
+          "id": "NETWORK-SKINS-US1",
+          "title": "Player picks a map style when joining",
+          "story": "As a player, I want to pick a real-world map style when I join, so that the graph feels like a network I recognize.",
+          "acceptanceCriteria": [
+            "The join screen offers six map styles with previews; Classic is selected by default and joining works without choosing one.",
+            "With any skin, every node still shows its letter, and edge styles, capacities, and node positions match Classic exactly."
+          ]
+        },
+        {
+          "id": "NETWORK-SKINS-US2",
+          "title": "Player changes the map style during play",
+          "story": "As a player, I want to change my map style during a round, so that I can switch if a style is hard to read.",
+          "acceptanceCriteria": [
+            "Switching skins during a move keeps the selected path, the typed bottleneck and residual values, and the move history unchanged.",
+            "The chosen skin is remembered in the same browser for the next session.",
+            "The skin choice sends no request to the server."
+          ]
+        },
+        {
+          "id": "NETWORK-SKINS-US3",
+          "title": "Skins stay readable and accessible",
+          "story": "As a player using a phone, keyboard, or screen reader, I want every skin to stay as readable as Classic, so that the style never makes the game harder.",
+          "acceptanceCriteria": [
+            "At 390px, 768px, and 1440px in light and dark mode, node letters remain legible and icons meet 3:1 contrast against the node fill.",
+            "Icons are decorative for assistive technology; nodes keep their existing accessible names such as 'Node A'.",
+            "Host projector views show Classic regardless of any player's choice."
+          ]
+        }
+      ],
+      "uiPrototype": {
+        "status": "done",
+        "requirements": [
+          "FR-003",
+          "FR-027",
+          "FR-040",
+          "NFR-043",
+          "NFR-044"
+        ],
+        "target": "docs/design/stitch-prompts.md: the 'Network skins' section with prompts S1 (map style picker on the join screen) and S2 (gameplay screen with the Data network skin). Edit the existing Stitch screens rather than generating new ones. The React prototype (frontend/src) is not part of this change.",
+        "changes": [
+          "Join screen: an optional 'Pick your map style' row of six preview cards below the avatar picker, Classic selected by default; the selected card shows a cobalt border, a check icon, and the word 'Selected'.",
+          "Gameplay: node letters stay visible with a small icon badge; edges, labels, colors, and the move editor are unchanged; the unit appears only in the graph legend.",
+          "A 'Map style' button in the gameplay header opens the same cards in a sheet; switching keeps the path, typed values, and history."
+        ],
+        "stitchEditPrompt": "Edit the mobile join screen. Below the avatar picker add \"Pick your map style (optional)\": a horizontal row of 6 small preview cards, each showing a tiny 4-node graph S → A → B → T drawn in that style, with a name under it: Classic (letters only, selected by default), Data network (server, router, laptop icons), City water (water tower, pipe junction, house), Delivery (factory, warehouse, store), Power grid (power plant, substation, house), Road traffic (entrance, junction, destination flag). The selected card has a cobalt #2563EB 2px border and a check icon plus the word \"Selected\". Icons use the existing slate and cobalt colors only. \"Join game\" works without touching the picker. Keep everything else unchanged."
+      },
+      "tasks": [
+        {
+          "id": "NS-1",
+          "title": "Stitch mockups",
+          "status": "todo",
+          "description": "Generate prompts S1 and S2 from docs/design/stitch-prompts.md, review them against the color system, and settle the mobile node rendering question."
+        },
+        {
+          "id": "NS-2",
+          "title": "Skin definitions and stored preference",
+          "status": "todo",
+          "description": "Frontend only: a skins module mapping each skin to its source, middle, and sink Lucide icons, legend unit, and story line, plus a hook that reads and writes the choice in localStorage with Classic as the fallback for missing or unknown values."
+        },
+        {
+          "id": "NS-3",
+          "title": "Skinned nodes and picker in the prototype",
+          "status": "todo",
+          "description": "Render the icon badge in the React Flow node component without changing node geometry, edge rendering, or accessible names, and add the 'Map style' picker to the playground header. The join screen picker follows when the join screen exists."
+        },
+        {
+          "id": "NS-4",
+          "title": "Tests",
+          "status": "todo",
+          "description": "Vitest for the preference fallback and for switching skins without losing the path, typed values, or history; Playwright for icon contrast and letter legibility at 390px, 768px, and 1440px in light and dark mode."
         }
       ]
     }

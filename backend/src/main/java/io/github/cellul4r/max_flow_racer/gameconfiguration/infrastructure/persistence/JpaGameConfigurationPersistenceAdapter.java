@@ -24,9 +24,9 @@ import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repo
  * adapter-owned transaction covering the configuration, its rounds, and any
  * new problems, so a failure leaves every participating row unchanged.
  *
- * <p>Deliberately not component-scanned: test and OpenAPI-export runs start
- * without a DataSource, so no JPA repositories exist there. Register it
- * explicitly where persistence is configured.
+ * <p>Not component-scanned: {@code GameConfigurationConfiguration} registers
+ * it as the single {@code GameConfigurationRepository} bean, like every
+ * adapter in this project.
  */
 public class JpaGameConfigurationPersistenceAdapter implements GameConfigurationRepository {
 

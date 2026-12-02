@@ -155,7 +155,7 @@ export function Playground() {
           <div className="graph-legend">{canvasMode === 'cut' ? <>
             <span><LegendEdge kind="forward" />Original edge</span><span><LegendEdge kind="selected" />Selected cut edge</span>
           </> : <>
-            <span><LegendEdge kind="forward" />Forward edge</span><span title="Reverse residual edge: allows previously sent flow to be undone."><LegendEdge kind="backward" />Backward edge</span>
+            <span><LegendEdge kind="forward" />Forward edge</span><span title="Backward edge: lets you undo flow you sent earlier."><LegendEdge kind="backward" />Backward edge</span>
             {canvasMode === 'augment' ? <span><LegendEdge kind="available" />Available next</span> : null}
             <label><input type="checkbox" checked={showZero} onChange={event => setShowZero(event.target.checked)} /> Show zero arcs</label>
           </>}</div>

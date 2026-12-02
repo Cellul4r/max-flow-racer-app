@@ -16,10 +16,10 @@ export interface ApiErrorResponse {
 }
 
 export interface Edge {
-  capacity?: number;
-  from?: number;
-  id?: number;
-  to?: number;
+  capacity: number;
+  from: number;
+  id: number;
+  to: number;
 }
 
 export type ExistingProblemRequestType = typeof ExistingProblemRequestType[keyof typeof ExistingProblemRequestType];
@@ -29,15 +29,10 @@ export const ExistingProblemRequestType = {
   EXISTING: 'EXISTING',
 } as const;
 
-export type ExistingProblemRequest = {
-  problemId?: number;
-} & {
+export type ExistingProblemRequest = unknown & {
   type: ExistingProblemRequestType;
-} & Required<Pick<{
-  problemId?: number;
-} & {
-  type: ExistingProblemRequestType;
-}, 'problemId'>>;
+  problemId: number;
+};
 
 export type GameConfigurationRequestDifficulty = typeof GameConfigurationRequestDifficulty[keyof typeof GameConfigurationRequestDifficulty];
 
@@ -63,17 +58,11 @@ export const PreviewProblemRequestType = {
   PREVIEW: 'PREVIEW',
 } as const;
 
-export type PreviewProblemRequest = {
-  generatorVersion?: string;
-  requestedSeed?: string;
-} & {
+export type PreviewProblemRequest = unknown & {
   type: PreviewProblemRequestType;
-} & Required<Pick<{
-  generatorVersion?: string;
-  requestedSeed?: string;
-} & {
-  type: PreviewProblemRequestType;
-}, 'generatorVersion' | 'requestedSeed'>>;
+  generatorVersion: string;
+  requestedSeed: string;
+};
 
 export type ProblemSelectionRequest = (PreviewProblemRequest & {
   type: string;
@@ -157,15 +146,15 @@ export const GenerateProblemPreviewResponseDifficulty = {
 } as const;
 
 export interface Node {
-  id?: number;
-  label?: string;
+  id: number;
+  label: string;
 }
 
 export interface Graph {
-  edges?: Edge[];
-  nodes?: Node[];
-  sink?: number;
-  source?: number;
+  edges: Edge[];
+  nodes: Node[];
+  sink: number;
+  source: number;
 }
 
 export interface GenerateProblemPreviewResponse {
@@ -173,5 +162,28 @@ export interface GenerateProblemPreviewResponse {
   generatorVersion?: string;
   graph?: Graph;
   requestedSeed?: string;
+}
+
+export type ProblemResponseDifficulty = typeof ProblemResponseDifficulty[keyof typeof ProblemResponseDifficulty];
+
+
+export const ProblemResponseDifficulty = {
+  EASY: 'EASY',
+  MEDIUM: 'MEDIUM',
+  HARD: 'HARD',
+} as const;
+
+export interface ProblemResponse {
+  createdAt: string;
+  difficulty: ProblemResponseDifficulty;
+  generatorVersion: string;
+  graph: Graph;
+  id: number;
+  requestedSeed: string;
+}
+
+export interface UpdateGameConfigurationRequest {
+  configuration: GameConfigurationRequest;
+  expectedRevision: number;
 }
 

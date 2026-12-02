@@ -65,7 +65,7 @@ public class GameConfigurationEntity {
             Instant updatedAt) {
         this.ownerUserId = ownerUserId;
         this.createdAt = createdAt;
-        updateDetails(title, description, difficulty, mode, penaltiesEnabled, spectatingEnabled, revision,
+        assignDetails(title, description, difficulty, mode, penaltiesEnabled, spectatingEnabled, revision,
                 updatedAt);
     }
 
@@ -75,6 +75,16 @@ public class GameConfigurationEntity {
 
     /** Replaces every mutable snapshot field. Owner and creation time never change. */
     public void updateDetails(String title, String description, Difficulty difficulty, GameMode mode,
+            boolean penaltiesEnabled, boolean spectatingEnabled, long revision, Instant updatedAt) {
+        assignDetails(title, description, difficulty, mode, penaltiesEnabled, spectatingEnabled, revision,
+                updatedAt);
+    }
+
+    /**
+     * Private, so the constructor never calls a method a subclass could
+     * override (Hibernate proxies subclass this entity, so it cannot be final).
+     */
+    private void assignDetails(String title, String description, Difficulty difficulty, GameMode mode,
             boolean penaltiesEnabled, boolean spectatingEnabled, long revision, Instant updatedAt) {
         this.title = title;
         this.description = description;

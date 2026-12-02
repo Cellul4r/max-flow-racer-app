@@ -58,4 +58,22 @@ public class GraphEdgeEntity {
         this.toNodeKey = toNode.getNodeKey();
         this.capacity = capacity;
     }
+
+    public long getEdgeKey() {
+        return id.getEdgeKey();
+    }
+
+    /** Read from the plain key column, so the endpoint node entity is not loaded. */
+    public long getFromNodeKey() {
+        return fromNodeKey;
+    }
+
+    /** Read from the plain key column, so the endpoint node entity is not loaded. */
+    public long getToNodeKey() {
+        return toNodeKey;
+    }
+
+    public int getCapacity() {
+        return capacity;
+    }
 }

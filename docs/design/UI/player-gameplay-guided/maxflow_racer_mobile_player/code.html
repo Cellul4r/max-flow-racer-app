@@ -1,0 +1,552 @@
+<!DOCTYPE html><html class="h-full" lang="en"><svg class="inline-defs-container" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden"></svg><head><meta charset="utf-8"><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"><meta content="mobile_blank" name="shell-type"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "on-primary-fixed": "#00174b", "graph-zero-arc": "#7B879A", "graph-sink": "#0F172A", "primary-container": "#2563eb", "surface-container-high": "#e2e7ff", "success-text": "#15803D", "selected-surface": "#EFF6FF", "inverse-surface": "#283044", "surface-container-low": "#f2f3ff", "surface-container": "#eaedff", "inverse-on-surface": "#eef0ff", "tertiary": "#8c3d00", "surface-card": "#FFFFFF", "border-input": "#64748B", "success-surface": "#F0FDF4", "on-tertiary": "#ffffff", "on-error": "#ffffff", "graph-arc": "#64748B", "on-surface": "#131b2e", "error-surface": "#FEF2F2", "error-container": "#ffdad6", "on-secondary-fixed-variant": "#3a485b", "secondary": "#515f74", "surface-inset": "#F1F5F9", "secondary-fixed-dim": "#b9c7df", "inverse-primary": "#b4c5ff", "on-tertiary-fixed-variant": "#763300", "award-gold": "#A16207", "on-secondary-container": "#57657a", "surface-container-highest": "#dae2fd", "on-error-container": "#93000a", "warning-text": "#92400E", "primary-fixed": "#dbe1ff", "on-surface-variant": "#434655", "on-secondary-fixed": "#0d1c2e", "on-secondary": "#ffffff", "surface-bright": "#faf8ff", "tertiary-fixed-dim": "#ffb68e", "surface-variant": "#dae2fd", "surface-tint": "#0053db", "outline-variant": "#c3c6d7", "primary": "#004ac6", "warning-surface": "#FFFBEB", "selected-text": "#1D4ED8", "cobalt-hover": "#1D4ED8", "cobalt-pressed": "#1E40AF", "tertiary-fixed": "#ffdbca", "background": "#faf8ff", "primary-fixed-dim": "#b4c5ff", "on-primary-fixed-variant": "#003ea8", "on-background": "#131b2e", "on-primary-container": "#eeefff", "outline": "#737686", "secondary-container": "#d5e3fc", "error": "#ba1a1a", "surface": "#faf8ff", "surface-dim": "#d2d9f4", "surface-container-lowest": "#ffffff", "on-primary": "#ffffff", "border-grid": "#D6DEEB", "tertiary-container": "#b15106", "error-text": "#B91C1C", "secondary-fixed": "#d5e3fc", "on-tertiary-fixed": "#331200", "on-tertiary-container": "#ffece4", "page-bg": "#F4F6FB" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "gutter-lg": "1.5rem", "space-sm": "0.5rem", "space-xl": "2rem", "margin-md": "1.5rem", "gutter": "1rem", "space-lg": "1.5rem", "margin": "1rem", "margin-lg": "2.5rem", "space-md": "1rem", "space-xs": "0.25rem" }, "fontFamily": { "headline-sm": ["Geist"], "body-md": ["Geist"], "label-md": ["Geist"], "label-code": ["Geist"], "body-sm": ["Geist"], "title-md": ["Geist"], "headline-lg": ["Geist"], "numeric-metric": ["Geist"], "numeric-timer": ["Geist"], "headline-md": ["Geist"], "body-lg": ["Geist"], "display": ["Geist"], "headline-lg-mobile": ["Geist"] }, "fontSize": { "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }], "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }], "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "600" }], "label-code": ["28px", { "lineHeight": "36px", "letterSpacing": "0.15em", "fontWeight": "700" }], "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }], "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "600" }], "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "numeric-metric": ["20px", { "lineHeight": "24px", "fontWeight": "600" }], "numeric-timer": ["36px", { "lineHeight": "44px", "letterSpacing": "0.02em", "fontWeight": "700" }], "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }], "display": ["48px", { "lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700" }], "headline-lg-mobile": ["26px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }] } } } };</script><style>@layer base { html, body { width: 100%; margin: 0; padding: 0; } .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); } .pt-safe { padding-top: env(safe-area-inset-top, 0px); } } ::-webkit-scrollbar { display: none; }</style></head><body class="bg-page-bg text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col pt-safe pb-safe"><main class="flex-1 w-full bg-page-bg flex flex-col"><div class="flex flex-col w-full max-w-[390px] mx-auto select-none font-body-md text-on-surface">
+<!-- TOP COMPACT STICKY BAR (h-12) -->
+<header class="w-full h-12 px-space-md flex items-center justify-between bg-surface-card border-b border-border-grid shrink-0 z-30">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-md text-label-md text-secondary">R1 of 3</span>
+<span class="w-1 h-1 rounded-full bg-border-grid"></span>
+<span class="px-1.5 py-0.5 rounded-[4px] bg-surface-inset text-secondary font-label-md text-[10px] tracking-wide uppercase">Guided</span>
+</div>
+<div class="flex items-center gap-1 bg-surface-inset px-2.5 py-1 rounded-[6px]">
+<span class="material-symbols-outlined text-[16px] text-secondary">timer</span>
+<span class="font-title-md text-title-md tabular-nums font-semibold text-on-surface tracking-tight" id="roundTimer">00:00</span>
+</div>
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-selected-surface border border-primary text-primary hover:bg-surface-container-high transition-colors text-label-md font-label-md" id="openHistoryBtn">
+<span class="material-symbols-outlined text-[14px]">timeline</span>
+<span>Moves (1)</span>
+<span class="bg-primary text-on-primary rounded-full px-1.5 text-[10px] font-bold">4</span>
+</button>
+</header>
+<!-- INTERACTIVE FRAME PREVIEW CONTROLLER -->
+<div class="px-space-md py-1.5 bg-surface-inset border-b border-border-grid flex items-center justify-between text-label-md">
+<div class="flex items-center gap-1 text-secondary">
+<span class="material-symbols-outlined text-[14px]">preview</span>
+<span class="font-semibold text-[11px] uppercase tracking-wider">Preview Frame:</span>
+</div>
+<div class="flex items-center bg-surface-card rounded-[6px] border border-border-grid p-0.5 gap-0.5">
+<button class="px-2 py-0.5 rounded-[4px] text-[11px] font-semibold bg-primary text-on-primary" id="btnFrameA" onclick="setFrame('A')">1: Path</button>
+<button class="px-2 py-0.5 rounded-[4px] text-[11px] font-semibold text-secondary hover:text-on-surface" id="btnFrameB" onclick="setFrame('B')">2: ΔF</button>
+<button class="px-2 py-0.5 rounded-[4px] text-[11px] font-semibold text-secondary hover:text-on-surface" id="btnFrameC" onclick="setFrame('C')">3: Error</button>
+</div>
+</div>
+<!-- GRAPH CANVAS VIEWPORT (~400px height) -->
+<div class="relative w-full h-[395px] bg-surface-card overflow-hidden border-b border-border-grid flex flex-col justify-between">
+<!-- Top-floating graph overlays -->
+<div class="absolute top-2 left-3 right-3 flex items-center justify-between pointer-events-none z-20">
+<div class="bg-surface-card/90 backdrop-blur-sm px-2 py-1 rounded-[6px] border border-border-grid flex items-center gap-1.5 shadow-sm">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="text-label-md font-label-md text-secondary tracking-normal">Flow: <strong class="text-on-surface font-semibold">4</strong></span>
+</div>
+<button class="pointer-events-auto bg-surface-card border border-border-grid rounded-[6px] p-1 text-secondary hover:text-on-surface hover:bg-surface-inset active:bg-surface-dim transition-colors shadow-sm flex items-center gap-0.5 px-2">
+<span class="material-symbols-outlined text-[16px]">fit_screen</span>
+<span class="text-[11px] font-semibold">Fit</span>
+</button>
+</div>
+<!-- SVG Graph Network Canvas with crisp dot grid -->
+<svg class="w-full h-full block" viewBox="0 0 390 395" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<!-- Background Dot Grid -->
+<pattern height="20" id="graphDotGrid" patternUnits="userSpaceOnUse" width="20">
+<circle cx="2" cy="2" fill="#D6DEEB" r="1"></circle>
+</pattern>
+<!-- Standard Arrow Markers -->
+<marker id="arrow-forward" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="22" refY="5" viewBox="0 0 10 10">
+<path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B"></path>
+</marker>
+<marker id="arrow-zero" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="22" refY="5" viewBox="0 0 10 10">
+<path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7B879A"></path>
+</marker>
+<marker id="arrow-active" markerHeight="7" markerWidth="7" orient="auto-start-reverse" refX="23" refY="5" viewBox="0 0 10 10">
+<path d="M 0 1 L 9 5 L 0 9 z" fill="#2563EB"></path>
+</marker>
+<marker id="arrow-reverse" markerHeight="6" markerWidth="6" orient="auto-start-reverse" refX="22" refY="5" viewBox="0 0 10 10">
+<path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#B45309"></path>
+</marker>
+</defs>
+<!-- Grid Background plane -->
+<rect fill="url(#graphDotGrid)" height="395" width="390"></rect>
+<!-- ================= ARCS LAYER ================= -->
+<!-- Inactive forward arcs -->
+<!-- S -> A (capacity 4) -->
+<line marker-end="url(#arrow-forward)" stroke="#64748B" stroke-width="2" x1="50" x2="140" y1="195" y2="105"></line>
+<!-- A -> B (capacity 3) -->
+<line marker-end="url(#arrow-forward)" stroke="#64748B" stroke-width="2" x1="140" x2="140" y1="105" y2="285"></line>
+<!-- A -> C (capacity 1) -->
+<line marker-end="url(#arrow-forward)" stroke="#64748B" stroke-width="2" x1="140" x2="250" y1="105" y2="105"></line>
+<!-- C -> D (capacity 3) -->
+<line marker-end="url(#arrow-forward)" stroke="#64748B" stroke-width="2" x1="250" x2="250" y1="105" y2="285"></line>
+<!-- C -> T (capacity 0, zero capacity grey) -->
+<line marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1.5" x1="250" x2="340" y1="105" y2="195"></line>
+<!-- Reverse Residual Arcs (Amber #B45309 dashed curves) -->
+<!-- A -> S (cap 4) curved top -->
+<path d="M 132 95 C 100 50, 80 145, 52 185" fill="none" marker-end="url(#arrow-reverse)" stroke="#B45309" stroke-dasharray="6,4" stroke-width="2"></path>
+<!-- C -> A (cap 4) curved top -->
+<path d="M 238 95 C 200 65, 185 65, 148 95" fill="none" marker-end="url(#arrow-reverse)" stroke="#B45309" stroke-dasharray="6,4" stroke-width="2"></path>
+<!-- T -> C (cap 4) curved top -->
+<path d="M 334 185 C 315 140, 290 85, 258 95" fill="none" marker-end="url(#arrow-reverse)" stroke="#B45309" stroke-dasharray="6,4" stroke-width="2"></path>
+<!-- Active Augmenting Path Arcs: S -> B -> D -> T (Solid thick cobalt #2563EB, 3.5px width) -->
+<!-- S -> B (cap 5) -->
+<line marker-end="url(#arrow-active)" stroke="#2563EB" stroke-width="3.5" x1="50" x2="140" y1="195" y2="285"></line>
+<!-- B -> D (cap 6) -->
+<line marker-end="url(#arrow-active)" stroke="#2563EB" stroke-width="3.5" x1="140" x2="250" y1="285" y2="285"></line>
+<!-- D -> T (cap 7) -->
+<line marker-end="url(#arrow-active)" stroke="#2563EB" stroke-width="3.5" x1="250" x2="340" y1="285" y2="195"></line>
+<!-- ================= CAPACITY BADGES / PILLS ================= -->
+<!-- S -> A (4) -->
+<g transform="translate(85, 140)">
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#0F172A" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">4</text>
+</g>
+<!-- A -> S rev (4) -->
+<g transform="translate(82, 105)">
+<rect fill="#FFFBEB" height="16" rx="4" stroke="#B45309" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#92400E" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">4</text>
+</g>
+<!-- S -> B active (5) -->
+<g transform="translate(90, 248)">
+<rect fill="#2563EB" height="18" rx="5" width="24" x="-12" y="-9"></rect>
+<text fill="#FFFFFF" font-family="Geist" font-size="12" font-weight="700" text-anchor="middle" x="0" y="3.5">5</text>
+</g>
+<!-- A -> B (3) -->
+<g transform="translate(148, 195)">
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#0F172A" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">3</text>
+</g>
+<!-- A -> C (1) -->
+<g transform="translate(195, 115)">
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#0F172A" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">1</text>
+</g>
+<!-- C -> A rev (4) -->
+<g transform="translate(195, 74)">
+<rect fill="#FFFBEB" height="16" rx="4" stroke="#B45309" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#92400E" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">4</text>
+</g>
+<!-- B -> D active (6) -->
+<g transform="translate(195, 296)">
+<rect fill="#2563EB" height="18" rx="5" width="24" x="-12" y="-9"></rect>
+<text fill="#FFFFFF" font-family="Geist" font-size="12" font-weight="700" text-anchor="middle" x="0" y="3.5">6</text>
+</g>
+<!-- C -> D (3) -->
+<g transform="translate(258, 195)">
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#0F172A" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">3</text>
+</g>
+<!-- C -> T zero (0) -->
+<g transform="translate(300, 142)">
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#7B879A" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">0</text>
+</g>
+<!-- T -> C rev (4) -->
+<g transform="translate(295, 102)">
+<rect fill="#FFFBEB" height="16" rx="4" stroke="#B45309" stroke-width="1" width="20" x="-10" y="-8"></rect>
+<text fill="#92400E" font-family="Geist" font-size="11" font-weight="600" text-anchor="middle" x="0" y="3.5">4</text>
+</g>
+<!-- D -> T active (7) -->
+<g transform="translate(302, 248)">
+<rect fill="#2563EB" height="18" rx="5" width="24" x="-12" y="-9"></rect>
+<text fill="#FFFFFF" font-family="Geist" font-size="12" font-weight="700" text-anchor="middle" x="0" y="3.5">7</text>
+</g>
+<!-- ================= GRAPH VERTICES (NODES) ================= -->
+<!-- Node S: Double-outlined Source Node -->
+<g transform="translate(50, 195)">
+<circle fill="#FFFFFF" r="19" stroke="#2563EB" stroke-width="2.5"></circle>
+<circle fill="#EFF6FF" r="15" stroke="#2563EB" stroke-width="1"></circle>
+<text fill="#00174b" font-family="Geist" font-size="14" font-weight="700" text-anchor="middle" x="0" y="5">S</text>
+<text fill="#2563EB" font-family="Geist" font-size="10" font-weight="600" text-anchor="middle" x="0" y="28">Source</text>
+</g>
+<!-- Node A: Intermediate -->
+<g transform="translate(140, 105)">
+<circle fill="#FFFFFF" r="17" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-family="Geist" font-size="13" font-weight="600" text-anchor="middle" x="0" y="5">A</text>
+</g>
+<!-- Node B: Active intermediate (In path) -->
+<g transform="translate(140, 285)">
+<circle fill="#EFF6FF" r="17" stroke="#2563EB" stroke-width="2.5"></circle>
+<text fill="#1D4ED8" font-family="Geist" font-size="13" font-weight="700" text-anchor="middle" x="0" y="5">B</text>
+</g>
+<!-- Node C: Intermediate -->
+<g transform="translate(250, 105)">
+<circle fill="#FFFFFF" r="17" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-family="Geist" font-size="13" font-weight="600" text-anchor="middle" x="0" y="5">C</text>
+</g>
+<!-- Node D: Active intermediate (In path) -->
+<g transform="translate(250, 285)">
+<circle fill="#EFF6FF" r="17" stroke="#2563EB" stroke-width="2.5"></circle>
+<text fill="#1D4ED8" font-family="Geist" font-size="13" font-weight="700" text-anchor="middle" x="0" y="5">D</text>
+</g>
+<!-- Node T: Sink Node (Filled #0F172A) -->
+<g transform="translate(340, 195)">
+<circle fill="#0F172A" r="18" stroke="#0F172A" stroke-width="1.5"></circle>
+<text fill="#FFFFFF" font-family="Geist" font-size="14" font-weight="700" text-anchor="middle" x="0" y="5">T</text>
+<text fill="#515f74" font-family="Geist" font-size="10" font-weight="600" text-anchor="middle" x="0" y="27">Sink</text>
+</g>
+</svg>
+<!-- Bottom Zoom / Touch Hint -->
+<div class="px-3 py-1 bg-surface-inset/80 border-t border-border-grid flex items-center justify-between text-[11px] text-secondary">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">touch_app</span>
+<span>Tap nodes to toggle augmenting path</span>
+</span>
+<span class="text-secondary font-mono">100%</span>
+</div>
+</div>
+<!-- ================= MOVE EDITOR BOTTOM SHEET CONTAINER ================= -->
+<section class="w-full bg-surface-card rounded-t-xl border-t border-border-grid p-space-md flex flex-col gap-space-md shadow-sm">
+<!-- Drag Pull Handle -->
+<div class="w-10 h-1 bg-border-grid rounded-full mx-auto -mt-1 mb-1"></div>
+<!-- 3-STEP PROCESS INDICATOR -->
+<div class="flex items-center justify-between border-b border-border-grid pb-2.5">
+<div class="flex items-center gap-1.5 cursor-pointer" id="stepHeader1" onclick="setFrame('A')">
+<span class="w-5 h-5 rounded-full bg-primary text-on-primary font-bold text-[11px] flex items-center justify-center" id="stepBadge1">1</span>
+<span class="text-label-md font-semibold text-primary" id="stepText1">Path</span>
+</div>
+<span class="text-border-grid">·</span>
+<div class="flex items-center gap-1.5 cursor-pointer" id="stepHeader2" onclick="setFrame('B')">
+<span class="w-5 h-5 rounded-full bg-surface-inset text-secondary font-bold text-[11px] flex items-center justify-center" id="stepBadge2">2</span>
+<span class="text-label-md font-semibold text-secondary" id="stepText2">Bottleneck</span>
+</div>
+<span class="text-border-grid">·</span>
+<div class="flex items-center gap-1.5 cursor-pointer" id="stepHeader3" onclick="setFrame('C')">
+<span class="w-5 h-5 rounded-full bg-surface-inset text-secondary font-bold text-[11px] flex items-center justify-center" id="stepBadge3">3</span>
+<span class="text-label-md font-semibold text-secondary" id="stepText3">Residuals</span>
+</div>
+</div>
+<!-- ================= FRAME A: STEP 1 (PATH COMPLETE) ================= -->
+<div class="flex-col gap-3 flex" id="frameAContent">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Select Augmenting Path</h2>
+<p class="font-body-sm text-body-sm text-secondary">Path reached sink T with positive residual capacity</p>
+</div>
+<span class="px-2 py-0.5 rounded-[4px] bg-success-surface text-success-text text-label-md font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+          Valid
+        </span>
+</div>
+<!-- Selected Path Row Chips -->
+<div class="p-2.5 rounded-[8px] bg-surface-inset border border-border-grid flex items-center justify-between">
+<div class="flex items-center gap-1.5 overflow-x-auto py-0.5">
+<span class="px-2.5 py-1 rounded-[6px] bg-surface-card border border-primary font-title-md text-title-md text-primary font-bold shadow-xs">S</span>
+<span class="material-symbols-outlined text-secondary text-[16px]">arrow_forward</span>
+<span class="px-2.5 py-1 rounded-[6px] bg-surface-card border border-primary font-title-md text-title-md text-primary font-bold shadow-xs">B</span>
+<span class="material-symbols-outlined text-secondary text-[16px]">arrow_forward</span>
+<span class="px-2.5 py-1 rounded-[6px] bg-surface-card border border-primary font-title-md text-title-md text-primary font-bold shadow-xs">D</span>
+<span class="material-symbols-outlined text-secondary text-[16px]">arrow_forward</span>
+<span class="px-2.5 py-1 rounded-[6px] bg-graph-sink text-on-primary font-title-md text-title-md font-bold shadow-xs">T</span>
+</div>
+<button class="text-label-md font-label-md text-primary hover:underline ml-2" onclick="alert('Path reset. Tap nodes S, B, D, T on graph.')">Clear</button>
+</div>
+<!-- Next Action Button -->
+<button class="w-full py-2.5 px-4 rounded-[10px] bg-primary text-on-primary font-title-md text-title-md font-semibold flex items-center justify-center gap-2 hover:bg-cobalt-hover active:bg-cobalt-pressed transition-colors" onclick="setFrame('B')">
+<span>Next: Bottleneck</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+<!-- ================= FRAME B: STEP 2 (BOTTLENECK INPUT WITH KEYPAD) ================= -->
+<div class="flex-col gap-2.5 hidden" id="frameBContent">
+<div class="flex items-center justify-between">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Identify Bottleneck (ΔF)</h2>
+<p class="font-body-sm text-body-sm text-secondary">Smallest capacity on <span class="font-semibold text-on-surface">S → B → D → T</span></p>
+</div>
+<div class="text-right">
+<span class="text-body-sm text-secondary">Min capacity</span>
+<div class="font-mono text-xs font-semibold text-secondary">min(5, 6, 7)</div>
+</div>
+</div>
+<!-- Prominent Prefilled Numeric Display -->
+<div class="flex items-center justify-center py-2 bg-surface-inset border-2 border-primary rounded-[10px]">
+<div class="flex items-baseline gap-1">
+<span class="text-secondary text-sm font-medium">ΔF =</span>
+<span class="font-display text-[32px] leading-tight font-bold text-primary tabular-nums tracking-tight" id="bottleneckDisplay">56</span>
+</div>
+</div>
+<!-- Touch-friendly Numeric Keypad (flat, high usability) -->
+<div class="grid grid-cols-3 gap-1.5 p-1 bg-surface-inset rounded-[10px] border border-border-grid">
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('1')">1</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('2')">2</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('3')">3</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('4')">4</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('5')">5</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('6')">6</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('7')">7</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('8')">8</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('9')">9</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold text-secondary hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('C')">C</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold hover:bg-surface-inset active:bg-surface-dim" onclick="pressKey('0')">0</button>
+<button class="h-10 rounded-[6px] bg-surface-card border border-border-grid font-title-md text-title-md font-semibold text-secondary hover:bg-surface-inset active:bg-surface-dim flex items-center justify-center" onclick="pressKey('DEL')">
+<span class="material-symbols-outlined text-[18px]">backspace</span>
+</button>
+</div>
+<!-- Action Row -->
+<div class="grid grid-cols-2 gap-2 mt-1">
+<button class="w-full py-2.5 rounded-[10px] bg-surface-card border border-border-grid text-on-surface font-title-md text-title-md font-semibold hover:bg-surface-inset transition-colors flex items-center justify-center gap-1" onclick="setFrame('A')">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span>Back</span>
+</button>
+<button class="w-full py-2.5 rounded-[10px] bg-primary text-on-primary font-title-md text-title-md font-semibold hover:bg-cobalt-hover active:bg-cobalt-pressed transition-colors flex items-center justify-center gap-1" onclick="setFrame('C')">
+<span>Next: Residuals</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- ================= FRAME C: STEP 3 (RESIDUALS ERROR STATE) ================= -->
+<div class="flex-col gap-2.5 hidden" id="frameCContent">
+<!-- Prominent Inline Capacity Error Banner -->
+<div class="p-2.5 rounded-[8px] bg-error-surface border border-error-text text-error-text flex items-start gap-2">
+<span class="material-symbols-outlined text-[18px] shrink-0 mt-0.5">error</span>
+<div class="flex-1 text-body-sm leading-tight">
+<span class="font-semibold">Bottleneck 6 exceeds residual capacity 5 of S → B.</span>
+<div class="mt-1">
+<button class="underline font-semibold hover:text-red-900 inline-flex items-center gap-0.5 text-xs" onclick="setFrame('B')">
+              Go to step 2 to adjust bottleneck →
+            </button>
+</div>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Update Residual Edges</h2>
+<span class="text-body-sm text-secondary font-mono">ΔF = 6</span>
+</div>
+<!-- Edge residual adjustments list (Nothing precalculated, shows current -> [input]) -->
+<div class="space-y-1.5 max-h-[175px] overflow-y-auto pr-1">
+<!-- Edge 1: S -> B -->
+<div class="p-2 rounded-[8px] bg-surface-inset border border-border-grid flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-title-md text-primary">Edge S → B</span>
+<span class="text-label-md text-error-text font-bold bg-error-surface px-1.5 py-0.5 rounded">Cap 5</span>
+</div>
+<div class="grid grid-cols-2 gap-2 text-body-sm">
+<div class="flex items-center justify-between bg-surface-card px-2 py-1.5 rounded-[6px] border border-border-grid">
+<span class="text-secondary">Forward: 5 →</span>
+<input class="w-10 h-7 text-center font-bold text-on-surface bg-surface-inset border border-border-input rounded-[4px]" type="text" value="5">
+</div>
+<div class="flex items-center justify-between bg-surface-card px-2 py-1.5 rounded-[6px] border border-border-grid">
+<span class="text-secondary">Reverse: 0 →</span>
+<input class="w-10 h-7 text-center font-bold text-on-surface bg-surface-inset border border-border-input rounded-[4px]" type="text" value="0">
+</div>
+</div>
+</div>
+<!-- Edge 2: B -> D -->
+<div class="p-2 rounded-[8px] bg-surface-inset border border-border-grid flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-title-md text-on-surface">Edge B → D</span>
+<span class="text-label-md text-secondary font-mono">Cap 6</span>
+</div>
+<div class="grid grid-cols-2 gap-2 text-body-sm">
+<div class="flex items-center justify-between bg-surface-card px-2 py-1.5 rounded-[6px] border border-border-grid">
+<span class="text-secondary">Forward: 6 →</span>
+<input class="w-10 h-7 text-center font-bold text-on-surface bg-surface-inset border border-border-input rounded-[4px]" type="text" value="6">
+</div>
+<div class="flex items-center justify-between bg-surface-card px-2 py-1.5 rounded-[6px] border border-border-grid">
+<span class="text-secondary">Reverse: 0 →</span>
+<input class="w-10 h-7 text-center font-bold text-on-surface bg-surface-inset border border-border-input rounded-[4px]" type="text" value="0">
+</div>
+</div>
+</div>
+<!-- Edge 3: D -> T -->
+<div class="p-2 rounded-[8px] bg-surface-inset border border-border-grid flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-title-md text-on-surface">Edge D → T</span>
+<span class="text-label-md text-secondary font-mono">Cap 7</span>
+</div>
+<div class="grid grid-cols-2 gap-2 text-body-sm">
+<div class="flex items-center justify-between bg-surface-card px-2 py-1.5 rounded-[6px] border border-border-grid">
+<span class="text-secondary">Forward: 7 →</span>
+<input class="w-10 h-7 text-center font-bold text-on-surface bg-surface-inset border border-border-input rounded-[4px]" type="text" value="7">
+</div>
+<div class="flex items-center justify-between bg-surface-card px-2 py-1.5 rounded-[6px] border border-border-grid">
+<span class="text-secondary">Reverse: 0 →</span>
+<input class="w-10 h-7 text-center font-bold text-on-surface bg-surface-inset border border-border-input rounded-[4px]" type="text" value="0">
+</div>
+</div>
+</div>
+</div>
+<!-- Action Buttons -->
+<div class="grid grid-cols-3 gap-2 mt-1">
+<button class="py-2.5 rounded-[10px] bg-surface-card border border-border-grid text-on-surface font-title-md text-title-md font-semibold hover:bg-surface-inset transition-colors" onclick="setFrame('B')">
+          Back
+        </button>
+<button class="col-span-2 py-2.5 rounded-[10px] bg-primary text-on-primary font-title-md text-title-md font-semibold hover:bg-cobalt-hover active:bg-cobalt-pressed transition-colors flex items-center justify-center gap-1.5" onclick="alert('Cannot commit move while error is active: ΔF 6 exceeds capacity 5')">
+<span class="material-symbols-outlined text-[18px]">verified</span>
+<span>Check &amp; record move</span>
+</button>
+</div>
+</div>
+<div class="pt-2 border-t border-border-grid flex flex-col items-center w-full"><button disabled="" class="border border-border-grid bg-surface-inset text-secondary cursor-not-allowed font-medium rounded-lg py-2.5 px-4 flex items-center justify-center gap-2 w-full select-none"><span class="material-symbols-outlined text-[18px]">flag</span><span>Submit solution</span></button><p class="text-xs text-secondary text-center mt-1">Record your current move or clear its path before checking your final solution.</p></div></section>
+<!-- ================= SLIDE-UP MOVES HISTORY SHEET (OVERLAY) ================= -->
+<div class="fixed inset-0 bg-graph-sink/40 z-40 hidden flex-col justify-end backdrop-blur-[1px] transition-opacity" id="historyOverlay">
+<div class="w-full max-w-[390px] mx-auto bg-surface-card rounded-t-xl border-t border-border-grid p-space-md flex flex-col gap-3 shadow-xl">
+<!-- Overlay Handle & Header -->
+<div class="w-10 h-1 bg-border-grid rounded-full mx-auto -mt-1"></div>
+<div class="flex items-center justify-between border-b border-border-grid pb-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">history_edu</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Augmentation History</h2>
+</div>
+<button class="p-1 rounded-[6px] text-secondary hover:text-on-surface hover:bg-surface-inset" id="closeHistoryBtn">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Total Current Flow Indicator Card -->
+<div class="p-3 rounded-[8px] bg-selected-surface border border-primary flex items-center justify-between">
+<div>
+<span class="text-label-md font-semibold uppercase tracking-wider text-secondary">Cumulative Flow Value</span>
+<div class="font-headline-lg-mobile text-headline-lg-mobile font-bold text-primary tabular-nums">4 <span class="text-sm font-normal text-secondary">units</span></div>
+</div>
+<div class="text-right">
+<span class="px-2 py-1 rounded-[4px] bg-surface-card border border-border-grid text-label-md font-bold text-on-surface">Round 1</span>
+</div>
+</div>
+<!-- Move Records List -->
+<div class="space-y-2">
+<span class="font-label-md text-label-md text-secondary uppercase tracking-wider">Recorded Steps</span>
+<!-- Move 1 item -->
+<div class="p-2.5 rounded-[8px] bg-surface-inset border border-border-grid flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-6 h-6 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">1</span>
+<div>
+<div class="font-title-md text-title-md font-semibold text-on-surface">S → A → C → T</div>
+<div class="text-body-sm text-secondary font-mono">Bottleneck (ΔF): 4 units</div>
+</div>
+</div>
+<span class="font-label-md font-bold text-success-text bg-success-surface border border-success-text/20 px-2 py-0.5 rounded-[4px]">+4</span>
+</div>
+<!-- Pending placeholder -->
+<div class="p-2.5 rounded-[8px] border border-dashed border-border-grid flex items-center justify-between text-secondary">
+<div class="flex items-center gap-2.5">
+<span class="w-6 h-6 rounded-full bg-surface-card border border-border-grid text-xs font-semibold flex items-center justify-center">2</span>
+<div class="text-body-sm italic">In progress: S → B → D → T</div>
+</div>
+<span class="text-xs font-mono bg-warning-surface text-warning-text px-2 py-0.5 rounded">editing</span>
+</div>
+</div>
+<!-- History Actions -->
+<div class="flex flex-col gap-2 pt-2 border-t border-border-grid">
+<button class="w-full py-2 rounded-[8px] bg-surface-card border border-border-grid text-secondary hover:text-error-text font-title-md text-title-md font-medium flex items-center justify-center gap-1.5 transition-colors" onclick="alert('Last move S -&gt; A -&gt; C -&gt; T undone. Flow reverted to 0.');">
+<span class="material-symbols-outlined text-[16px]">undo</span>
+<span>Undo last move</span>
+</button>
+
+</div>
+</div>
+</div>
+<!-- Micro-interaction Vanilla JS Script -->
+<script>
+    // Frame switcher logic
+    function setFrame(frame) {
+      const frameA = document.getElementById('frameAContent');
+      const frameB = document.getElementById('frameBContent');
+      const frameC = document.getElementById('frameCContent');
+
+      const btnA = document.getElementById('btnFrameA');
+      const btnB = document.getElementById('btnFrameB');
+      const btnC = document.getElementById('btnFrameC');
+
+      const badge1 = document.getElementById('stepBadge1');
+      const text1 = document.getElementById('stepText1');
+      const badge2 = document.getElementById('stepBadge2');
+      const text2 = document.getElementById('stepText2');
+      const badge3 = document.getElementById('stepBadge3');
+      const text3 = document.getElementById('stepText3');
+
+      // Reset tabs & badges to inactive state
+      [btnA, btnB, btnC].forEach(b => {
+        b.className = "px-2 py-0.5 rounded-[4px] text-[11px] font-semibold text-secondary hover:text-on-surface";
+      });
+      [badge1, badge2, badge3].forEach(b => {
+        b.className = "w-5 h-5 rounded-full bg-surface-inset text-secondary font-bold text-[11px] flex items-center justify-center";
+      });
+      [text1, text2, text3].forEach(t => {
+        t.className = "text-label-md font-semibold text-secondary";
+      });
+
+      // Hide all panels
+      frameA.classList.add('hidden');
+      frameB.classList.add('hidden');
+      frameC.classList.add('hidden');
+      frameA.classList.remove('flex');
+      frameB.classList.remove('flex');
+      frameC.classList.remove('flex');
+
+      if (frame === 'A') {
+        frameA.classList.remove('hidden');
+        frameA.classList.add('flex');
+        btnA.className = "px-2 py-0.5 rounded-[4px] text-[11px] font-semibold bg-primary text-on-primary";
+        badge1.className = "w-5 h-5 rounded-full bg-primary text-on-primary font-bold text-[11px] flex items-center justify-center";
+        text1.className = "text-label-md font-semibold text-primary";
+      } else if (frame === 'B') {
+        frameB.classList.remove('hidden');
+        frameB.classList.add('flex');
+        btnB.className = "px-2 py-0.5 rounded-[4px] text-[11px] font-semibold bg-primary text-on-primary";
+        badge2.className = "w-5 h-5 rounded-full bg-primary text-on-primary font-bold text-[11px] flex items-center justify-center";
+        text2.className = "text-label-md font-semibold text-primary";
+      } else if (frame === 'C') {
+        frameC.classList.remove('hidden');
+        frameC.classList.add('flex');
+        btnC.className = "px-2 py-0.5 rounded-[4px] text-[11px] font-semibold bg-primary text-on-primary";
+        badge3.className = "w-5 h-5 rounded-full bg-error-text text-on-primary font-bold text-[11px] flex items-center justify-center";
+        text3.className = "text-label-md font-semibold text-error-text";
+      }
+    }
+
+    // Keypad entry logic for Step 2
+    function pressKey(key) {
+      const display = document.getElementById('bottleneckDisplay');
+      if (!display) return;
+      if (key === 'C') {
+        display.innerText = '0';
+      } else if (key === 'DEL') {
+        if (display.innerText.length <= 1) {
+          display.innerText = '0';
+        } else {
+          display.innerText = display.innerText.slice(0, -1);
+        }
+      } else {
+        if (display.innerText === '0') {
+          display.innerText = key;
+        } else if (display.innerText.length < 3) {
+          display.innerText += key;
+        }
+      }
+    }
+
+    // History Sheet Modal Toggle
+    const historyOverlay = document.getElementById('historyOverlay');
+    const openHistoryBtn = document.getElementById('openHistoryBtn');
+    const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+
+    function toggleHistory(show) {
+      if (show) {
+        historyOverlay.classList.remove('hidden');
+        historyOverlay.classList.add('flex');
+      } else {
+        historyOverlay.classList.add('hidden');
+        historyOverlay.classList.remove('flex');
+      }
+    }
+
+    if (openHistoryBtn) openHistoryBtn.addEventListener('click', () => toggleHistory(true));
+    if (closeHistoryBtn) closeHistoryBtn.addEventListener('click', () => toggleHistory(false));
+    if (historyOverlay) {
+      historyOverlay.addEventListener('click', (e) => {
+        if (e.target === historyOverlay) toggleHistory(false);
+      });
+    }
+
+    // Live countdown timer micro-interaction
+    let timeLeft = 102; // 01:42
+    const timerEl = document.getElementById('roundTimer');
+    setInterval(() => {
+      if (timeLeft > 0) {
+        timeLeft--;
+        const mins = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+        const secs = String(timeLeft % 60).padStart(2, '0');
+        if (timerEl) timerEl.innerText = `${mins}:${secs}`;
+      }
+    }, 1000);
+  </script>
+</div></main>
+
+</body></html>

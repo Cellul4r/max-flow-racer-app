@@ -6,8 +6,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.problem.application.GenerateProblemPreviewUseCase;
+import io.github.cellul4r.max_flow_racer.problem.application.GetProblemUseCase;
 import io.github.cellul4r.max_flow_racer.problem.application.ProblemSeedGenerator;
+import io.github.cellul4r.max_flow_racer.problem.application.gateway.LoadProblemGateway;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.JpaProblemPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
 
 @Configuration
 public class ProblemConfiguration {
@@ -26,5 +30,15 @@ public class ProblemConfiguration {
     public GenerateProblemPreviewUseCase generateProblemPreviewUseCase(
             GraphGenerator graphGenerator, ProblemSeedGenerator problemSeedGenerator) {
         return new GenerateProblemPreviewUseCase(graphGenerator, problemSeedGenerator);
+    }
+
+    @Bean
+    public LoadProblemGateway loadProblemGateway(GraphProblemJpaRepository problems) {
+        return new JpaProblemPersistenceAdapter(problems);
+    }
+
+    @Bean
+    public GetProblemUseCase getProblemUseCase(LoadProblemGateway gateway) {
+        return new GetProblemUseCase(gateway);
     }
 }

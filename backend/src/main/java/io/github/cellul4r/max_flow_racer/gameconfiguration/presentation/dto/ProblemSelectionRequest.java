@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
         @JsonSubTypes.Type(value = ExistingProblemRequest.class, name = "EXISTING")
 })
 @Schema(oneOf = {PreviewProblemRequest.class, ExistingProblemRequest.class}, discriminatorProperty = "type",
+        example = "{\"type\": \"PREVIEW\", \"requestedSeed\": \"42\", \"generatorVersion\": \"dag-v1\"}",
         discriminatorMapping = {
                 @DiscriminatorMapping(value = "PREVIEW", schema = PreviewProblemRequest.class),
                 @DiscriminatorMapping(value = "EXISTING", schema = ExistingProblemRequest.class)

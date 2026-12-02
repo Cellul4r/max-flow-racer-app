@@ -111,6 +111,82 @@ class OpenApiContractTest extends PostgresContainerTest {
                         "#/components/schemas/PreviewProblemRequest", "#/components/schemas/ExistingProblemRequest")))
                 .andExpect(jsonPath(schemas + ".PreviewProblemRequest.required")
                         .value(hasItems("requestedSeed", "generatorVersion")))
-                .andExpect(jsonPath(schemas + ".ExistingProblemRequest.required").value(hasItem("problemId")));
+                .andExpect(jsonPath(schemas + ".ExistingProblemRequest.required").value(hasItem("problemId")))
+                // Swagger UI cannot build an example for this oneOf, so "Try it out" would start from {}.
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.example.type").value("PREVIEW"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.example.requestedSeed").value("42"))
+                .andExpect(jsonPath(schemas + ".ProblemSelectionRequest.example.generatorVersion").value("dag-v1"));
+    }
+
+    @Test
+    void documentsGameConfigurationUpdateWithExpectedRevisionAndConflict() throws Exception {
+        String update = "$.paths['/api/game-configurations/{id}'].put";
+        String json = ".content['application/json'].schema['$ref']";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(update + ".operationId").value("updateGameConfiguration"))
+                .andExpect(jsonPath(update + ".requestBody.required").value(true))
+                .andExpect(jsonPath(update + ".requestBody" + json)
+                        .value("#/components/schemas/UpdateGameConfigurationRequest"))
+                .andExpect(jsonPath(update + ".responses['200']" + json)
+                        .value("#/components/schemas/GameConfigurationResponse"))
+                .andExpect(jsonPath(update + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
+                .andExpect(jsonPath(update + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                        .value(hasItem(true)))
+                .andExpect(jsonPath(schemas + ".UpdateGameConfigurationRequest.required")
+                        .value(hasItems("expectedRevision", "configuration")))
+                .andExpect(jsonPath(schemas + ".UpdateGameConfigurationRequest.properties.configuration['$ref']")
+                        .value("#/components/schemas/GameConfigurationRequest"));
+        for (String status : new String[] {"400", "404", "409", "500"}) {
+            result.andExpect(jsonPath(update + ".responses['" + status + "']" + json).value(error));
+        }
+    }
+
+    @Test
+    void documentsGameConfigurationDeletionWithNoContent() throws Exception {
+        String delete = "$.paths['/api/game-configurations/{id}'].delete";
+        String json = ".content['application/json'].schema['$ref']";
+        String error = "#/components/schemas/ApiErrorResponse";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(delete + ".operationId").value("deleteGameConfiguration"))
+                .andExpect(jsonPath(delete + ".requestBody").doesNotExist())
+                .andExpect(jsonPath(delete + ".responses['204']").exists())
+                .andExpect(jsonPath(delete + ".responses['204'].content").doesNotExist())
+                .andExpect(jsonPath(delete + ".responses['200']").doesNotExist())
+                .andExpect(jsonPath(delete + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
+                .andExpect(jsonPath(delete + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                        .value(hasItem(true)));
+        for (String status : new String[] {"400", "404", "500"}) {
+            result.andExpect(jsonPath(delete + ".responses['" + status + "']" + json).value(error));
+        }
+    }
+
+    @Test
+    void documentsTheProblemReadWithTheOwnerHeaderAndErrorSchemas() throws Exception {
+        String get = "$.paths['/api/problems/{id}'].get";
+        String json = ".content['application/json'].schema['$ref']";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(get + ".operationId").value("getProblem"))
+                .andExpect(jsonPath(get + ".responses['200']" + json).value("#/components/schemas/ProblemResponse"))
+                .andExpect(jsonPath(get + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
+                .andExpect(jsonPath(get + ".parameters[?(@.name == 'X-Owner-Id')].required").value(hasItem(true)));
+        for (String status : new String[] {"400", "404", "500"}) {
+            result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error));
+        }
+        result.andExpect(jsonPath(schemas + ".ProblemResponse.required").value(hasItems(
+                        "id", "difficulty", "requestedSeed", "generatorVersion", "createdAt", "graph")))
+                .andExpect(jsonPath(schemas + ".ProblemResponse.properties.ownerId").doesNotExist())
+                .andExpect(jsonPath(schemas + ".ProblemResponse.properties.referenceMaxFlow").doesNotExist())
+                .andExpect(jsonPath(schemas + ".ProblemResponse.properties.graph['$ref']")
+                        .value("#/components/schemas/Graph"))
+                .andExpect(jsonPath(schemas + ".Graph.required").value(hasItems("nodes", "edges", "source", "sink")))
+                .andExpect(jsonPath(schemas + ".Node.required").value(hasItems("id", "label")))
+                .andExpect(jsonPath(schemas + ".Edge.required").value(hasItems("id", "from", "to", "capacity")));
     }
 }

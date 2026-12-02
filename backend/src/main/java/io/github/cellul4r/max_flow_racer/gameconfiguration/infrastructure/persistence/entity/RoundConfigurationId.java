@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.entity;
 
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -8,6 +9,8 @@ import jakarta.persistence.Embeddable;
 
 @Embeddable
 public class RoundConfigurationId implements Serializable {
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     @Column(name = "configuration_id")
     private long configurationId;

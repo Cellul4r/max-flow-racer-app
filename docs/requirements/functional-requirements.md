@@ -135,7 +135,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-059** — The backend shall independently reconstruct the expected residual network from the original graph and recorded augmentations.
 
-- **FR-060** — Players shall submit a final maximum-flow value and minimum-cut vertex set for verification.
+- **FR-060** — Players shall submit a final maximum-flow value, the minimum-cut source-side vertex set, and the cut edges for verification.
 
 - **FR-061** — A player shall finish only when the augmentation sequence, manual residual updates, resulting flow, and submitted minimum cut are verified as correct.
 

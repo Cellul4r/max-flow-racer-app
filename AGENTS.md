@@ -3,12 +3,13 @@
 ## Project Structure & Current State
 
 - `frontend/` contains a React 19, TypeScript, and Vite application managed with npm and `package-lock.json`. `src/App.tsx` renders a local single-player max-flow playground with path selection, manual residual editing, Undo, and staged final answers. Multiplayer and production API integration are not implemented.
-- `backend/` contains a Java 21 / Spring Boot 4.1 Maven application with domain graph generation, a stateless problem preview endpoint, shared HTTP error handling, Springdoc OpenAPI, and unit/MVC tests. Persistence, authentication, and multiplayer behavior are not implemented.
+- `backend/` contains a Java 21 / Spring Boot 4.1 Maven application with domain graph generation, PostgreSQL persistence (Spring Data JPA, Flyway), the problem preview and saved-problem endpoints (`/api/problem-previews`, `/api/problems/{id}`), game configuration CRUD (`/api/game-configurations`), shared HTTP error handling, and Springdoc OpenAPI. Hosts are identified by a temporary `X-Owner-Id` header until HOST-AUTH. The gameplay module has the player-attempt domain and use cases (GAMEPLAY-CORE); its persistence adapters, Spring beans, HTTP/WebSocket endpoints, and round timer come with LIVE-SESSION. Authentication and multiplayer behavior are not implemented.
 - `docs/requirements/functional-requirements.md` defines gameplay and identity requirements using stable `FR-###` identifiers.
 - `docs/requirements/non-functional-requirements.md` defines correctness, security, deployment, and performance targets using `NFR-###` identifiers.
 - `docs/requirements/attempt-versioning-and-undo.md` describes submitted snapshots, immutable augmentation history, concurrency, and Undo behavior.
-- `docs/feature_list.json` tracks the feature currently in development: its `FR-###`/`NFR-###` IDs, agreed decisions, open questions, and per-step status and acceptance criteria. Read it before continuing feature work, and update a task's status and criteria when a step is finished or a decision changes.
-- `docs/design/color-system.md` defines the Cobalt & Slate light/dark tokens, interaction states, and accessibility checks. Light remains the default; a theme switch is not implemented.
+- `docs/architecture/entity-relationship-design.md` and `docs/architecture/max-flow-racer.dbml` describe the database design; keep them consistent with the Flyway migrations.
+- `docs/feature_list.json` tracks the features in planned order and the one currently in development: its `FR-###`/`NFR-###` IDs, agreed decisions, open questions, and per-step status and acceptance criteria. Read it before continuing feature work, and update a task's status and criteria when a step is finished or a decision changes.
+- `docs/design/color-system.md` defines the Cobalt & Slate light/dark tokens, interaction states, and accessibility checks. Light remains the default; a theme switch is not implemented. `docs/design/stitch-prompts.md` holds the Google Stitch prompts and UI rules for the design mockups.
 - `docs/architecture/system-architecture.md` records the React / Spring Boot modular monolith / PostgreSQL architecture and Azure deployment direction. Capacity remains an unverified target.
 - User stories and acceptance criteria are maintained by the project owner in Jira. Do not duplicate that backlog in repository documents unless requested. Refine backend boundaries and domain transitions as each story needs them.
 
@@ -53,19 +54,20 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 
 ## Frontend Prototype Guidelines
 
-- The next development focus is an interactive frontend prototype. Implement the requested screens and interactions incrementally; do not expand into backend gameplay, authentication, database design, or cloud deployment without corresponding scope.
+- Work follows the feature order in `docs/feature_list.json`. For frontend prototype screens, implement the requested screens and interactions incrementally; do not expand a frontend task into backend, authentication, database, or cloud deployment work without corresponding scope.
 - Use deterministic fixtures and local simulated state where backend capabilities are missing. Keep them separate from production API integration, and document which interactions are simulated. Do not claim real multiplayer, durable storage, authentication, or reconnection from a local demonstration.
 - MSW is currently configured for Node-based tests only. If browser API mocking is needed, configure it explicitly for development; do not enable request interception unconditionally in production.
 - Preserve manually entered residual capacities; do not silently correct the displayed graph (FR-055, FR-062). Undo restores the exact prior player-entered snapshot, including incorrect Challenge Mode values (FR-071, FR-072).
 - Challenge Mode must not reveal mathematical correctness before final submission (FR-075). Keep structural form validation distinct from solution validation.
 - The backend remains authoritative over deadlines, scoring, authorization, correctness, and durable acknowledgments. Prototype timers or simulated saves do not establish those guarantees (FR-042, NFR-015).
-- Make direction, capacity, selection, and forward/reverse residual arcs visually distinguishable. Support keyboard interaction and visible focus; host views should remain readable on a projector (NFR-043, NFR-044, NFR-045).
+- Make direction, capacity, selection, and forward/backward residual edges visually distinguishable. Support keyboard interaction and visible focus; host views should remain readable on a projector (NFR-043, NFR-044, NFR-045).
 - Do not settle unresolved gameplay rules, domain transitions, or API contracts through incidental UI choices. Keep assumptions explicit and preserve existing requirement IDs.
 
 ## Coding Style & Naming Conventions
 
 - Use TypeScript, two-space indentation, single quotes, and no semicolons in handwritten frontend code. Preserve shadcn CLI source conventions where appropriate.
 - Use Java 21, four-space indentation, and standard Java naming in new backend source.
+- Terminology: never use the word "arc". A residual edge is a **forward edge** (same direction as the original edge, `ResidualDirection.FORWARD`) or a **backward edge** (opposite direction, `BACKWARD`); "residual edge" covers both. Use this in identifiers, messages, tests, and documentation. Player-facing messages write `Edge a->b` in the direction the edge points, with S and T for the source and sink, and never say "reverse". Older prototype code and documents that still say "arc" are renamed only as a scheduled refactor.
 - ESLint is configured for the frontend; no repository-wide formatter is configured. Keep configuration changes scoped to the tools being used.
 - Follow the existing Markdown style: descriptive headings, hyphen bullets, fenced code blocks with language labels, and lowercase hyphen-separated documentation filenames.
 - Keep package and lockfile updates together. Check installed library APIs rather than assuming older major-version examples apply; for example, MSW 3 uses `onUnhandledFrame` in its test-server options.
@@ -77,7 +79,8 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 - Add meaningful interaction tests alongside implemented behavior: form feedback, path selection, manual capacity edits, Undo snapshots, and Challenge Mode feedback restrictions. Test browser interactions in real browsers where graph geometry matters.
 - For frontend changes, run lint, build, and relevant Vitest tests. Run relevant Playwright journeys when added; distinguish fixture-backed UI checks from tests against real backend behavior.
 - When API contracts or generation change, run `api:test` and `api:check`. Run backend tests when backend code changes.
-- Future backend verification must cover reference maximum-flow validation, reverse arcs, active-branch replay, stale revisions, duplicate requests, and recovery. Treat latency and concurrency figures as acceptance targets until reproducibly measured.
+- Backend CI (`.github/workflows/backend-ci.yml`) runs `./mvnw -B -ntp verify` on every pull request into `main` or `dev`. `verify` runs the tests (Testcontainers needs Docker) and `jacoco:check`, which fails when backend line or branch coverage is below `coverage.minimum` (0.80) in `backend/pom.xml`; the job summary shows the coverage table. Run `./mvnw verify` locally before opening a pull request.
+- The gameplay domain and use-case tests cover maximum-flow and minimum-cut checking, backward edges, active-branch replay, stale revisions, and duplicate requests, using in-memory gateway fakes. Database-level concurrency, durable acknowledgments, and recovery must be verified when LIVE-SESSION adds persistence. Treat latency and concurrency figures as acceptance targets until reproducibly measured.
 - For documentation-only changes, verify requirement references, relative links, and consistency; application tests are unnecessary.
 
 ## Commit & Pull Request Guidelines

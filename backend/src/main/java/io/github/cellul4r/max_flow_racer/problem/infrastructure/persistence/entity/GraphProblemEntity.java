@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.ent
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import org.hibernate.annotations.Generated;
@@ -83,5 +84,31 @@ public class GraphProblemEntity {
 
     public long getId() {
         return id;
+    }
+
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    public long getGenerationSeed() {
+        return generationSeed;
+    }
+
+    public String getGeneratorVersion() {
+        return generatorVersion;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    /** In stored node order; lazy, so read inside the loading transaction. */
+    public List<GraphNodeEntity> getNodes() {
+        return Collections.unmodifiableList(nodes);
+    }
+
+    /** In stored edge order; lazy, so read inside the loading transaction. */
+    public List<GraphEdgeEntity> getEdges() {
+        return Collections.unmodifiableList(edges);
     }
 }

@@ -63,49 +63,55 @@ Original graph problems, including nodes and edges, are immutable once validated
 
 Deleting a saved configuration cascades to its editable round slots and clears `game_session.source_configuration_id`. Frozen live settings, graphs, and results remain intact. Referenced problems and live history use restrictive deletion. Full account/data-retention rules need a separate decision.
 
+## Identifiers
+
+Every table with its own `id` uses an auto-increment `bigint` (PostgreSQL `BIGINT GENERATED ALWAYS AS IDENTITY`), as V1 does; no row ID is a UUID. Rows the domain must name inside a parent before the database assigns an `id` use a per-parent number: `graph_nodes.node_key`, `graph_edge.id`, and `configuration_round.round_number` as composite keys (implemented in V1), and `augmentation_step.step_number` alongside its own `id`.
+
+The only UUIDs are `client_action_id` idempotency keys. The browser creates one before sending a command, so a retry after a lost reply can be recognised; an auto-increment value only exists after the server inserts a row, so the browser could not know it in advance.
+
 ## Graph identity and residual state
 
 Nodes use positive Java `long` identifiers, represented by PostgreSQL `bigint`, with the composite key `(problem_id, node_key)`. Numeric node IDs may be reused in different problems. Edge endpoint foreign keys include `problem_id`, preventing an edge from connecting nodes from different problems. Graph validation must establish exactly one source, one sink, and all suitability conditions before use (FR-020 through FR-026).
 
 Each original directed edge has a positive graph-scoped `long` ID, represented by `bigint` and the composite key `(problem_id, id)`. Edge IDs may be reused in different problems. A residual edge is identified within its problem by `(edge_id, direction)`, using `FORWARD` or `BACKWARD`. Endpoint pairs alone are insufficient when opposite original edges exist. The domain generator uses the versioned acyclic policies in [graph generation](graph-generation.md); general graph types still support opposite original edges.
 
-Original topology is relational because nodes, endpoints, capacities, and problem membership need explicit integrity. Submitted step data uses bounded, versioned JSONB documents because the ordered path, edits, and full residual snapshot are saved and restored together. A capacity row for every arc after every move would add substantial diagram and storage complexity without an established query need.
+Original topology is relational because nodes, endpoints, capacities, and problem membership need explicit integrity. Submitted step data uses bounded, versioned JSONB documents because the ordered path, edits, and full residual snapshot are saved and restored together. A capacity row for every residual edge after every move would add substantial diagram and storage complexity without an established query need.
 
-The snapshot stores the complete player-entered capacities, including zero-capacity arcs and mathematically incorrect Challenge Mode values. Its schema must identify every original edge's forward and reverse residual arc. JSONB does not enforce those references: the server must validate membership, completeness, numeric bounds, and schema version without revealing mathematical correctness (FR-054 through FR-062, FR-075).
+The snapshot stores the complete player-entered capacities, including zero-capacity residual edges and mathematically incorrect Challenge Mode values. Its schema must identify every original edge's forward and backward residual edge. JSONB does not enforce those references: the server must validate membership, completeness, numeric bounds, and schema version without revealing mathematical correctness (FR-054 through FR-062, FR-075).
 
 ## Active history, Undo, and restart
 
 `player_attempt` is unique on `(round_id, participant_id)`. Composite foreign keys ensure its round and participant belong to the same session.
 
-`head_step_id` selects the current history tip. Each step records its parent and creation revision. Composite foreign keys require both the head and every parent to belong to the same attempt.
+Steps are addressed by `(attempt_id, step_number)`. `head_step_number` marks where the player is now and `tail_step_number` the furthest step on the visible line Start → … → tail (null = Start). Steps after the head are undone and can be redone; a new move becomes both head and tail, so undone steps leave the line for good. Each step records its parent step number and creation revision. Composite foreign keys require the head, the tail, and every parent to belong to the same attempt.
 
 ```text
-A -> B -> C       head=C, revision=3
-Undo             head=B, revision=4
-Submit D         head=D, revision=5
+A -> B -> C       head=C, tail=C, revision=3
+Undo             head=B, tail=C, revision=4   (C undone, can be redone)
+Submit D         head=D, tail=D, revision=5
 Active chain: A -> B -> D
 Stored history also retains C.
 ```
 
 Undo changes the head and increments the attempt revision. It restores the preceding stored snapshot exactly; a null head restores the initial residual state derived from the immutable original graph. It never deletes steps or reduces incorrect-final counts (FR-063, FR-071 through FR-074, NFR-016 through NFR-018).
 
-The proposed restart representation retains the same logical attempt row, moves its head to the initial state, and advances its revision while preserving final-submission history and penalties. Restart eligibility and detailed lifecycle transitions still need refinement; this representation does not define those rules.
+The proposed restart representation retains the same logical attempt row, moves its head and tail to the initial state (clearing Redo), and advances its revision while preserving final-submission history and penalties. Restart eligibility and detailed lifecycle transitions still need refinement; this representation does not define those rules.
 
 ## Idempotency, timing, and scoring
 
-`attempt_command` is necessary in this proposal because an idempotency key on an augmentation alone cannot deduplicate Undo or final submissions. Its primary key is `(attempt_id, client_action_id)`. A request digest distinguishes an identical retry from reuse of the same action ID with a different payload (FR-111, NFR-012).
+`attempt_command` is necessary in this proposal because an idempotency key on an augmentation alone cannot deduplicate Undo or final submissions. It has its own `bigint` ID and is unique on `(attempt_id, client_action_id)`. A request digest distinguishes an identical retry from reuse of the same action ID with a different payload (FR-111, NFR-012).
 
-For an accepted command, the receipt, any new step/final answer, and attempt revision/head/result updates commit in one transaction. Conditional revision checks and round-state/deadline coordination prevent stale writes and submissions racing round closure. Acknowledgment follows commit. Rejected Guided moves leave the attempt state unchanged; a receipt can retain the rejection response. Duplicate detection must return an already-recorded result even if the original command has since finished the attempt or the round has ended.
+For an accepted command, the receipt, any new step/final answer, and attempt revision/head/result updates commit in one transaction. Conditional revision checks and round-state/deadline coordination prevent stale writes and submissions racing round closure. Acknowledgment follows commit. Rejected Guided moves leave the attempt state unchanged. The domain records receipts only for accepted commands, so a rejected command retried with the same action ID is evaluated again and still changes nothing. Duplicate detection must return an already-recorded result even if the original command has since finished the attempt or the round has ended.
 
-Final submissions identify both `submitted_revision` and `head_step_id`, so later Undo or restart cannot change which solution was evaluated. An incorrect evaluated final increments `incorrect_final_submissions` once in the same transaction. Counts remain independent of active history; the enabled deduction is `min(count * 50, 250)` points (FR-078, FR-083). The completion-point formula and tie-breaking remain unresolved (FR-077, FR-084).
+Final submissions identify both `submitted_revision` and `head_step_number`, so later Undo or restart cannot change which solution was evaluated. Each stores the entered flow, the source-side node keys, and the cut edge IDs (FR-060), plus `failed_part`, the first failing part (moves, flow, or cut; null when correct), which is the only feedback the player receives. An incorrect evaluated final increments `incorrect_final_submissions` once in the same transaction. Counts remain independent of active history; the enabled deduction is `min(count * 50, 250)` points (FR-078, FR-083). The completion-point formula and tie-breaking remain unresolved (FR-077, FR-084).
 
-`player_attempt` holds the round result, including `VERIFIED_FINISHED`, `TIMEOUT`, or `DNF`. Timeout receives zero completion points; other non-completion scoring and interruption classifications need explicit rules. A separate result table is unnecessary initially. Session totals derive from awarded points across round attempts, rather than maintaining a second authoritative leaderboard (FR-045, FR-048, FR-080 through FR-082).
+`player_attempt` holds the round result, including `VERIFIED_FINISHED`, `TIMEOUT` (the timer ran out), or `ENDED_BY_HOST` (the host ended the round by hand while the player was still solving; formerly `DNF`). Timeout receives zero completion points; other non-completion scoring and interruption classifications need explicit rules. A separate result table is unnecessary initially. Session totals derive from awarded points across round attempts, rather than maintaining a second authoritative leaderboard (FR-045, FR-048, FR-080 through FR-082).
 
 Round start, deadline, and actual end timestamps are server-owned. Persisted host disconnect/grace/suspension timestamps support recovery without resetting an active round. These fields support FR-042 through FR-049 and FR-104 through FR-112; they do not settle the lifecycle state machine or the transaction/locking protocol.
 
 ## Access and transient state
 
-- Store the private reconnection credential's digest on the racer seat. An account ID, nickname, seat UUID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
+- Store the private reconnection credential's digest on the racer seat. An account ID, nickname, seat ID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
 - The host's registered identity anchors presenter authorization and recovery. The authentication mechanism and credential lifecycle still need design.
 - Do not expose private reference maximum-flow values, future round graphs, other racers' snapshots, or internal validation details through entity serialization. Challenge draft receipts must contain no correctness hints (FR-027, FR-075, FR-091).
 - Socket connections, viewer subscriptions/counts, generic activity, and unsubmitted path/residual edits are ephemeral. They do not need authoritative database tables for the current requirements. Durable snapshots remain the recovery boundary (FR-087 through FR-093, FR-110).
