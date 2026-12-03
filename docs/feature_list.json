@@ -835,7 +835,7 @@
           "id": "LS-1",
           "title": "Launch a session",
           "status": "in_progress",
-          "description": "Host side (FR-016, FR-018, FR-029, FR-030). Flyway migration for game_session and session_round. Domain GameSession and SessionRound with the session and round states, and a JoinCode generator. LaunchSessionUseCase loads the X-Owner-Id host's configuration and freezes its settings and rounds into the session. POST /api/sessions and GET /api/sessions/{id} for the host. Deleting the configuration later sets the session's source link to NULL and keeps the session. Progress: step 1 (domain: JoinCode, RandomJoinCodeGenerator, SessionRound, NewGameSession.launch, GameSession) is done; steps 2 (use cases), 3 (Flyway V2 and JPA adapter), and 4 (HTTP and beans) follow."
+          "description": "Host side (FR-016, FR-018, FR-029, FR-030). Flyway migration for game_session and session_round. Domain GameSession and SessionRound with the session and round states, and a JoinCode generator. LaunchSessionUseCase loads the X-Owner-Id host's configuration and freezes its settings and rounds into the session. POST /api/sessions and GET /api/sessions/{id} for the host. Deleting the configuration later sets the session's source link to NULL and keeps the session. Progress: step 1 (domain: JoinCode, RandomJoinCodeGenerator, SessionRound, NewGameSession.launch and withId, GameSession) and step 2 (LaunchSessionUseCase drawing up to 5 join codes, GetGameSessionUseCase, and the CreateGameSessionGateway, LoadGameSessionGateway, and GameSessionRepository ports) are done; steps 3 (Flyway V2 and JPA adapter) and 4 (HTTP and beans) follow."
         },
         {
           "id": "LS-2",

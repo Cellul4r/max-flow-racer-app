@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
+import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -35,6 +36,21 @@ class NewGameSessionTest {
 
         // The copied rounds should be immutable
         assertThrows(UnsupportedOperationException.class, () -> session.schedule().rounds().clear());
+    }
+
+    @Test
+    void savingGivesTheSessionItsIdAndPutsItInTheLobby() {
+        NewGameSession session = NewGameSession.launch(configuration(2), CODE, NOW);
+
+        assertEquals(new GameSession(7, HOST, OptionalLong.of(CONFIGURATION), CODE, SETTINGS, SessionState.LOBBY,
+                NOW, pendingRounds(2)), session.withId(7));
+    }
+
+    @Test
+    void aSavedSessionNeedsAPositiveId() {
+        NewGameSession session = NewGameSession.launch(configuration(1), CODE, NOW);
+
+        assertThrows(IllegalArgumentException.class, () -> session.withId(0));
     }
 
     @Test

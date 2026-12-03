@@ -1,14 +1,14 @@
 package io.github.cellul4r.max_flow_racer.livesession.domain;
 
 import java.time.Instant;
+import java.util.OptionalLong;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 
 /**
- * A session about to be saved, before the database gives it an ID. It starts
- * in {@link SessionState#LOBBY}; persistence records that state.
+ * A session about to be saved, before the database gives it an ID.
  */
 public record NewGameSession(
         long hostId,
@@ -46,5 +46,14 @@ public record NewGameSession(
                 .toList();
         return new NewGameSession(configuration.ownerId(), configuration.id(), joinCode, configuration.settings(),
                 now, new RoundSchedule<>(rounds));
+    }
+
+    /**
+     * The session as saved under the ID the database gave it. A new session
+     * always starts in {@link SessionState#LOBBY}, where players can join.
+     */
+    public GameSession withId(long id) {
+        return new GameSession(id, hostId, OptionalLong.of(sourceConfigurationId), joinCode, settings,
+                SessionState.LOBBY, launchedAt, schedule);
     }
 }
