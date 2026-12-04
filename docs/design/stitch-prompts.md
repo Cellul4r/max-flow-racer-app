@@ -149,42 +149,102 @@ Review this screen carefully: Stitch tends to add success checkmarks, which woul
 
 ### 3. Final answer flow
 
-Requirements: FR-060, FR-068, FR-069.
+Requirements: FR-060, FR-062, FR-068, FR-069, FR-075.
+
+Use the same mobile-first layout as prompt 1 (390px), then adapt it like prompt 1b.
 
 ```text
 After tapping "Submit solution", the move editor is replaced by a "Finish your
-attempt" panel (bottom sheet on mobile, right column on desktop) with a flag icon,
-a "Back to moves" link and a stepper "1 Maximum flow · 2 Reachable nodes ·
-3 Minimum-cut edges". The graph switches to the original network with original
-capacities.
-Step 1: numeric input "Your maximum-flow value" and the note "Your answer is
-checked after all three steps."
-Step 2: select every node reachable from S by tapping the graph or a checkbox list;
-S is pre-selected and locked ("Source · included"); selected nodes get a cobalt fill.
-Step 3: select the minimum-cut edges by tapping edges or a checkbox list
-("C → T, capacity 4"); selected cut edges are thicker cobalt.
-Final button "Submit final answer" (primary) with a confirmation dialog.
-Include a failed-result state with "Retry" and "Restart".
+attempt" panel (bottom sheet on mobile, right column on desktop) with a flag
+icon, a "Back to moves" link and a stepper "1 Maximum flow · 2 Reachable nodes ·
+3 Minimum-cut edges". Show ONE step at a time.
+
+Steps 1 and 2 keep the player's final residual graph on the canvas, titled
+"Your residual network" (their own entered values, flow 11):
+forward edges S→A 2, S→B 0, A→B 2, A→C 0, B→D 0, C→D 2, C→T 0, D→T 0
+(zero edges solid light grey #7B879A); backward edges (amber, long dashes)
+A→S 6, B→S 5, B→A 1, C→A 5, D→B 6, D→C 1, T→C 4, T→D 7.
+
+Step 1 "Maximum flow": numeric input "Your maximum-flow value" with "11"
+entered, and the note "Your answer is checked after all three steps."
+"Next" primary button.
+Step 2 "Reachable nodes": "Select every node S can still reach using residual
+edges with capacity above 0." Tap nodes on the graph or use a checkbox list;
+S is pre-selected and locked ("Source · included"). A and B are selected
+(cobalt fill plus a check icon, never colour alone). "Back" and "Next".
+Step 3 "Minimum-cut edges": the graph switches to the original network,
+titled "Original network": S→A 8, S→B 5, A→B 3, A→C 5, B→D 6, C→D 3, C→T 4,
+D→T 7. The nodes chosen in step 2 (S, A, B) keep their cobalt fill. Select
+edges by tapping them or with a checkbox list ("A → C, capacity 5"); A → C and
+B → D are selected (thicker cobalt). Nothing is pre-selected, suggested or
+totalled for the player. "Back" and "Submit final answer" (primary).
+
+"Submit final answer" opens a confirmation dialog summarising the entries:
+"Maximum flow 11 · Reachable nodes S, A, B · Cut edges A → C, B → D" with
+"Submit" and "Cancel".
+
+Show five frames: step 1, step 2, step 3, the confirmation dialog, and a
+failed result. Failed result: a neutral error summary naming only the first
+part that failed, e.g. "Your maximum-flow value is not correct.", with
+"Back to moves" and "Edit answer". In the Challenge Mode variant also show
+"Incorrect final submissions: 2 (−100 pts)" and a "Restart" text button.
+Never show which edges or nodes are right or wrong.
+
+Flat style, no glow or shadows, primary exactly #2563EB.
 ```
 
-### 4. Join screen (mobile)
+Steps 1 and 2 show the player's own residual values, because reachable nodes are read from the residual graph (FR-062). Step 3 shows the original network because the cut's capacity is the sum of original capacities. Keeping the step 2 selection visible is the player's own input, not a hint (FR-075). The final residual graph follows the moves S→A→C→T 4, S→B→D→T 5, S→A→B→D→T 1 and S→A→C→D→T 1.
 
-Requirements: FR-001, FR-002, FR-003, FR-031.
+### 4. Join screen
+
+Requirements: FR-001, FR-002, FR-003, FR-030, FR-031.
+
+Joining takes two steps: the join code first, then the nickname. The avatar is chosen later in the lobby (prompt 5). Generate the mobile frames first, then the desktop adaptation in the same Stitch project so both share one style.
 
 ```text
-Mobile join screen: large 6-character join code input, nickname input, avatar picker
-grid of 8 simple geometric avatars, "Join game" primary button, small "Log in"
-link for registered users. Show one validation error state.
+Join flow for a player, mobile first (390px wide), two steps on separate
+screens.
+Step 1 "Enter code": "MaxFlow Racer" wordmark and one line "Join your class
+race with the code on the screen." One large 6-digit game PIN input (digits
+only, numeric keypad, letter-spaced tabular numbers, e.g. "042719"), a
+full-width primary button "Continue", and a small "Already have an account?
+Log in" link. Guests join without an account.
+Step 2 "Your nickname": a chip "Game PIN 042719" with a "Change" link, a
+nickname input, and a full-width primary button "Join game". No avatar picker
+on this screen; the note "You can change your avatar in the lobby." sits
+under the input.
+Show four frames: step 1 empty; step 1 after "Continue" with a PIN that does
+not match an open game: the error "No open game with this PIN. Check the PIN
+on the screen." under the input; step 2 empty; step 2 with an empty nickname:
+the field has an error border and the message "Enter a nickname".
+
+Then adapt both steps to a 1440px desktop: the same content as one centred
+card about 440px wide on the page background #F4F6FB, with the wordmark and
+tagline above the card. Keep every field, label, state and color identical; do
+not add a side illustration, navigation bar or extra content.
+Flat style, no gradients or shadows beyond a thin card border.
 ```
+
+Logged-in players skip step 2 and join with their account (FR-031). The PIN check in step 1 is an assumption about the backend: it needs a join-code check that is rate-limited like joining itself (LS-2, SEC-4). Nickname rules are still an open question in LIVE-SESSION, so the prompt shows only the empty-nickname error.
 
 ### 5. Player lobby and countdown
 
-Requirements: FR-033, FR-039.
+Requirements: FR-003, FR-033, FR-039.
 
 ```text
-Player waiting room: "Waiting for host to start", the player's own avatar and
-nickname highlighted, a grid of other joined players. Plus a full-screen variant
-showing a 3-2-1 countdown before round 1.
+Player waiting room, mobile first (390px wide): "Waiting for host to start",
+then the player's own card highlighted with the avatar the game gave them,
+their nickname, and a "Change avatar" button. Below it a grid of the other
+joined players (avatar and nickname).
+"Change avatar" opens a bottom sheet with a 4 × 2 grid of 8 simple geometric
+avatars; the current one has a cobalt #2563EB 2px border, a check icon and the
+word "Current". Tapping another avatar selects it the same way and "Save"
+closes the sheet; the player's card updates.
+Show three frames: the lobby, the avatar sheet open, and a full-screen 3-2-1
+countdown before round 1 (no avatar change during the countdown).
+Then adapt the lobby to a 1440px desktop: the player's own card at the top of
+a centred column, the other players as a wider grid, and the avatar choice as
+a dialog instead of a sheet.
 ```
 
 ### 6. Host game configuration list and editor
@@ -252,12 +312,12 @@ A network skin is an optional, cosmetic style a player picks for their own scree
 
 Icons use the existing slate and cobalt node colors; skins add no new colors. Backward edges keep their abstract amber dashed style in every skin and get no story meaning. Host projector views stay Classic (NFR-044).
 
-### S1. Map style picker on the join screen
+### S1. Map style picker in the lobby
 
-Requirements: FR-003 (the picker sits beside the avatar choice); the skin itself has no FR yet.
+Requirements: FR-003 (the picker sits beside the avatar choice in the lobby); the skin itself has no FR yet.
 
 ```text
-Edit the mobile join screen. Below the avatar picker add "Pick your map style
+Edit the player lobby. Below the player's own card add "Pick your map style
 (optional)": a horizontal row of 6 small preview cards, each showing a tiny 4-node
 graph S → A → B → T drawn in that style, with a name under it: Classic (letters
 only, selected by default), Data network (server, router, laptop icons),
@@ -265,8 +325,8 @@ City water (water tower, pipe junction, house), Delivery (factory, warehouse,
 store), Power grid (power plant, substation, house), Road traffic (entrance,
 junction, destination flag). The selected card has a cobalt #2563EB 2px border
 and a check icon plus the word "Selected". Icons use the existing slate and
-cobalt colors only. "Join game" works without touching the picker. Keep
-everything else unchanged.
+cobalt colors only. The round starts without touching the picker. On desktop
+the 6 cards form a 3 × 2 grid. Keep everything else unchanged.
 ```
 
 ### S2. Gameplay screen with a skin

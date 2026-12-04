@@ -11,7 +11,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-002** — The system shall allow users to optionally register, log in, and log out.
 
-- **FR-003** — Guest players shall provide a nickname and pick avatar before joining a session.
+- **FR-003** — Guest players shall join a session in two steps: first submit the join code, which the system shall check before continuing, then provide a nickname. The system shall give each joined player a provided avatar, which the player may change in the lobby before the first round starts.
 
 - **FR-004** — The system shall distinguish between Host and Player roles.
 
