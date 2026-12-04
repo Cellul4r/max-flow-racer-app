@@ -1,51 +1,27 @@
 package io.github.cellul4r.max_flow_racer.persistence;
 
-import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Testcontainers
-class GraphAndConfigurationMigrationTest {
-
-    @Container
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.6");
-
-    private String schema;
-    private Flyway flyway;
-    private Connection connection;
+/**
+ * V1 on its own: the graph and configuration tables. The migration is pinned
+ * to version 1 so later migrations cannot change what this test checks.
+ */
+class GraphAndConfigurationMigrationTest extends MigrationTestSupport {
 
     @BeforeEach
-    void migrateIsolatedSchema() throws SQLException {
-        schema = "migration_" + UUID.randomUUID().toString().replace("-", "");
-        flyway = Flyway.configure()
-                .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
-                .schemas(schema)
-                .defaultSchema(schema)
-                .locations("classpath:db/migration")
-                .load();
-        assertEquals(1, flyway.migrate().migrationsExecuted);
-        connection = connect();
-        connection.setSchema(schema);
+    void migrateV1WithSampleRows() throws SQLException {
+        assertEquals(1, migrateIsolatedSchema("1"));
         execute("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version, reference_max_flow)
                 VALUES (42, 'EASY', -9223372036854775808, ' v1 ', 0),
@@ -68,18 +44,6 @@ class GraphAndConfigurationMigrationTest {
                        (42, ' Title ', 'HARD', 'CHALLENGE', true, false, '2026-01-01Z', '2026-01-02Z')
                 """);
         execute("INSERT INTO round_configurations VALUES (1, 1, 1, 1)");
-    }
-
-    @AfterEach
-    void dropIsolatedSchema() throws SQLException {
-        if (connection != null) {
-            connection.close();
-        }
-        if (schema != null) {
-            try (var cleanup = connect(); var statement = cleanup.createStatement()) {
-                statement.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
-            }
-        }
     }
 
     @Test
@@ -297,41 +261,5 @@ class GraphAndConfigurationMigrationTest {
         execute("INSERT INTO round_configurations VALUES (2, 3, 1, 1)");
         execute("UPDATE graph_problems SET reference_max_flow = 5 WHERE id = 1");
         assertEquals(1, number("SELECT count(*) FROM round_configurations WHERE configuration_id = 2"));
-    }
-
-    private Connection connect() throws SQLException {
-        return DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-    }
-
-    private void execute(String sql) throws SQLException {
-        try (var statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
-    }
-
-    private long number(String sql) throws SQLException {
-        try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {
-            assertTrue(result.next());
-            return result.getLong(1);
-        }
-    }
-
-    private List<String> strings(String sql) throws SQLException {
-        var values = new ArrayList<String>();
-        try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {
-            while (result.next()) {
-                values.add(result.getString(1));
-            }
-        }
-        return values;
-    }
-
-    private void rejects(String state, String constraint, String sql) {
-        var exception = assertThrows(SQLException.class, () -> execute(sql), sql);
-        assertEquals(state, exception.getSQLState(), exception.getMessage());
-        assertNotNull(exception.getMessage());
-        if (constraint != null) {
-            assertTrue(exception.getMessage().contains('"' + constraint + '"'), exception.getMessage());
-        }
     }
 }

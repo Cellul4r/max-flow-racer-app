@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review, with an initial five-table graph/configuration migration implemented separately. The remaining identity, session, and attempt model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables and V2 the two session tables; the remaining identity, participant, and attempt model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -9,6 +9,15 @@ The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes,
 [V1](../../backend/src/main/resources/db/migration/V1__create_graph_and_configuration_tables.sql) is authoritative for the implemented `graph_problems`, `graph_nodes`, `graph_edges`, `game_configurations`, and `round_configurations` tables. The overview and DBML below retain the broader proposal's `graph_edge` and `configuration_round` names. V1 uses generated positive `BIGINT` problem/configuration IDs, signed `BIGINT` requested seeds, explicit node/edge ordering, `INTEGER` capacities and minute limits, and `TEXT` enum checks. It includes problem difficulty and owner and omits `validated_at`, diagnostic JSONB, reference traces, and cancellation certificates. Problem creation time defaults in SQL; configuration timestamps come from the application.
 
 V1 enforces row checks, unique ordering/directed connections, at most one source and sink, and composite endpoint membership. Graph-related foreign keys restrict deletion; configuration deletion cascades its rounds. Repeated problem selections and opposite edges are allowed. Owner identity persistence has no foreign key yet. Complete consecutive rounds, exactly one source/sink, graph suitability, matching difficulty, and immutable snapshots require application/adapter validation without triggers (FR-009, FR-010, FR-013, FR-016, FR-017, FR-024, FR-025). Existing Java interfaces remain unchanged; persistence adapters, transaction rollback/concurrency guarantees, authentication, and save endpoints remain future work. See [backend setup](../../backend/README.md#persistence-design) for migration verification and startup behavior.
+
+[V2](../../backend/src/main/resources/db/migration/V2__create_session_tables.sql) (LIVE-SESSION LS-1) implements `game_sessions` and `session_rounds`; the overview and DBML below keep the singular `game_session` and `session_round` names. Launching copies the configuration's settings into `game_sessions` and each round's number, problem, and time limit into `session_rounds`, which has its own generated `id` for player attempts to reference (FR-016, FR-018). Settled here:
+
+- Session states `LOBBY`, `IN_ROUND`, `BETWEEN_ROUNDS`, `FINISHED`; round states `PENDING`, `COUNTDOWN`, `ACTIVE`, `ENDED`. A new session is `LOBBY` with every round `PENDING`.
+- The join code is a 6-digit PIN stored as `TEXT` (`^[0-9]{6}$`), so a leading 0 is kept. A partial unique index makes it unique only among sessions that are not `FINISHED`; a finished session's code can be reused (FR-030).
+- Deleting the source configuration sets `source_configuration_id` to NULL and keeps the session and its rounds. Deleting a problem used by a session round, or a session that has rounds, is restricted (FR-108).
+- `host_user_id` holds the temporary `X-Owner-Id` until HOST-AUTH adds its foreign key.
+
+Round timing (`started_at`, `deadline_at`, `ended_at`, `end_reason`) and the session's `ended_at` come with LS-4; host disconnect, grace, and suspension columns with LS-7. The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
 
 ## Relationship overview
 
@@ -134,11 +143,11 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 ## Open decisions
 
 - Authentication method, account credential schema, and reconnect credential issue/rotation/expiry policy.
-- Concrete session/round states, round end reasons, host recovery transitions, and restart permissions.
+- Round end reasons, host recovery transitions, and restart permissions. Session and round states are settled by V2.
 - Completion-point formula, tie-breaking, and interruption/non-completion scoring.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Nickname uniqueness and whether one registered account may hold multiple racer seats in a session.
-- Join-code format/reuse, retention, deletion/anonymization, and historical results visibility.
+- Retention, deletion/anonymization, and historical results visibility. The join-code format and reuse are settled by V2.
 
 These remain design questions, not newly approved requirements or a duplicated implementation backlog.
 
