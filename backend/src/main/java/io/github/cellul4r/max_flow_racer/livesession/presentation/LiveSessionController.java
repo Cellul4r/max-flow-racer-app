@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
@@ -30,6 +31,7 @@ import jakarta.validation.Valid;
  * authentication (HOST-AUTH) exists; the header is not authentication. Errors
  * are mapped by {@link LiveSessionExceptionHandler}.
  */
+@Tag(name = "live-sessions", description = "A host's live sessions")
 @RestController
 @RequestMapping("/api/sessions")
 public class LiveSessionController {

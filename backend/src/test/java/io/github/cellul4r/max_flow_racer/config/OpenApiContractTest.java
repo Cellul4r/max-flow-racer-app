@@ -1,14 +1,22 @@
 package io.github.cellul4r.max_flow_racer.config;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.jayway.jsonpath.JsonPath;
+
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
@@ -234,5 +242,33 @@ class OpenApiContractTest extends PostgresContainerTest {
                         .value(hasItems("roundNumber", "problemId", "timeLimitMinutes", "state")))
                 .andExpect(jsonPath(schemas + ".Round.required")
                         .value(hasItems("roundNumber", "timeLimitMinutes", "problemId")));
+    }
+
+    /**
+     * The frontend client is generated one folder per tag, so every operation
+     * needs exactly one tag naming its backend module. A controller without
+     * {@code @Tag} would otherwise land in a controller-named folder.
+     */
+    @Test
+    void groupsEveryOperationUnderItsModuleTag() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Set<String> modules = Set.of("problems", "game-configurations", "live-sessions");
+        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(docs, "$.paths");
+        List<String> untagged = new ArrayList<>();
+
+        paths.forEach((path, operations) -> operations.forEach((method, operation) -> {
+            Object tags = operation.get("tags");
+            if (!(tags instanceof List<?> list) || list.size() != 1 || !modules.contains(list.get(0))) {
+                untagged.add(method.toUpperCase() + " " + path + " " + tags);
+            }
+        }));
+
+        assertEquals(List.of(), untagged);
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/sessions'].post.tags[0]").value("live-sessions"))
+                .andExpect(jsonPath("$.paths['/api/game-configurations'].get.tags[0]").value("game-configurations"))
+                .andExpect(jsonPath("$.paths['/api/problem-previews'].post.tags[0]").value("problems"))
+                .andExpect(jsonPath("$.paths['/api/problems/{id}'].get.tags[0]").value("problems"));
     }
 }

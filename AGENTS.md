@@ -49,7 +49,7 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 - React Flow (`@xyflow/react`) and its stylesheet are installed. The prototype uses it for residual/original graph views, ordered path selection, manual final-answer selection, and snapshot replacement; browser journeys cover its current fixture-backed behavior.
 - Keep shared UI in `src/components/`, group feature-specific code with its feature as it grows, and keep handwritten transport logic in `src/api/http.ts`. Avoid placing the entire prototype in `App.tsx`.
 - `@/` imports resolve to `frontend/src/` in TypeScript, Vite, and Vitest.
-- `frontend/openapi.json` and `frontend/src/api/generated/` are generated artifacts. Do not hand-edit them or invent backend endpoints to populate them. Change backend controllers/DTOs, run `api:sync`, and commit the contract and generated output together.
+- `frontend/openapi.json` and `frontend/src/api/generated/` are generated artifacts. Do not hand-edit them or invent backend endpoints to populate them. Change backend controllers/DTOs, run `api:sync`, and commit the contract and generated output together. The client is generated one folder per backend module, named by each controller's `@Tag` (`problems`, `game-configurations`, `live-sessions`); a new controller declares its module's tag, which `OpenApiContractTest` enforces.
 - Generated types are compile-time contracts, not runtime validation. WebSocket event definitions remain separate from OpenAPI.
 
 ## Frontend Prototype Guidelines

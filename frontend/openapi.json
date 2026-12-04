@@ -606,7 +606,7 @@
           }
         },
         "tags": [
-          "game-configuration-controller"
+          "game-configurations"
         ]
       },
       "post": {
@@ -666,7 +666,7 @@
           }
         },
         "tags": [
-          "game-configuration-controller"
+          "game-configurations"
         ]
       }
     },
@@ -730,7 +730,7 @@
           }
         },
         "tags": [
-          "game-configuration-controller"
+          "game-configurations"
         ]
       },
       "get": {
@@ -799,7 +799,7 @@
           }
         },
         "tags": [
-          "game-configuration-controller"
+          "game-configurations"
         ]
       },
       "put": {
@@ -888,7 +888,7 @@
           }
         },
         "tags": [
-          "game-configuration-controller"
+          "game-configurations"
         ]
       }
     },
@@ -938,7 +938,7 @@
           }
         },
         "tags": [
-          "generate-problem-preview-controller"
+          "problems"
         ]
       }
     },
@@ -1009,7 +1009,7 @@
           }
         },
         "tags": [
-          "problem-controller"
+          "problems"
         ]
       }
     },
@@ -1091,7 +1091,7 @@
           }
         },
         "tags": [
-          "live-session-controller"
+          "live-sessions"
         ]
       }
     },
@@ -1162,7 +1162,7 @@
           }
         },
         "tags": [
-          "live-session-controller"
+          "live-sessions"
         ]
       }
     }
@@ -1170,6 +1170,20 @@
   "servers": [
     {
       "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "description": "A host's live sessions",
+      "name": "live-sessions"
+    },
+    {
+      "description": "A host's saved game configurations",
+      "name": "game-configurations"
+    },
+    {
+      "description": "Generated problem previews and saved problems",
+      "name": "problems"
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises'
+import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -15,6 +15,13 @@ function run(script, args = [], env = process.env) {
   if (result.status !== 0) throw new Error(`Verification failed: ${script}`)
 }
 
+/** Every generated file, keyed by its path inside the output folder. */
+async function snapshot() {
+  const entries = await readdir(output, { recursive: true, withFileTypes: true })
+  const files = entries.filter(entry => entry.isFile()).map(entry => resolve(entry.parentPath, entry.name)).sort()
+  return new Map(await Promise.all(files.map(async file => [relative(output, file), await readFile(file, 'utf8')])))
+}
+
 try {
   const dto = { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }
   const response = {
@@ -25,13 +32,18 @@ try {
   await writeFile(input, JSON.stringify({
     openapi: '3.0.3', info: { title: 'Generation fixture', version: '1' },
     paths: {
+      // Two tags: generation splits operations into one folder per tag (one per backend module).
       '/examples': {
-        get: { operationId: 'listExamples', responses: { 200: response, 409: response } },
+        get: { tags: ['examples'], operationId: 'listExamples', responses: { 200: response, 409: response } },
         post: {
+          tags: ['examples'],
           operationId: 'createExample',
           requestBody: { required: true, content: { 'application/json': { schema: dto } } },
           responses: { 201: response, 400: response },
         },
+      },
+      '/others': {
+        get: { tags: ['others'], operationId: 'listOthers', responses: { 200: response } },
       },
     },
     components: { schemas: { Example: dto } },
@@ -39,25 +51,38 @@ try {
   const env = { ...process.env, OPENAPI_INPUT: input, OPENAPI_OUTPUT_DIR: output }
   const args = ['--config', 'orval.config.ts']
   run('node_modules/orval/dist/bin/orval.mjs', args, env)
-  const before = await readFile(resolve(output, 'api.ts'), 'utf8')
-  if (!before.includes('useListExamples') || !before.includes('useCreateExample') ||
-      !before.includes('apiFetch')) throw new Error('Query/mutation hooks or HTTP adapter are missing.')
+  const before = await snapshot()
+  const examples = before.get('examples/examples.ts')
+  const others = before.get('others/others.ts')
+  if (!examples || !others) {
+    throw new Error(`Expected one file per tag, got: ${[...before.keys()].join(', ')}`)
+  }
+  if (!examples.includes('useListExamples') || !examples.includes('useCreateExample') ||
+      !examples.includes('apiFetch')) throw new Error('Query/mutation hooks or HTTP adapter are missing.')
+  if (examples.includes('useListOthers') || !others.includes('useListOthers')) {
+    throw new Error('Operations are not split by tag.')
+  }
+  if (![...before.keys()].some(file => file.startsWith('models/'))) {
+    throw new Error('Schemas are not written under models/.')
+  }
   run('node_modules/typescript/bin/tsc', [
     '--ignoreConfig', '--noEmit', '--skipLibCheck', '--target', 'ES2023', '--module', 'ESNext',
     '--moduleResolution', 'bundler', '--lib', 'ES2023,DOM', '--types', 'vite/client',
-    resolve(output, 'api.ts'), 'src/vite-env.d.ts',
+    ...[...before.keys()].filter(file => file.endsWith('.ts')).map(file => resolve(output, file)),
+    'src/vite-env.d.ts',
   ])
   run('node_modules/orval/dist/bin/orval.mjs', args, env)
-  if (await readFile(resolve(output, 'api.ts'), 'utf8') !== before) {
+  const again = await snapshot()
+  if (again.size !== before.size || [...before].some(([file, text]) => again.get(file) !== text)) {
     throw new Error('Generation is not deterministic.')
   }
   run('node_modules/orval/dist/bin/orval.mjs', [...args, '--outdated'], env)
-  await writeFile(resolve(output, 'api.ts'), `${before}\n// Stale output\n`)
+  await writeFile(resolve(output, 'examples/examples.ts'), `${examples}\n// Stale output\n`)
   const stale = spawnSync(process.execPath, [resolve(frontend, 'node_modules/orval/dist/bin/orval.mjs'),
     ...args, '--outdated'], { cwd: frontend, env, stdio: 'pipe' })
   if (stale.error) throw stale.error
   if (stale.status !== 1) throw new Error('Outdated-output detection did not reject a changed generated file.')
-  console.log('Verified DTOs, typed query/mutation hooks, compilation, deterministic output, and stale-file detection.')
+  console.log('Verified the per-tag split, DTOs, typed query/mutation hooks, compilation, deterministic output, and stale-file detection.')
 } finally {
   await rm(temporary, { recursive: true, force: true })
 }
