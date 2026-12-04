@@ -1,0 +1,58 @@
+package io.github.cellul4r.max_flow_racer.livesession.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.OptionalLong;
+import java.util.stream.IntStream;
+
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+
+/**
+ * Shared setup for the live-session use-case tests: a host's saved
+ * two-round configuration, a fixed server time, and the session that
+ * launching it should save.
+ */
+final class LiveSessionUseCaseFixtures {
+    static final long HOST = 12;
+    static final long OTHER_HOST = 13;
+    static final long CONFIGURATION = 5;
+    static final Instant SAVED = Instant.parse("2026-12-01T09:00:00Z");
+    static final Instant NOW = Instant.parse("2026-12-03T10:15:30Z");
+    static final GameSettings SETTINGS = new GameSettings("Friday race", "Two rounds before lunch",
+            Difficulty.MEDIUM, GameMode.CHALLENGE, true, false);
+
+    private LiveSessionUseCaseFixtures() {
+    }
+
+    static Clock clock() {
+        return Clock.fixed(NOW, ZoneOffset.UTC);
+    }
+
+    /** Round 1 is problem 41 for 5 minutes; round 2 is problem 42 for 10 minutes. */
+    static GameConfiguration configuration(long id, long ownerId) {
+        var rounds = IntStream.rangeClosed(1, 2)
+                .mapToObj(n -> new RoundConfiguration(id, n, 40 + n, 5 * n))
+                .toList();
+        return new GameConfiguration(id, ownerId, SETTINGS, 4, SAVED, SAVED, new RoundSchedule<>(rounds));
+    }
+
+    /** What launching {@code configuration(CONFIGURATION, HOST)} at {@link #NOW} should save. */
+    static GameSession expectedSession(long id, String code) {
+        var rounds = new RoundSchedule<>(java.util.List.of(
+                new SessionRound(1, 41, 5, RoundState.PENDING),
+                new SessionRound(2, 42, 10, RoundState.PENDING)));
+        return new GameSession(id, HOST, OptionalLong.of(CONFIGURATION), new JoinCode(code), SETTINGS,
+                SessionState.LOBBY, NOW, rounds);
+    }
+}

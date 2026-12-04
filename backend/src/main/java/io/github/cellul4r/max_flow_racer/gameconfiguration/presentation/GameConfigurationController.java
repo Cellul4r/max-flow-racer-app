@@ -30,6 +30,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
@@ -40,6 +41,7 @@ import jakarta.validation.Valid;
  * authentication (FR-006) exists; the header is not authentication. Errors are
  * mapped by {@link GameConfigurationExceptionHandler}.
  */
+@Tag(name = "game-configurations", description = "A host's saved game configurations")
 @RestController
 @RequestMapping("/api/game-configurations")
 public class GameConfigurationController {

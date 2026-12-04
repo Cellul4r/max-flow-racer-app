@@ -1,14 +1,22 @@
 package io.github.cellul4r.max_flow_racer.config;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.jayway.jsonpath.JsonPath;
+
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
@@ -188,5 +196,79 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath(schemas + ".Graph.required").value(hasItems("nodes", "edges", "source", "sink")))
                 .andExpect(jsonPath(schemas + ".Node.required").value(hasItems("id", "label")))
                 .andExpect(jsonPath(schemas + ".Edge.required").value(hasItems("id", "from", "to", "capacity")));
+    }
+
+    @Test
+    void documentsSessionLaunchAndReadWithTheOwnerHeaderAndATextJoinCode() throws Exception {
+        String launch = "$.paths['/api/sessions'].post";
+        String get = "$.paths['/api/sessions/{id}'].get";
+        String json = ".content['application/json'].schema['$ref']";
+        String response = "#/components/schemas/GameSessionResponse";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(launch + ".operationId").value("launchSession"))
+                .andExpect(jsonPath(launch + ".requestBody.content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/LaunchSessionRequest"))
+                .andExpect(jsonPath(launch + ".responses['201']" + json).value(response))
+                .andExpect(jsonPath(get + ".operationId").value("getGameSession"))
+                .andExpect(jsonPath(get + ".responses['200']" + json).value(response))
+                .andExpect(jsonPath(get + ".responses['503']").doesNotExist());
+        for (String status : new String[] {"400", "404", "503", "500"}) {
+            result.andExpect(jsonPath(launch + ".responses['" + status + "']" + json).value(error));
+        }
+        for (String status : new String[] {"400", "404", "500"}) {
+            result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error));
+        }
+        for (String operation : new String[] {launch, get}) {
+            result.andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].in")
+                            .value(hasItem("header")))
+                    .andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                            .value(hasItem(true)));
+        }
+        result.andExpect(jsonPath(schemas + ".LaunchSessionRequest.required").value(hasItem("configurationId")))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.joinCode.type").value("string"))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.joinCode.pattern")
+                        .value("^[0-9]{6}$"))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.hostId").doesNotExist())
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.required").value(hasItems(
+                        "id", "joinCode", "state", "title", "difficulty", "mode", "penaltiesEnabled",
+                        "spectatingEnabled", "launchedAt", "rounds")))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.required")
+                        .value(not(hasItem("sourceConfigurationId"))))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.required").value(not(hasItem("description"))))
+                .andExpect(jsonPath(schemas + ".SessionRoundResponse.required")
+                        .value(hasItems("roundNumber", "problemId", "timeLimitMinutes", "state")))
+                .andExpect(jsonPath(schemas + ".Round.required")
+                        .value(hasItems("roundNumber", "timeLimitMinutes", "problemId")));
+    }
+
+    /**
+     * The frontend client is generated one folder per tag, so every operation
+     * needs exactly one tag naming its backend module. A controller without
+     * {@code @Tag} would otherwise land in a controller-named folder.
+     */
+    @Test
+    void groupsEveryOperationUnderItsModuleTag() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Set<String> modules = Set.of("problems", "game-configurations", "live-sessions");
+        Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(docs, "$.paths");
+        List<String> untagged = new ArrayList<>();
+
+        paths.forEach((path, operations) -> operations.forEach((method, operation) -> {
+            Object tags = operation.get("tags");
+            if (!(tags instanceof List<?> list) || list.size() != 1 || !modules.contains(list.get(0))) {
+                untagged.add(method.toUpperCase() + " " + path + " " + tags);
+            }
+        }));
+
+        assertEquals(List.of(), untagged);
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/sessions'].post.tags[0]").value("live-sessions"))
+                .andExpect(jsonPath("$.paths['/api/game-configurations'].get.tags[0]").value("game-configurations"))
+                .andExpect(jsonPath("$.paths['/api/problem-previews'].post.tags[0]").value("problems"))
+                .andExpect(jsonPath("$.paths['/api/problems/{id}'].get.tags[0]").value("problems"));
     }
 }

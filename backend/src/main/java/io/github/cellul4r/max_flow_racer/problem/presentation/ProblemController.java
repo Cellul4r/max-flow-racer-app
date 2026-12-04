@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * HTTP adapter for reading saved problems. It only translates the request into
@@ -24,6 +25,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
  * header is not authentication. Errors are mapped by
  * {@link ProblemExceptionHandler}.
  */
+@Tag(name = "problems", description = "Generated problem previews and saved problems")
 @RestController
 @RequestMapping("/api/problems")
 public class ProblemController {

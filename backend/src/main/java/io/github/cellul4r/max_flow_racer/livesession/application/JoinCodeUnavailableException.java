@@ -1,0 +1,13 @@
+package io.github.cellul4r.max_flow_racer.livesession.application;
+
+import java.io.Serial;
+
+/** Every join code drawn for a launch was already in use; nothing was saved. */
+public final class JoinCodeUnavailableException extends RuntimeException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    public JoinCodeUnavailableException() {
+        super("We couldn't create a join code. Please try again.");
+    }
+}

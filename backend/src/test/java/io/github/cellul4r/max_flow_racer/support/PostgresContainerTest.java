@@ -2,20 +2,27 @@ package io.github.cellul4r.max_flow_racer.support;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Base class for full application-context tests. The application always runs
- * with a database, so these tests start a PostgreSQL container and point the
- * datasource at it. Requires a running Docker daemon.
+ * with a database, so these tests point the datasource at a PostgreSQL
+ * container. Requires a running Docker daemon.
+ *
+ * <p>One container serves the whole test run (the Testcontainers singleton
+ * pattern): it starts once and is removed when the JVM exits. Spring caches
+ * application contexts and reuses one for every test class with the same
+ * setup, so a container stopped after each class would leave a cached
+ * context pointing at a dead port. Subclasses keep their data apart with
+ * their own owner IDs instead of a fresh database.
  */
-@Testcontainers
 public abstract class PostgresContainerTest {
 
-    @Container
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.6");
+
+    static {
+        POSTGRES.start();
+    }
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {

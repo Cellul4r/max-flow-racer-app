@@ -78,7 +78,7 @@ Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_
 
 Springdoc derives `openapi.json` from backend HTTP controllers and DTOs. Give new operations stable operation IDs and document success/error responses as each story introduces endpoints. WebSocket events need separate contracts.
 
-Run `npm run api:sync` after changing an API. Commit `openapi.json`, `src/api/generated/`, the generator configuration, and relevant lockfile changes together. Do not edit generated files. Generation owns and may replace everything under `src/api/generated/`; handwritten code belongs elsewhere.
+Run `npm run api:sync` after changing an API. Commit `openapi.json`, `src/api/generated/`, the generator configuration, and relevant lockfile changes together. Do not edit generated files. Generation owns and may replace everything under `src/api/generated/`; handwritten code belongs elsewhere. The client is split by backend module: each module's hooks are in `src/api/generated/<module>/<module>.ts`, the types are in `src/api/generated/models/` (one file per type, re-exported by `models/index.ts`), and `src/api/generated/index.ts` re-exports every module. The module folder comes from the `@Tag` on the backend controller.
 
 `src/api/http.ts` is the handwritten fetch adapter. It preserves request options and AbortSignals, supports empty responses, and throws `ApiError` with status/body for non-successful HTTP responses. It does not automatically retry commands. Authentication behavior can be added here when the relevant story defines it. Generated types provide compile-time checking; they do not automatically validate runtime payloads.
 

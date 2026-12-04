@@ -1,7 +1,8 @@
 // Draft design for review, not an executable migration.
-// V1 implements only graph_problems, graph_nodes, graph_edges, game_configurations,
-// and round_configurations. Its SQL is authoritative; this broader proposal retains
-// graph_edge/configuration_round names and proposed fields. See entity-relationship-design.md.
+// V1 implements graph_problems, graph_nodes, graph_edges, game_configurations, and
+// round_configurations; V2 implements game_sessions and session_rounds. Their SQL is
+// authoritative; this broader proposal retains the graph_edge, configuration_round,
+// game_session, and session_round names and proposed fields. See entity-relationship-design.md.
 // Identifiers: every table with its own id uses an auto-increment bigint
 // (PostgreSQL BIGINT GENERATED ALWAYS AS IDENTITY), as V1 does; no row ID is a
 // UUID. Rows the domain names inside a parent use a per-parent number instead
@@ -136,14 +137,14 @@ Table game_session {
   id bigint [pk, increment]
   source_configuration_id bigint
   host_user_id bigint [not null]
-  join_code text [not null, unique]
+  join_code text [not null, note: '6-digit PIN kept as text (leading 0 allowed); unique among sessions that are not FINISHED (V2 partial unique index).']
   title text [not null]
   description text
   difficulty text [not null]
   mode validation_mode [not null]
   penalties_enabled boolean [not null]
   spectating_enabled boolean [not null]
-  state text [not null, note: 'Lifecycle states and transitions require a separate design.']
+  state text [not null, note: 'LOBBY, IN_ROUND, BETWEEN_ROUNDS, or FINISHED (V2). Transitions come with LS-4.']
   host_disconnected_at timestamptz
   host_grace_ends_at timestamptz
   host_suspension_ends_at timestamptz
@@ -155,6 +156,7 @@ Table game_session {
   }
   checks {
     `mode = 'CHALLENGE' OR NOT penalties_enabled`
+    `join_code ~ '^[0-9]{6}$'`
   }
   Note: 'Copied settings are frozen at launch. Host is authenticated and non-playing. Runtime state and recovery timestamps remain mutable.'
 }
@@ -165,7 +167,7 @@ Table session_round {
   round_number smallint [not null]
   problem_id bigint [not null]
   time_limit_minutes integer [not null]
-  state text [not null]
+  state text [not null, note: 'PENDING, COUNTDOWN, ACTIVE, or ENDED (V2). Timing columns below come with LS-4.']
   countdown_started_at timestamptz
   started_at timestamptz
   deadline_at timestamptz
