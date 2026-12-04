@@ -123,6 +123,66 @@ export interface GameConfigurationResponse {
   updatedAt: string;
 }
 
+export type GameSessionResponseDifficulty = typeof GameSessionResponseDifficulty[keyof typeof GameSessionResponseDifficulty];
+
+
+export const GameSessionResponseDifficulty = {
+  EASY: 'EASY',
+  MEDIUM: 'MEDIUM',
+  HARD: 'HARD',
+} as const;
+
+export type GameSessionResponseMode = typeof GameSessionResponseMode[keyof typeof GameSessionResponseMode];
+
+
+export const GameSessionResponseMode = {
+  GUIDED: 'GUIDED',
+  CHALLENGE: 'CHALLENGE',
+} as const;
+
+export type GameSessionResponseState = typeof GameSessionResponseState[keyof typeof GameSessionResponseState];
+
+
+export const GameSessionResponseState = {
+  LOBBY: 'LOBBY',
+  IN_ROUND: 'IN_ROUND',
+  BETWEEN_ROUNDS: 'BETWEEN_ROUNDS',
+  FINISHED: 'FINISHED',
+} as const;
+
+export type SessionRoundResponseState = typeof SessionRoundResponseState[keyof typeof SessionRoundResponseState];
+
+
+export const SessionRoundResponseState = {
+  PENDING: 'PENDING',
+  COUNTDOWN: 'COUNTDOWN',
+  ACTIVE: 'ACTIVE',
+  ENDED: 'ENDED',
+} as const;
+
+export interface SessionRoundResponse {
+  problemId: number;
+  roundNumber: number;
+  state: SessionRoundResponseState;
+  timeLimitMinutes: number;
+}
+
+export interface GameSessionResponse {
+  description?: string;
+  difficulty: GameSessionResponseDifficulty;
+  id: number;
+  /** @pattern ^[0-9]{6}$ */
+  joinCode: string;
+  launchedAt: string;
+  mode: GameSessionResponseMode;
+  penaltiesEnabled: boolean;
+  rounds: SessionRoundResponse[];
+  sourceConfigurationId?: number;
+  spectatingEnabled: boolean;
+  state: GameSessionResponseState;
+  title: string;
+}
+
 export type GenerateProblemPreviewRequestDifficulty = typeof GenerateProblemPreviewRequestDifficulty[keyof typeof GenerateProblemPreviewRequestDifficulty];
 
 
@@ -162,6 +222,11 @@ export interface GenerateProblemPreviewResponse {
   generatorVersion?: string;
   graph?: Graph;
   requestedSeed?: string;
+}
+
+export interface LaunchSessionRequest {
+  /** @exclusiveMinimum 0 */
+  configurationId: number;
 }
 
 export type ProblemResponseDifficulty = typeof ProblemResponseDifficulty[keyof typeof ProblemResponseDifficulty];

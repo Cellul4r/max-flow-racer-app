@@ -191,6 +191,82 @@
         ],
         "type": "object"
       },
+      "GameSessionResponse": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "difficulty": {
+            "enum": [
+              "EASY",
+              "MEDIUM",
+              "HARD"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "joinCode": {
+            "example": "012345",
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
+          },
+          "launchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "GUIDED",
+              "CHALLENGE"
+            ],
+            "type": "string"
+          },
+          "penaltiesEnabled": {
+            "type": "boolean"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/SessionRoundResponse"
+            },
+            "type": "array"
+          },
+          "sourceConfigurationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spectatingEnabled": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "LOBBY",
+              "IN_ROUND",
+              "BETWEEN_ROUNDS",
+              "FINISHED"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "difficulty",
+          "id",
+          "joinCode",
+          "launchedAt",
+          "mode",
+          "penaltiesEnabled",
+          "rounds",
+          "spectatingEnabled",
+          "state",
+          "title"
+        ],
+        "type": "object"
+      },
       "GenerateProblemPreviewRequest": {
         "properties": {
           "difficulty": {
@@ -257,6 +333,19 @@
           "nodes",
           "sink",
           "source"
+        ],
+        "type": "object"
+      },
+      "LaunchSessionRequest": {
+        "properties": {
+          "configurationId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configurationId"
         ],
         "type": "object"
       },
@@ -405,6 +494,38 @@
         "required": [
           "problem",
           "roundNumber",
+          "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
+      "SessionRoundResponse": {
+        "properties": {
+          "problemId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "COUNTDOWN",
+              "ACTIVE",
+              "ENDED"
+            ],
+            "type": "string"
+          },
+          "timeLimitMinutes": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "problemId",
+          "roundNumber",
+          "state",
           "timeLimitMinutes"
         ],
         "type": "object"
@@ -889,6 +1010,159 @@
         },
         "tags": [
           "problem-controller"
+        ]
+      }
+    },
+    "/api/sessions": {
+      "post": {
+        "operationId": "launchSession",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSessionResponse"
+                }
+              }
+            },
+            "description": "The launched session in the lobby, with a frozen copy of the configuration"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host or configuration ID"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Configuration missing or owned by someone else"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No free join code was found; try again"
+          }
+        },
+        "tags": [
+          "live-session-controller"
+        ]
+      }
+    },
+    "/api/sessions/{id}": {
+      "get": {
+        "operationId": "getGameSession",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSessionResponse"
+                }
+              }
+            },
+            "description": "The host's session"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host or session ID"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-session-controller"
         ]
       }
     }

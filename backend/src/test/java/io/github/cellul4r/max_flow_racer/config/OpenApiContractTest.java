@@ -189,4 +189,50 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath(schemas + ".Node.required").value(hasItems("id", "label")))
                 .andExpect(jsonPath(schemas + ".Edge.required").value(hasItems("id", "from", "to", "capacity")));
     }
+
+    @Test
+    void documentsSessionLaunchAndReadWithTheOwnerHeaderAndATextJoinCode() throws Exception {
+        String launch = "$.paths['/api/sessions'].post";
+        String get = "$.paths['/api/sessions/{id}'].get";
+        String json = ".content['application/json'].schema['$ref']";
+        String response = "#/components/schemas/GameSessionResponse";
+        String error = "#/components/schemas/ApiErrorResponse";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(launch + ".operationId").value("launchSession"))
+                .andExpect(jsonPath(launch + ".requestBody.content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/LaunchSessionRequest"))
+                .andExpect(jsonPath(launch + ".responses['201']" + json).value(response))
+                .andExpect(jsonPath(get + ".operationId").value("getGameSession"))
+                .andExpect(jsonPath(get + ".responses['200']" + json).value(response))
+                .andExpect(jsonPath(get + ".responses['503']").doesNotExist());
+        for (String status : new String[] {"400", "404", "503", "500"}) {
+            result.andExpect(jsonPath(launch + ".responses['" + status + "']" + json).value(error));
+        }
+        for (String status : new String[] {"400", "404", "500"}) {
+            result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error));
+        }
+        for (String operation : new String[] {launch, get}) {
+            result.andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].in")
+                            .value(hasItem("header")))
+                    .andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].required")
+                            .value(hasItem(true)));
+        }
+        result.andExpect(jsonPath(schemas + ".LaunchSessionRequest.required").value(hasItem("configurationId")))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.joinCode.type").value("string"))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.joinCode.pattern")
+                        .value("^[0-9]{6}$"))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.hostId").doesNotExist())
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.required").value(hasItems(
+                        "id", "joinCode", "state", "title", "difficulty", "mode", "penaltiesEnabled",
+                        "spectatingEnabled", "launchedAt", "rounds")))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.required")
+                        .value(not(hasItem("sourceConfigurationId"))))
+                .andExpect(jsonPath(schemas + ".GameSessionResponse.required").value(not(hasItem("description"))))
+                .andExpect(jsonPath(schemas + ".SessionRoundResponse.required")
+                        .value(hasItems("roundNumber", "problemId", "timeLimitMinutes", "state")))
+                .andExpect(jsonPath(schemas + ".Round.required")
+                        .value(hasItems("roundNumber", "timeLimitMinutes", "problemId")));
+    }
 }
