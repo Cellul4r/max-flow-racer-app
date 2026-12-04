@@ -2,6 +2,8 @@
 # fails when line or branch coverage is below 80% (jacoco:check in backend/pom.xml).
 # To block merging on failure, require the "Backend tests and coverage" check in
 # the branch protection rules for main and dev (GitHub Settings -> Branches).
+# On pull requests from this repository, madrapps/jacoco-report also comments the
+# coverage (overall and of the changed files) on the PR, updating one comment per push.
 name: Backend CI
 
 on:
@@ -11,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write # lets the coverage step comment on the pull request
 
 concurrency:
   group: backend-ci-${{ github.event.pull_request.number || github.ref }}
@@ -38,6 +41,19 @@ jobs:
 
       - name: Run tests and check coverage
         run: ./mvnw -B -ntp verify
+
+      - name: Comment coverage on the pull request
+        # Fork PRs get a read-only token on a public repository, so they are skipped instead of failing.
+        # The build is still gated by jacoco:check (line and branch); this comment counts instructions.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: madrapps/jacoco-report@e51ce1f46f7f8b5331593f935e59cbaf44b84920 # v1.8.0
+        with:
+          paths: ${{ github.workspace }}/backend/target/site/jacoco/jacoco.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 80
+          min-coverage-changed-files: 80
+          title: Backend coverage
+          update-comment: true
 
       - name: Write the coverage summary
         if: always()
