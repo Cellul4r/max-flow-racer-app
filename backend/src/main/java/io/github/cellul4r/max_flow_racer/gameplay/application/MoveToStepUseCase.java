@@ -14,7 +14,7 @@ public final class MoveToStepUseCase {
         this.actions = actions;
     }
 
-    public AttemptReply execute(long participantId, long attemptId, MoveToStep command) {
-        return actions.run(participantId, attemptId, (attempt, now) -> attempt.moveTo(command));
+    public AttemptReply execute(long participantId, long roundId, MoveToStep command) {
+        return actions.run(participantId, roundId, (attempt, now) -> attempt.moveTo(command));
     }
 }

@@ -8,8 +8,9 @@ public interface SavePlayerAttemptGateway {
     /**
      * Saves the attempt's new state only if the stored revision still equals
      * {@code expectedRevision}, the revision the attempt was loaded at (FR-111,
-     * NFR-016). Returns false and writes nothing when another request saved
-     * first.
+     * NFR-016). Expected revision 0 means the attempt was just started and is
+     * inserted; it is refused when the player already has an attempt in that
+     * round. Returns false and writes nothing when another request saved first.
      */
-    boolean saveIfRevisionMatches(long attemptId, long expectedRevision, PlayerAttempt attempt);
+    boolean saveIfRevisionMatches(AttemptKey key, long expectedRevision, PlayerAttempt attempt);
 }

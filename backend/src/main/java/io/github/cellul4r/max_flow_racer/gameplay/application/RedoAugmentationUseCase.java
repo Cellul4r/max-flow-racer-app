@@ -14,7 +14,7 @@ public final class RedoAugmentationUseCase {
         this.actions = actions;
     }
 
-    public AttemptReply execute(long participantId, long attemptId, RedoAugmentation command) {
-        return actions.run(participantId, attemptId, (attempt, now) -> attempt.redo(command));
+    public AttemptReply execute(long participantId, long roundId, RedoAugmentation command) {
+        return actions.run(participantId, roundId, (attempt, now) -> attempt.redo(command));
     }
 }

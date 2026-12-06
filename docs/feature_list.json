@@ -1,5 +1,5 @@
 {
-  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
+  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
   "updated": "2026-12-06",
   "features": [
     {
@@ -815,7 +815,10 @@
         "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
         "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest.",
         "Hosts are identified by the temporary X-Owner-Id header, as in GC-API, until HOST-AUTH (owner, 2026-12-03). game_session.host_user_id stores that value with no foreign key; HOST-AUTH replaces the header and adds the key. The check that a host cannot also be a racer in their own session comes with HOST-AUTH, because guests have no account to compare.",
-        "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs; ActiveRoundGateway finds the round through the attempt row.",
+        "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs.",
+        "Attempts are found by round and player, not by attempt ID (2026-12-06, LS-3), because an attempt has no ID before the player's first action. The GP-5 gateways change to LoadPlayerAttemptGateway.findByRoundAndParticipant(roundId, participantId), SavePlayerAttemptGateway.saveIfRevisionMatches(roundId, participantId, expectedRevision, attempt), and ActiveRoundGateway.isOpen(roundId, now); this replaces the earlier plan that ActiveRoundGateway finds the round through the attempt row. A save from expected revision 0 inserts the attempt (a saved attempt always has revision 1 or more); any other save updates WHERE attempt_revision = expected.",
+        "RoundProblemGateway.find(roundId) -> Optional<RoundProblem(FlowNetwork network, GameMode mode)> (owner, 2026-12-06): a gameplay port the livesession module implements, like ActiveRoundGateway, so gameplay never depends on livesession. It follows session_rounds.problem_id to the problem's graph and session_rounds.session_id to game_sessions.mode. The runner uses it to start an attempt on the first action, and the attempt adapter uses it to rebuild a saved attempt, because the attempt rows hold the steps but not the graph or the mode.",
+        "Saved receipts keep the whole command (owner, 2026-12-06): attempt_commands.command_payload stores the command as JSON, and loading turns it back into the same command record, so CommandReceipts still recognises a retry by comparing commands and the domain does not change for persistence. A digest (request_digest) was rejected: it needs the same per-command encoding, moves a storage concern into the domain, and saves nothing measurable at one attempt's few hundred actions. A reply is stored as {revision, head} for a move or {revision, status, failedPart} for a final answer; the head's snapshot is rebuilt from its saved step, which never changes.",
         "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, a joined player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
         "Players prove their seat with a secret seat token set at join as the mfr_seat cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, until the browser closes); only its SHA-256 digest is stored (participants.seat_token_digest), and the token never appears in a response body or the OpenAPI contract. A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
         "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
@@ -924,14 +927,77 @@
         {
           "id": "LS-3",
           "title": "Save attempts in Postgres",
-          "status": "todo",
-          "description": "Flyway migration for player_attempt, augmentation_step, attempt_command, and final_submission. restore(...) factories on PlayerAttempt, AttemptHistory, and CommandReceipts. The JPA adapter for PlayerAttemptRepository loads by round and participant, inserts on the first save, and otherwise updates with WHERE attempt_revision = expected in one adapter-owned transaction (FR-110, FR-111, NFR-015, NFR-016). Testcontainers tests cover a round trip of every history shape, a duplicate command, two saves racing, and two first actions racing."
+          "status": "in_progress",
+          "description": "Player attempts are saved in Postgres and found by round and player (FR-110, FR-111, NFR-015, NFR-016, NFR-017). Done in four steps, each finished and reviewed before the next: LS-3a changes the gameplay gateways to round and player keys and starts an attempt on the first action; LS-3b adds restore(...) factories; LS-3c adds Flyway V4 with the four attempt tables; LS-3d adds the JPA adapters and their Testcontainers tests. The result columns (completion_points, ended_at) come with LS-4, which writes them.",
+          "steps": [
+            {
+              "id": "LS-3a",
+              "title": "Find attempts by round and player, and start one on the first action",
+              "status": "done",
+              "description": "Application layer only, tested with the in-memory fakes. The gateways find an attempt by AttemptKey(roundId, participantId), a record so the two IDs cannot be swapped: LoadPlayerAttemptGateway.findByKey(key), SavePlayerAttemptGateway.saveIfRevisionMatches(key, expectedRevision, attempt), and ActiveRoundGateway.isOpen(roundId, now). New port gameplay/application/gateway/RoundProblemGateway.find(roundId) -> Optional<RoundProblem(network, mode)>. AttemptActionRunner.run(participantId, roundId, action): positive IDs; load the attempt, or start one from the round's problem and mode (an unknown round is not found); round open at the Clock's time, still before the attempt's receipt replay; run the action; then save only when the revision moved (expected revision 0 inserts). The six use cases take roundId instead of attemptId; no domain class changed.",
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{AttemptKey, RoundProblem, RoundProblemGateway, LoadPlayerAttemptGateway, SavePlayerAttemptGateway, ActiveRoundGateway, PlayerAttemptRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, AttemptNotFoundException, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase}.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{AttemptKeyTest, RoundProblemTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunnerTest, SubmitAugmentationUseCaseTest, UndoAugmentationUseCaseTest, RedoAugmentationUseCaseTest, MoveToStepUseCaseTest, RestartAttemptUseCaseTest, SubmitFinalAnswerUseCaseTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{InMemoryPlayerAttemptRepository, InMemoryRoundProblems, FakeActiveRoundGateway, AttemptUseCaseFixtures}.java (test fakes and shared setup)"
+              ],
+              "acceptanceCriteria": [
+                "A player's first Submit or final answer in a round starts an attempt from that round's problem and mode and saves it with expected revision 0.",
+                "With no attempt yet, Undo, Redo, MoveToStep, and Restart are rejected with their existing messages ('Nothing to undo.', 'Nothing to redo.', 'That move is not in your history.' or 'You are already at that move.', 'Nothing to restart.') and nothing is saved; the domain rules already reject them, so the runner has no special case.",
+                "An unknown round answers \"We couldn't find your game.\"; a closed round answers 'This round has ended.', also for a retry of an action saved before the deadline.",
+                "Two players in one round each get only their own attempt; a lost save race, including two first actions racing, is rejected as a stale game ('Your game has changed. Reload to continue.').",
+                "Every GP-5 use-case test passes again with the new keys; FakeActiveRoundGateway, InMemoryPlayerAttemptRepository, and a new InMemoryRoundProblems fake key by round, and the in-memory repository follows the documented save rules (insert from revision 0, conditional update otherwise)."
+              ]
+            },
+            {
+              "id": "LS-3b",
+              "title": "Rebuild an attempt from saved parts",
+              "status": "todo",
+              "description": "Domain only: AttemptHistory.restore(network, steps, head, tail), CommandReceipts.restore(receipts), and PlayerAttempt.restore(network, mode, history, revision, status, incorrectFinalSubmissions, finishedAt, receipts). PlayerAttempt exposes its receipts as a public CommandReceipt(command, reply) record so the adapter can write them. restore refuses data that breaks the aggregate's rules instead of loading it.",
+              "acceptanceCriteria": [
+                "An attempt restored from its own parts behaves exactly like the original: the same visible history and snapshots, the same reply to a retry, the same rejection of a reused action ID, and the same result for the next action.",
+                "Round trips cover Start only, a straight line, undone steps (Redo available), an abandoned branch, after Restart, a wrong Challenge value kept exactly as typed, and SOLVING and VERIFIED_FINISHED attempts.",
+                "restore throws IllegalStateException for step numbers that are not 1..n, a parent that is missing or not earlier, a head or tail that is not a stored step, a head off the line Start -> tail, a snapshot without exactly the problem's residual edges, a finish time without VERIFIED_FINISHED (or VERIFIED_FINISHED without one), a negative count, and a receipt revision above the attempt's revision.",
+                "start(...) remains the only way to make a new attempt; restore never resets or recalculates a stored snapshot (FR-055, FR-072)."
+              ]
+            },
+            {
+              "id": "LS-3c",
+              "title": "Flyway V4: the attempt tables",
+              "status": "todo",
+              "description": "V4 creates player_attempts, augmentation_steps, attempt_commands, and final_submissions (plural, like V2 and V3), with BIGINT identity IDs and client_action_id as the only UUID. player_attempts carries session_id with composite foreign keys to session_rounds (session_id, id) and participants (session_id, id), which each gain UNIQUE (session_id, id), so the database guarantees a round and a player of the same game. attempt_commands stores command_type, command_payload (jsonb), expected_revision, resulting_revision, and response_payload (jsonb). Steps, commands, and final submissions are insert-only; deletes are restricted.",
+              "acceptanceCriteria": [
+                "A migration test (like ParticipantsMigrationTest) shows the database rejects a second attempt for the same round and player, an attempt whose round and player belong to different games, a step whose parent number does not exist, a head or tail that is not a stored step, a repeated client_action_id or resulting_revision in one attempt, a status outside SOLVING, VERIFIED_FINISHED, TIMEOUT, and ENDED_BY_HOST, and negative revisions or counts.",
+                "Deleting a round or a player that has attempts is restricted.",
+                "docs/architecture/max-flow-racer.dbml and docs/architecture/entity-relationship-design.md match the V4 SQL (plural names, command_payload instead of request_digest, no result columns until LS-4)."
+              ]
+            },
+            {
+              "id": "LS-3d",
+              "title": "JPA adapters and Testcontainers tests",
+              "status": "todo",
+              "description": "gameplay/infrastructure/persistence: JpaPlayerAttemptPersistenceAdapter implements PlayerAttemptRepository with entities, a mapper, and JSON for paths, edits, snapshots, commands, and replies; it rebuilds attempts through RoundProblemGateway and the LS-3b restore factories. Each save is one adapter-owned @Transactional: insert or conditionally update the attempt row, then insert only the action's new step, command receipt, and final submission. livesession/infrastructure/persistence: JpaRoundProblemAdapter implements RoundProblemGateway from session_rounds, game_sessions, and the round's problem graph (loaded without the host-only owner check, since players do not own the problem). gameplay/framework/config/GameplayConfiguration registers the attempt adapter; LS-5 adds the use cases to it.",
+              "acceptanceCriteria": [
+                "Every LS-3b history shape survives save then load unchanged, including a wrong Challenge value kept exactly as typed (FR-055, FR-072).",
+                "A duplicate command after a reload from the database gets the same reply and adds no second step, command, or final submission (NFR-012).",
+                "Two saves racing from the same revision: exactly one wins, the other returns false, and the loser leaves no rows (FR-111, NFR-016).",
+                "Two first actions racing: exactly one attempt row exists and the other save returns false.",
+                "A wrong final answer is stored with its failed part and raises the count; a correct one stores verified_finished_at from the server Clock.",
+                "Loading another player's or another round's attempt returns empty; RoundProblemGateway returns the round's graph and its session's mode, and empty for an unknown round.",
+                "Saved steps and command receipts are never updated or deleted, abandoned steps included (NFR-017).",
+                "GameplayConfiguration is covered by an ApplicationContextRunner wiring test, and ./mvnw verify passes, including the 0.80 coverage gate."
+              ]
+            }
+          ]
         },
         {
           "id": "LS-4",
           "title": "Run a round",
           "status": "todo",
-          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every joined racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047)."
+          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every joined racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047). A Flyway migration adds player_attempts.completion_points and ended_at here, with the code that writes them (owner, 2026-12-06)."
         },
         {
           "id": "LS-5",

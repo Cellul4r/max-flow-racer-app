@@ -43,25 +43,52 @@ class SubmitAugmentationUseCaseTest {
     void challengeModeSavesAWrongButWellFormedMoveExactlyAsTyped() {
         start(GameMode.CHALLENGE);
 
-        AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT, firstMove(C));
+        AttemptReply reply = useCase.execute(PARTICIPANT, ROUND, firstMove(C));
 
         assertEquals(1, reply.revision());
         assertEquals(Optional.of(new StepId(1)), reply.head());
         assertEquals(99, reply.snapshot().capacityOf(backward(1)), "the wrong value is kept, not corrected");
         assertEquals(3, reply.snapshot().capacityOf(forward(1)), "an edge the player did not edit keeps its value");
-        assertEquals(1, attempts.storedRevision(ATTEMPT));
+        assertEquals(1, attempts.storedRevision(KEY));
     }
 
     @Test
     void guidedModeSavesTheExactlyRightMove() {
         start(GameMode.GUIDED);
 
-        AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT, firstMove(solution().get(0)));
+        AttemptReply reply = useCase.execute(PARTICIPANT, ROUND, firstMove(solution().get(0)));
 
         assertEquals(1, reply.revision());
         assertEquals(1, reply.snapshot().capacityOf(forward(1)));
         assertEquals(2, reply.snapshot().capacityOf(backward(1)));
-        assertEquals(1, attempts.storedRevision(ATTEMPT));
+        assertEquals(1, attempts.storedRevision(KEY));
+    }
+
+    @Test
+    void aPlayersFirstChallengeMoveStartsTheAttemptAndIsSavedExactlyAsTyped() {
+        var firstAction = new SubmitAugmentationUseCase(runner(attempts, roundIn(GameMode.CHALLENGE)), VALIDATIONS);
+
+        AttemptReply reply = firstAction.execute(PARTICIPANT, ROUND, firstMove(C));
+
+        assertEquals(1, reply.revision());
+        assertEquals(99, reply.snapshot().capacityOf(backward(1)), "the wrong value is kept, not corrected");
+        assertEquals(1, attempts.storedRevision(KEY));
+        assertEquals(1, attempts.saves());
+    }
+
+    @Test
+    void aPlayersFirstGuidedMoveIsCheckedByTheRoundsMode() {
+        var firstAction = new SubmitAugmentationUseCase(runner(attempts, roundIn(GameMode.GUIDED)), VALIDATIONS);
+
+        assertThrows(IncorrectMoveException.class,
+                () -> firstAction.execute(PARTICIPANT, ROUND, firstMove(TOO_LARGE_BOTTLENECK)));
+        assertEquals(Optional.empty(), attempts.stored(KEY), "a rejected first move starts nothing");
+
+        AttemptReply reply = firstAction.execute(PARTICIPANT, ROUND, firstMove(solution().get(0)));
+
+        assertEquals(1, reply.revision());
+        assertEquals(1, attempts.storedRevision(KEY));
+        assertEquals(1, attempts.saves());
     }
 
     @Test
@@ -69,11 +96,11 @@ class SubmitAugmentationUseCaseTest {
         start(GameMode.GUIDED);
 
         var exception = assertThrows(IncorrectMoveException.class,
-                () -> useCase.execute(PARTICIPANT, ATTEMPT, firstMove(TOO_LARGE_BOTTLENECK)));
+                () -> useCase.execute(PARTICIPANT, ROUND, firstMove(TOO_LARGE_BOTTLENECK)));
 
         assertEquals(new IncorrectMove(MoveStage.BOTTLENECK, Optional.of(forward(4)),
                 "Bottleneck 3 is more than Edge 2->T can carry."), exception.incorrectMove());
-        assertEquals(0, attempts.storedRevision(ATTEMPT));
+        assertEquals(0, attempts.storedRevision(KEY));
         assertEquals(0, attempts.saves());
     }
 
@@ -81,7 +108,7 @@ class SubmitAugmentationUseCaseTest {
     void challengeModeGivesNoHintForTheSameWrongMove() {
         start(GameMode.CHALLENGE);
 
-        AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT, firstMove(TOO_LARGE_BOTTLENECK));
+        AttemptReply reply = useCase.execute(PARTICIPANT, ROUND, firstMove(TOO_LARGE_BOTTLENECK));
 
         assertEquals(1, reply.revision());
         assertEquals(1, attempts.saves());
@@ -93,7 +120,7 @@ class SubmitAugmentationUseCaseTest {
         start(mode);
 
         var exception = assertThrows(InvalidMoveException.class,
-                () -> useCase.execute(PARTICIPANT, ATTEMPT, firstMove(NO_PATH)));
+                () -> useCase.execute(PARTICIPANT, ROUND, firstMove(NO_PATH)));
 
         assertEquals("Select a path from S to T.", exception.getMessage());
         assertEquals(0, attempts.saves());
@@ -105,8 +132,8 @@ class SubmitAugmentationUseCaseTest {
         var staleRevision = new SubmitAugmentation(newId(), 1, Optional.empty(), C);
         var staleHead = new SubmitAugmentation(newId(), 0, Optional.of(new StepId(1)), C);
 
-        assertThrows(StaleAttemptException.class, () -> useCase.execute(PARTICIPANT, ATTEMPT, staleRevision));
-        assertThrows(StaleAttemptException.class, () -> useCase.execute(PARTICIPANT, ATTEMPT, staleHead));
+        assertThrows(StaleAttemptException.class, () -> useCase.execute(PARTICIPANT, ROUND, staleRevision));
+        assertThrows(StaleAttemptException.class, () -> useCase.execute(PARTICIPANT, ROUND, staleHead));
         assertEquals(0, attempts.saves());
     }
 
@@ -115,8 +142,8 @@ class SubmitAugmentationUseCaseTest {
         PlayerAttempt attempt = start(GameMode.CHALLENGE);
         SubmitAugmentation command = firstMove(C);
 
-        AttemptReply first = useCase.execute(PARTICIPANT, ATTEMPT, command);
-        AttemptReply retried = useCase.execute(PARTICIPANT, ATTEMPT, command);
+        AttemptReply first = useCase.execute(PARTICIPANT, ROUND, command);
+        AttemptReply retried = useCase.execute(PARTICIPANT, ROUND, command);
 
         assertEquals(first, retried);
         assertEquals(1, attempt.allSteps().size());
@@ -131,7 +158,7 @@ class SubmitAugmentationUseCaseTest {
 
     private PlayerAttempt start(GameMode mode) {
         PlayerAttempt attempt = played(mode);
-        attempts.add(ATTEMPT, PARTICIPANT, attempt);
+        attempts.add(KEY, attempt);
         return attempt;
     }
 

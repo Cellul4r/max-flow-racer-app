@@ -14,7 +14,7 @@ public final class UndoAugmentationUseCase {
         this.actions = actions;
     }
 
-    public AttemptReply execute(long participantId, long attemptId, UndoAugmentation command) {
-        return actions.run(participantId, attemptId, (attempt, now) -> attempt.undo(command));
+    public AttemptReply execute(long participantId, long roundId, UndoAugmentation command) {
+        return actions.run(participantId, roundId, (attempt, now) -> attempt.undo(command));
     }
 }

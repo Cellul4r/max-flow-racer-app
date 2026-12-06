@@ -25,26 +25,38 @@ class RedoAugmentationUseCaseTest {
     void restoresTheUndoneMoveExactlyAsTypedAndSavesIt() {
         PlayerAttempt attempt = played(GameMode.CHALLENGE, A, B, C);
         attempt.undo(new UndoAugmentation(newId(), 3));
-        attempts.add(ATTEMPT, PARTICIPANT, attempt);
+        attempts.add(KEY, attempt);
 
-        AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT, new RedoAugmentation(newId(), 4));
+        AttemptReply reply = useCase.execute(PARTICIPANT, ROUND, new RedoAugmentation(newId(), 4));
 
         assertEquals(5, reply.revision());
         assertEquals(Optional.of(new StepId(3)), reply.head());
         assertEquals(99, reply.snapshot().capacityOf(backward(1)), "a wrong Challenge value comes back exactly");
-        assertEquals(5, attempts.storedRevision(ATTEMPT));
+        assertEquals(5, attempts.storedRevision(KEY));
         assertEquals(1, attempts.saves());
     }
 
     @Test
     void rejectsRedoWithNothingUndoneAndSavesNothing() {
-        attempts.add(ATTEMPT, PARTICIPANT, played(GameMode.CHALLENGE, A));
+        attempts.add(KEY, played(GameMode.CHALLENGE, A));
 
         var exception = assertThrows(HistoryActionRejectedException.class,
-                () -> useCase.execute(PARTICIPANT, ATTEMPT, new RedoAugmentation(newId(), 1)));
+                () -> useCase.execute(PARTICIPANT, ROUND, new RedoAugmentation(newId(), 1)));
 
         assertEquals("Nothing to redo.", exception.getMessage());
-        assertEquals(1, attempts.storedRevision(ATTEMPT));
+        assertEquals(1, attempts.storedRevision(KEY));
+        assertEquals(0, attempts.saves());
+    }
+
+    @Test
+    void rejectsRedoBeforeThePlayersFirstMoveAndSavesNothing() {
+        var firstAction = new RedoAugmentationUseCase(runner(attempts, roundIn(GameMode.CHALLENGE)));
+
+        var exception = assertThrows(HistoryActionRejectedException.class,
+                () -> firstAction.execute(PARTICIPANT, ROUND, new RedoAugmentation(newId(), 0)));
+
+        assertEquals("Nothing to redo.", exception.getMessage());
+        assertEquals(Optional.empty(), attempts.stored(KEY), "nothing to act on, so nothing is saved");
         assertEquals(0, attempts.saves());
     }
 

@@ -27,7 +27,7 @@ class MoveToStepUseCaseTest {
     void goesBackSeveralMovesInOneSavedRevision() {
         PlayerAttempt attempt = store(played(GameMode.CHALLENGE, A, B, C, D));
 
-        AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT,
+        AttemptReply reply = useCase.execute(PARTICIPANT, ROUND,
                 new MoveToStep(newId(), 4, Optional.of(new StepId(1))));
 
         assertEquals(5, reply.revision());
@@ -35,7 +35,7 @@ class MoveToStepUseCaseTest {
         assertEquals(2, reply.snapshot().capacityOf(forward(1)), "A's typed value");
         assertEquals(2, reply.snapshot().capacityOf(forward(2)), "B is not applied yet");
         assertEquals(Optional.of(new StepId(4)), attempt.tail(), "B, C, and D stay undone and can be redone");
-        assertEquals(5, attempts.storedRevision(ATTEMPT));
+        assertEquals(5, attempts.storedRevision(KEY));
         assertEquals(1, attempts.saves());
     }
 
@@ -43,12 +43,12 @@ class MoveToStepUseCaseTest {
     void movingToStartShowsTheOriginalGraphAndKeepsRedo() {
         PlayerAttempt attempt = store(played(GameMode.CHALLENGE, A));
 
-        AttemptReply reply = useCase.execute(PARTICIPANT, ATTEMPT, new MoveToStep(newId(), 1, Optional.empty()));
+        AttemptReply reply = useCase.execute(PARTICIPANT, ROUND, new MoveToStep(newId(), 1, Optional.empty()));
 
         assertEquals(Optional.empty(), reply.head());
         assertEquals(PlayerSnapshot.initial(network()), reply.snapshot());
         assertEquals(Optional.of(new StepId(1)), attempt.tail());
-        assertEquals(2, attempts.storedRevision(ATTEMPT));
+        assertEquals(2, attempts.storedRevision(KEY));
     }
 
     @ParameterizedTest
@@ -59,10 +59,26 @@ class MoveToStepUseCaseTest {
         store(played(GameMode.CHALLENGE, A));
 
         var exception = assertThrows(HistoryActionRejectedException.class, () -> useCase.execute(PARTICIPANT,
-                ATTEMPT, new MoveToStep(newId(), 1, Optional.of(new StepId(target)))));
+                ROUND, new MoveToStep(newId(), 1, Optional.of(new StepId(target)))));
 
         assertEquals(message, exception.getMessage());
-        assertEquals(1, attempts.storedRevision(ATTEMPT));
+        assertEquals(1, attempts.storedRevision(KEY));
+        assertEquals(0, attempts.saves());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0, You are already at that move.",
+            "1, That move is not in your history." })
+    void rejectsMovingBeforeThePlayersFirstMoveAndSavesNothing(int target, String message) {
+        var firstAction = new MoveToStepUseCase(runner(attempts, roundIn(GameMode.CHALLENGE)));
+        Optional<StepId> to = target == 0 ? Optional.empty() : Optional.of(new StepId(target));
+
+        var exception = assertThrows(HistoryActionRejectedException.class,
+                () -> firstAction.execute(PARTICIPANT, ROUND, new MoveToStep(newId(), 0, to)));
+
+        assertEquals(message, exception.getMessage());
+        assertEquals(Optional.empty(), attempts.stored(KEY), "nothing to act on, so nothing is saved");
         assertEquals(0, attempts.saves());
     }
 
@@ -72,7 +88,7 @@ class MoveToStepUseCaseTest {
     }
 
     private PlayerAttempt store(PlayerAttempt attempt) {
-        attempts.add(ATTEMPT, PARTICIPANT, attempt);
+        attempts.add(KEY, attempt);
         return attempt;
     }
 }
