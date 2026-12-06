@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -10,13 +11,23 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientA
 /**
  * Remembers the reply to every accepted action by its client action ID, so a
  * retry after a lost reply gets the same answer and changes nothing
- * (FR-111, NFR-012). Only idempotency lives here.
+ * (FR-111, NFR-012). Only idempotency lives here. Receipts keep the order the
+ * actions were accepted in, so they can be saved and restored as they were.
  */
 final class CommandReceipts {
-    private record Receipt(AttemptCommand command, AttemptResult reply) {
-    }
+    private final Map<ClientActionId, CommandReceipt> receipts = new LinkedHashMap<>();
 
-    private final Map<ClientActionId, Receipt> receipts = new HashMap<>();
+    /** Receipts as they were saved, in the order the actions were accepted; one per action ID. */
+    static CommandReceipts restore(List<CommandReceipt> saved) {
+        CommandReceipts receipts = new CommandReceipts();
+        for (CommandReceipt receipt : saved) {
+            ClientActionId id = receipt.command().clientActionId();
+            if (receipts.receipts.putIfAbsent(id, receipt) != null) {
+                throw new IllegalArgumentException("Saved receipts repeat action ID " + id.value());
+            }
+        }
+        return receipts;
+    }
 
     /**
      * The earlier reply when this exact command was already accepted; empty for
@@ -26,7 +37,7 @@ final class CommandReceipts {
         if (command == null) {
             throw new IllegalArgumentException("Command must not be null");
         }
-        Receipt receipt = receipts.get(command.clientActionId());
+        CommandReceipt receipt = receipts.get(command.clientActionId());
         if (receipt == null) {
             return Optional.empty();
         }
@@ -36,10 +47,15 @@ final class CommandReceipts {
         return Optional.of(receipt.reply());
     }
 
+    /** Every receipt, in the order the actions were accepted; read-only. */
+    List<CommandReceipt> all() {
+        return List.copyOf(receipts.values());
+    }
+
     void record(AttemptCommand command, AttemptResult reply) {
         if (command == null || reply == null) {
             throw new IllegalArgumentException("Command and reply must not be null");
         }
-        receipts.put(command.clientActionId(), new Receipt(command, reply));
+        receipts.put(command.clientActionId(), new CommandReceipt(command, reply));
     }
 }
