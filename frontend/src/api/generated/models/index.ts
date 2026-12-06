@@ -7,6 +7,8 @@
  */
 
 export * from './apiErrorResponse';
+export * from './changeAvatarRequest';
+export * from './changeAvatarRequestAvatar';
 export * from './edge';
 export * from './existingProblemRequest';
 export * from './existingProblemRequestType';
@@ -26,8 +28,13 @@ export * from './generateProblemPreviewRequestDifficulty';
 export * from './generateProblemPreviewResponse';
 export * from './generateProblemPreviewResponseDifficulty';
 export * from './graph';
+export * from './joinSessionRequest';
 export * from './launchSessionRequest';
+export * from './lobbyPlayerResponse';
+export * from './lobbyPlayerResponseAvatar';
 export * from './node';
+export * from './playerLobbyResponse';
+export * from './playerLobbyResponseState';
 export * from './previewProblemRequest';
 export * from './previewProblemRequestType';
 export * from './problemResponse';
@@ -35,6 +42,8 @@ export * from './problemResponseDifficulty';
 export * from './problemSelectionRequest';
 export * from './round';
 export * from './roundRequest';
+export * from './seatResponse';
+export * from './seatResponseAvatar';
 export * from './sessionRoundResponse';
 export * from './sessionRoundResponseState';
 export * from './updateGameConfigurationRequest';

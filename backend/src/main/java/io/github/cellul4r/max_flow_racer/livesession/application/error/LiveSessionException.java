@@ -12,9 +12,13 @@ import java.util.Optional;
  * {@link SeatRequiredException}, {@link NotFoundException},
  * {@link ConflictException}, {@link UnavailableException}). The web layer
  * maps each category to an HTTP status once, so a new error only picks its
- * category and needs no handler change.
+ * category and needs no handler change. The class is sealed, so the compiler
+ * refuses an error that skips a category; the categories are non-sealed, so
+ * new errors can extend them freely.
  */
-public abstract class LiveSessionException extends RuntimeException {
+public abstract sealed class LiveSessionException extends RuntimeException
+        permits InvalidInputException, SeatRequiredException, NotFoundException, ConflictException,
+        UnavailableException {
     @Serial
     private static final long serialVersionUID = 1L;
 

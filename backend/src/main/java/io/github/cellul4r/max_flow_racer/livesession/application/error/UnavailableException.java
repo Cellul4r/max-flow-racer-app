@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.error;
 import java.io.Serial;
 
 /** A temporary condition; trying again may work. */
-public abstract class UnavailableException extends LiveSessionException {
+public abstract non-sealed class UnavailableException extends LiveSessionException {
     @Serial
     private static final long serialVersionUID = 1L;
 

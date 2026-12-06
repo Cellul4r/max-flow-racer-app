@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.error;
 import java.io.Serial;
 
 /** The request itself is unusable, such as a PIN that is not 6 digits. */
-public abstract class InvalidInputException extends LiveSessionException {
+public abstract non-sealed class InvalidInputException extends LiveSessionException {
     @Serial
     private static final long serialVersionUID = 1L;
 

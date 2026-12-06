@@ -7,19 +7,35 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
 
 /**
  * Picks the real class behind each live-session port. This is the only place
- * that knows the JPA adapter exists; the use cases see only their gateways.
+ * that knows the JPA adapters exist; the use cases see only their gateways.
  */
 @Configuration
 public class LiveSessionConfiguration {
@@ -45,5 +61,55 @@ public class LiveSessionConfiguration {
     @Bean
     GetGameSessionUseCase getGameSessionUseCase(LoadGameSessionGateway sessions) {
         return new GetGameSessionUseCase(sessions);
+    }
+
+    /** One adapter serves all three seat gateways. */
+    @Bean
+    ParticipantRepository participantRepository(ParticipantJpaRepository participants,
+            GameSessionJpaRepository sessions) {
+        return new JpaParticipantPersistenceAdapter(participants, sessions);
+    }
+
+    /** SecureRandom, so a seat token can't be guessed from others. */
+    @Bean
+    SeatTokenGenerator seatTokenGenerator() {
+        return new RandomSeatTokenGenerator(new SecureRandom());
+    }
+
+    @Bean
+    AvatarPicker avatarPicker() {
+        return new RandomAvatarPicker(new SecureRandom());
+    }
+
+    @Bean
+    CheckJoinCodeUseCase checkJoinCodeUseCase(JoinLobbyGateway lobbies) {
+        return new CheckJoinCodeUseCase(lobbies);
+    }
+
+    @Bean
+    JoinSessionUseCase joinSessionUseCase(JoinLobbyGateway lobbies, PlayerSeatGateway seats,
+            SeatTokenGenerator tokens, AvatarPicker avatars, Clock clock) {
+        return new JoinSessionUseCase(lobbies, seats, tokens, avatars, clock);
+    }
+
+    @Bean
+    GetPlayerLobbyUseCase getPlayerLobbyUseCase(PlayerSeatGateway seats, LobbyPlayersGateway players) {
+        return new GetPlayerLobbyUseCase(seats, players);
+    }
+
+    @Bean
+    ChangeAvatarUseCase changeAvatarUseCase(PlayerSeatGateway seats) {
+        return new ChangeAvatarUseCase(seats);
+    }
+
+    @Bean
+    ListLobbyPlayersUseCase listLobbyPlayersUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players) {
+        return new ListLobbyPlayersUseCase(sessions, players);
+    }
+
+    @Bean
+    RemovePlayerUseCase removePlayerUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players,
+            Clock clock) {
+        return new RemovePlayerUseCase(sessions, players, clock);
     }
 }

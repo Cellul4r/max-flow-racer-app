@@ -8,26 +8,43 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
 
 /**
- * Wiring only: the Spring Data repository and the configuration gateway are
- * stand-ins because no database runs here. Real persistence is covered by
- * JpaGameSessionPersistenceAdapterTest and LiveSessionApiIntegrationTest.
+ * Wiring only: the Spring Data repositories and the configuration gateway are
+ * stand-ins because no database runs here. Real persistence is covered by the
+ * JPA adapter tests and the API integration tests.
  */
 class LiveSessionConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(ClockConfiguration.class, LiveSessionConfiguration.class)
             .withBean(GameSessionJpaRepository.class, () -> mock(GameSessionJpaRepository.class))
+            .withBean(ParticipantJpaRepository.class, () -> mock(ParticipantJpaRepository.class))
             .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class));
 
     @Test
@@ -52,6 +69,38 @@ class LiveSessionConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasSingleBean(LaunchSessionUseCase.class);
             assertThat(context).hasSingleBean(GetGameSessionUseCase.class);
+        });
+    }
+
+    @Test
+    void wiresOneJpaAdapterForAllThreeSeatGateways() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            ParticipantRepository repository = context.getBean(ParticipantRepository.class);
+            assertThat(repository).isInstanceOf(JpaParticipantPersistenceAdapter.class);
+            assertThat(context.getBean(JoinLobbyGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(PlayerSeatGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(LobbyPlayersGateway.class)).isSameAs(repository);
+        });
+    }
+
+    @Test
+    void drawsSeatTokensAndAvatarsFromTheRandomGenerators() {
+        runner.run(context -> {
+            assertThat(context.getBean(SeatTokenGenerator.class)).isInstanceOf(RandomSeatTokenGenerator.class);
+            assertThat(context.getBean(AvatarPicker.class)).isInstanceOf(RandomAvatarPicker.class);
+        });
+    }
+
+    @Test
+    void registersTheSixLobbyUseCases() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(CheckJoinCodeUseCase.class);
+            assertThat(context).hasSingleBean(JoinSessionUseCase.class);
+            assertThat(context).hasSingleBean(GetPlayerLobbyUseCase.class);
+            assertThat(context).hasSingleBean(ChangeAvatarUseCase.class);
+            assertThat(context).hasSingleBean(ListLobbyPlayersUseCase.class);
+            assertThat(context).hasSingleBean(RemovePlayerUseCase.class);
         });
     }
 }

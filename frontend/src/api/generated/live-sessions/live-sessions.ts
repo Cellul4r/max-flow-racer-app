@@ -26,8 +26,13 @@ import type {
 
 import type {
   ApiErrorResponse,
+  ChangeAvatarRequest,
   GameSessionResponse,
-  LaunchSessionRequest
+  JoinSessionRequest,
+  LaunchSessionRequest,
+  LobbyPlayerResponse,
+  PlayerLobbyResponse,
+  SeatResponse
 } from '../models';
 
 import { apiFetch } from '../../http';
@@ -53,7 +58,369 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getLaunchSessionUrl = () => {
+export const getCheckJoinCodeUrl = (joinCode: string,) => {
+
+
+
+
+  return `/api/join-codes/${joinCode}`
+}
+
+/**
+ * Step 1 of joining: whether an unfinished game uses the PIN and still lets players in.
+ */
+export const checkJoinCode = async (joinCode: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getCheckJoinCodeUrl(joinCode),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckJoinCodeQueryKey = (joinCode: string,) => {
+    return [
+    `/api/join-codes/${joinCode}`
+    ] as const;
+    }
+
+
+export const getCheckJoinCodeQueryOptions = <TData = Awaited<ReturnType<typeof checkJoinCode>>, TError = ErrorType<ApiErrorResponse>>(joinCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkJoinCode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCheckJoinCodeQueryKey(joinCode);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof checkJoinCode>>> = ({ signal }) => checkJoinCode(joinCode, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: joinCode !== null && joinCode !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof checkJoinCode>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CheckJoinCodeQueryResult = NonNullable<Awaited<ReturnType<typeof checkJoinCode>>>
+export type CheckJoinCodeQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useCheckJoinCode<TData = Awaited<ReturnType<typeof checkJoinCode>>, TError = ErrorType<ApiErrorResponse>>(
+ joinCode: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkJoinCode>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkJoinCode>>,
+          TError,
+          Awaited<ReturnType<typeof checkJoinCode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckJoinCode<TData = Awaited<ReturnType<typeof checkJoinCode>>, TError = ErrorType<ApiErrorResponse>>(
+ joinCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkJoinCode>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkJoinCode>>,
+          TError,
+          Awaited<ReturnType<typeof checkJoinCode>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useCheckJoinCode<TData = Awaited<ReturnType<typeof checkJoinCode>>, TError = ErrorType<ApiErrorResponse>>(
+ joinCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkJoinCode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useCheckJoinCode<TData = Awaited<ReturnType<typeof checkJoinCode>>, TError = ErrorType<ApiErrorResponse>>(
+ joinCode: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkJoinCode>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCheckJoinCodeQueryOptions(joinCode,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getJoinSessionUrl = () => {
+
+
+
+
+  return `/api/seats`
+}
+
+/**
+ * Step 2 of joining. Uses the player's seat cookie, which the browser sends by itself. A new seat sets the seat cookie; a browser already seated in this game gets its seat back.
+ */
+export const joinSession = async (joinSessionRequest: JoinSessionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<SeatResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<SeatResponse>(getJoinSessionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(joinSessionRequest)
+  }
+);}
+
+
+
+
+
+export const getJoinSessionMutationKey = () => ['joinSession'] as const;
+
+export const getJoinSessionMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinSession>>, TError,JoinSessionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinSession>>, TError,JoinSessionMutationVariables, TContext> => {
+
+const mutationKey = getJoinSessionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinSession>>, JoinSessionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  joinSession(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinSessionMutationResult = NonNullable<Awaited<ReturnType<typeof joinSession>>>
+    export type JoinSessionMutationBody = JoinSessionRequest
+    export type JoinSessionMutationError = ErrorType<ApiErrorResponse>
+    export type JoinSessionMutationVariables = {data: JoinSessionRequest}
+
+    export const useJoinSession = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinSession>>, TError,JoinSessionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof joinSession>>,
+        TError,
+        JoinSessionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getJoinSessionMutationOptions(options), queryClient);
+    }
+    export const getGetMyLobbyUrl = () => {
+
+
+
+
+  return `/api/seats/me`
+}
+
+/**
+ * Uses the player's seat cookie, which the browser sends by itself.
+ */
+export const getMyLobby = async ( options?: Parameters<typeof apiFetch>[1]): Promise<PlayerLobbyResponse> => {
+
+  return apiFetch<PlayerLobbyResponse>(getGetMyLobbyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyLobbyQueryKey = () => {
+    return [
+    `/api/seats/me`
+    ] as const;
+    }
+
+
+export const getGetMyLobbyQueryOptions = <TData = Awaited<ReturnType<typeof getMyLobby>>, TError = ErrorType<ApiErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLobby>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyLobbyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyLobby>>> = ({ signal }) => getMyLobby({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyLobby>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyLobbyQueryResult = NonNullable<Awaited<ReturnType<typeof getMyLobby>>>
+export type GetMyLobbyQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetMyLobby<TData = Awaited<ReturnType<typeof getMyLobby>>, TError = ErrorType<ApiErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLobby>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyLobby>>,
+          TError,
+          Awaited<ReturnType<typeof getMyLobby>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyLobby<TData = Awaited<ReturnType<typeof getMyLobby>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLobby>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyLobby>>,
+          TError,
+          Awaited<ReturnType<typeof getMyLobby>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyLobby<TData = Awaited<ReturnType<typeof getMyLobby>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLobby>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyLobby<TData = Awaited<ReturnType<typeof getMyLobby>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLobby>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyLobbyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getChangeMyAvatarUrl = () => {
+
+
+
+
+  return `/api/seats/me/avatar`
+}
+
+/**
+ * Uses the player's seat cookie, which the browser sends by itself.
+ */
+export const changeMyAvatar = async (changeAvatarRequest: ChangeAvatarRequest, options?: Parameters<typeof apiFetch>[1]): Promise<SeatResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<SeatResponse>(getChangeMyAvatarUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(changeAvatarRequest)
+  }
+);}
+
+
+
+
+
+export const getChangeMyAvatarMutationKey = () => ['changeMyAvatar'] as const;
+
+export const getChangeMyAvatarMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMyAvatar>>, TError,ChangeMyAvatarMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeMyAvatar>>, TError,ChangeMyAvatarMutationVariables, TContext> => {
+
+const mutationKey = getChangeMyAvatarMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeMyAvatar>>, ChangeMyAvatarMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  changeMyAvatar(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeMyAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof changeMyAvatar>>>
+    export type ChangeMyAvatarMutationBody = ChangeAvatarRequest
+    export type ChangeMyAvatarMutationError = ErrorType<ApiErrorResponse>
+    export type ChangeMyAvatarMutationVariables = {data: ChangeAvatarRequest}
+
+    export const useChangeMyAvatar = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeMyAvatar>>, TError,ChangeMyAvatarMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeMyAvatar>>,
+        TError,
+        ChangeMyAvatarMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeMyAvatarMutationOptions(options), queryClient);
+    }
+    export const getLaunchSessionUrl = () => {
 
 
 
@@ -228,3 +595,169 @@ export function useGetGameSession<TData = Awaited<ReturnType<typeof getGameSessi
 
 
 
+export const getListLobbyPlayersUrl = (sessionId: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/players`
+}
+
+export const listLobbyPlayers = async (sessionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<LobbyPlayerResponse[]> => {
+
+  return apiFetch<LobbyPlayerResponse[]>(getListLobbyPlayersUrl(sessionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLobbyPlayersQueryKey = (sessionId: number,) => {
+    return [
+    `/api/sessions/${sessionId}/players`
+    ] as const;
+    }
+
+
+export const getListLobbyPlayersQueryOptions = <TData = Awaited<ReturnType<typeof listLobbyPlayers>>, TError = ErrorType<ApiErrorResponse>>(sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLobbyPlayers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLobbyPlayersQueryKey(sessionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLobbyPlayers>>> = ({ signal }) => listLobbyPlayers(sessionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sessionId !== null && sessionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLobbyPlayers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListLobbyPlayersQueryResult = NonNullable<Awaited<ReturnType<typeof listLobbyPlayers>>>
+export type ListLobbyPlayersQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useListLobbyPlayers<TData = Awaited<ReturnType<typeof listLobbyPlayers>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLobbyPlayers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLobbyPlayers>>,
+          TError,
+          Awaited<ReturnType<typeof listLobbyPlayers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLobbyPlayers<TData = Awaited<ReturnType<typeof listLobbyPlayers>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLobbyPlayers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listLobbyPlayers>>,
+          TError,
+          Awaited<ReturnType<typeof listLobbyPlayers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListLobbyPlayers<TData = Awaited<ReturnType<typeof listLobbyPlayers>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLobbyPlayers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListLobbyPlayers<TData = Awaited<ReturnType<typeof listLobbyPlayers>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLobbyPlayers>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListLobbyPlayersQueryOptions(sessionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getRemoveLobbyPlayerUrl = (sessionId: number,
+    playerId: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/players/${playerId}`
+}
+
+/**
+ * Removes a player before the first round starts. Their seat cookie stops working, and their place and nickname are free again; they may join again as a new player.
+ */
+export const removeLobbyPlayer = async (sessionId: number,
+    playerId: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRemoveLobbyPlayerUrl(sessionId,playerId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveLobbyPlayerMutationKey = () => ['removeLobbyPlayer'] as const;
+
+export const getRemoveLobbyPlayerMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeLobbyPlayer>>, TError,RemoveLobbyPlayerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeLobbyPlayer>>, TError,RemoveLobbyPlayerMutationVariables, TContext> => {
+
+const mutationKey = getRemoveLobbyPlayerMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeLobbyPlayer>>, RemoveLobbyPlayerMutationVariables> = (props) => {
+          const {sessionId,playerId} = props ?? {};
+
+          return  removeLobbyPlayer(sessionId,playerId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveLobbyPlayerMutationResult = NonNullable<Awaited<ReturnType<typeof removeLobbyPlayer>>>
+
+    export type RemoveLobbyPlayerMutationError = ErrorType<ApiErrorResponse>
+    export type RemoveLobbyPlayerMutationVariables = {sessionId: number;playerId: number}
+
+    export const useRemoveLobbyPlayer = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeLobbyPlayer>>, TError,RemoveLobbyPlayerMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeLobbyPlayer>>,
+        TError,
+        RemoveLobbyPlayerMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveLobbyPlayerMutationOptions(options), queryClient);
+    }

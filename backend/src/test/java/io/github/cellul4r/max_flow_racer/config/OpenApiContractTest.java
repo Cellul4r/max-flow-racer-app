@@ -245,6 +245,74 @@ class OpenApiContractTest extends PostgresContainerTest {
     }
 
     /**
+     * The lobby contract the frontend is generated from. The seat cookie is
+     * sent by the browser itself, so no operation documents it as a
+     * parameter, and no schema carries the seat token or the host.
+     */
+    @Test
+    void documentsJoiningAndTheLobbyWithoutExposingTheSeatCookie() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String check = "$.paths['/api/join-codes/{joinCode}'].get";
+        String join = "$.paths['/api/seats'].post";
+        String me = "$.paths['/api/seats/me'].get";
+        String avatar = "$.paths['/api/seats/me/avatar'].put";
+        String list = "$.paths['/api/sessions/{sessionId}/players'].get";
+        String remove = "$.paths['/api/sessions/{sessionId}/players/{playerId}'].delete";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "#/components/schemas/";
+
+        Map<String, String> operationIds = Map.of(check, "checkJoinCode", join, "joinSession", me, "getMyLobby",
+                avatar, "changeMyAvatar", list, "listLobbyPlayers", remove, "removeLobbyPlayer");
+        operationIds.forEach((operation, id) -> {
+            assertEquals(id, JsonPath.read(docs, operation + ".operationId"));
+            assertEquals(List.of("live-sessions"), JsonPath.read(docs, operation + ".tags"));
+        });
+
+        assertEquals(schemas + "SeatResponse", JsonPath.read(docs, join + ".responses['201']" + json));
+        assertEquals(schemas + "SeatResponse", JsonPath.read(docs, join + ".responses['200']" + json));
+        assertEquals(schemas + "PlayerLobbyResponse", JsonPath.read(docs, me + ".responses['200']" + json));
+        assertEquals(schemas + "SeatResponse", JsonPath.read(docs, avatar + ".responses['200']" + json));
+        assertEquals(schemas + "LobbyPlayerResponse", JsonPath.read(docs,
+                list + ".responses['200'].content['application/json'].schema.items['$ref']"));
+        assertEquals(schemas + "JoinSessionRequest",
+                JsonPath.read(docs, join + ".requestBody.content['application/json'].schema['$ref']"));
+        assertEquals(schemas + "ChangeAvatarRequest",
+                JsonPath.read(docs, avatar + ".requestBody.content['application/json'].schema['$ref']"));
+        Map<String, List<String>> errors = Map.of(
+                check, List.of("400", "404", "409", "500"), join, List.of("400", "404", "409", "500"),
+                me, List.of("401", "500"), avatar, List.of("400", "401", "409", "500"),
+                list, List.of("400", "404", "500"), remove, List.of("400", "404", "409", "500"));
+        errors.forEach((operation, statuses) -> statuses.forEach(code -> assertEquals(
+                schemas + "ApiErrorResponse", JsonPath.read(docs, operation + ".responses['" + code + "']" + json),
+                operation + " " + code)));
+
+        assertEquals(List.of(), JsonPath.read(docs, "$.paths..parameters[?(@.in == 'cookie')]"));
+        for (String host : new String[] {list, remove}) {
+            assertEquals(List.of(true), JsonPath.read(docs, host + ".parameters[?(@.name == 'X-Owner-Id')].required"));
+        }
+        assertEquals(List.of("^[0-9]{6}$"),
+                JsonPath.read(docs, check + ".parameters[?(@.name == 'joinCode')].schema.pattern"));
+
+        String components = "$.components.schemas.";
+        assertEquals("string", JsonPath.read(docs, components + "JoinSessionRequest.properties.joinCode.type"));
+        assertEquals("^[0-9]{6}$", JsonPath.read(docs, components + "JoinSessionRequest.properties.joinCode.pattern"));
+        assertEquals(Set.of("joinCode", "nickname"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, components + "JoinSessionRequest.required")));
+        assertEquals(List.of("avatar"), JsonPath.read(docs, components + "ChangeAvatarRequest.required"));
+        assertEquals(List.of("CIRCLE", "SQUARE", "TRIANGLE", "DIAMOND", "PENTAGON", "HEXAGON", "STAR", "CROSS"),
+                JsonPath.read(docs, components + "SeatResponse.properties.avatar.enum"));
+        for (String response : new String[] {"SeatResponse", "LobbyPlayerResponse", "PlayerLobbyResponse"}) {
+            Map<String, Object> properties = JsonPath.read(docs, components + response + ".properties");
+            for (String hidden : new String[] {"seatToken", "seatTokenDigest", "hostId", "hostUserId", "joinCode"}) {
+                assertEquals(false, properties.containsKey(hidden), response + " must not expose " + hidden);
+            }
+        }
+        assertEquals(Set.of("playerId", "sessionId", "nickname", "avatar"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, components + "SeatResponse.required")));
+    }
+
+    /**
      * The frontend client is generated one folder per tag, so every operation
      * needs exactly one tag naming its backend module. A controller without
      * {@code @Tag} would otherwise land in a controller-named folder.
@@ -267,6 +335,8 @@ class OpenApiContractTest extends PostgresContainerTest {
         assertEquals(List.of(), untagged);
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(jsonPath("$.paths['/api/sessions'].post.tags[0]").value("live-sessions"))
+                .andExpect(jsonPath("$.paths['/api/seats'].post.tags[0]").value("live-sessions"))
+                .andExpect(jsonPath("$.paths['/api/sessions/{sessionId}/players'].get.tags[0]").value("live-sessions"))
                 .andExpect(jsonPath("$.paths['/api/game-configurations'].get.tags[0]").value("game-configurations"))
                 .andExpect(jsonPath("$.paths['/api/problem-previews'].post.tags[0]").value("problems"))
                 .andExpect(jsonPath("$.paths['/api/problems/{id}'].get.tags[0]").value("problems"));

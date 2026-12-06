@@ -27,18 +27,14 @@ import jakarta.validation.Valid;
 /**
  * HTTP adapter for a host's live sessions. It only translates requests into
  * use-case calls and results into responses; the rules stay in the use cases.
- * The host comes from the temporary {@value #OWNER_HEADER} header until host
+ * The host comes from the temporary {@value LiveSessionApi#OWNER_HEADER} header until host
  * authentication (HOST-AUTH) exists; the header is not authentication. Errors
  * are mapped by {@link LiveSessionExceptionHandler}.
  */
-@Tag(name = "live-sessions", description = "A host's live sessions")
+@Tag(name = LiveSessionApi.TAG, description = LiveSessionApi.TAG_DESCRIPTION)
 @RestController
 @RequestMapping("/api/sessions")
 public class LiveSessionController {
-
-    static final String OWNER_HEADER = "X-Owner-Id";
-    private static final String OWNER_DESCRIPTION =
-            "Temporary host identifier until host authentication (FR-006) exists. Not authentication.";
 
     private final LaunchSessionUseCase launchUseCase;
     private final GetGameSessionUseCase getUseCase;
@@ -72,7 +68,8 @@ public class LiveSessionController {
     })
     @PostMapping(consumes = "application/json", produces = "application/json")
     public ResponseEntity<GameSessionResponse> launchSession(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long hostId,
+            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
+            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @Valid @RequestBody LaunchSessionRequest request) {
         var launched = GameSessionResponse.from(launchUseCase.execute(hostId, request.configurationId()));
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
@@ -97,7 +94,8 @@ public class LiveSessionController {
     })
     @GetMapping(path = "/{id}", produces = "application/json")
     public GameSessionResponse getGameSession(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long hostId,
+            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
+            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @PathVariable long id) {
         return GameSessionResponse.from(getUseCase.execute(hostId, id));
     }
