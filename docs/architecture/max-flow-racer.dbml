@@ -1,8 +1,9 @@
 // Draft design for review, not an executable migration.
 // V1 implements graph_problems, graph_nodes, graph_edges, game_configurations, and
-// round_configurations; V2 implements game_sessions and session_rounds. Their SQL is
-// authoritative; this broader proposal retains the graph_edge, configuration_round,
-// game_session, and session_round names and proposed fields. See entity-relationship-design.md.
+// round_configurations; V2 implements game_sessions and session_rounds; V3 implements
+// participants. Their SQL is authoritative; this broader proposal retains the graph_edge,
+// configuration_round, game_session, session_round, and participant names and proposed fields.
+// See entity-relationship-design.md.
 // Identifiers: every table with its own id uses an auto-increment bigint
 // (PostgreSQL BIGINT GENERATED ALWAYS AS IDENTITY), as V1 does; no row ID is a
 // UUID. Rows the domain names inside a parent use a per-parent number instead
@@ -188,18 +189,23 @@ Table session_round {
 Table participant {
   id bigint [pk, increment]
   session_id bigint [not null]
-  user_id bigint [note: 'Null for a guest.']
-  nickname text [not null]
-  avatar_key text [not null]
-  reconnect_token_digest text [not null, unique]
-  reconnect_expires_at timestamptz [not null]
-  admitted_at timestamptz [not null]
-  removed_at timestamptz
+  user_id bigint [note: 'Null for a guest. Comes with HOST-AUTH; not in V3.']
+  nickname text [not null, note: '1 to 15 characters, no spaces around it (V3 check).']
+  avatar text [not null, note: 'One of 8 shapes: CIRCLE, SQUARE, TRIANGLE, DIAMOND, PENTAGON, HEXAGON, STAR, CROSS (V3 check).']
+  seat_token_digest text [not null, unique, note: 'SHA-256 hex of the mfr_seat cookie token; the token is never stored (V3).']
+  reconnect_expires_at timestamptz [note: 'Seat cookie lifetime. Comes with LS-7; not in V3.']
+  joined_at timestamptz [not null]
+  removed_at timestamptz [note: 'Set when the host removes the player: the seat cookie stops working and the nickname is free again.']
   indexes {
-    (session_id, id) [unique]
+    (session_id, lower(nickname)) [unique, note: 'Active players only (WHERE removed_at IS NULL): a nickname is unique per session, ignoring case.']
+    (session_id, joined_at, id) [note: 'Lists a session in join order.']
+    (session_id, id) [unique, note: 'Comes with LS-3, for the attempt composite key; not in V3.']
     user_id
   }
-  Note: 'Racer seat in one session, independent of socket connections. Store a credential digest, never the raw reconnection credential. Host has no racer seat in this session.'
+  checks {
+    `removed_at IS NULL OR removed_at >= joined_at`
+  }
+  Note: 'Racer seat in one session, independent of socket connections (V3, LIVE-SESSION LS-2). At most 25 active seats per session for now (Lobby.CAPACITY), enforced under a lock on the session row. Store a credential digest, never the raw credential. Host has no racer seat in this session.'
 }
 
 Table player_attempt {

@@ -8,4 +8,9 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  server: {
+    // Development only: the browser talks to one origin and Vite forwards /api to the backend,
+    // so the player's seat cookie (Path=/api, SameSite=Strict) is kept and sent without CORS.
+    proxy: { '/api': 'http://localhost:8080' },
+  },
 })

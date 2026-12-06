@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-04",
+  "updated": "2026-12-06",
   "features": [
     {
       "id": "GC-API",
@@ -816,16 +816,19 @@
         "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest.",
         "Hosts are identified by the temporary X-Owner-Id header, as in GC-API, until HOST-AUTH (owner, 2026-12-03). game_session.host_user_id stores that value with no foreign key; HOST-AUTH replaces the header and adds the key. The check that a host cannot also be a racer in their own session comes with HOST-AUTH, because guests have no account to compare.",
         "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs; ActiveRoundGateway finds the round through the attempt row.",
-        "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, an admitted player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
-        "Players prove their seat with a secret seat token set at join as an HttpOnly, Secure, SameSite=Strict cookie on /api; only its SHA-256 digest is stored (participant.reconnect_token_digest). A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
+        "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, a joined player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
+        "Players prove their seat with a secret seat token set at join as the mfr_seat cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, until the browser closes); only its SHA-256 digest is stored (participants.seat_token_digest), and the token never appears in a response body or the OpenAPI contract. A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
         "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
         "Join codes (owner, 2026-12-03): a 6-digit numeric PIN like Kahoot and Wayground, from 000000 to 999999 (1,000,000 codes), drawn with SecureRandom. A leading 0 is part of the code, so the code is always text, never a number: TEXT in the database, a JSON string in the API, and a text input with inputMode=\"numeric\" (not type=\"number\") in the frontend. A code is unique only among unfinished sessions and is reused once a session is FINISHED; a collision draws again, up to 5 times. Because a 6-digit PIN can be guessed by trying many numbers, joining is open only in LOBBY and the join rate limit (WEB-SECURITY SEC-4) matters.",
-        "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds."
+        "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds.",
+        "Lobby joining (owner, 2026-12-05): like Kahoot, a player enters the game PIN (checked first, FR-003) and then a nickname of 1 to 15 characters after trimming spaces, with no line breaks or tabs; an emoji counts as one character. Nicknames are unique among a session's active players, ignoring case, and removing a player frees theirs. Avatars are 8 fixed shapes (CIRCLE, SQUARE, TRIANGLE, DIAMOND, PENTAGON, HEXAGON, STAR, CROSS), one picked at random on joining and changeable only while the session is in LOBBY. A removed player may join again as a new player. A browser that already holds an active seat in the game gets that seat back instead of a second one, also after the game has started; joining another game replaces the cookie, so a browser sits in one game at a time.",
+        "Capacity (owner, 2026-12-05): 25 racers per session for now, held in Lobby.CAPACITY, so performance is tested and tuned at this size first. FR-032, NFR-001, and NFR-039 keep 100 as the target; raising the limit is a one-line change plus its tests. Joins to one game take turns on its row lock (SELECT ... FOR NO KEY UPDATE), so two players can never both take the last place or the same nickname; the partial unique index on active nicknames is the database's last guard.",
+        "API naming (owner, 2026-12-06): the web API says player (/api/sessions/{sessionId}/players/{playerId}, playerId in JSON); the domain and the participants table keep Participant, and the DTOs translate at the edge. Joining uses the word join everywhere, never admit.",
+        "Errors: live-session errors live in livesession/application/error. A sealed LiveSessionException root permits five categories, mapped once by LiveSessionExceptionHandler: invalid input 400, seat required 401, not found 404, conflict 409, unavailable 503. Each error carries a sentence written for players, kept on the error or its enum (JoinRefusal, NicknameProblem), and names the input it belongs under, which the response repeats in errors[].field. A new error picks a category and needs no handler change."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
         "Seat cookie lifetime and rotation: how long reconnect_expires_at lasts after the session ends (LS-7).",
-        "Nickname rules: allowed length and characters, and whether nicknames must be unique within a session.",
         "WebSocket protocol for LS-6. Leaning to STOMP over Spring WebSocket: its topics fit the lobby, round, and leaderboard broadcasts. The seat cookie, and the host session cookie after HOST-AUTH, ride on the handshake automatically.",
         "When an abandoned session that never left LOBBY is closed, so its join code is freed (LS-4 or LS-7)."
       ],
@@ -849,7 +852,8 @@
           "files": [
             "backend/src/main/resources/db/migration/V2__create_session_tables.sql",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{JoinCode, JoinCodeGenerator, RandomJoinCodeGenerator, SessionState, RoundState, SessionRound, NewGameSession, GameSession}.java",
-            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{LaunchSessionUseCase, GetGameSessionUseCase, SessionInputIds, InvalidSessionRequestException, LaunchConfigurationNotFoundException, GameSessionNotFoundException, JoinCodeUnavailableException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{LaunchSessionUseCase, GetGameSessionUseCase, SessionInputIds}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/error/{InvalidSessionRequestException, LaunchConfigurationNotFoundException, GameSessionNotFoundException, JoinCodeUnavailableException}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{CreateGameSessionGateway, LoadGameSessionGateway, GameSessionRepository}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{GameSessionEntityMapper, JpaGameSessionPersistenceAdapter}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/entity/{GameSessionEntity, SessionRoundEntity}.java",
@@ -858,7 +862,7 @@
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{LiveSessionController, LiveSessionExceptionHandler}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/dto/{GameSessionResponse, SessionRoundResponse, LaunchSessionRequest}.java",
             "frontend/openapi.json",
-            "frontend/src/api/generated/{api, models}.ts"
+            "frontend/src/api/generated/{live-sessions/live-sessions.ts, models}"
           ],
           "tests": [
             "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{JoinCodeTest, RandomJoinCodeGeneratorTest, SessionRoundTest, NewGameSessionTest, GameSessionTest, LiveSessionDomainFixtures}.java",
@@ -875,8 +879,47 @@
         {
           "id": "LS-2",
           "title": "Join the lobby",
-          "status": "todo",
-          "description": "Player side (FR-031, FR-032, FR-034, FR-037). Flyway migration for participant. Joining follows FR-003: a join-code check first (is there an open session with this code; rate-limited like joining, SEC-4), then JoinSessionUseCase takes the join code and nickname, gives the player a provided default avatar, admits the player only while the session is in LOBBY and has fewer than 100 racers, and sets the seat cookie. The player may change the avatar while the session is in LOBBY. The host lists the lobby and removes a player, after which that seat cookie no longer works. Adds the Vite /api proxy."
+          "status": "done",
+          "description": "Player side (FR-003, FR-031, FR-032, FR-034, FR-037). A player checks the game PIN, then joins with a nickname: JoinSessionUseCase gives a new seat a random avatar and a secret seat token, and the JPA adapter locks the game's row, asks Lobby (LOBBY only, at most 25 players, nickname unique ignoring case), and saves the seat. The token goes to the browser as the mfr_seat cookie and only its digest is stored; the same browser joining again gets its seat back. The player sees the lobby and may change the avatar while in LOBBY. The host lists the players and removes one, after which that seat cookie no longer works and the nickname is free. Flyway V3 adds participants; the Vite dev server forwards /api to the backend.",
+          "acceptanceCriteria": [
+            "GET /api/join-codes/{joinCode} answers 204 for an unfinished game in LOBBY with room; 400 for a PIN that is not 6 digits, 404 when no unfinished game uses it (also for a FINISHED game), and 409 when the game has started or is full.",
+            "POST /api/seats with {joinCode, nickname} answers 201 with the seat, Location /api/seats/me, and Set-Cookie mfr_seat=<token>; Path=/api; Secure; HttpOnly; SameSite=Strict. The same browser joining again (an active seat cookie for this game) gets 200 with the same playerId and no new cookie, also after the game has started.",
+            "Nicknames are trimmed, 1 to 15 characters, without line breaks or tabs, and unique among the game's active players ignoring case; a taken one answers 409 under the nickname input. A new seat gets one of the 8 avatars at random.",
+            "At most 25 players join a game; the 26th gets 409 \"This game is full. It already has 25 players.\" Joins to one game wait on its row lock, so a race for the last place lets in exactly one player.",
+            "GET /api/seats/me returns the game's title and state, the player's own seat, and every active player in join order; without a working seat cookie it answers 401. PUT /api/seats/me/avatar changes the avatar only in LOBBY (409 afterwards).",
+            "GET /api/sessions/{sessionId}/players lists the active players in join order for the X-Owner-Id host only; another host's or a missing game gets 404. DELETE /api/sessions/{sessionId}/players/{playerId} answers 204 in LOBBY, 404 when that player is not active in the game, and 409 after the start.",
+            "A removed player's seat cookie answers 401; they may join again as a new player, and their nickname and place are free again.",
+            "Every error answers {message} with a sentence written for players, plus errors[{field, message}] when it is about one input (joinCode, nickname, or avatar).",
+            "The seat token and its digest never appear in a response body or the OpenAPI contract; the cookie is not an OpenAPI parameter because the browser sends it by itself."
+          ],
+          "files": [
+            "backend/src/main/resources/db/migration/V3__create_participants_table.sql",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{Avatar, AvatarPicker, RandomAvatarPicker, Nickname, NicknameProblem, SeatToken, SeatTokenDigest, SeatTokenGenerator, RandomSeatTokenGenerator, NewParticipant, Participant, Lobby, JoinRefusal}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{CheckJoinCodeUseCase, JoinSessionUseCase, GetPlayerLobbyUseCase, ChangeAvatarUseCase, ListLobbyPlayersUseCase, RemovePlayerUseCase, PlayerInputs, JoinedSeat, PlayerLobby}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/error/{LiveSessionException, InvalidInputException, SeatRequiredException, NotFoundException, ConflictException, UnavailableException, InvalidPlayerInputException, SeatNotFoundException, OpenSessionNotFoundException, ParticipantNotFoundException, JoinRefusedException, NotInLobbyException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{JoinLobbyGateway, PlayerSeatGateway, LobbyPlayersGateway, ParticipantRepository, PlayerSeat, JoinResult}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{ParticipantEntityMapper, JpaParticipantPersistenceAdapter}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/entity/ParticipantEntity.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/repository/{ParticipantJpaRepository, GameSessionJpaRepository}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{PlayerSeatController, LobbyPlayersController, SeatCookie, LiveSessionApi, LiveSessionExceptionHandler}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/dto/{JoinSessionRequest, ChangeAvatarRequest, SeatResponse, LobbyPlayerResponse, PlayerLobbyResponse}.java",
+            "frontend/vite.config.ts",
+            "frontend/openapi.json",
+            "frontend/src/api/generated/{live-sessions/live-sessions.ts, models}"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RandomAvatarPickerTest, NicknameTest, SeatTokenTest, SeatTokenDigestTest, RandomSeatTokenGeneratorTest, ParticipantTest, LobbyTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/{CheckJoinCodeUseCaseTest, JoinSessionUseCaseTest, GetPlayerLobbyUseCaseTest, ChangeAvatarUseCaseTest, ListLobbyPlayersUseCaseTest, RemovePlayerUseCaseTest, PlayerInputsTest, InMemoryParticipantRepository, ScriptedSeatTokenGenerator, ScriptedAvatarPicker, LobbyUseCaseFixtures}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/error/LiveSessionExceptionsTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{JoinResultTest, GatewayDependenciesTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{ParticipantEntityMapperTest, JpaParticipantPersistenceAdapterUnitTest, JpaParticipantPersistenceAdapterTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/persistence/ParticipantsMigrationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{PlayerSeatControllerTest, LobbyPlayersControllerTest, LiveSessionExceptionHandlerTest, SeatCookieTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/LobbyApiIntegrationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
+          ]
         },
         {
           "id": "LS-3",
@@ -888,7 +931,7 @@
           "id": "LS-4",
           "title": "Run a round",
           "status": "todo",
-          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every admitted racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047)."
+          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every joined racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047)."
         },
         {
           "id": "LS-5",
