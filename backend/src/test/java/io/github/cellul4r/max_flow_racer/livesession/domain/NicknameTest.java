@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -68,5 +70,39 @@ class NicknameTest {
     @Test
     void equalityKeepsTheCaseAsTyped() {
         assertFalse(Nickname.of("Alex").equals(Nickname.of("alex")));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = { "   ", " " })
+    void problemWithAMissingOrBlankNicknameIsEmpty(String name) {
+        assertEquals(Optional.of(NicknameProblem.EMPTY), Nickname.problemWith(name));
+    }
+
+    @Test
+    void problemWithMoreThan15CharactersIsTooLong() {
+        assertEquals(Optional.of(NicknameProblem.TOO_LONG), Nickname.problemWith("1234567890123456"));
+        assertEquals(Optional.of(NicknameProblem.TOO_LONG), Nickname.problemWith("😀".repeat(16)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Al\nex", "Al\tex" })
+    void problemWithALineBreakOrTabIsAControlCharacter(String name) {
+        assertEquals(Optional.of(NicknameProblem.CONTROL_CHARACTER), Nickname.problemWith(name));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "Alex", "  Alex  ", "123456789012345", "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀" })
+    void aValidNicknameHasNoProblem(String name) {
+        assertEquals(Optional.empty(), Nickname.problemWith(name));
+    }
+
+    @Test
+    void eachProblemHasAPlayerFacingSentence() {
+        // the frontend shows these sentences as they are
+        assertEquals("Enter a nickname.", NicknameProblem.EMPTY.message());
+        assertEquals("Your nickname can be at most 15 characters.", NicknameProblem.TOO_LONG.message());
+        assertEquals("Your nickname can't contain line breaks or tabs.",
+                NicknameProblem.CONTROL_CHARACTER.message());
     }
 }

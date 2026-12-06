@@ -39,6 +39,24 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
         return List.copyOf(sessions.values());
     }
 
+    /** Moves a stored session to another state, standing in for LS-4's round controls. */
+    void changeState(long id, SessionState state) {
+        GameSession s = byId(id).orElseThrow();
+        sessions.put(id, new GameSession(s.id(), s.hostId(), s.sourceConfigurationId(), s.joinCode(), s.settings(),
+                state, s.launchedAt(), s.schedule()));
+    }
+
+    /** The unfinished stored session using the code. */
+    Optional<GameSession> openByCode(JoinCode code) {
+        return sessions.values().stream()
+                .filter(session -> session.state() != SessionState.FINISHED && session.joinCode().equals(code))
+                .findFirst();
+    }
+
+    Optional<GameSession> byId(long id) {
+        return Optional.ofNullable(sessions.get(id));
+    }
+
     @Override
     public Optional<GameSession> createIfJoinCodeFree(NewGameSession session) {
         createCalls++;

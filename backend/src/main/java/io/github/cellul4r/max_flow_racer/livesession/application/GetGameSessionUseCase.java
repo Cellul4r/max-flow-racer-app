@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.application;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 

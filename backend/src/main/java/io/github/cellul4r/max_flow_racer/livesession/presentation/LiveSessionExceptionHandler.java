@@ -7,10 +7,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.GameSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.application.InvalidSessionRequestException;
-import io.github.cellul4r.max_flow_racer.livesession.application.JoinCodeUnavailableException;
-import io.github.cellul4r.max_flow_racer.livesession.application.LaunchConfigurationNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 
 /**

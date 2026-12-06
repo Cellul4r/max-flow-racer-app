@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.domain;
 
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * A player's name in one session (FR-003), Kahoot-style: 1 to
@@ -16,18 +17,35 @@ public record Nickname(String value) {
         if (value == null || !value.equals(value.strip())) {
             throw new IllegalArgumentException("Nickname must be 1 to " + MAX_LENGTH + " characters");
         }
-        int length = value.codePointCount(0, value.length());
-        if (length < 1 || length > MAX_LENGTH) {
-            throw new IllegalArgumentException("Nickname must be 1 to " + MAX_LENGTH + " characters");
-        }
-        if (value.codePoints().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("Nickname must not contain control characters");
-        }
+        problemWith(value).ifPresent(problem -> {
+            throw new IllegalArgumentException(problem == NicknameProblem.CONTROL_CHARACTER
+                    ? "Nickname must not contain control characters"
+                    : "Nickname must be 1 to " + MAX_LENGTH + " characters");
+        });
     }
 
     /** The nickname as typed, with the spaces around it removed. */
     public static Nickname of(String raw) {
         return new Nickname(raw == null ? null : raw.strip());
+    }
+
+    /**
+     * Which rule the typed nickname breaks, after trimming; empty when it is
+     * valid. The single home of the nickname rules.
+     */
+    public static Optional<NicknameProblem> problemWith(String raw) {
+        String value = raw == null ? "" : raw.strip();
+        int length = value.codePointCount(0, value.length());
+        if (length == 0) {
+            return Optional.of(NicknameProblem.EMPTY);
+        }
+        if (length > MAX_LENGTH) {
+            return Optional.of(NicknameProblem.TOO_LONG);
+        }
+        if (value.codePoints().anyMatch(Character::isISOControl)) {
+            return Optional.of(NicknameProblem.CONTROL_CHARACTER);
+        }
+        return Optional.empty();
     }
 
     /** Whether the two nicknames are the same when case is ignored ("Alex" and "aLEX"). */

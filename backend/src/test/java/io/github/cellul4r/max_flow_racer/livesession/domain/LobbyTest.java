@@ -89,10 +89,21 @@ class LobbyTest {
     }
 
     @Test
-    void eachRefusalHasAPlayerFacingMessage() {
-        assertEquals("This game has already started.", JoinRefusal.ALREADY_STARTED.message());
-        assertEquals("This game is full.", JoinRefusal.FULL.message());
-        assertEquals("That nickname is already taken.", JoinRefusal.NICKNAME_TAKEN.message());
+    void eachRefusalHasAPlayerFacingSentence() {
+        // the frontend shows these sentences as they are
+        assertEquals("This game has already started, so new players can't join.",
+                JoinRefusal.ALREADY_STARTED.message());
+        assertEquals("This game is full. It already has 25 players.", JoinRefusal.FULL.message());
+        assertEquals("Someone in this game already has that nickname. Try another one.",
+                JoinRefusal.NICKNAME_TAKEN.message());
+    }
+
+    @Test
+    void eachRefusalNamesTheInputItIsAbout() {
+        // the frontend puts the sentence under this input
+        assertEquals("joinCode", JoinRefusal.ALREADY_STARTED.field());
+        assertEquals("joinCode", JoinRefusal.FULL.field());
+        assertEquals("nickname", JoinRefusal.NICKNAME_TAKEN.field());
     }
 
     @Test
