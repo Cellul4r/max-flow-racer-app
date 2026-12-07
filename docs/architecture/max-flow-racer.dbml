@@ -1,8 +1,9 @@
 // Draft design for review, not an executable migration.
 // V1 implements graph_problems, graph_nodes, graph_edges, game_configurations, and
 // round_configurations; V2 implements game_sessions and session_rounds; V3 implements
-// participants. Their SQL is authoritative; this broader proposal retains the graph_edge,
-// configuration_round, game_session, session_round, and participant names and proposed fields.
+// participants; V4 implements player_attempts, augmentation_steps, and attempt_commands, whose
+// cross-table keys are checked at commit. Their SQL is authoritative; this broader proposal
+// retains the singular table names and proposed fields of the tables not yet built.
 // See entity-relationship-design.md.
 // Identifiers: every table with its own id uses an auto-increment bigint
 // (PostgreSQL BIGINT GENERATED ALWAYS AS IDENTITY), as V1 does; no row ID is a
@@ -213,89 +214,62 @@ Table player_attempt {
   session_id bigint [not null]
   round_id bigint [not null]
   participant_id bigint [not null]
-  attempt_revision bigint [not null, default: 0]
+  attempt_revision bigint [not null, note: 'Up by one on every accepted action; a saved attempt has had at least one (>= 1).']
   head_step_number integer [note: 'Where the player is now; null = Start (G0).']
   tail_step_number integer [note: 'Furthest step on the visible line Start -> ... -> tail; null = Start. Steps after head are undone and can be redone.']
-  status attempt_status [not null, default: 'SOLVING']
-  incorrect_final_submissions integer [not null, default: 0]
-  completion_points integer
-  verified_finished_at timestamptz
-  ended_at timestamptz
+  status attempt_status [not null]
+  incorrect_final_submissions integer [not null]
+  verified_finished_at timestamptz [note: 'Set exactly when status is VERIFIED_FINISHED.']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
   indexes {
     (round_id, participant_id) [unique]
-    (session_id, round_id, status)
-    (session_id, participant_id)
   }
   checks {
-    `attempt_revision >= 0`
+    `attempt_revision >= 1`
     `incorrect_final_submissions >= 0`
+    `head_step_number IS NULL OR tail_step_number IS NOT NULL`
   }
-  Note: 'One logical attempt per racer per round. Restart preserves this identity, revision, and penalty count. Result fields hold the round result; score formula remains undecided.'
+  Note: 'V4 player_attempts. One attempt per player per round, created on their first action. Composite keys keep its round and player in its own session. The round result (completion_points, ended_at) comes with LS-4.'
 }
 
 Table attempt_command {
   id bigint [pk, increment]
   attempt_id bigint [not null]
   client_action_id uuid [not null, note: 'Browser-made idempotency key: the only UUID column, because the client must know it before the server answers.']
-  command_type text [not null, note: 'Augmentation, Undo, restart, or final submission.']
-  request_digest text [not null]
+  command_type text [not null, note: 'SUBMIT_AUGMENTATION, UNDO, REDO, MOVE_TO_STEP, RESTART, or SUBMIT_FINAL_ANSWER.']
   expected_revision bigint [not null]
-  resulting_revision bigint [note: 'Null for rejected commands that did not mutate the attempt.']
-  outcome_code text [not null]
-  response_payload jsonb [not null, note: 'Replayable owner response; Challenge draft receipts contain no correctness hints.']
-  received_at timestamptz [not null]
-  recorded_at timestamptz [not null]
+  resulting_revision bigint [not null, note: 'expected_revision + 1; also the reply revision.']
+  command_payload jsonb [note: 'Only what no other row holds: MOVE_TO_STEP {target} and SUBMIT_FINAL_ANSWER {expectedHead, maxFlow, sourceSide, cutEdges}. Null for the rest: a Submit move is its step row.']
+  reply_head_step_number integer [note: 'History actions: the head after the action; null = Start.']
+  final_status attempt_status [note: 'Final answers: SOLVING or VERIFIED_FINISHED afterwards.']
+  failed_part final_answer_part [note: 'Final answers: first part that failed (moves, flow, cut); null when correct. The only feedback the player receives.']
+  accepted_at timestamptz [not null]
   indexes {
     (attempt_id, client_action_id) [unique]
     (attempt_id, resulting_revision) [unique]
   }
-  Note: 'Immutable idempotency receipt covering Undo and final submissions as well as augmentations. Persist atomically with accepted mutations; identical retries reuse this result.'
+  Note: 'V4 attempt_commands. One insert-only row per accepted action, so a retry gets the same reply (FR-111, NFR-012); rejected actions are not recorded. A final answer is a row here, with no separate table.'
 }
 
 Table augmentation_step {
   id bigint [pk, increment]
   attempt_id bigint [not null]
   step_number integer [not null, note: 'Per-attempt number 1, 2, 3... in creation order; the domain StepId. Head and tail refer to it.']
-  client_action_id uuid [not null]
-  parent_step_number integer [note: 'Null when the step starts from Start (G0).']
-  created_revision bigint [not null]
-  selected_residual_edges jsonb [not null, note: 'Ordered array of edge ID and direction (FORWARD or BACKWARD) pairs.']
-  entered_bottleneck bigint [not null]
-  entered_residual_changes jsonb [not null]
-  snapshot_schema_version integer [not null]
-  player_graph_snapshot jsonb [not null, note: 'Complete player-entered residual capacities, including incorrect Challenge values.']
-  server_created_at timestamptz [not null]
+  parent_step_number integer [note: 'Null when the step starts from Start (G0); otherwise an earlier step.']
+  client_action_id uuid [not null, note: 'The Submit command that made the step.']
+  path jsonb [not null, note: 'Ordered array of residual edges (edge ID and FORWARD or BACKWARD).']
+  bottleneck integer [not null, note: '1 to 9,999 as entered.']
+  edits jsonb [not null, note: 'Only the residual edges the player edited, with the typed capacity.']
   indexes {
     (attempt_id, step_number) [unique]
     (attempt_id, client_action_id) [unique]
-    (attempt_id, created_revision) [unique]
-    (attempt_id, parent_step_number)
   }
   checks {
     `step_number > 0`
+    `parent_step_number IS NULL OR parent_step_number < step_number`
   }
-  Note: 'Immutable submitted step. Parent is the active predecessor at acceptance. Abandoned steps remain stored and are excluded from active-branch validation.'
-}
-
-Table final_submission {
-  id bigint [pk, increment]
-  attempt_id bigint [not null]
-  client_action_id uuid [not null]
-  submitted_revision bigint [not null]
-  head_step_number integer
-  entered_max_flow bigint [not null]
-  source_side_node_keys jsonb [not null, note: 'Minimum-cut source partition, using node keys from the round problem.']
-  cut_edge_ids jsonb [not null, note: 'Original edges the player cut, using graph_edge ids from the round problem; must be exactly the edges leaving the source side.']
-  is_correct boolean [not null]
-  failed_part final_answer_part [note: 'First part that failed (moves, flow, cut); null when correct. The only feedback the player receives.']
-  received_at timestamptz [not null]
-  evaluated_at timestamptz [not null]
-  indexes {
-    (attempt_id, client_action_id) [unique]
-  }
-  Note: 'Immutable evaluated final answer tied to the exact reviewed revision and branch. Late or structurally rejected requests receive command receipts without becoming evaluated answers.'
+  Note: 'V4 augmentation_steps. Insert-only, abandoned steps included (NFR-017). No snapshot is stored: loading rebuilds each one from its parent with the move edits, exactly as typed (FR-055, FR-072).'
 }
 
 Ref: game_configurations.owner_user_id > app_user.id [delete: restrict]
@@ -316,12 +290,12 @@ Ref: player_attempt.(session_id, round_id) > session_round.(session_id, id) [del
 Ref: player_attempt.(session_id, participant_id) > participant.(session_id, id) [delete: restrict]
 
 Ref: attempt_command.attempt_id > player_attempt.id [delete: restrict]
+Ref: augmentation_step.attempt_id > player_attempt.id [delete: restrict]
 Ref: augmentation_step.(attempt_id, client_action_id) > attempt_command.(attempt_id, client_action_id) [delete: restrict]
 Ref: augmentation_step.(attempt_id, parent_step_number) > augmentation_step.(attempt_id, step_number) [delete: restrict]
 Ref: player_attempt.(id, head_step_number) > augmentation_step.(attempt_id, step_number) [delete: restrict]
 Ref: player_attempt.(id, tail_step_number) > augmentation_step.(attempt_id, step_number) [delete: restrict]
-Ref: final_submission.(attempt_id, client_action_id) > attempt_command.(attempt_id, client_action_id) [delete: restrict]
-Ref: final_submission.(attempt_id, head_step_number) > augmentation_step.(attempt_id, step_number) [delete: restrict]
+Ref: attempt_command.(attempt_id, reply_head_step_number) > augmentation_step.(attempt_id, step_number) [delete: restrict]
 
 TableGroup identity {
   app_user
@@ -345,5 +319,4 @@ TableGroup attempts_and_results {
   player_attempt
   attempt_command
   augmentation_step
-  final_submission
 }

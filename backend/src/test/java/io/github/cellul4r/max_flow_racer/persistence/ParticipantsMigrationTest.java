@@ -19,7 +19,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * V3: players' seats in a session's lobby (LIVE-SESSION LS-2), checked in plain
- * SQL against every migration up to the latest.
+ * SQL against the migrations up to V3.
  */
 class ParticipantsMigrationTest extends MigrationTestSupport {
     private static final String CHECK_VIOLATION = "23514";
@@ -34,7 +34,7 @@ class ParticipantsMigrationTest extends MigrationTestSupport {
 
     @BeforeEach
     void migrateWithTwoSessions() throws SQLException {
-        migrateIsolatedSchema("latest");
+        assertEquals(3, migrateIsolatedSchema("3"));
         session = sessionWithCode("482915");
         otherSession = sessionWithCode("777777");
     }

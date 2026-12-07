@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, and V3 the participants table; the remaining identity and attempt model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, and V4 the three attempt tables; the remaining identity model and the round result columns are proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -47,7 +47,6 @@ erDiagram
     participant ||--o{ player_attempt : solves
     player_attempt ||--o{ augmentation_step : records
     player_attempt ||--o{ attempt_command : deduplicates
-    player_attempt ||--o{ final_submission : evaluates
     augmentation_step |o--o{ augmentation_step : precedes
 ```
 
@@ -62,10 +61,9 @@ This overview shows domain relationships. The DBML also includes containment key
 | Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
 | Live play | `game_session`, `session_round` | Frozen settings and problem selections alongside authoritative lifecycle timestamps. |
 | Racer seats | `participant` | Session-local nickname (unique among active seats, ignoring case) and avatar, optional account link, removal (which frees the nickname and stops the seat cookie), and the private seat token digest. At most 25 active seats per session for now. |
-| Solving and round results | `player_attempt` | One racer's active branch, revision, incorrect-final count, status, completion time, and awarded points per round. |
-| Submitted history | `augmentation_step` | Immutable ordered path, entered bottleneck, residual changes, and exact player-entered graph snapshot. |
-| Command receipts | `attempt_command` | Durable idempotency for augmentations, Undo, restart, and final submissions. |
-| Final answers | `final_submission` | Immutable evaluated final answers tied to the revision and branch that were checked. |
+| Solving and round results | `player_attempt` | One racer's position (head and tail), revision, incorrect-final count, status, and finish time per round; points come with LS-4. |
+| Submitted history | `augmentation_step` | Immutable path, entered bottleneck, and edited residual edges exactly as typed. No snapshot is stored: loading rebuilds each from its parent with the step's edits. |
+| Command receipts | `attempt_command` | One row per accepted action (augmentations, Undo, Redo, move to a step, restart, final answers) with its reply, for idempotent retries. A final answer is a row here. |
 
 ## Saved configurations and frozen sessions
 
@@ -101,7 +99,7 @@ The snapshot stores the complete player-entered capacities, including zero-capac
 
 `player_attempt` is unique on `(round_id, participant_id)`. Composite foreign keys ensure its round and participant belong to the same session.
 
-Steps are addressed by `(attempt_id, step_number)`. `head_step_number` marks where the player is now and `tail_step_number` the furthest step on the visible line Start → … → tail (null = Start). Steps after the head are undone and can be redone; a new move becomes both head and tail, so undone steps leave the line for good. Each step records its parent step number and creation revision. Composite foreign keys require the head, the tail, and every parent to belong to the same attempt.
+Steps are addressed by `(attempt_id, step_number)`. `head_step_number` marks where the player is now and `tail_step_number` the furthest step on the visible line Start → … → tail (null = Start). Steps after the head are undone and can be redone; a new move becomes both head and tail, so undone steps leave the line for good. Each step records its parent step number, which is earlier than its own, and the action ID of the command that made it. Composite foreign keys require the head, the tail, and every parent to belong to the same attempt; the keys between the three attempt tables are checked at commit, because one save writes the attempt, its new command, and its new step together.
 
 ```text
 A -> B -> C       head=C, tail=C, revision=3
@@ -113,15 +111,15 @@ Stored history also retains C.
 
 Undo changes the head and increments the attempt revision. It restores the preceding stored snapshot exactly; a null head restores the initial residual state derived from the immutable original graph. It never deletes steps or reduces incorrect-final counts (FR-063, FR-071 through FR-074, NFR-016 through NFR-018).
 
-The proposed restart representation retains the same logical attempt row, moves its head and tail to the initial state (clearing Redo), and advances its revision while preserving final-submission history and penalties. Restart eligibility and detailed lifecycle transitions still need refinement; this representation does not define those rules.
+The proposed restart representation retains the same logical attempt row, moves its head and tail to the initial state (clearing Redo), and advances its revision while preserving the command history and penalties. Restart eligibility and detailed lifecycle transitions still need refinement; this representation does not define those rules.
 
 ## Idempotency, timing, and scoring
 
-`attempt_command` is necessary in this proposal because an idempotency key on an augmentation alone cannot deduplicate Undo or final submissions. It has its own `bigint` ID and is unique on `(attempt_id, client_action_id)`. A request digest distinguishes an identical retry from reuse of the same action ID with a different payload (FR-111, NFR-012).
+`attempt_command` is necessary in this proposal because an idempotency key on an augmentation alone cannot deduplicate Undo or final submissions. It has its own `bigint` ID and is unique on `(attempt_id, client_action_id)` and on `(attempt_id, resulting_revision)`, which is always `expected_revision + 1`. A retry is recognised by comparing the whole command with the saved one (FR-111, NFR-012), so each fact of the command is stored once: Undo, Redo, and restart need only the action ID and expected revision; a Submit's move is its `augmentation_step` row (its expected head is that step's parent); only a move to a step and a final answer keep a `command_payload`. The reply is `resulting_revision` plus `reply_head_step_number` (history actions) or `final_status` and `failed_part` (final answers).
 
-For an accepted command, the receipt, any new step/final answer, and attempt revision/head/result updates commit in one transaction. Conditional revision checks and round-state/deadline coordination prevent stale writes and submissions racing round closure. Acknowledgment follows commit. Rejected Guided moves leave the attempt state unchanged. The domain records receipts only for accepted commands, so a rejected command retried with the same action ID is evaluated again and still changes nothing. Duplicate detection must return an already-recorded result even if the original command has since finished the attempt or the round has ended.
+For an accepted command, the receipt, any new step, and the attempt's revision, head, and result updates commit in one transaction. Conditional revision checks and round-state/deadline coordination prevent stale writes and submissions racing round closure. Acknowledgment follows commit. Rejected Guided moves leave the attempt state unchanged. The domain records receipts only for accepted commands, so a rejected command retried with the same action ID is evaluated again and still changes nothing. Duplicate detection must return an already-recorded result even if the original command has since finished the attempt or the round has ended.
 
-Final submissions identify both `submitted_revision` and `head_step_number`, so later Undo or restart cannot change which solution was evaluated. Each stores the entered flow, the source-side node keys, and the cut edge IDs (FR-060), plus `failed_part`, the first failing part (moves, flow, or cut; null when correct), which is the only feedback the player receives. An incorrect evaluated final increments `incorrect_final_submissions` once in the same transaction. Counts remain independent of active history; the enabled deduction is `min(count * 50, 250)` points (FR-078, FR-083). The completion-point formula and tie-breaking remain unresolved (FR-077, FR-084).
+A final answer's command row keeps its expected revision and, in `command_payload`, the expected head, the entered flow, the source-side node keys, and the cut edge IDs (FR-060), so later Undo or restart cannot change which solution was evaluated. Its `failed_part`, the first failing part (moves, flow, or cut; null when correct), is the only feedback the player receives. An incorrect evaluated final increments `incorrect_final_submissions` once in the same transaction. Counts remain independent of active history; the enabled deduction is `min(count * 50, 250)` points (FR-078, FR-083). The completion-point formula and tie-breaking remain unresolved (FR-077, FR-084).
 
 `player_attempt` holds the round result, including `VERIFIED_FINISHED`, `TIMEOUT` (the timer ran out), or `ENDED_BY_HOST` (the host ended the round by hand while the player was still solving; formerly `DNF`). Timeout receives zero completion points; other non-completion scoring and interruption classifications need explicit rules. A separate result table is unnecessary initially. Session totals derive from awarded points across round attempts, rather than maintaining a second authoritative leaderboard (FR-045, FR-048, FR-080 through FR-082).
 

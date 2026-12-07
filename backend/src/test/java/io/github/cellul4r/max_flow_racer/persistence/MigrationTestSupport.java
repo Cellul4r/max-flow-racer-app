@@ -97,6 +97,38 @@ abstract class MigrationTestSupport {
         }
     }
 
+    /** Runs {@code statements} in one transaction and commits them. */
+    protected void commitTogether(String... statements) throws SQLException {
+        connection.setAutoCommit(false);
+        try {
+            for (String sql : statements) {
+                execute(sql);
+            }
+            connection.commit();
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    }
+
+    /**
+     * Asserts that {@code statements} each succeed in one transaction but the
+     * commit fails, as a deferred key does, with the SQL state and constraint.
+     */
+    protected void rejectsAtCommit(String state, String constraint, String... statements) throws SQLException {
+        connection.setAutoCommit(false);
+        try {
+            for (String sql : statements) {
+                execute(sql);
+            }
+            var exception = assertThrows(SQLException.class, connection::commit);
+            assertEquals(state, exception.getSQLState(), exception.getMessage());
+            assertTrue(exception.getMessage().contains('"' + constraint + '"'), exception.getMessage());
+        } finally {
+            connection.rollback();
+            connection.setAutoCommit(true);
+        }
+    }
+
     private static Connection connect() throws SQLException {
         return DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
