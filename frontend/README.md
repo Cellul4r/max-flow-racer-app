@@ -68,13 +68,15 @@ The E2E suite covers the local graph playground, including Guided/Challenge feed
 - Imports beginning with `@/` resolve to `src/` in TypeScript, Vite, and Vitest.
 - React Router provides declarative routing. One QueryClient provider owns server-state caching.
 - Use TanStack Query for HTTP server state, React state or `useReducer` for local interaction state, and React Hook Form with `zodResolver` for form state and structural input validation.
-- Tailwind v4 uses the Vite plugin and CSS theme variables. shadcn/ui uses the Radix Nova preset, neutral colors, and Lucide icons. Button, Input, and Label live in `src/components/ui/`; add components with `npx shadcn add <component>`.
+- Tailwind v4 uses the Vite plugin and CSS theme variables. shadcn/ui uses the Radix Nova preset, neutral colors, and Lucide icons. Button, Input, Label, Card, Badge, Alert Dialog, Dropdown Menu, and Skeleton live in `src/components/ui/`; the Alert Dialog overlay uses the `--overlay` token without blur; add components with `npx shadcn add <component>`.
 - React Flow (`@xyflow/react`) and its stylesheet are installed. The playground exercises residual-arc rendering, path selection, manual editing, and Undo snapshots with real-browser tests.
 - Client validation must preserve Challenge Mode feedback restrictions. The backend remains authoritative over mathematical correctness, deadlines, authorization, and durable acknowledgments (FR-042, FR-075, NFR-015).
 
 ## HTTP configuration and generated code
 
 Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_BASE_URL` is a public build-time value, never a secret. Empty means the frontend origin. In development, leave it empty: the Vite dev server forwards `/api` to the backend at `http://localhost:8080` (start it first with `scripts/dev-backend.sh`), so the browser sees one origin and cookies such as the player's `mfr_seat` seat cookie are kept and sent without CORS. A separately hosted API requires backend CORS configuration for the frontend origin; this setup does not introduce an authentication or CORS policy.
+
+Until host login exists (HOST-AUTH), `apiFetch` sends every request with the temporary host identity header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). It only chooses whose saved games the host pages show and is not authentication. To act as another host, set a different number in `.env.local` and restart the dev server.
 
 Springdoc derives `openapi.json` from backend HTTP controllers and DTOs. Give new operations stable operation IDs and document success/error responses as each story introduces endpoints. WebSocket events need separate contracts.
 

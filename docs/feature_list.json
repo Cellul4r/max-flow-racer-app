@@ -1184,6 +1184,128 @@
       ]
     },
     {
+      "id": "WEB-APP",
+      "title": "Frontend pages on the real API",
+      "status": "in_progress",
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017",
+        "FR-023",
+        "FR-024",
+        "FR-030",
+        "FR-031",
+        "FR-033",
+        "FR-034",
+        "FR-035",
+        "FR-094",
+        "FR-095"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-043",
+        "NFR-044",
+        "NFR-045"
+      ],
+      "description": "Started 2026-12-07, in parallel with LIVE-SESSION. Real host and player pages on the generated API (frontend/src/api/generated/), built from the Stitch mockups in docs/design/UI/ (prompts in docs/design/stitch-prompts.md) and the Cobalt & Slate tokens. Pages whose backend is missing keep fixture data and say they are simulated. Routes: /host/games (My games, WEB-1), /host/games/new (WEB-2), /host/games/:gameId/edit (WEB-3), /host/sessions/:sessionId (host lobby, WEB-4), /join (WEB-5, later /), /lobby (player lobby, WEB-6); the fixture-backed playground stays at / until WEB-5 and then moves to /playground. The backend session runs api:sync; this feature only uses the generated hooks.",
+      "decisions": [
+        "Server data goes through TanStack Query and the generated orval hooks only: no hand-written fetch for an existing endpoint, and no Redux. After a mutation, invalidate with the generated query key (for example getListGameConfigurationsQueryKey()); the cache is written by hand only for WebSocket pushes (LS-6).",
+        "Forms use React Hook Form with Zod (zodResolver). Each form has its own FormValues type, separate from the API request type, and two pure, unit-tested functions: toRequest(values) and fromResponse(response).",
+        "Zod checks structure; the backend decides. The schema mirrors the backend rules so mistakes show before sending (title not blank, 1 to 3 rounds, whole minutes of 1 or more, penalties off in Guided Mode), but the server's answer wins: a 400's errors[].field (for example rounds[1].timeLimitMinutes, prefixed configuration. on PUT) is mapped onto the matching field with setError, and a 409 becomes a form-level message.",
+        "Local UI state (open dialogs, the game chosen for deletion) stays in useState or useReducer in the component that owns it. A dialog that sends a request is mounted only while open, so each opening starts with a fresh request state.",
+        "Loading and motion (owner, 2026-12-07: the game should feel fun while staying easy to read): every loading state is a skeleton shaped like the content it replaces, with a screen-reader status line, so nothing jumps when data arrives. Animations come from tw-animate-css (motion, the Framer Motion package, is added only when a page needs list reordering or layout animation, such as the leaderboard); each one is off under prefers-reduced-motion (motion-reduce:animate-none). Host pages stay calm: short fades and rises of 150 to 300 ms, cards staggered by 60 ms, no movement on hover. Player pages get the playful moments, each tied to an event: a pop when the player joins, avatars bouncing into the lobby, the 3-2-1 countdown, a short neutral 'Move saved' pulse, and a celebration only after a verified finish and on the podium. Motion never plays while numbers are being read or typed, never moves graph values, and in Challenge Mode never differs between right and wrong moves, so it cannot reveal correctness (FR-075). The projector lobby has no endless motion except players arriving.",
+        "Every page sets its own title as '<page> · MaxFlow Racer' with a React 19 <title> element in the page component, which React moves into <head> (WCAG 2.4.2: unique titles, updated on SPA navigation). Animations are opted into with Tailwind's motion-safe: variant, so under reduced motion they never run and the element simply shows in its final state; decorative animations play once and stop rather than loop beside text (WCAG 2.2.2).",
+        "Owner identity (owner, 2026-12-07): apiFetch adds X-Owner-Id from VITE_DEV_OWNER_ID (empty or unset means 1) unless the caller already set it, because orval omits header parameters. It is not authentication; HOST-AUTH deletes it.",
+        "Routes (owner, 2026-12-07): host pages live under /host inside HostLayout; the playground stays at / for now, so the existing Playwright journeys keep working.",
+        "Before LS-6, lobby pages poll with refetchInterval (about 3 s), marked as temporary; LS-6 replaces polling with WebSocket pushes into the Query cache.",
+        "Code layout: each page in src/features/<feature>/, shared frames in src/components/layout/, shadcn components added with npx shadcn add, Tailwind classes only (no new CSS files). Theme values without a Tailwind name are used as bg-(--warning-surface) and similar.",
+        "shadcn's alert-dialog overlay uses the --overlay token with no backdrop blur, following the design brief (no glassmorphism).",
+        "Tests: Vitest, Testing Library and MSW per test (server.use), rendered through renderWithProviders in src/test/render.tsx (a fresh QueryClient without retries and a MemoryRouter); useTestApiOrigin points apiFetch at an absolute test origin because Node's fetch needs absolute URLs. Playwright journeys for these pages use page.route fixtures and are labelled fixture-backed."
+      ],
+      "openQuestions": [
+        "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
+        "Duplicate stays hidden until GC-DUP is built.",
+        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
+        "The playground's final route once the join screen takes /."
+      ],
+      "userStories": [],
+      "tasks": [
+        {
+          "id": "WEB-1",
+          "title": "App shell, owner header, and My games",
+          "status": "done",
+          "description": "Routes with HostLayout and a not-found page; apiFetch sends X-Owner-Id; /host/games lists the host's saved games as cards (rounds and time limits, mode, difficulty, penalties, last edit) with card-shaped loading skeletons, error and empty states, and a short staggered entrance, and deletes a game after a confirmation dialog (FR-015). Create, Edit and Launch buttons arrive with their pages, so no button leads to a missing page.",
+          "acceptanceCriteria": [
+            "Every API request carries X-Owner-Id: VITE_DEV_OWNER_ID, or 1 when unset or empty; a header the caller set is kept.",
+            "/host redirects to /host/games inside HostLayout, whose My games link is marked as the current page; / still shows the playground.",
+            "An unknown address shows the not-found page in plain words, with no error code: a decorative route-off icon (hidden from screen readers) that pops in once, the heading 'Page not found', 'We couldn’t find a page at <address>. Check the address for a typo.', a 'Go to My games' link, and 'Go back' only when the visit has an earlier page; the tab title is 'Page not found · MaxFlow Racer'. My games' title is 'My games · MaxFlow Racer'.",
+            "My games shows one card per saved game, most recently edited first, with the title, the optional description, '3 rounds · 8, 10, 12 min', 'Guided Mode' or 'Challenge Mode', the difficulty word with a signal icon, 'Penalties on' only when enabled, and 'Edited 2 Dec 2026'.",
+            "While the list loads, three card-shaped skeletons and the status 'Loading your games…' show; when it arrives, the cards fade and rise in 60 ms apart, and appear at once when the device asks for reduced motion (the animation is opted into with motion-safe:).",
+            "No games shows 'No games yet' with 'Create a game, then launch it to get a game PIN for your class.'; a failed load shows an alert with 'Try again', which loads the list again.",
+            "More actions, then Delete, asks 'Delete \"<title>\"? Its rounds are deleted too. Games already running from it keep going.'; 'Delete game' sends DELETE /api/game-configurations/{id}, closes the dialog and refreshes the list; Cancel sends nothing; a 404 counts as already deleted; any other failure keeps the dialog open with 'The game couldn't be deleted. Try again.'"
+          ],
+          "files": [
+            "frontend/src/api/http.ts (owner header), frontend/src/vite-env.d.ts, frontend/.env.local.example, frontend/README.md",
+            "frontend/src/App.tsx, frontend/src/components/layout/{HostLayout, NotFoundPage}.tsx",
+            "frontend/src/features/host-games/{MyGamesPage, GameCard, GameCardSkeleton, DeleteGameDialog}.tsx, format.ts",
+            "frontend/src/components/ui/{alert-dialog, badge, card, dropdown-menu, skeleton}.tsx (shadcn), frontend/eslint.config.js (badgeVariants export)"
+          ],
+          "tests": [
+            "frontend/src/api/http.test.ts",
+            "frontend/src/features/host-games/{format.test.ts, MyGamesPage.test.tsx}",
+            "frontend/src/App.test.tsx",
+            "frontend/src/test/render.tsx (helper)"
+          ]
+        },
+        {
+          "id": "WEB-2",
+          "title": "New game editor",
+          "status": "todo",
+          "description": "/host/games/new: details, rules and 1 to 3 rounds with React Hook Form and Zod; each round gets a problem from POST /api/problem-previews with a thumbnail, Regenerate replaces only that round (FR-024), Save is disabled until every round has a problem (FR-017), and server field errors land on their fields (FR-007 to FR-014). Adds 'Create game' to My games and a fixture-backed Playwright journey."
+        },
+        {
+          "id": "WEB-3",
+          "title": "Edit an existing game",
+          "status": "todo",
+          "description": "/host/games/:gameId/edit: loads the configuration and each round's saved graph (GET /api/problems/{id}), keeps unchanged rounds as EXISTING problems, regenerates every round after a confirmed difficulty change, opens the Preview dialog (FR-023), and shows the 409 'changed somewhere else' message. Adds 'Edit' to My games."
+        },
+        {
+          "id": "WEB-4",
+          "title": "Launch and host lobby",
+          "status": "todo",
+          "description": "'Launch' on My games starts a session (POST /api/sessions) and opens /host/sessions/:sessionId on the projector layout: game PIN, players with polling until LS-6, remove with confirmation, and 'Start round 1' once LS-4 adds starting (FR-016, FR-030, FR-034, FR-035, FR-094, FR-095)."
+        },
+        {
+          "id": "WEB-5",
+          "title": "Join with game PIN and nickname",
+          "status": "todo",
+          "description": "PIN step (GET /api/join-codes/{joinCode}) then nickname step (POST /api/seats), with the backend's player-facing error sentences under their fields (FR-001 to FR-003, FR-031). Takes over /; the playground moves to /playground."
+        },
+        {
+          "id": "WEB-6",
+          "title": "Player lobby and avatar",
+          "status": "todo",
+          "description": "/lobby shows the player's own card and the others (GET /api/seats/me, polling until LS-6) and the avatar sheet (PUT /api/seats/me/avatar) (FR-033). The countdown waits for LS-4 and LS-6."
+        },
+        {
+          "id": "WEB-7",
+          "title": "Gameplay on the real API",
+          "status": "todo",
+          "description": "Moves the playground's move editor, history and final answer onto the LS-5 endpoints. Host live round and results pages follow LS-4 and LS-6."
+        }
+      ]
+    },
+    {
       "id": "HOST-AUTH",
       "title": "Host registration and login",
       "status": "todo",
