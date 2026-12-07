@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-06",
+  "updated": "2026-12-07",
   "features": [
     {
       "id": "GC-API",
@@ -831,7 +831,14 @@
         "Lobby joining (owner, 2026-12-05): like Kahoot, a player enters the game PIN (checked first, FR-003) and then a nickname of 1 to 15 characters after trimming spaces, with no line breaks or tabs; an emoji counts as one character. Nicknames are unique among a session's active players, ignoring case, and removing a player frees theirs. Avatars are 8 fixed shapes (CIRCLE, SQUARE, TRIANGLE, DIAMOND, PENTAGON, HEXAGON, STAR, CROSS), one picked at random on joining and changeable only while the session is in LOBBY. A removed player may join again as a new player. A browser that already holds an active seat in the game gets that seat back instead of a second one, also after the game has started; joining another game replaces the cookie, so a browser sits in one game at a time.",
         "Capacity (owner, 2026-12-05): 25 racers per session for now, held in Lobby.CAPACITY, so performance is tested and tuned at this size first. FR-032, NFR-001, and NFR-039 keep 100 as the target; raising the limit is a one-line change plus its tests. Joins to one game take turns on its row lock (SELECT ... FOR NO KEY UPDATE), so two players can never both take the last place or the same nickname; the partial unique index on active nicknames is the database's last guard.",
         "API naming (owner, 2026-12-06): the web API says player (/api/sessions/{sessionId}/players/{playerId}, playerId in JSON); the domain and the participants table keep Participant, and the DTOs translate at the edge. Joining uses the word join everywhere, never admit.",
-        "Errors: live-session errors live in livesession/application/error. A sealed LiveSessionException root permits five categories, mapped once by LiveSessionExceptionHandler: invalid input 400, seat required 401, not found 404, conflict 409, unavailable 503. Each error carries a sentence written for players, kept on the error or its enum (JoinRefusal, NicknameProblem), and names the input it belongs under, which the response repeats in errors[].field. A new error picks a category and needs no handler change."
+        "Errors: live-session errors live in livesession/application/error. A sealed LiveSessionException root permits five categories, mapped once by LiveSessionExceptionHandler: invalid input 400, seat required 401, not found 404, conflict 409, unavailable 503. Each error carries a sentence written for players, kept on the error or its enum (JoinRefusal, NicknameProblem), and names the input it belongs under, which the response repeats in errors[].field. A new error picks a category and needs no handler change.",
+        "Round countdown (owner, 2026-12-07, LS-4): a fixed 5 seconds held in one domain constant, like Kahoot's 'Get ready' screen; configurations do not change. Starting a round stores countdown_started_at = now, started_at = now + 5 s, and deadline_at = started_at + the time limit. Decisions are made from these times, not from the stored state: player actions are accepted only while started_at <= now < deadline_at (ActiveRoundGateway.isOpen), so no decision waits for a background job.",
+        "Deadline job in LS-4, not LS-6 (owner, 2026-12-07): a small @Scheduled RoundTimerJob runs about once a second, ends overdue rounds as TIME_UP, and moves COUNTDOWN rounds to ACTIVE in the stored state. It only calls a use case (CloseDueRoundsUseCase), which the tests call directly with a fixed Clock. LS-6 pushes these changes over WebSocket.",
+        "The deadline job is safe to deploy on Azure Container Apps (owner, 2026-12-07; system-architecture.md, NFR-034, NFR-041). No timers are kept in memory: deadlines are columns, so the first tick after a restart closes any round that ran out while the server was down. Ending a round locks the round row and does nothing when it has already ended, so two replicas, or a host's click racing the job, never end a round twice. The deployment feature must keep minReplicas = 1, because scaling to zero stops the job and drops WebSockets during a game.",
+        "One way to end a round (2026-12-07, LS-4): the host's button (HOST), the deadline job (TIME_UP), and the last verified finish (ALL_FINISHED, called by LS-5) all use one end-round adapter transaction. It locks the round, marks it ENDED with its end_reason and ended_at, closes the attempts still SOLVING as TIMEOUT or ENDED_BY_HOST, stores every attempt's completion_points and ended_at, and moves the session to BETWEEN_ROUNDS, or FINISHED after the last round. Pure domain code (RoundScoring) decides the points; the adapter follows the LS-2 join pattern: lock, ask the domain, write.",
+        "The round row is the door (2026-12-07, LS-4): today the runner's open check and the attempt save run in separate transactions, so an answer could be saved just after the round ended. Every attempt save therefore holds a shared lock on its round row and refuses when the round is ENDED, and ending a round takes the exclusive lock, so it waits for the saves already inside. An action received before the deadline counts; nothing is saved once the round has ended (FR-049, FR-112).",
+        "Starting a round needs at least one active player (owner, 2026-12-07): otherwise 409 'Wait for at least one player to join.' Rounds are started by number (POST /api/sessions/{sessionId}/rounds/{roundNumber}/start), so a double click cannot skip a round.",
+        "The game is FINISHED as soon as its last round ends (owner, 2026-12-07): the final results show (FR-047), they stay readable afterwards, and the join code is freed for another game. game_sessions.ended_at records the moment."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
@@ -1062,19 +1069,111 @@
           "id": "LS-4",
           "title": "Run a round",
           "status": "todo",
-          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every joined racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047). A Flyway migration adds player_attempts.completion_points and ended_at here, with the code that writes them (owner, 2026-12-06)."
+          "description": "The host starts each round: a 5-second COUNTDOWN, then ACTIVE until deadline_at = started_at + the time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's times, and every attempt save holds the round row, so an ended round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP: unfinished attempts become TIMEOUT), by the host (HOST: ENDED_BY_HOST), or when every active player has a verified finish (ALL_FINISHED) (FR-043 to FR-045, FR-048); a scheduled job closes overdue rounds even when nobody acts. Ending a round scores it with the agreed formula (FR-077 to FR-082, FR-084), and the host starts the next round; after the last round the game is FINISHED and shows the final results (FR-046, FR-047). Flyway V5 adds the round timing columns, game_sessions.ended_at, and player_attempts.completion_points and ended_at, with the code that writes them (owner, 2026-12-06). Done in seven steps, each finished and reviewed before the next: LS-4a round timeline (domain), LS-4b scoring and standings (domain), LS-4c Flyway V5, LS-4d persistence and the round door, LS-4e start a round, LS-4f end a round, LS-4g results.",
+          "steps": [
+            {
+              "id": "LS-4a",
+              "title": "Round timeline in the domain",
+              "status": "todo",
+              "description": "Domain only. SessionRound gains its database id, a RoundTiming (countdown start, start, deadline) and a RoundEnding (end time, RoundEndReason TIME_UP, HOST, or ALL_FINISHED); a PENDING round has neither. phaseAt(now) and isOpenAt(now) answer from the times: open from the start up to, but not at, the deadline. GameSession.startRound(roundNumber, now, activePlayers) moves LOBBY or BETWEEN_ROUNDS to IN_ROUND, and endRound(reason, now) moves IN_ROUND to BETWEEN_ROUNDS, or to FINISHED after the last round. RoundControlRefusal holds the refusals with player-facing sentences, like JoinRefusal.",
+              "acceptanceCriteria": [
+                "Starting the next PENDING round gives COUNTDOWN with countdown start = now, start = now + 5 s, and deadline = start + the time limit; the session becomes IN_ROUND.",
+                "phaseAt gives COUNTDOWN before the start, ACTIVE from the start, and out of time at the deadline; isOpenAt is false at exactly the deadline and after an ending.",
+                "Starting is refused when the number is not the next PENDING round, while a round is running, when the game is FINISHED, and with no active player, each with its own sentence.",
+                "Ending records the reason and the time; ending the last round makes the game FINISHED, any other round BETWEEN_ROUNDS; ending a round that is not running is refused.",
+                "A round's timing and ending are consistent by construction: an ENDED round always has both, a PENDING round neither."
+              ]
+            },
+            {
+              "id": "LS-4b",
+              "title": "Scoring and standings",
+              "status": "todo",
+              "description": "Domain only. RoundScoring.points(timeLimit, deadline, finishedAt, incorrectFinals, penaltiesEnabled) = max(0, round(1000 x time left / time limit) - (penalties ? min(50 x incorrect finals, 250) : 0)). RoundResults ranks each active player's status and points, ties going to the earlier server finish time; a joined player with no attempt shows as TIMEOUT or ENDED_BY_HOST with 0 points. SessionStandings adds up the points of the ended rounds.",
+              "acceptanceCriteria": [
+                "A finish at the start earns 1000 and a finish at the deadline 0; points are rounded to the nearest whole number and never fall below 0.",
+                "With penalties on, each incorrect final costs 50, at most 250; with penalties off, and always in Guided Mode, they cost nothing (FR-013, FR-078, FR-079).",
+                "TIMEOUT, ENDED_BY_HOST, and no attempt earn 0 (FR-080).",
+                "Equal points rank by the earlier finish time; players without a finish rank after every finisher.",
+                "Session totals add the points of every ended round (FR-082)."
+              ]
+            },
+            {
+              "id": "LS-4c",
+              "title": "Flyway V5: round timing and results",
+              "status": "todo",
+              "description": "session_rounds gains countdown_started_at, started_at, deadline_at, ended_at, and end_reason; game_sessions gains ended_at; player_attempts gains completion_points and ended_at. Checks make each state carry exactly its columns. max-flow-racer.dbml and entity-relationship-design.md follow the SQL.",
+              "acceptanceCriteria": [
+                "A migration test migrates to V5 with the new columns, re-running migrates nothing, and validation passes; existing V2 to V4 rows stay valid.",
+                "The database rejects a PENDING round with any time, a COUNTDOWN or ACTIVE round without all three start times or with an ending, an ENDED round without its end time and reason, an unknown reason, a start that is not after the countdown start, and a deadline not after the start.",
+                "It rejects a FINISHED game without ended_at and any other game with one.",
+                "It rejects a SOLVING attempt with points or an end time, a closed attempt without them, and points outside 0 to 1000.",
+                "docs/architecture/max-flow-racer.dbml and entity-relationship-design.md match the V5 SQL."
+              ]
+            },
+            {
+              "id": "LS-4d",
+              "title": "Load and save round timing; the round door",
+              "status": "todo",
+              "description": "The session mapper and adapter read and write the new columns, and the session gains a locked find by ID and host, like the join-code lock. livesession's JpaActiveRoundAdapter implements gameplay's ActiveRoundGateway and is registered in LiveSessionConfiguration. JpaPlayerAttemptPersistenceAdapter.saveIfRevisionMatches holds a shared lock on its round row and refuses when the round is ENDED.",
+              "acceptanceCriteria": [
+                "A started and an ended round survive save then load unchanged, with their round IDs.",
+                "isOpen is true only from the start up to the deadline of a round that has not ended; it is false for a PENDING, COUNTDOWN, ENDED, or unknown round.",
+                "An attempt save racing an end-round either commits before the round ends or is refused; nothing is saved to an ended round, and saves in one round do not wait for each other.",
+                "GameplayConfiguration and LiveSessionConfiguration wiring tests find the ActiveRoundGateway bean."
+              ]
+            },
+            {
+              "id": "LS-4e",
+              "title": "Start a round",
+              "status": "todo",
+              "description": "StartRoundUseCase lets the X-Owner-Id host start the next round under the session row lock (FR-035, FR-036). POST /api/sessions/{sessionId}/rounds/{roundNumber}/start. GET /api/sessions/{id} and GET /api/seats/me show each round's state and times plus serverTime, so browsers show the same countdown (FR-039). RemovePlayerUseCase re-checks LOBBY under the same lock, so a removal cannot race the start. Then api:sync.",
+              "acceptanceCriteria": [
+                "The host starting the next round gets 200 with the session in IN_ROUND, the round in COUNTDOWN, its times, and serverTime.",
+                "Another host's or a missing game gets 404; a round number that is not the next one, a running round, a FINISHED game, and a game without players get 409 with their sentences; a bad ID or round number gets 400.",
+                "Once the first round starts, joining is refused (FR-037) and removal answers 409, also when the two race.",
+                "Players see the round's state and times in GET /api/seats/me.",
+                "The OpenAPI contract and the generated frontend client include the new endpoint and fields; api:check passes."
+              ]
+            },
+            {
+              "id": "LS-4f",
+              "title": "End a round: host, deadline job, everyone finished",
+              "status": "todo",
+              "description": "One EndRoundGateway adapter transaction ends a round (see decisions). EndRoundByHostUseCase serves POST /api/sessions/{sessionId}/rounds/{roundNumber}/end (FR-048). CloseDueRoundsUseCase ends overdue rounds as TIME_UP and moves COUNTDOWN rounds to ACTIVE (FR-043, FR-045); a thin @Scheduled RoundTimerJob calls it about once a second. EndRoundIfAllFinishedUseCase ends the round when every active player has a verified finish (FR-044); LS-5 calls it after a verified final answer.",
+              "acceptanceCriteria": [
+                "The host ending a running round: unfinished attempts become ENDED_BY_HOST with 0 points, verified finishers keep their points, and the game moves to BETWEEN_ROUNDS, or FINISHED after the last round, which frees the join code.",
+                "At the deadline the job ends the round as TIME_UP, and unfinished attempts become TIMEOUT with 0 points; after a restart the first tick closes rounds whose deadline passed while the server was down.",
+                "When every active player has a verified finish, the round ends as ALL_FINISHED; a player who has not finished, connected or not, keeps it running.",
+                "Ending a round twice, by the host and the job racing or by two replicas, ends it once and changes nothing the second time.",
+                "Ending another host's game gets 404, and ending a round that is not running gets 409."
+              ]
+            },
+            {
+              "id": "LS-4g",
+              "title": "Round results and final results",
+              "status": "todo",
+              "description": "GET /api/sessions/{sessionId}/rounds/{roundNumber}/results and GET /api/sessions/{sessionId}/results for the host, and the same views for players through the seat cookie (FR-046, FR-047, FR-081, FR-082). Each row has the nickname, avatar, status, points, and rank, never answer details; the session view adds totals. Then api:sync.",
+              "acceptanceCriteria": [
+                "A round's results list every active player with status, points, and rank, ties broken by the earlier finish, and players with no attempt as unfinished with 0 points.",
+                "The final results add up every ended round, and stay readable after the game is FINISHED.",
+                "Results of a round that has not ended get 409; another host's game gets 404; a player without a seat cookie gets 401.",
+                "No response reveals a player's moves, flow, or cut.",
+                "The OpenAPI contract and the generated frontend client include the results endpoints; api:check passes."
+              ]
+            }
+          ]
         },
         {
           "id": "LS-5",
           "title": "Gameplay endpoints",
           "status": "todo",
-          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the current round (NFR-020, NFR-025); domain errors become ProblemDetail responses. Then api:sync."
+          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the current round (NFR-020, NFR-025); domain errors become ProblemDetail responses. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase (LS-4f), so the round ends as ALL_FINISHED once every active player has finished (FR-044)."
         },
         {
           "id": "LS-6",
           "title": "Live updates over WebSocket",
           "status": "todo",
-          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039). The seat cookie authenticates the handshake. A scheduled job closes rounds whose deadline has passed even when no player acts."
+          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039). The seat cookie authenticates the handshake. The deadline job that ends overdue rounds moved to LS-4f (owner, 2026-12-07); LS-6 pushes the changes it and the host's actions make."
         },
         {
           "id": "LS-7",
