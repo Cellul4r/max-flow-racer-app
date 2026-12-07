@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Player Lobby</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed": "#0d1c2e",
+            "tertiary-container": "#b15106",
+            "primary": "#004ac6",
+            "on-primary-container": "#eeefff",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-secondary": "#ffffff",
+            "secondary-container": "#d5e3fc",
+            "on-tertiary": "#ffffff",
+            "surface": "#faf8ff",
+            "primary-fixed-dim": "#b4c5ff",
+            "tertiary": "#8c3d00",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-error-container": "#93000a",
+            "inverse-primary": "#b4c5ff",
+            "secondary-fixed-dim": "#b9c7df",
+            "on-surface-variant": "#434655",
+            "tertiary-fixed": "#ffdbca",
+            "surface-bright": "#faf8ff",
+            "on-primary": "#ffffff",
+            "primary-fixed": "#dbe1ff",
+            "outline-variant": "#c3c6d7",
+            "on-surface": "#131b2e",
+            "error-container": "#ffdad6",
+            "surface-container-lowest": "#ffffff",
+            "surface-variant": "#dae2fd",
+            "primary-container": "#2563eb",
+            "on-primary-fixed": "#00174b",
+            "secondary": "#515f74",
+            "surface-container-high": "#e2e7ff",
+            "surface-container": "#eaedff",
+            "surface-dim": "#d2d9f4",
+            "on-tertiary-fixed": "#331200",
+            "secondary-fixed": "#d5e3fc",
+            "surface-tint": "#0053db",
+            "inverse-on-surface": "#eef0ff",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#003ea8",
+            "on-tertiary-container": "#ffece4",
+            "background": "#faf8ff",
+            "on-secondary-container": "#57657a",
+            "surface-container-highest": "#dae2fd",
+            "outline": "#737686",
+            "tertiary-fixed-dim": "#ffb68e",
+            "inverse-surface": "#283044",
+            "on-background": "#131b2e",
+            "on-error": "#ffffff",
+            "surface-container-low": "#f2f3ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface antialiased flex justify-center min-h-screen">
+<div class="relative w-full max-w-[390px] min-h-screen bg-surface flex flex-col overflow-hidden border-x border-outline-variant">
+<header class="docked full-width top-0 bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-10 h-16 max-w-full z-10">
+<div class="flex items-center gap-2">
+<span class="text-xl font-black font-headline text-on-surface dark:text-inverse-on-surface tracking-tight">MaxFlow Racer</span>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Toggle audio" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="volume_up">volume_up</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="help">help</span>
+</button>
+</div>
+</header>
+<main class="flex-1 px-4 py-5 flex flex-col gap-4">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex items-center justify-between">
+<div>
+<p class="text-xs font-medium text-on-surface-variant">Room Code</p>
+<p class="text-lg font-bold tracking-tight text-on-surface tabular-nums">FLOW-42</p>
+</div>
+<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container text-primary-container border border-outline-variant text-xs font-semibold">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span>Waiting for host</span>
+</div>
+</div>
+<div class="bg-primary-fixed/40 border border-primary-container rounded-xl p-4 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-12 h-12 rounded-xl bg-primary-container flex items-center justify-center shrink-0">
+<svg class="w-7 h-7 text-on-primary" fill="currentColor" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="7"></circle>
+</svg>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="text-sm font-bold text-on-surface">Alex Chen</span>
+<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-container text-on-primary">You</span>
+</div>
+<p class="text-xs text-on-surface-variant mt-0.5">Ready to race</p>
+</div>
+</div>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-on-surface" id="open-sheet-btn" type="button">
+          Edit
+        </button>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<h2 class="text-sm font-bold text-on-surface">Players in Lobby</h2>
+<span class="text-xs font-semibold text-on-surface-variant tabular-nums">5 / 12</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-tertiary-container flex items-center justify-center">
+<svg class="w-5 h-5 text-on-tertiary" fill="currentColor" viewbox="0 0 24 24">
+<polygon points="12,4 20,19 4,19"></polygon>
+</svg>
+</div>
+<span class="text-sm font-medium text-on-surface">Maya Lin</span>
+</div>
+<span class="text-xs font-medium text-on-surface-variant">Ready</span>
+</div>
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-secondary-container flex items-center justify-center">
+<svg class="w-5 h-5 text-on-secondary-fixed" fill="currentColor" viewbox="0 0 24 24">
+<rect height="14" rx="2" width="14" x="5" y="5"></rect>
+</svg>
+</div>
+<span class="text-sm font-medium text-on-surface">Jordan K.</span>
+</div>
+<span class="text-xs font-medium text-on-surface-variant">Ready</span>
+</div>
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center">
+<svg class="w-5 h-5 text-primary" fill="currentColor" viewbox="0 0 24 24">
+<polygon points="12,3 20,12 12,21 4,12"></polygon>
+</svg>
+</div>
+<span class="text-sm font-medium text-on-surface">Samira R.</span>
+</div>
+<span class="text-xs font-medium text-on-surface-variant">Ready</span>
+</div>
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-tertiary-fixed flex items-center justify-center">
+<svg class="w-5 h-5 text-on-tertiary-fixed-variant" fill="currentColor" viewbox="0 0 24 24">
+<polygon points="12,3 19,7.5 19,16.5 12,21 5,16.5 5,7.5"></polygon>
+</svg>
+</div>
+<span class="text-sm font-medium text-on-surface">Liam T.</span>
+</div>
+<span class="text-xs font-medium text-on-surface-variant">Ready</span>
+</div>
+</div>
+</div>
+</main>
+<div class="absolute inset-0 bg-on-surface/40 z-20 transition-opacity duration-200" id="sheet-backdrop"></div>
+<section aria-labelledby="sheet-title" aria-modal="true" class="absolute bottom-0 left-0 right-0 z-30 bg-surface-container-lowest border-t border-outline-variant rounded-t-xl px-5 pt-4 pb-6 flex flex-col gap-5" id="avatar-sheet" role="dialog">
+<div class="flex items-center justify-between">
+<h1 class="text-lg font-bold text-on-surface tracking-tight" id="sheet-title">Change avatar</h1>
+<button aria-label="Close" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" id="close-sheet-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+<div class="grid grid-cols-4 gap-3" id="avatar-grid">
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-primary-container bg-primary-fixed/30 transition-colors" data-avatar="0" type="button">
+<span class="check-badge absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-primary-container text-on-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-[14px]" data-icon="check">check</span>
+</span>
+<div class="w-11 h-11 rounded-lg bg-primary-container flex items-center justify-center">
+<svg class="w-6 h-6 text-on-primary" fill="currentColor" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="7"></circle>
+</svg>
+</div>
+<span class="current-label mt-1.5 text-[11px] font-bold text-primary-container">Current</span>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="1" type="button">
+<div class="w-11 h-11 rounded-lg bg-tertiary-container flex items-center justify-center">
+<svg class="w-6 h-6 text-on-tertiary" fill="currentColor" viewbox="0 0 24 24">
+<polygon points="12,4 20,19 4,19"></polygon>
+</svg>
+</div>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="2" type="button">
+<div class="w-11 h-11 rounded-lg bg-secondary-container flex items-center justify-center">
+<svg class="w-6 h-6 text-on-secondary-fixed" fill="currentColor" viewbox="0 0 24 24">
+<rect height="14" rx="2" width="14" x="5" y="5"></rect>
+</svg>
+</div>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="3" type="button">
+<div class="w-11 h-11 rounded-lg bg-surface-container-high flex items-center justify-center">
+<svg class="w-6 h-6 text-primary" fill="currentColor" viewbox="0 0 24 24">
+<polygon points="12,3 20,12 12,21 4,12"></polygon>
+</svg>
+</div>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="4" type="button">
+<div class="w-11 h-11 rounded-lg bg-tertiary-fixed flex items-center justify-center">
+<svg class="w-6 h-6 text-on-tertiary-fixed-variant" fill="currentColor" viewbox="0 0 24 24">
+<polygon points="12,3 19,7.5 19,16.5 12,21 5,16.5 5,7.5"></polygon>
+</svg>
+</div>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="5" type="button">
+<div class="w-11 h-11 rounded-lg bg-secondary flex items-center justify-center">
+<svg class="w-6 h-6 text-on-secondary" fill="none" stroke="currentColor" stroke-width="2.5" viewbox="0 0 24 24">
+<circle cx="12" cy="12" r="7"></circle>
+<circle cx="12" cy="12" fill="currentColor" r="2.5"></circle>
+</svg>
+</div>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="6" type="button">
+<div class="w-11 h-11 rounded-lg bg-primary-fixed flex items-center justify-center">
+<svg class="w-6 h-6 text-on-primary-fixed-variant" fill="currentColor" viewbox="0 0 24 24">
+<rect height="7" rx="1.5" width="7" x="4" y="4"></rect>
+<rect height="7" rx="1.5" width="7" x="13" y="4"></rect>
+<rect height="7" rx="1.5" width="7" x="4" y="13"></rect>
+<rect height="7" rx="1.5" width="7" x="13" y="13"></rect>
+</svg>
+</div>
+</button>
+<button class="avatar-option relative flex flex-col items-center justify-center p-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low transition-colors" data-avatar="7" type="button">
+<div class="w-11 h-11 rounded-lg bg-inverse-surface flex items-center justify-center">
+<svg class="w-6 h-6 text-inverse-on-surface" fill="currentColor" viewbox="0 0 24 24">
+<path d="M12 3a9 9 0 0 0 0 18V3z"></path>
+<circle cx="12" cy="12" fill="none" r="9" stroke="currentColor" stroke-width="2"></circle>
+</svg>
+</div>
+</button>
+</div>
+<button class="w-full py-3 rounded-xl bg-primary-container text-on-primary text-sm font-semibold hover:bg-primary transition-colors" id="save-avatar-btn" type="button">
+        Save
+      </button>
+</section>
+</div>
+<script>
+    (function () {
+      const options = document.querySelectorAll('.avatar-option');
+      const sheet = document.getElementById('avatar-sheet');
+      const backdrop = document.getElementById('sheet-backdrop');
+      const closeBtn = document.getElementById('close-sheet-btn');
+      const saveBtn = document.getElementById('save-avatar-btn');
+      const openBtn = document.getElementById('open-sheet-btn');
+
+      function selectAvatar(target) {
+        options.forEach(opt => {
+          opt.classList.remove('border-2', 'border-primary-container', 'bg-primary-fixed/30');
+          opt.classList.add('border', 'border-outline-variant', 'bg-surface-container-lowest');
+          const badge = opt.querySelector('.check-badge');
+          const label = opt.querySelector('.current-label');
+          if (badge) badge.remove();
+          if (label) label.remove();
+        });
+
+        target.classList.remove('border', 'border-outline-variant', 'bg-surface-container-lowest');
+        target.classList.add('border-2', 'border-primary-container', 'bg-primary-fixed/30');
+
+        const badge = document.createElement('span');
+        badge.className = 'check-badge absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-primary-container text-on-primary flex items-center justify-center';
+        badge.innerHTML = '<span class="material-symbols-outlined text-[14px]" data-icon="check">check</span>';
+        target.prepend(badge);
+
+        const label = document.createElement('span');
+        label.className = 'current-label mt-1.5 text-[11px] font-bold text-primary-container';
+        label.textContent = 'Current';
+        target.appendChild(label);
+      }
+
+      options.forEach(opt => {
+        opt.addEventListener('click', () => selectAvatar(opt));
+      });
+
+      function closeSheet() {
+        sheet.classList.add('hidden');
+        backdrop.classList.add('hidden');
+      }
+
+      function openSheet() {
+        sheet.classList.remove('hidden');
+        backdrop.classList.remove('hidden');
+      }
+
+      closeBtn.addEventListener('click', closeSheet);
+      saveBtn.addEventListener('click', closeSheet);
+      backdrop.addEventListener('click', closeSheet);
+      openBtn.addEventListener('click', openSheet);
+    })();
+  </script>
+</body></html>

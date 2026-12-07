@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — New Game</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#131b2e",
+            "inverse-on-surface": "#eef0ff",
+            "on-background": "#131b2e",
+            "background": "#faf8ff",
+            "on-tertiary-fixed": "#331200",
+            "secondary": "#515f74",
+            "primary": "#004ac6",
+            "surface-container": "#eaedff",
+            "on-primary-container": "#eeefff",
+            "on-surface-variant": "#434655",
+            "primary-fixed": "#dbe1ff",
+            "surface-container-highest": "#dae2fd",
+            "surface-bright": "#faf8ff",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-tertiary-container": "#ffece4",
+            "tertiary-container": "#b15106",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#ffdbca",
+            "on-secondary-fixed": "#0d1c2e",
+            "inverse-primary": "#b4c5ff",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#00174b",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#003ea8",
+            "secondary-container": "#d5e3fc",
+            "surface-dim": "#d2d9f4",
+            "surface-container-high": "#e2e7ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "surface-container-low": "#f2f3ff",
+            "surface": "#faf8ff",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#283044",
+            "secondary-fixed": "#d5e3fc",
+            "surface-tint": "#0053db",
+            "surface-variant": "#dae2fd",
+            "primary-fixed-dim": "#b4c5ff",
+            "outline": "#737686",
+            "tertiary": "#8c3d00",
+            "on-secondary-fixed-variant": "#3a485b",
+            "secondary-fixed-dim": "#b9c7df",
+            "primary-container": "#2563eb",
+            "on-secondary-container": "#57657a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', sans-serif;
+    }
+    .dot-grid {
+      background-image: radial-gradient(#c3c6d7 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body antialiased min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline docked full-width top-0 z-10">
+<div class="flex justify-between items-center w-full px-10 h-16 max-w-full">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary font-black text-sm tracking-tight">
+          MF
+        </div>
+<span class="text-xl font-black font-headline text-on-surface dark:text-inverse-on-surface tracking-tight">MaxFlow Racer</span>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Toggle sound" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-xl">volume_up</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-xl">help</span>
+</button>
+<div class="h-6 w-px bg-outline-variant mx-1"></div>
+<img alt="Player profile avatar" class="w-8 h-8 rounded-full border border-outline-variant object-cover" data-alt="A clean, minimalist flat geometric avatar icon representing a computer science instructor in a modern academic software interface, featuring crisp cobalt blue and slate gray tones on a pure white circular background with sharp vector-like edges and high-key studio lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAEcptgoh996l9C6ba46S4pmfJf_mRfptuuBbE5VFivr_GqCsaCc-ELBpQqkn_WDPMd-PML-FbkPs9Ukr9yXxZuOa4FcW9FLwLpS17IhkJnhXOnLUrx4phZ38yQJ0CQccnc42NvUepmYb28-vJVCeaJFWY42ISHMkSYHAAJhFzyt25uZ8pKW_Cu04zlCFzliE3uT6Su0I1It0CCtSE1qY5KpjzfveD9LgXIIp3_I6I"/>
+</div>
+</div>
+</header>
+<!-- Background: Host "New game" Screen -->
+<main class="flex-1 w-full max-w-[1440px] mx-auto px-10 py-8">
+<div class="flex items-center justify-between mb-6">
+<div>
+<h1 class="text-2xl font-bold font-headline text-on-surface tracking-tight">New game</h1>
+<p class="text-sm text-on-surface-variant mt-1">Configure classroom rounds and network topologies before launching the lobby.</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-sm font-semibold text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+          Load preset
+        </button>
+<button class="px-5 py-2 rounded-lg bg-primary-container text-on-primary text-sm font-semibold flex items-center gap-2 hover:bg-primary transition-colors" type="button">
+<span class="material-symbols-outlined text-lg">play_arrow</span>
+          Launch lobby
+        </button>
+</div>
+</div>
+<div class="grid grid-cols-12 gap-6">
+<!-- Left Column: Game Settings -->
+<section class="col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-5">
+<div class="flex items-center justify-between border-b border-outline-variant pb-4">
+<h2 class="text-base font-bold text-on-surface">Session settings</h2>
+<span class="material-symbols-outlined text-on-surface-variant text-xl">tune</span>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Session title</label>
+<input class="w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container" type="text" value="CS 301 — Ford-Fulkerson Sprint"/>
+</div>
+<div class="grid grid-cols-2 gap-4">
+<div class="flex flex-col gap-2">
+<label class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Round timer</label>
+<select class="w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-sm text-on-surface">
+<option>90 seconds</option>
+<option>120 seconds</option>
+<option>180 seconds</option>
+</select>
+</div>
+<div class="flex flex-col gap-2">
+<label class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">Scoring mode</label>
+<select class="w-full rounded-lg border border-outline bg-surface-container-lowest px-3 py-2 text-sm text-on-surface">
+<option>Speed + Optimality</option>
+<option>Exact MaxFlow</option>
+</select>
+</div>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-lg p-4 mt-2">
+<div class="flex items-center justify-between text-sm">
+<span class="text-on-surface-variant">Residual graph hints</span>
+<span class="font-semibold text-on-surface">Disabled</span>
+</div>
+<div class="flex items-center justify-between text-sm mt-2">
+<span class="text-on-surface-variant">Projector leaderboard</span>
+<span class="font-semibold text-on-surface">Live updates</span>
+</div>
+</div>
+</section>
+<!-- Right Column: Rounds Configuration -->
+<section class="col-span-8 bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-outline-variant pb-4">
+<div>
+<h2 class="text-base font-bold text-on-surface">Rounds (3)</h2>
+<p class="text-xs text-on-surface-variant mt-0.5">Preview or regenerate each directed flow network before starting.</p>
+</div>
+<button class="px-3 py-1.5 rounded-lg border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container-low flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-base">add</span>
+            Add round
+          </button>
+</div>
+<!-- Round 1 Card (Active Preview) -->
+<div class="border border-primary-container bg-primary-fixed/30 rounded-xl p-4 flex items-center justify-between">
+<div class="flex items-center gap-4">
+<div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary font-bold text-sm flex items-center justify-center tabular-nums">1</div>
+<div>
+<div class="text-sm font-bold text-on-surface">Round 1 · Original network</div>
+<div class="text-xs text-on-surface-variant mt-0.5 tabular-nums">5 vertices (S, A, B, C, T) · 6 directed edges · Intro</div>
+</div>
+</div>
+<button class="px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-primary flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+            Preview
+          </button>
+</div>
+<!-- Round 2 Card -->
+<div class="border border-outline-variant bg-surface-container-lowest rounded-xl p-4 flex items-center justify-between">
+<div class="flex items-center gap-4">
+<div class="w-9 h-9 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface font-bold text-sm flex items-center justify-center tabular-nums">2</div>
+<div>
+<div class="text-sm font-bold text-on-surface">Round 2 · Bottleneck bypass</div>
+<div class="text-xs text-on-surface-variant mt-0.5 tabular-nums">6 vertices · 9 directed edges · Intermediate</div>
+</div>
+</div>
+<button class="px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-on-surface flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+            Preview
+          </button>
+</div>
+<!-- Round 3 Card -->
+<div class="border border-outline-variant bg-surface-container-lowest rounded-xl p-4 flex items-center justify-between">
+<div class="flex items-center gap-4">
+<div class="w-9 h-9 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface font-bold text-sm flex items-center justify-center tabular-nums">3</div>
+<div>
+<div class="text-sm font-bold text-on-surface">Round 3 · Residual back-edge</div>
+<div class="text-xs text-on-surface-variant mt-0.5 tabular-nums">7 vertices · 11 directed edges · Advanced</div>
+</div>
+</div>
+<button class="px-3.5 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-on-surface flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-base">visibility</span>
+            Preview
+          </button>
+</div>
+</section>
+</div>
+</main>
+<!-- Modal Backdrop (Dims the "New game" page) -->
+<div class="fixed inset-0 bg-on-surface/40 z-40 flex items-center justify-center p-6">
+<!-- Centered Large Modal Dialog -->
+<div aria-labelledby="modal-title" aria-modal="true" class="w-full max-w-4xl bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col overflow-hidden" role="dialog">
+<!-- Modal Header -->
+<div class="flex items-center justify-between px-6 py-4 border-b border-outline-variant bg-surface-container-lowest">
+<h2 class="text-lg font-bold font-headline text-on-surface tracking-tight" id="modal-title">
+          Round 1 · Original network
+        </h2>
+<button aria-label="Close modal" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-xl">close</span>
+</button>
+</div>
+<!-- Modal Body: Read-only Directed Flow Network Graph -->
+<div class="p-6 bg-surface-container-low/50">
+<div class="w-full h-[460px] bg-surface-container-lowest border border-outline-variant rounded-xl dot-grid relative flex items-center justify-center overflow-hidden">
+<svg aria-label="Directed flow network graph for Round 1" class="w-full h-full select-none" viewbox="0 0 820 420">
+<defs>
+<marker id="arrow-slate" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#515f74"></path>
+</marker>
+</defs>
+<!-- Edges (Slate #64748B / #515f74, 2px solid) -->
+<!-- S (120, 210) -> A (330, 100) -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="2" x1="146" x2="300" y1="196" y2="115"></line>
+<!-- S (120, 210) -> B (330, 320) -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="2" x1="146" x2="300" y1="224" y2="305"></line>
+<!-- A (330, 100) -> B (330, 320) -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="2" x1="330" x2="330" y1="128" y2="286"></line>
+<!-- A (330, 100) -> C (540, 100) -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="2" x1="358" x2="506" y1="100" y2="100"></line>
+<!-- B (330, 320) -> T (700, 210) -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="2" x1="356" x2="668" y1="312" y2="220"></line>
+<!-- C (540, 100) -> T (700, 210) -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="2" x1="564" x2="672" y1="116" y2="191"></line>
+<!-- Capacity Opaque Pills -->
+<!-- S -> A : 7 -->
+<g transform="translate(223, 155)">
+<rect fill="#ffffff" height="24" rx="12" stroke="#c3c6d7" stroke-width="1.25" width="30" x="-15" y="-12"></rect>
+<text class="tabular-nums" fill="#131b2e" font-size="13" font-weight="700" text-anchor="middle" x="0" y="4.5">7</text>
+</g>
+<!-- S -> B : 4 -->
+<g transform="translate(223, 265)">
+<rect fill="#ffffff" height="24" rx="12" stroke="#c3c6d7" stroke-width="1.25" width="30" x="-15" y="-12"></rect>
+<text class="tabular-nums" fill="#131b2e" font-size="13" font-weight="700" text-anchor="middle" x="0" y="4.5">4</text>
+</g>
+<!-- A -> B : 3 -->
+<g transform="translate(330, 210)">
+<rect fill="#ffffff" height="24" rx="12" stroke="#c3c6d7" stroke-width="1.25" width="30" x="-15" y="-12"></rect>
+<text class="tabular-nums" fill="#131b2e" font-size="13" font-weight="700" text-anchor="middle" x="0" y="4.5">3</text>
+</g>
+<!-- A -> C : 5 -->
+<g transform="translate(435, 100)">
+<rect fill="#ffffff" height="24" rx="12" stroke="#c3c6d7" stroke-width="1.25" width="30" x="-15" y="-12"></rect>
+<text class="tabular-nums" fill="#131b2e" font-size="13" font-weight="700" text-anchor="middle" x="0" y="4.5">5</text>
+</g>
+<!-- B -> T : 6 -->
+<g transform="translate(515, 265)">
+<rect fill="#ffffff" height="24" rx="12" stroke="#c3c6d7" stroke-width="1.25" width="30" x="-15" y="-12"></rect>
+<text class="tabular-nums" fill="#131b2e" font-size="13" font-weight="700" text-anchor="middle" x="0" y="4.5">6</text>
+</g>
+<!-- C -> T : 8 -->
+<g transform="translate(620, 155)">
+<rect fill="#ffffff" height="24" rx="12" stroke="#c3c6d7" stroke-width="1.25" width="30" x="-15" y="-12"></rect>
+<text class="tabular-nums" fill="#131b2e" font-size="13" font-weight="700" text-anchor="middle" x="0" y="4.5">8</text>
+</g>
+<!-- Source Node S (Outlined 2.5px #2563EB, white interior) -->
+<g transform="translate(120, 210)">
+<circle cx="0" cy="0" fill="#ffffff" r="28" stroke="#2563eb" stroke-width="2.5"></circle>
+<text fill="#131b2e" font-size="18" font-weight="800" text-anchor="middle" x="0" y="6">S</text>
+</g>
+<!-- Intermediate Node A -->
+<g transform="translate(330, 100)">
+<circle cx="0" cy="0" fill="#ffffff" r="26" stroke="#515f74" stroke-width="1.75"></circle>
+<text fill="#131b2e" font-size="16" font-weight="700" text-anchor="middle" x="0" y="6">A</text>
+</g>
+<!-- Intermediate Node B -->
+<g transform="translate(330, 320)">
+<circle cx="0" cy="0" fill="#ffffff" r="26" stroke="#515f74" stroke-width="1.75"></circle>
+<text fill="#131b2e" font-size="16" font-weight="700" text-anchor="middle" x="0" y="6">B</text>
+</g>
+<!-- Intermediate Node C -->
+<g transform="translate(540, 100)">
+<circle cx="0" cy="0" fill="#ffffff" r="26" stroke="#515f74" stroke-width="1.75"></circle>
+<text fill="#131b2e" font-size="16" font-weight="700" text-anchor="middle" x="0" y="6">C</text>
+</g>
+<!-- Sink Node T (Filled #0F172A / #131b2e, white label) -->
+<g transform="translate(700, 210)">
+<circle cx="0" cy="0" fill="#131b2e" r="28"></circle>
+<text fill="#ffffff" font-size="18" font-weight="800" text-anchor="middle" x="0" y="6">T</text>
+</g>
+</svg>
+</div>
+</div>
+<!-- Modal Footer -->
+<div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-outline-variant bg-surface-container-lowest">
+<button class="px-4 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant text-sm font-semibold text-on-surface hover:bg-surface-container-low transition-colors flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-lg">refresh</span>
+          Regenerate
+        </button>
+<button class="px-5 py-2 rounded-lg bg-primary-container text-on-primary text-sm font-semibold hover:bg-primary transition-colors" type="button">
+          Close
+        </button>
+</div>
+</div>
+</div>
+</body></html>

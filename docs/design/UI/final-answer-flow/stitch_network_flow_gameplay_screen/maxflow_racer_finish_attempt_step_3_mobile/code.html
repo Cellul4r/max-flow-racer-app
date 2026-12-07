@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Minimum-Cut Edges</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#b15106",
+            "on-surface-variant": "#434655",
+            "surface": "#faf8ff",
+            "on-background": "#131b2e",
+            "on-secondary-fixed-variant": "#3a485b",
+            "outline-variant": "#c3c6d7",
+            "surface-container-highest": "#dae2fd",
+            "on-tertiary-fixed": "#331200",
+            "surface-container-high": "#e2e7ff",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f2f3ff",
+            "surface-variant": "#dae2fd",
+            "primary-fixed-dim": "#b4c5ff",
+            "surface-dim": "#d2d9f4",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "on-surface": "#131b2e",
+            "on-secondary": "#ffffff",
+            "primary": "#004ac6",
+            "primary-container": "#2563eb",
+            "background": "#faf8ff",
+            "tertiary-fixed-dim": "#ffb68e",
+            "secondary-fixed": "#d5e3fc",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#eaedff",
+            "outline": "#737686",
+            "on-tertiary-container": "#ffece4",
+            "secondary-container": "#d5e3fc",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "surface-tint": "#0053db",
+            "inverse-primary": "#b4c5ff",
+            "tertiary": "#8c3d00",
+            "primary-fixed": "#dbe1ff",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed-variant": "#003ea8",
+            "tertiary-fixed": "#ffdbca",
+            "secondary": "#515f74",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#b9c7df",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-secondary-container": "#57657a",
+            "inverse-surface": "#283044",
+            "inverse-on-surface": "#eef0ff",
+            "surface-bright": "#faf8ff",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Geist"],
+            "display": ["Geist"],
+            "body": ["Geist"],
+            "label": ["Geist"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface min-h-screen flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen bg-surface flex flex-col border-x border-outline-variant">
+<!-- Compact TopAppBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline flex justify-between items-center w-full px-4 py-2 sticky top-0 z-20">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary dark:text-inverse-primary text-[20px]" data-icon="hub">hub</span>
+<span class="font-headline text-sm font-bold text-on-surface dark:text-inverse-on-surface tracking-tight">Round 1 of 3</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="text-xs font-semibold text-on-surface-variant bg-surface-container-low border border-outline-variant px-2 py-1 rounded-[10px]">01:42</span>
+<span class="text-xs font-bold text-primary bg-primary-fixed border border-outline-variant px-2.5 py-1 rounded-[10px]">FLOW: 11</span>
+</div>
+</header>
+<!-- Upper Area: Graph Canvas -->
+<section class="px-3 pt-3 pb-2">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-[10px] p-3">
+<div class="flex items-center justify-between mb-2">
+<h1 class="font-headline text-xs font-semibold text-on-surface tracking-tight">Original network</h1>
+<div class="flex items-center gap-2 text-[11px] text-on-surface-variant">
+<span class="inline-flex items-center gap-1">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container inline-block"></span>
+              Reachable
+            </span>
+<span class="inline-flex items-center gap-1">
+<span class="w-2.5 h-2.5 rounded-full border border-outline bg-surface-container-lowest inline-block"></span>
+              Unreachable
+            </span>
+</div>
+</div>
+<!-- Directed Graph SVG -->
+<div class="w-full bg-surface-container-low border border-outline-variant rounded-[10px] p-1">
+<svg aria-label="Original network flow graph" class="w-full h-auto block" viewbox="0 0 340 190">
+<defs>
+<marker id="arrow-slate" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"></path>
+</marker>
+<marker id="arrow-cobalt" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"></path>
+</marker>
+</defs>
+<!-- Edges -->
+<!-- S -> A (8) -->
+<line id="edge-SA" marker-end="url(#arrow-slate)" stroke="#64748B" stroke-width="2" x1="48" x2="112" y1="86" y2="48"></line>
+<!-- S -> B (5) -->
+<line id="edge-SB" marker-end="url(#arrow-slate)" stroke="#64748B" stroke-width="2" x1="48" x2="112" y1="104" y2="142"></line>
+<!-- A -> B (3) -->
+<line id="edge-AB" marker-end="url(#arrow-slate)" stroke="#64748B" stroke-width="2" x1="128" x2="128" y1="58" y2="132"></line>
+<!-- A -> C (5) - Selected Cut -->
+<line id="edge-AC" marker-end="url(#arrow-cobalt)" stroke="#2563EB" stroke-width="3.5" x1="146" x2="196" y1="40" y2="40"></line>
+<!-- B -> D (6) - Selected Cut -->
+<line id="edge-BD" marker-end="url(#arrow-cobalt)" stroke="#2563EB" stroke-width="3.5" x1="146" x2="196" y1="150" y2="150"></line>
+<!-- C -> D (3) -->
+<line id="edge-CD" marker-end="url(#arrow-slate)" stroke="#64748B" stroke-width="2" x1="214" x2="214" y1="58" y2="132"></line>
+<!-- C -> T (4) -->
+<line id="edge-CT" marker-end="url(#arrow-slate)" stroke="#64748B" stroke-width="2" x1="230" x2="292" y1="48" y2="86"></line>
+<!-- D -> T (7) -->
+<line id="edge-DT" marker-end="url(#arrow-slate)" stroke="#64748B" stroke-width="2" x1="230" x2="292" y1="142" y2="104"></line>
+<!-- Capacity Labels -->
+<!-- S -> A: 8 -->
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="18" x="70" y="54"></rect>
+<text fill="#131B2E" font-size="10" font-weight="600" text-anchor="middle" x="79" y="65">8</text>
+<!-- S -> B: 5 -->
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="18" x="70" y="120"></rect>
+<text fill="#131B2E" font-size="10" font-weight="600" text-anchor="middle" x="79" y="131">5</text>
+<!-- A -> B: 3 -->
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="18" x="119" y="87"></rect>
+<text fill="#131B2E" font-size="10" font-weight="600" text-anchor="middle" x="128" y="98">3</text>
+<!-- A -> C: 5 (Highlighted) -->
+<rect fill="#EFF6FF" height="16" rx="4" stroke="#2563EB" stroke-width="1.2" width="18" x="162" y="21"></rect>
+<text fill="#1D4ED8" font-size="10" font-weight="700" text-anchor="middle" x="171" y="32">5</text>
+<!-- B -> D: 6 (Highlighted) -->
+<rect fill="#EFF6FF" height="16" rx="4" stroke="#2563EB" stroke-width="1.2" width="18" x="162" y="154"></rect>
+<text fill="#1D4ED8" font-size="10" font-weight="700" text-anchor="middle" x="171" y="165">6</text>
+<!-- C -> D: 3 -->
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="18" x="205" y="87"></rect>
+<text fill="#131B2E" font-size="10" font-weight="600" text-anchor="middle" x="214" y="98">3</text>
+<!-- C -> T: 4 -->
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="18" x="252" y="54"></rect>
+<text fill="#131B2E" font-size="10" font-weight="600" text-anchor="middle" x="261" y="65">4</text>
+<!-- D -> T: 7 -->
+<rect fill="#FFFFFF" height="16" rx="4" stroke="#D6DEEB" stroke-width="1" width="18" x="252" y="120"></rect>
+<text fill="#131B2E" font-size="10" font-weight="600" text-anchor="middle" x="261" y="131">7</text>
+<!-- Nodes -->
+<!-- S: Cobalt fill + check -->
+<circle cx="34" cy="95" fill="#2563EB" r="16"></circle>
+<text fill="#FFFFFF" font-size="12" font-weight="700" text-anchor="middle" x="34" y="99">S</text>
+<circle cx="46" cy="83" fill="#FFFFFF" r="6" stroke="#2563EB" stroke-width="1.5"></circle>
+<path d="M43.5 83.2 L45.3 85 L48.8 81.5" fill="none" stroke="#2563EB" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- A: Cobalt fill + check -->
+<circle cx="128" cy="40" fill="#2563EB" r="16"></circle>
+<text fill="#FFFFFF" font-size="12" font-weight="700" text-anchor="middle" x="128" y="44">A</text>
+<circle cx="140" cy="28" fill="#FFFFFF" r="6" stroke="#2563EB" stroke-width="1.5"></circle>
+<path d="M137.5 28.2 L139.3 30 L142.8 26.5" fill="none" stroke="#2563EB" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- B: Cobalt fill + check -->
+<circle cx="128" cy="150" fill="#2563EB" r="16"></circle>
+<text fill="#FFFFFF" font-size="12" font-weight="700" text-anchor="middle" x="128" y="154">B</text>
+<circle cx="140" cy="138" fill="#FFFFFF" r="6" stroke="#2563EB" stroke-width="1.5"></circle>
+<path d="M137.5 138.2 L139.3 140 L142.8 136.5" fill="none" stroke="#2563EB" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+<!-- C: Outlined -->
+<circle cx="214" cy="40" fill="#FFFFFF" r="16" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#131B2E" font-size="12" font-weight="700" text-anchor="middle" x="214" y="44">C</text>
+<!-- D: Outlined -->
+<circle cx="214" cy="150" fill="#FFFFFF" r="16" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#131B2E" font-size="12" font-weight="700" text-anchor="middle" x="214" y="154">D</text>
+<!-- T: Filled #0F172A -->
+<circle cx="306" cy="95" fill="#0F172A" r="16"></circle>
+<text fill="#FFFFFF" font-size="12" font-weight="700" text-anchor="middle" x="306" y="99">T</text>
+</svg>
+</div>
+</div>
+</section>
+<!-- Bottom Sheet: "Finish your attempt" -->
+<section class="flex-1 bg-surface-container-lowest border-t border-outline-variant rounded-t-[10px] px-4 pt-3.5 pb-4 flex flex-col justify-between">
+<div>
+<!-- Sheet Header -->
+<div class="flex items-center justify-between mb-2.5">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]" data-icon="flag">flag</span>
+<h2 class="font-headline text-sm font-bold text-on-surface tracking-tight">Finish your attempt</h2>
+</div>
+<a class="text-xs font-semibold text-primary hover:underline" href="#moves">Back to moves</a>
+</div>
+<!-- Stepper -->
+<div class="bg-surface-container-low border border-outline-variant rounded-[10px] px-3 py-2 mb-3 text-[11px] leading-snug">
+<span class="text-on-surface-variant">1 Maximum flow</span>
+<span class="text-outline mx-1">·</span>
+<span class="text-on-surface-variant">2 Reachable nodes</span>
+<span class="text-outline mx-1">·</span>
+<span class="font-bold text-primary">3 Minimum-cut edges</span>
+</div>
+<!-- Step 3: Checkbox List of Edges -->
+<div class="space-y-1.5 mb-4" id="edge-checklist">
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-lowest cursor-pointer">
+<span class="text-xs font-medium text-on-surface">S → A, capacity 8</span>
+<input class="h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" data-edge="edge-SA" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-lowest cursor-pointer">
+<span class="text-xs font-medium text-on-surface">S → B, capacity 5</span>
+<input class="h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" data-edge="edge-SB" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-lowest cursor-pointer">
+<span class="text-xs font-medium text-on-surface">A → B, capacity 3</span>
+<input class="h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" data-edge="edge-AB" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-primary-container bg-primary-fixed cursor-pointer">
+<span class="text-xs font-semibold text-primary">A → C, capacity 5</span>
+<input checked="" class="h-4 w-4 rounded border-primary-container text-primary-container focus:ring-primary-container" data-edge="edge-AC" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-primary-container bg-primary-fixed cursor-pointer">
+<span class="text-xs font-semibold text-primary">B → D, capacity 6</span>
+<input checked="" class="h-4 w-4 rounded border-primary-container text-primary-container focus:ring-primary-container" data-edge="edge-BD" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-lowest cursor-pointer">
+<span class="text-xs font-medium text-on-surface">C → D, capacity 3</span>
+<input class="h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" data-edge="edge-CD" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-lowest cursor-pointer">
+<span class="text-xs font-medium text-on-surface">C → T, capacity 4</span>
+<input class="h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" data-edge="edge-CT" type="checkbox"/>
+</label>
+<label class="flex items-center justify-between px-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-lowest cursor-pointer">
+<span class="text-xs font-medium text-on-surface">D → T, capacity 7</span>
+<input class="h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" data-edge="edge-DT" type="checkbox"/>
+</label>
+</div>
+</div>
+<!-- Bottom Action Buttons -->
+<div class="flex items-center gap-2.5 pt-2 border-t border-outline-variant">
+<button class="w-1/3 py-2.5 px-3 rounded-[10px] border border-outline-variant bg-surface-container-lowest text-on-surface text-xs font-semibold hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          Back
+        </button>
+<button class="w-2/3 py-2.5 px-3 rounded-[10px] bg-primary-container text-on-primary text-xs font-semibold hover:bg-primary active:scale-95 transition-transform duration-150" type="button">
+          Submit final answer
+        </button>
+</div>
+</section>
+</div>
+<script>
+    document.querySelectorAll('#edge-checklist input[type="checkbox"]').forEach((checkbox) => {
+      checkbox.addEventListener('change', (e) => {
+        const label = e.target.closest('label');
+        const textSpan = label.querySelector('span');
+        const edgeId = e.target.getAttribute('data-edge');
+        const svgEdge = document.getElementById(edgeId);
+
+        if (e.target.checked) {
+          label.classList.remove('border-outline-variant', 'bg-surface-container-lowest');
+          label.classList.add('border-primary-container', 'bg-primary-fixed');
+          textSpan.classList.remove('font-medium', 'text-on-surface');
+          textSpan.classList.add('font-semibold', 'text-primary');
+          if (svgEdge) {
+            svgEdge.setAttribute('stroke', '#2563EB');
+            svgEdge.setAttribute('stroke-width', '3.5');
+            svgEdge.setAttribute('marker-end', 'url(#arrow-cobalt)');
+          }
+        } else {
+          label.classList.remove('border-primary-container', 'bg-primary-fixed');
+          label.classList.add('border-outline-variant', 'bg-surface-container-lowest');
+          textSpan.classList.remove('font-semibold', 'text-primary');
+          textSpan.classList.add('font-medium', 'text-on-surface');
+          if (svgEdge) {
+            svgEdge.setAttribute('stroke', '#64748B');
+            svgEdge.setAttribute('stroke-width', '2');
+            svgEdge.setAttribute('marker-end', 'url(#arrow-slate)');
+          }
+        }
+      });
+    });
+  </script>
+</body></html>

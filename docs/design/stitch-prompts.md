@@ -249,26 +249,150 @@ a dialog instead of a sheet.
 
 ### 6. Host game configuration list and editor
 
-Requirements: FR-007 to FR-015, FR-017, FR-023, FR-024.
+Requirements: FR-007 to FR-017, FR-023, FR-024.
+
+Host screens are desktop only (1440px). The host works on a laptop here, so these screens use normal desktop sizes; only the lobby (prompt 7) is sized for a projector.
 
 ```text
-Host dashboard listing saved game configurations as cards (title, rounds, mode,
-difficulty) with Edit, Duplicate, Delete and "Launch" actions. Second screen: editor
-form with title, description, 1–3 rounds each with time limit in minutes and a small
-graph preview thumbnail with a "Regenerate" button, difficulty select, Guided/
-Challenge segmented control, penalty toggle (disabled in Guided), spectating toggle.
-"Save" is disabled until every round has a validated problem.
+Two host screens on a 1440px desktop, in the same Cobalt & Slate style as the
+player screens. A slim top bar with the "MaxFlow Racer" wordmark and "My
+games"; no account menu yet.
+
+Screen A "My games": page title "My games" and a primary "Create game" button
+(plus icon). Saved games as a 3-column grid of cards. Each card shows:
+- the title ("Graph basics") and an optional one-line description ("Warm-up
+  for week 3");
+- a row of labelled facts: "3 rounds · 8, 10, 12 min"; a mode badge "Guided
+  Mode" or "Challenge Mode" (the words carry the meaning, not the colour);
+  the difficulty as a 1-to-3 bar icon plus the word ("Medium"); "Penalties on"
+  (Challenge Mode only);
+- "Edited 2 Dec 2026" in secondary text #475569.
+No graph images on the cards. Card actions: primary "Launch" (play icon),
+outline "Edit", and a "More" (⋯) menu with "Duplicate" (copy icon) and
+"Delete" (trash icon, error red #B91C1C). "Delete" opens a confirmation
+dialog: 'Delete "Graph basics"? Its rounds are deleted too. Games already
+running from it keep going.' with a destructive "Delete game" and "Cancel".
+Empty state: "No games yet", the line "Create a game, then launch it to get a
+game PIN for your class.", and "Create game".
+
+Screen B "New game" / "Edit game": a "Back to my games" link, then one centred
+column about 880px wide with three sections, and a sticky footer bar with
+"Cancel" (outline) and "Save game" (primary).
+1) "Details": "Title" input (required) and "Description (optional)" textarea.
+2) "Rules":
+   - "Difficulty" select: "Easy · 5 nodes, 6 edges", "Medium · 7 nodes,
+     10 edges", "Hard · 9 nodes, 15 edges".
+   - "Mode" segmented control "Guided | Challenge" with one line of help under
+     it. Guided: "Each move is checked when the player records it."
+     Challenge: "Moves are saved without checking; only the final answer is
+     checked."
+   - Switch "Penalty for incorrect final answers" with the hint "−50 pts each,
+     at most −250 per round". In Guided Mode it is off and disabled, with the
+     hint "Only in Challenge Mode".
+   - Switch "Players who finish can watch others".
+3) "Rounds (2 of 3)": one card per round, "Round 1", "Round 2". Each card
+   has:
+   - a graph thumbnail about 240 × 140 (original network: slate edges,
+     capacities on opaque pills, source S outlined, sink T filled #0F172A)
+     with the caption "Easy · 5 nodes · 6 edges";
+   - a "Time limit" input with − and + buttons and the suffix "min" (whole
+     minutes, tabular numbers);
+   - buttons "Preview" (expand icon) and "Regenerate" (refresh icon), and a
+     "Remove round" button with a trash icon, hidden when only one round is
+     left.
+   While a round is generating, its thumbnail is a skeleton with the text
+   "Generating a problem…" and its "Regenerate" is disabled.
+   Under the cards, an outline "Add round" button (plus icon), disabled at 3
+   rounds with the hint "Up to 3 rounds".
+"Save game" is disabled while any round has no problem yet, with the hint
+"Wait until every round has a problem." beside it.
+
+Show six frames:
+1. "My games" with three cards (one Guided, two Challenge).
+2. The delete confirmation dialog over "My games".
+3. "New game": title "Graph basics", Challenge selected, penalties on, Round 1
+   with its thumbnail, Round 2 generating, "Save game" disabled with the hint.
+4. After "Save game" with problems: "Title" is empty with the error "Enter a
+   title", and Round 2's time limit is "0" with the error "Enter a whole
+   number of minutes, 1 or more". An error summary at the top lists both
+   errors, each linking to its field. Entered values are kept.
+5. The "Preview" dialog for Round 1: the graph large and read-only, titled
+   "Round 1 · Original network": S→A 7, S→B 4, A→B 3, A→C 5, B→T 6, C→T 8,
+   with "Regenerate" and "Close". No maximum-flow value, no paths, no
+   solution.
+6. "Edit game" after changing the difficulty from Easy to Medium: a dialog
+   "Change difficulty to Medium? Every round gets a new problem." with
+   "Change and regenerate" and "Cancel".
+
+Flat style, no gradients, no shadows beyond thin card borders, primary exactly
+#2563EB. No player names, scores or game PINs on these screens.
 ```
+
+Each round's problem is generated as a preview and saved only with the whole game (FR-017). "Regenerate" replaces only that round's problem (FR-024). The preview never shows the maximum-flow value, because the API keeps the reference value private, even from the host.
+
+Some details follow backend rules rather than design choices:
+
+- Difficulty: a saved game keeps its rounds' problems only while the difficulty stays the same (`GameConfigurationCommandValidator`), so every round needs a new problem after a change. The confirmation dialog is a UI assumption.
+- Duplicate: this action is deferred (`GC-DUP` in the feature list). The menu item reserves a place for FR-015; hide it until the feature exists.
+- Time limit: rounds have no upper limit yet, so the input allows any whole number from 1 up.
+- Saving: the server rejects a save if the game was changed in another tab (409). That message is not one of the frames; when needed, generate it with a follow-up prompt: "This game was changed somewhere else. Reload to see the latest version."
 
 ### 7. Host lobby (projector)
 
-Requirements: FR-030, FR-032, FR-034, FR-035, FR-094, FR-095.
+Requirements: FR-027, FR-030, FR-032 to FR-035, FR-094, FR-095.
+
+The host projects this screen for the whole class, so it follows the Kahoot and Wayground lobby: the join address and game PIN on top, players appearing below, and the start button for the host.
 
 ```text
-Projector-friendly host lobby: huge join code and join URL at the top, participant
-count "37 / 100", live grid of player avatars with connection status dots plus text,
-a remove (×) action on hover, and a "Start round 1" primary button.
+Host lobby shown on a classroom projector, 1920 × 1080, readable from the back
+of the room: body text at least 24px, the PIN about 120px, text #0F172A on
+white, no small grey text for anything the class must read.
+
+Top band, a white card across the full width:
+- left: "Join at mfr.example/join" in large text, and under it "on a phone or
+  laptop";
+- right: the label "Game PIN" and the PIN "042 719" in huge tabular digits
+  (one 6-digit code; the gap is only for reading).
+Under the band: the game title "Graph basics" and "3 rounds · Challenge Mode ·
+Medium" in secondary text.
+
+Middle: a header row "18 / 25 players" (people icon) and "1 disconnected"
+(wifi-off icon). Below it a grid of player tiles in the order they joined,
+6 per row. Each tile shows the player's geometric avatar (circle, square,
+triangle, diamond, pentagon, hexagon, star or cross, in slate and cobalt only)
+and their nickname, which is up to 15 characters and never truncated.
+A disconnected player's tile has a dashed border, a wifi-off icon and the word
+"Disconnected" (never colour alone); connected tiles have no status badge.
+Each tile has a remove button (× icon, accessible name "Remove <nickname>")
+that appears on hover and on keyboard focus, with a visible focus ring.
+Removing asks first: 'Remove "Mai" from the game? They can join again with the
+PIN as a new player.' with a destructive "Remove player" and "Cancel".
+
+Bottom bar: "Players can change their avatar until the game starts." on the
+left; on the right a large primary "Start round 1" button (play icon).
+
+Show four frames:
+1. The lobby with 18 players, one of them disconnected, and keyboard focus on
+   one tile's remove button.
+2. The remove confirmation dialog.
+3. The empty lobby: "Waiting for players…" and "Players appear here as they
+   join.", with "0 / 25 players" and "Start round 1" disabled with the hint
+   "Waiting for the first player".
+4. The full lobby: "25 / 25 players · Game full" (lock icon) and the line
+   "No more players can join."
+
+Never show a graph, a round's problem, scores, rank badges or a chat. Flat
+style, no gradients, no glow, primary exactly #2563EB.
 ```
+
+The lobby shows no graph because round graphs stay hidden from players until their round starts (FR-027), and everyone can see the projector. The rest of the screen follows LIVE-SESSION decisions and open points:
+
+- Capacity: the lobby shows 25 players, the current `Lobby.CAPACITY`. FR-032 keeps 100 as the target. When the limit is raised, check that 100 tiles still fit (smaller tiles or more columns) before implementing.
+- Join address: `mfr.example/join` is a placeholder until the deployment domain is chosen.
+- Removing a player: this follows LS-2. The player's seat cookie stops working, their nickname is free again, and they may join again as a new player.
+- Live updates: new players, avatar changes and connection status need the WebSocket (LS-6) and reconnects (LS-7), so the frames show a static moment.
+- Starting with no players: disabling "Start round 1" in an empty lobby follows Kahoot. FR-035 says only "when ready", so this is an assumption.
+- Closing the game: there is no "Close game" button, because when an unstarted game is closed is still an open question in LIVE-SESSION.
 
 ### 8. Host live round dashboard
 

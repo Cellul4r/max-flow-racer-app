@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Host Lobby</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#004ac6",
+            "secondary-fixed": "#d5e3fc",
+            "surface-container-low": "#f2f3ff",
+            "inverse-on-surface": "#eef0ff",
+            "inverse-surface": "#283044",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-tertiary-fixed": "#331200",
+            "secondary-container": "#d5e3fc",
+            "on-primary-container": "#eeefff",
+            "primary-fixed-dim": "#b4c5ff",
+            "secondary": "#515f74",
+            "secondary-fixed-dim": "#b9c7df",
+            "error-container": "#ffdad6",
+            "tertiary": "#8c3d00",
+            "on-tertiary": "#ffffff",
+            "background": "#faf8ff",
+            "surface-container-highest": "#dae2fd",
+            "surface-bright": "#faf8ff",
+            "surface-container": "#eaedff",
+            "tertiary-fixed": "#ffdbca",
+            "on-primary": "#ffffff",
+            "outline": "#737686",
+            "surface-variant": "#dae2fd",
+            "primary-fixed": "#dbe1ff",
+            "on-surface-variant": "#434655",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "tertiary-container": "#b15106",
+            "surface-container-high": "#e2e7ff",
+            "on-background": "#131b2e",
+            "outline-variant": "#c3c6d7",
+            "on-tertiary-container": "#ffece4",
+            "surface-tint": "#0053db",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-secondary-container": "#57657a",
+            "primary-container": "#2563eb",
+            "surface": "#faf8ff",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-surface": "#131b2e",
+            "surface-dim": "#d2d9f4",
+            "error": "#ba1a1a",
+            "inverse-primary": "#b4c5ff",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-primary-fixed": "#00174b",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#003ea8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased min-h-screen flex flex-col justify-between">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline docked full-width top-0 flex justify-between items-center w-full px-10 h-16 max-w-full">
+<div class="flex items-center gap-3">
+<span class="text-xl font-black font-headline text-on-surface dark:text-inverse-on-surface tracking-tight">MaxFlow Racer</span>
+</div>
+<div class="flex items-center gap-3">
+<button aria-label="Toggle audio" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-2xl" data-icon="volume_up">volume_up</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-2xl" data-icon="help">help</span>
+</button>
+<img alt="Player profile avatar" class="w-9 h-9 rounded-full border border-outline-variant object-cover" data-alt="Minimalist flat geometric avatar portrait of a university computer science instructor in a clean modern light-mode studio setting, featuring crisp slate blue and cobalt accents against a pure white background, sharp vector-inspired lighting, high-contrast academic aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuATjfhimVyX0tEJvRX-XsCWYd8_htoVrooCwiKrs_ZuAgAl_TdEFqL0QDuNlfgZ9aGfYY0XWpp8WVHDNA-TtG_LtibFDaYOTIzS2A1j25m4xCrXd_xItKwk5LLP8_i5GX7R-DbTuY40egHEY5j9YJ2YgEWDjVXP1ZpdxbEjE0L7lPztCWSBBOYzZ25eegtSwU5tPMOkHZlUsnFvuoaIaLa2vr8n2adLFpgLGk5u06k"/>
+</div>
+</header>
+<!-- Main Projector Canvas -->
+<main class="flex-1 w-full max-w-[1840px] mx-auto px-10 py-6 flex flex-col gap-6">
+<!-- Top Band: Join URL & Game PIN -->
+<section class="w-full bg-surface-container-lowest border border-outline-variant rounded-xl px-10 py-6 flex items-center justify-between">
+<div class="flex flex-col gap-1">
+<h1 class="text-5xl font-extrabold font-headline text-on-surface tracking-tight">Join at mfr.example/join</h1>
+<p class="text-2xl font-medium text-on-surface-variant">on a phone or laptop</p>
+</div>
+<div class="flex items-center gap-8">
+<span class="text-2xl font-bold text-on-surface-variant uppercase tracking-wider">Game PIN</span>
+<span class="text-9xl font-black font-headline text-on-surface tabular-nums tracking-tight leading-none">042 719</span>
+</div>
+</section>
+<!-- Session Metadata -->
+<section class="flex items-baseline justify-between px-2">
+<div class="flex items-baseline gap-6">
+<h2 class="text-3xl font-bold font-headline text-on-surface">Graph basics</h2>
+<span class="text-2xl font-medium text-on-surface-variant">3 rounds · Challenge Mode · Medium</span>
+</div>
+</section>
+<!-- Middle: Lobby Status & 25-Player Grid -->
+<section class="flex-1 flex flex-col gap-4">
+<div class="flex items-center justify-between px-2">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-3xl text-primary-container" data-icon="lock">lock</span>
+<span class="text-2xl font-bold text-on-surface">25 / 25 players · Game full</span>
+</div>
+<p class="text-2xl font-medium text-on-surface-variant">No more players can join.</p>
+</div>
+<!-- 6-column grid of 25 player tiles (4 full rows of 6 + 1 tile on 5th row) -->
+<div class="grid grid-cols-6 gap-4">
+<!-- 1. Circle (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<circle cx="18" cy="18" fill="currentColor" r="14"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">AlexChen</span>
+</div>
+<!-- 2. Square (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<rect fill="currentColor" height="26" rx="4" width="26" x="5" y="5"></rect>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">PriyaN</span>
+</div>
+<!-- 3. Triangle (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,4 33,30 3,30"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Marcus_V</span>
+</div>
+<!-- 4. Diamond (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 33,18 18,33 3,18"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">SofiaR</span>
+</div>
+<!-- 5. Pentagon (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 32,13 27,31 9,31 4,13"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">LiamOConnor</span>
+</div>
+<!-- 6. Hexagon (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">MayaLin</span>
+</div>
+<!-- 7. Star (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 22.4,12.2 32.5,13.6 25.2,20.7 26.9,30.8 18,26 9.1,30.8 10.8,20.7 3.5,13.6 13.6,12.2"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">NoahKim</span>
+</div>
+<!-- 8. Cross (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<path d="M14 4H22V14H32V22H22V32H14V22H4V14H14V4Z" fill="currentColor"></path>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">ElenaG</span>
+</div>
+<!-- 9. Circle (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<circle cx="18" cy="18" fill="currentColor" r="14"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">DevonB</span>
+</div>
+<!-- 10. Square (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<rect fill="currentColor" height="26" rx="4" width="26" x="5" y="5"></rect>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Zara_M</span>
+</div>
+<!-- 11. Triangle (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,4 33,30 3,30"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">TariqA</span>
+</div>
+<!-- 12. Diamond (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 33,18 18,33 3,18"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">HannahW</span>
+</div>
+<!-- 13. Pentagon (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 32,13 27,31 9,31 4,13"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">LucasSilva</span>
+</div>
+<!-- 14. Hexagon (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">ChloePark</span>
+</div>
+<!-- 15. Star (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 22.4,12.2 32.5,13.6 25.2,20.7 26.9,30.8 18,26 9.1,30.8 10.8,20.7 3.5,13.6 13.6,12.2"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">OmarFarooq</span>
+</div>
+<!-- 16. Cross (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<path d="M14 4H22V14H32V22H22V32H14V22H4V14H14V4Z" fill="currentColor"></path>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">GraceT</span>
+</div>
+<!-- 17. Circle (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<circle cx="18" cy="18" fill="currentColor" r="14"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">EthanJ</span>
+</div>
+<!-- 18. Square (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<rect fill="currentColor" height="26" rx="4" width="26" x="5" y="5"></rect>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">NadiaK</span>
+</div>
+<!-- 19. Triangle (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,4 33,30 3,30"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">SamirP</span>
+</div>
+<!-- 20. Diamond (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 33,18 18,33 3,18"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">OliviaD</span>
+</div>
+<!-- 21. Pentagon (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 32,13 27,31 9,31 4,13"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">KenjiSato</span>
+</div>
+<!-- 22. Hexagon (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Ava_Brooks</span>
+</div>
+<!-- 23. Star (Cobalt) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<polygon fill="currentColor" points="18,3 22.4,12.2 32.5,13.6 25.2,20.7 26.9,30.8 18,26 9.1,30.8 10.8,20.7 3.5,13.6 13.6,12.2"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">LeoMendez</span>
+</div>
+<!-- 24. Cross (Slate) -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-secondary" fill="none" viewbox="0 0 36 36">
+<path d="M14 4H22V14H32V22H22V32H14V22H4V14H14V4Z" fill="currentColor"></path>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">RubyH</span>
+</div>
+<!-- 25. Circle (Cobalt) - 5th row, 1st column -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-4 py-3.5 flex items-center gap-3.5">
+<svg aria-hidden="true" class="w-9 h-9 shrink-0 text-primary-container" fill="none" viewbox="0 0 36 36">
+<circle cx="18" cy="18" fill="currentColor" r="14"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">IsaacL</span>
+</div>
+</div>
+</section>
+<!-- Bottom Bar -->
+<footer class="w-full pt-4 border-t border-outline-variant flex items-center justify-between">
+<p class="text-2xl font-medium text-on-surface-variant">Players can change their avatar until the game starts.</p>
+<button class="bg-primary-container hover:bg-primary text-on-primary rounded-xl px-8 py-4 text-2xl font-bold flex items-center gap-3 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-3xl" data-icon="play_arrow" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span>Start round 1</span>
+</button>
+</footer>
+</main>
+</body></html>

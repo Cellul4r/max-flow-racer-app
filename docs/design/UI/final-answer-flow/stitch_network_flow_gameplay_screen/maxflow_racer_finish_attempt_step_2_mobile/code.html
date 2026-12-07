@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Finish Your Attempt</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#b15106",
+            "on-surface-variant": "#434655",
+            "surface": "#faf8ff",
+            "on-background": "#131b2e",
+            "on-secondary-fixed-variant": "#3a485b",
+            "outline-variant": "#c3c6d7",
+            "surface-container-highest": "#dae2fd",
+            "on-tertiary-fixed": "#331200",
+            "surface-container-high": "#e2e7ff",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f2f3ff",
+            "surface-variant": "#dae2fd",
+            "primary-fixed-dim": "#b4c5ff",
+            "surface-dim": "#d2d9f4",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "on-surface": "#131b2e",
+            "on-secondary": "#ffffff",
+            "primary": "#004ac6",
+            "primary-container": "#2563eb",
+            "background": "#faf8ff",
+            "tertiary-fixed-dim": "#ffb68e",
+            "secondary-fixed": "#d5e3fc",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#eaedff",
+            "outline": "#737686",
+            "on-tertiary-container": "#ffece4",
+            "secondary-container": "#d5e3fc",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "surface-tint": "#0053db",
+            "inverse-primary": "#b4c5ff",
+            "tertiary": "#8c3d00",
+            "primary-fixed": "#dbe1ff",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed-variant": "#003ea8",
+            "tertiary-fixed": "#ffdbca",
+            "secondary": "#515f74",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#b9c7df",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-secondary-container": "#57657a",
+            "inverse-surface": "#283044",
+            "inverse-on-surface": "#eef0ff",
+            "surface-bright": "#faf8ff",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Geist"],
+            "display": ["Geist"],
+            "body": ["Geist"],
+            "label": ["Geist"]
+          },
+          "fontSize": {}
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+    .radius-10 {
+      border-radius: 10px;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface min-h-screen flex justify-center">
+<div class="w-full max-w-[390px] min-h-screen bg-surface flex flex-col border-x border-outline-variant">
+<!-- TopAppBar -->
+<header class="docked full-width top-0 bg-surface-container-lowest border-b border-outline-variant flex justify-between items-center w-full px-4 py-2 sticky z-20">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]" data-icon="hub">hub</span>
+<span class="font-headline text-sm font-bold text-on-surface tracking-tight">Round 1 of 3</span>
+</div>
+<div class="flex items-center gap-2.5">
+<span class="font-headline text-xs font-semibold text-on-surface-variant bg-surface-container-low px-2 py-1 rounded border border-outline-variant">01:42</span>
+<span class="font-headline text-sm font-bold text-primary bg-primary-fixed px-2.5 py-1 rounded">FLOW: 11</span>
+</div>
+</header>
+<!-- Upper Area: Graph Canvas -->
+<section class="px-3 pt-3 pb-2.5">
+<div class="bg-surface-container-lowest border border-outline-variant radius-10 p-3">
+<div class="flex items-center justify-between mb-2">
+<h1 class="font-headline text-xs font-semibold text-on-surface">Your residual network</h1>
+<div class="flex items-center gap-2 text-[10px] font-medium text-on-surface-variant">
+<span class="inline-flex items-center gap-1">
+<span class="w-2.5 h-0.5 bg-on-surface-variant inline-block"></span>
+              Fwd
+            </span>
+<span class="inline-flex items-center gap-1 text-tertiary">
+<span class="w-3 border-t-2 border-dashed border-tertiary inline-block"></span>
+              Rev
+            </span>
+</div>
+</div>
+<div class="w-full bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden">
+<svg aria-label="Residual network graph" class="w-full h-auto block select-none" viewbox="0 0 360 210">
+<defs>
+<marker id="arrow-fwd" markerheight="5.5" markerwidth="5.5" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"></path>
+</marker>
+<marker id="arrow-zero" markerheight="5" markerwidth="5" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7B879A"></path>
+</marker>
+<marker id="arrow-rev" markerheight="5.5" markerwidth="5.5" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#B45309"></path>
+</marker>
+</defs>
+<!-- Forward Edges -->
+<!-- S -> A (2) -->
+<path d="M 52 98 Q 76 72 108 58" fill="none" marker-end="url(#arrow-fwd)" stroke="#475569" stroke-width="2"></path>
+<!-- S -> B (0) -->
+<path d="M 52 122 Q 76 148 108 162" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1.25"></path>
+<!-- A -> B (2) -->
+<path d="M 118 68 L 118 150" fill="none" marker-end="url(#arrow-fwd)" stroke="#475569" stroke-width="2"></path>
+<!-- A -> C (0) -->
+<path d="M 142 46 L 218 46" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1.25"></path>
+<!-- B -> D (0) -->
+<path d="M 142 162 L 218 162" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1.25"></path>
+<!-- C -> D (2) -->
+<path d="M 230 68 L 230 150" fill="none" marker-end="url(#arrow-fwd)" stroke="#475569" stroke-width="2"></path>
+<!-- C -> T (0) -->
+<path d="M 252 58 Q 284 72 308 98" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1.25"></path>
+<!-- D -> T (0) -->
+<path d="M 252 162 Q 284 148 308 122" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1.25"></path>
+<!-- Backward Edges (amber #B45309, long dashes) -->
+<!-- A -> S (6) -->
+<path d="M 110 64 Q 84 88 54 105" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- B -> S (5) -->
+<path d="M 110 156 Q 84 132 54 115" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- B -> A (1) -->
+<path d="M 130 150 L 130 68" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- C -> A (5) -->
+<path d="M 218 58 L 142 58" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- D -> B (6) -->
+<path d="M 218 174 L 142 174" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- D -> C (1) -->
+<path d="M 242 150 L 242 68" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- T -> C (4) -->
+<path d="M 306 105 Q 276 88 250 64" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- T -> D (7) -->
+<path d="M 306 115 Q 276 132 250 156" fill="none" marker-end="url(#arrow-rev)" stroke="#B45309" stroke-dasharray="6 4" stroke-width="1.8"></path>
+<!-- Edge Capacity Labels -->
+<!-- S->A 2 / A->S 6 -->
+<g font-size="9.5" font-weight="600" text-anchor="middle">
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="66" y="64"></rect>
+<text fill="#0F172A" x="73" y="74.5">2</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="81" y="83"></rect>
+<text fill="#B45309" x="88" y="93.5">6</text>
+<!-- S->B 0 / B->S 5 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="66" y="136"></rect>
+<text fill="#7B879A" x="73" y="146.5">0</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="81" y="117"></rect>
+<text fill="#B45309" x="88" y="127.5">5</text>
+<!-- A->B 2 / B->A 1 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="103" y="102"></rect>
+<text fill="#0F172A" x="110" y="112.5">2</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="131" y="102"></rect>
+<text fill="#B45309" x="138" y="112.5">1</text>
+<!-- A->C 0 / C->A 5 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="173" y="31"></rect>
+<text fill="#7B879A" x="180" y="41.5">0</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="173" y="59"></rect>
+<text fill="#B45309" x="180" y="69.5">5</text>
+<!-- B->D 0 / D->B 6 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="173" y="147"></rect>
+<text fill="#7B879A" x="180" y="157.5">0</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="173" y="175"></rect>
+<text fill="#B45309" x="180" y="185.5">6</text>
+<!-- C->D 2 / D->C 1 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="215" y="102"></rect>
+<text fill="#0F172A" x="222" y="112.5">2</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="243" y="102"></rect>
+<text fill="#B45309" x="250" y="112.5">1</text>
+<!-- C->T 0 / T->C 4 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="280" y="64"></rect>
+<text fill="#7B879A" x="287" y="74.5">0</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="265" y="83"></rect>
+<text fill="#B45309" x="272" y="93.5">4</text>
+<!-- D->T 0 / T->D 7 -->
+<rect fill="#FFFFFF" height="14" rx="3" stroke="#D6DEEB" stroke-width="0.8" width="14" x="280" y="136"></rect>
+<text fill="#7B879A" x="287" y="146.5">0</text>
+<rect fill="#FFFBEB" height="14" rx="3" stroke="#B45309" stroke-width="0.8" width="14" x="265" y="117"></rect>
+<text fill="#B45309" x="272" y="127.5">7</text>
+</g>
+<!-- Nodes -->
+<!-- S (Cobalt #2563EB fill, white text, check badge) -->
+<g transform="translate(36, 110)">
+<circle fill="#2563EB" r="17"></circle>
+<text fill="#FFFFFF" font-size="13" font-weight="700" text-anchor="middle" y="4.5">S</text>
+<circle cx="12" cy="-12" fill="#FFFFFF" r="6.5" stroke="#2563EB" stroke-width="1.5"></circle>
+<path d="M 9.5 -12 L 11.2 -10.3 L 14.8 -13.9" fill="none" stroke="#2563EB" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+</g>
+<!-- A (Cobalt #2563EB fill, white text, check badge) -->
+<g transform="translate(124, 52)">
+<circle fill="#2563EB" r="16"></circle>
+<text fill="#FFFFFF" font-size="13" font-weight="700" text-anchor="middle" y="4.5">A</text>
+<circle cx="11.5" cy="-11.5" fill="#FFFFFF" r="6.5" stroke="#2563EB" stroke-width="1.5"></circle>
+<path d="M 9 -11.5 L 10.7 -9.8 L 14.3 -13.4" fill="none" stroke="#2563EB" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+</g>
+<!-- B (Cobalt #2563EB fill, white text, check badge) -->
+<g transform="translate(124, 168)">
+<circle fill="#2563EB" r="16"></circle>
+<text fill="#FFFFFF" font-size="13" font-weight="700" text-anchor="middle" y="4.5">B</text>
+<circle cx="11.5" cy="-11.5" fill="#FFFFFF" r="6.5" stroke="#2563EB" stroke-width="1.5"></circle>
+<path d="M 9 -11.5 L 10.7 -9.8 L 14.3 -13.4" fill="none" stroke="#2563EB" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path>
+</g>
+<!-- C (Outlined) -->
+<g transform="translate(236, 52)">
+<circle fill="#FFFFFF" r="16" stroke="#64748B" stroke-width="1.8"></circle>
+<text fill="#0F172A" font-size="13" font-weight="700" text-anchor="middle" y="4.5">C</text>
+</g>
+<!-- D (Outlined) -->
+<g transform="translate(236, 168)">
+<circle fill="#FFFFFF" r="16" stroke="#64748B" stroke-width="1.8"></circle>
+<text fill="#0F172A" font-size="13" font-weight="700" text-anchor="middle" y="4.5">D</text>
+</g>
+<!-- T (Filled #0F172A) -->
+<g transform="translate(324, 110)">
+<circle fill="#0F172A" r="17"></circle>
+<text fill="#FFFFFF" font-size="13" font-weight="700" text-anchor="middle" y="4.5">T</text>
+</g>
+</svg>
+</div>
+</div>
+</section>
+<!-- Bottom Sheet: Finish your attempt -->
+<main class="flex-1 bg-surface-container-lowest border-t border-outline-variant rounded-t-xl px-4 pt-3.5 pb-4 flex flex-col justify-between">
+<div>
+<!-- Sheet Header -->
+<div class="flex items-center justify-between mb-2.5">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary-container text-[20px]" data-icon="flag">flag</span>
+<h2 class="font-headline text-base font-bold text-on-surface">Finish your attempt</h2>
+</div>
+<button class="text-xs font-semibold text-primary-container hover:text-primary transition-colors" type="button">
+            Back to moves
+          </button>
+</div>
+<!-- Stepper -->
+<div class="bg-surface-container-low border border-outline-variant radius-10 px-2.5 py-2 mb-3 text-[11px] leading-tight flex items-center justify-between gap-1">
+<span class="text-on-surface-variant font-medium truncate">1 Maximum flow</span>
+<span class="text-outline">·</span>
+<span class="text-primary-container font-bold truncate">2 Reachable nodes</span>
+<span class="text-outline">·</span>
+<span class="text-on-surface-variant font-medium truncate">3 Minimum-cut edges</span>
+</div>
+<!-- Step 2 Instruction -->
+<p class="text-xs text-on-surface-variant leading-relaxed mb-3">
+          Select every node S can still reach using residual edges with capacity above 0.
+        </p>
+<!-- Checkbox List -->
+<div class="space-y-1.5" id="node-checklist">
+<!-- S: Checked, locked -->
+<label class="flex items-center justify-between px-3 py-2 border border-outline-variant radius-10 bg-surface-container-low cursor-not-allowed">
+<div class="flex items-center gap-2.5">
+<input checked="" class="h-4 w-4 rounded border-outline text-primary-container focus:ring-0 opacity-80" disabled="" type="checkbox"/>
+<span class="text-sm font-bold text-on-surface">S</span>
+</div>
+<span class="text-[11px] font-medium text-on-surface-variant">Source · included</span>
+</label>
+<!-- A: Checked -->
+<label class="node-row flex items-center justify-between px-3 py-2 border border-primary-container radius-10 bg-primary-fixed/40 cursor-pointer transition-colors">
+<div class="flex items-center gap-2.5">
+<input checked="" class="node-checkbox h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span class="text-sm font-bold text-on-surface">A</span>
+</div>
+</label>
+<!-- B: Checked -->
+<label class="node-row flex items-center justify-between px-3 py-2 border border-primary-container radius-10 bg-primary-fixed/40 cursor-pointer transition-colors">
+<div class="flex items-center gap-2.5">
+<input checked="" class="node-checkbox h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span class="text-sm font-bold text-on-surface">B</span>
+</div>
+</label>
+<!-- C: Unchecked -->
+<label class="node-row flex items-center justify-between px-3 py-2 border border-outline-variant radius-10 bg-surface-container-lowest cursor-pointer transition-colors">
+<div class="flex items-center gap-2.5">
+<input class="node-checkbox h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span class="text-sm font-bold text-on-surface">C</span>
+</div>
+</label>
+<!-- D: Unchecked -->
+<label class="node-row flex items-center justify-between px-3 py-2 border border-outline-variant radius-10 bg-surface-container-lowest cursor-pointer transition-colors">
+<div class="flex items-center gap-2.5">
+<input class="node-checkbox h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span class="text-sm font-bold text-on-surface">D</span>
+</div>
+</label>
+<!-- T: Unchecked -->
+<label class="node-row flex items-center justify-between px-3 py-2 border border-outline-variant radius-10 bg-surface-container-lowest cursor-pointer transition-colors">
+<div class="flex items-center gap-2.5">
+<input class="node-checkbox h-4 w-4 rounded border-outline text-primary-container focus:ring-primary-container" type="checkbox"/>
+<span class="text-sm font-bold text-on-surface">T</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Footer Actions -->
+<div class="grid grid-cols-2 gap-2.5 pt-4 mt-2">
+<button class="w-full py-2.5 px-4 bg-surface-container-lowest text-on-surface border border-outline-variant radius-10 text-sm font-semibold hover:bg-surface-container-low active:scale-95 transition-transform duration-150" type="button">
+          Back
+        </button>
+<button class="w-full py-2.5 px-4 bg-primary-container text-on-primary radius-10 text-sm font-semibold hover:bg-primary active:scale-95 transition-transform duration-150" type="button">
+          Next
+        </button>
+</div>
+</main>
+</div>
+<script>
+    document.querySelectorAll('.node-checkbox').forEach((checkbox) => {
+      checkbox.addEventListener('change', (e) => {
+        const row = e.target.closest('.node-row');
+        if (e.target.checked) {
+          row.classList.remove('bg-surface-container-lowest', 'border-outline-variant');
+          row.classList.add('bg-primary-fixed/40', 'border-primary-container');
+        } else {
+          row.classList.remove('bg-primary-fixed/40', 'border-primary-container');
+          row.classList.add('bg-surface-container-lowest', 'border-outline-variant');
+        }
+      });
+    });
+  </script>
+</body></html>
