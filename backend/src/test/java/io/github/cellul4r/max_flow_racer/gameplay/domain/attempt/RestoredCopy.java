@@ -5,7 +5,7 @@ import java.util.List;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 
 /**
- * Rebuilds an attempt the way the LS-3d adapter will, from only what its rows
+ * Rebuilds an attempt the way the LS-3e adapter will, from only what its rows
  * keep: steps without snapshots, move replies as {revision, head}, and the
  * attempt's counters.
  */

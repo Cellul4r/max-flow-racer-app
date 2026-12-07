@@ -9,6 +9,7 @@ import io.github.cellul4r.max_flow_racer.problem.application.GenerateProblemPrev
 import io.github.cellul4r.max_flow_racer.problem.application.GetProblemUseCase;
 import io.github.cellul4r.max_flow_racer.problem.application.ProblemSeedGenerator;
 import io.github.cellul4r.max_flow_racer.problem.application.gateway.LoadProblemGateway;
+import io.github.cellul4r.max_flow_racer.problem.application.gateway.ProblemRepository;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.JpaProblemPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
@@ -32,8 +33,13 @@ public class ProblemConfiguration {
         return new GenerateProblemPreviewUseCase(graphGenerator, problemSeedGenerator);
     }
 
+    /**
+     * One adapter serves both problem reads. Declared as the combined type, so
+     * a bean in another module that needs only the graph read finds it even
+     * when Spring creates that bean first.
+     */
     @Bean
-    public LoadProblemGateway loadProblemGateway(GraphProblemJpaRepository problems) {
+    public ProblemRepository problemRepository(GraphProblemJpaRepository problems) {
         return new JpaProblemPersistenceAdapter(problems);
     }
 

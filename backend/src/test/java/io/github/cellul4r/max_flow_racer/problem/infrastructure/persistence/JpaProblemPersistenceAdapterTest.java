@@ -134,6 +134,22 @@ class JpaProblemPersistenceAdapterTest {
         assertTrue(adapter.findByIdAndOwnerId(id, OWNER).isPresent());
     }
 
+    /** Players solve a round's problem without owning it, so the graph lookup has no owner check. */
+    @Test
+    void findsAnyProblemsGraphWhoeverOwnsIt() {
+        GeneratedProblem original = handBuiltProblem();
+        long id = save(OTHER_OWNER, original);
+
+        assertEquals(Optional.of(original.graph()), adapter.findGraph(id));
+    }
+
+    @Test
+    void findsNoGraphForAMissingProblem() {
+        save(OWNER, handBuiltProblem());
+
+        assertEquals(Optional.empty(), adapter.findGraph(MISSING_ID));
+    }
+
     /** The schema allows at most one source, not exactly one, so a bad row must not load as a wrong graph. */
     @Test
     void failsLoudlyWhenAStoredProblemHasNoSource() {

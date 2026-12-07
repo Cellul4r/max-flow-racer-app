@@ -818,6 +818,7 @@
         "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs.",
         "Attempts are found by round and player, not by attempt ID (2026-12-06, LS-3), because an attempt has no ID before the player's first action. The GP-5 gateways change to LoadPlayerAttemptGateway.findByRoundAndParticipant(roundId, participantId), SavePlayerAttemptGateway.saveIfRevisionMatches(roundId, participantId, expectedRevision, attempt), and ActiveRoundGateway.isOpen(roundId, now); this replaces the earlier plan that ActiveRoundGateway finds the round through the attempt row. A save from expected revision 0 inserts the attempt (a saved attempt always has revision 1 or more); any other save updates WHERE attempt_revision = expected.",
         "RoundProblemGateway.find(roundId) -> Optional<RoundProblem(FlowNetwork network, GameMode mode)> (owner, 2026-12-06): a gameplay port the livesession module implements, like ActiveRoundGateway, so gameplay never depends on livesession. It follows session_rounds.problem_id to the problem's graph and session_rounds.session_id to game_sessions.mode. The runner uses it to start an attempt on the first action, and the attempt adapter uses it to rebuild a saved attempt, because the attempt rows hold the steps but not the graph or the mode.",
+        "Players read a round's graph through a new problem port, LoadProblemGraphGateway.findGraph(problemId) (owner, 2026-12-07, LS-3d): the host-only LoadProblemGateway.findByIdAndOwnerId stays as it is, players never own the round's problem, and live-session calls the problem module's port rather than its JPA classes, as it calls gameconfiguration's LoadGameConfigurationGateway. LS-3d was split so the round lookup and the attempt adapter (LS-3e) are reviewed and committed separately.",
         "Every fact is stored once (owner, 2026-12-06, LS-3c), so saved rows can never disagree: augmentation_steps keeps no snapshot column; there is no final_submissions table, because a final answer is one attempt_commands row (what was sent and the verdict) and the attempt keeps the wrong-answer count and finish time; attempt_commands.command_payload is filled only for MOVE_TO_STEP ({target}) and SUBMIT_FINAL_ANSWER ({expectedHead, maxFlow, sourceSide, cutEdges}), since Undo, Redo, and Restart need only the action ID and expected revision columns and a Submit is rebuilt from its step row (its move, and its parent as the expected head); and the reply is resulting_revision plus reply_head_step_number (history actions) or final_status and failed_part (final answers). Steps carry no created revision or time, which are on their command row. The keys between the three tables are checked at commit (DEFERRABLE INITIALLY DEFERRED), because one save writes the attempt, its command, and its step together.",
         "Snapshots are rebuilt from the moves on load, not read back (owner, 2026-12-06, LS-3b): a saved step is its number, parent, and move, and restore applies each move's edits to its parent's snapshot, which gives the typed values back exactly because withEdits copies them. PlayerSnapshot stays made only by initial() and withEdits(), and an action loads no snapshots. LS-3c therefore stores no snapshot column.",
         "Saved receipts keep the whole command (owner, 2026-12-06): attempt_commands.command_payload stores the command as JSON, and loading turns it back into the same command record, so CommandReceipts still recognises a retry by comparing commands and the domain does not change for persistence. A digest (request_digest) was rejected: it needs the same per-command encoding, moves a storage concern into the domain, and saves nothing measurable at one attempt's few hundred actions. How the command is stored was refined in LS-3c (see the next decisions).",
@@ -930,7 +931,7 @@
           "id": "LS-3",
           "title": "Save attempts in Postgres",
           "status": "in_progress",
-          "description": "Player attempts are saved in Postgres and found by round and player (FR-110, FR-111, NFR-015, NFR-016, NFR-017). Done in four steps, each finished and reviewed before the next: LS-3a changes the gameplay gateways to round and player keys and starts an attempt on the first action; LS-3b adds restore(...) factories; LS-3c adds Flyway V4 with the three attempt tables; LS-3d adds the JPA adapters and their Testcontainers tests. The result columns (completion_points, ended_at) come with LS-4, which writes them.",
+          "description": "Player attempts are saved in Postgres and found by round and player (FR-110, FR-111, NFR-015, NFR-016, NFR-017). Done in five steps, each finished and reviewed before the next: LS-3a changes the gameplay gateways to round and player keys and starts an attempt on the first action; LS-3b adds restore(...) factories; LS-3c adds Flyway V4 with the three attempt tables; LS-3d adds the round lookup (RoundProblemGateway from live-session rounds); LS-3e adds the JPA attempt adapter and its Testcontainers tests. The result columns (completion_points, ended_at) come with LS-4, which writes them.",
           "steps": [
             {
               "id": "LS-3a",
@@ -972,7 +973,7 @@
               ],
               "tests": [
                 "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{AttemptHistoryRestoreTest, PlayerAttemptRestoreTest, CommandReceiptTest, AttemptProgressTest, SavedStepTest}.java",
-                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/RestoredCopy.java (rebuilds an attempt the way the LS-3d adapter will)"
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/RestoredCopy.java (rebuilds an attempt the way the LS-3e adapter will)"
               ]
             },
             {
@@ -1002,16 +1003,42 @@
             },
             {
               "id": "LS-3d",
-              "title": "JPA adapters and Testcontainers tests",
+              "title": "The round lookup",
+              "status": "done",
+              "description": "livesession/infrastructure/persistence/JpaRoundProblemAdapter implements gameplay's RoundProblemGateway: SessionRoundJpaRepository.findProblemAndMode reads the round's problem ID and its game's mode in one JPQL query, and the graph comes from a new problem port, LoadProblemGraphGateway.findGraph(problemId), which reads any saved problem's graph without the host-only owner check, because players never own the round's problem. The problem module's JpaProblemPersistenceAdapter implements both reads through ProblemRepository (LoadProblemGateway + LoadProblemGraphGateway), and ProblemConfiguration declares the bean as that combined type, so a bean in another module that needs only the graph read finds it even when Spring creates that bean first. LiveSessionConfiguration registers the round lookup. A round whose problem is missing throws IllegalStateException: the foreign key makes that a broken database, not a player error.",
+              "acceptanceCriteria": [
+                "A round gives its problem's graph and its game's mode (Guided and Challenge), even though the host who launched the game does not own the problem; each round of a game gives its own problem; an unknown round gives empty.",
+                "LoadProblemGraphGateway returns any saved problem's graph whoever owns it, and empty for a missing problem; the host-only LoadProblemGateway is unchanged.",
+                "One JpaProblemPersistenceAdapter serves both problem reads, including to a bean created before it; LiveSessionConfiguration wires RoundProblemGateway to JpaRoundProblemAdapter.",
+                "A round whose problem is missing fails with IllegalStateException naming the round and the problem; an unknown round never asks for a graph."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/application/gateway/{LoadProblemGraphGateway, ProblemRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/JpaProblemPersistenceAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/framework/config/ProblemConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaRoundProblemAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/repository/{SessionRoundJpaRepository, RoundProblemRow}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/JpaProblemPersistenceAdapterTest.java (findGraph)",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/framework/config/ProblemConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaRoundProblemAdapterTest, JpaRoundProblemAdapterUnitTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java (round lookup wiring)"
+              ]
+            },
+            {
+              "id": "LS-3e",
+              "title": "JPA attempt adapter and Testcontainers tests",
               "status": "todo",
-              "description": "gameplay/infrastructure/persistence: JpaPlayerAttemptPersistenceAdapter implements PlayerAttemptRepository with entities, a mapper, and JSON for paths, edits, and the two command payloads; it rebuilds attempts through RoundProblemGateway and the LS-3b restore factories. Each save is one adapter-owned @Transactional: insert or conditionally update the attempt row, then insert only the action's new command and, for a Submit, its new step. livesession/infrastructure/persistence: JpaRoundProblemAdapter implements RoundProblemGateway from session_rounds, game_sessions, and the round's problem graph (loaded without the host-only owner check, since players do not own the problem). gameplay/framework/config/GameplayConfiguration registers the attempt adapter; LS-5 adds the use cases to it.",
+              "description": "gameplay/infrastructure/persistence: JpaPlayerAttemptPersistenceAdapter implements PlayerAttemptRepository with entities, a mapper, and JSON for paths, edits, and the two command payloads; it rebuilds attempts through RoundProblemGateway (LS-3d) and the LS-3b restore factories. Each save is one adapter-owned @Transactional: insert or conditionally update the attempt row, then insert only the action's new command and, for a Submit, its new step. gameplay/framework/config/GameplayConfiguration registers the attempt adapter; LS-5 adds the use cases to it.",
               "acceptanceCriteria": [
                 "Every LS-3b history shape survives save then load unchanged, including a wrong Challenge value kept exactly as typed (FR-055, FR-072).",
                 "A duplicate command after a reload from the database gets the same reply and adds no second step or command (NFR-012).",
                 "Two saves racing from the same revision: exactly one wins, the other returns false, and the loser leaves no rows (FR-111, NFR-016).",
                 "Two first actions racing: exactly one attempt row exists and the other save returns false.",
                 "A wrong final answer is stored as its command with its failed part and raises the count; a correct one stores verified_finished_at from the server Clock.",
-                "Loading another player's or another round's attempt returns empty; RoundProblemGateway returns the round's graph and its session's mode, and empty for an unknown round.",
+                "Loading another player's or another round's attempt returns empty.",
                 "Saved steps and command receipts are never updated or deleted, abandoned steps included (NFR-017).",
                 "GameplayConfiguration is covered by an ApplicationContextRunner wiring test, and ./mvnw verify passes, including the 0.80 coverage gate."
               ]

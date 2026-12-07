@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
@@ -31,11 +32,14 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGener
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.SessionRoundJpaRepository;
+import io.github.cellul4r.max_flow_racer.problem.application.gateway.LoadProblemGraphGateway;
 
 /**
- * Wiring only: the Spring Data repositories and the configuration gateway are
+ * Wiring only: the Spring Data repositories and the other modules' gateways are
  * stand-ins because no database runs here. Real persistence is covered by the
  * JPA adapter tests and the API integration tests.
  */
@@ -45,6 +49,8 @@ class LiveSessionConfigurationTest {
             .withUserConfiguration(ClockConfiguration.class, LiveSessionConfiguration.class)
             .withBean(GameSessionJpaRepository.class, () -> mock(GameSessionJpaRepository.class))
             .withBean(ParticipantJpaRepository.class, () -> mock(ParticipantJpaRepository.class))
+            .withBean(SessionRoundJpaRepository.class, () -> mock(SessionRoundJpaRepository.class))
+            .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
             .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class));
 
     @Test
@@ -101,6 +107,15 @@ class LiveSessionConfigurationTest {
             assertThat(context).hasSingleBean(ChangeAvatarUseCase.class);
             assertThat(context).hasSingleBean(ListLobbyPlayersUseCase.class);
             assertThat(context).hasSingleBean(RemovePlayerUseCase.class);
+        });
+    }
+
+    /** Gameplay's round lookup is answered from live-session's rounds. */
+    @Test
+    void wiresTheJpaRoundLookupForGameplay() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(RoundProblemGateway.class)).isInstanceOf(JpaRoundProblemAdapter.class);
         });
     }
 }

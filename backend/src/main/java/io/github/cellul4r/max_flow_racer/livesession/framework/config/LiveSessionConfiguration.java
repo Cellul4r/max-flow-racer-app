@@ -7,6 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
@@ -30,8 +31,11 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGener
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.SessionRoundJpaRepository;
+import io.github.cellul4r.max_flow_racer.problem.application.gateway.LoadProblemGraphGateway;
 
 /**
  * Picks the real class behind each live-session port. This is the only place
@@ -111,5 +115,11 @@ public class LiveSessionConfiguration {
     RemovePlayerUseCase removePlayerUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players,
             Clock clock) {
         return new RemovePlayerUseCase(sessions, players, clock);
+    }
+
+    /** Gameplay's round lookup: a round's graph and its game's mode, from live-session's rounds. */
+    @Bean
+    RoundProblemGateway roundProblemGateway(SessionRoundJpaRepository rounds, LoadProblemGraphGateway graphs) {
+        return new JpaRoundProblemAdapter(rounds, graphs);
     }
 }
