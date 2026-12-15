@@ -1068,20 +1068,31 @@
         {
           "id": "LS-4",
           "title": "Run a round",
-          "status": "todo",
+          "status": "in_progress",
           "description": "The host starts each round: a 5-second COUNTDOWN, then ACTIVE until deadline_at = started_at + the time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's times, and every attempt save holds the round row, so an ended round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP: unfinished attempts become TIMEOUT), by the host (HOST: ENDED_BY_HOST), or when every active player has a verified finish (ALL_FINISHED) (FR-043 to FR-045, FR-048); a scheduled job closes overdue rounds even when nobody acts. Ending a round scores it with the agreed formula (FR-077 to FR-082, FR-084), and the host starts the next round; after the last round the game is FINISHED and shows the final results (FR-046, FR-047). Flyway V5 adds the round timing columns, game_sessions.ended_at, and player_attempts.completion_points and ended_at, with the code that writes them (owner, 2026-12-06). Done in seven steps, each finished and reviewed before the next: LS-4a round timeline (domain), LS-4b scoring and standings (domain), LS-4c Flyway V5, LS-4d persistence and the round door, LS-4e start a round, LS-4f end a round, LS-4g results.",
           "steps": [
             {
               "id": "LS-4a",
               "title": "Round timeline in the domain",
-              "status": "todo",
-              "description": "Domain only. SessionRound gains its database id, a RoundTiming (countdown start, start, deadline) and a RoundEnding (end time, RoundEndReason TIME_UP, HOST, or ALL_FINISHED); a PENDING round has neither. phaseAt(now) and isOpenAt(now) answer from the times: open from the start up to, but not at, the deadline. GameSession.startRound(roundNumber, now, activePlayers) moves LOBBY or BETWEEN_ROUNDS to IN_ROUND, and endRound(reason, now) moves IN_ROUND to BETWEEN_ROUNDS, or to FINISHED after the last round. RoundControlRefusal holds the refusals with player-facing sentences, like JoinRefusal.",
+              "status": "done",
+              "description": "Domain only. A round is named by its number within its game, not by its database ID (2026-12-07): every LS-4 entry point has the round number or reads the round row itself, so SessionRound needs no ID and launches keep one round type. SessionRound gains a RoundTiming (countdown start, start = countdown start + RoundTiming.COUNTDOWN of 5 s, deadline = start + the time limit) and a RoundEnding (end time and RoundEndReason TIME_UP, HOST, or ALL_FINISHED); SessionRound.pending(...) builds a launched round with neither. stateAt(now), isOpenAt(now), and isOverdueAt(now) read the times, so the stored COUNTDOWN or ACTIVE state may lag until it is saved again. GameSession.refusalToStart(roundNumber, activePlayers) and refusalToEnd(roundNumber) answer with a RoundControlRefusal carrying the host's sentence, like Lobby; startRound(roundNumber, activePlayers, now) moves LOBBY or BETWEEN_ROUNDS to IN_ROUND, and endRound(roundNumber, reason, now) moves IN_ROUND to BETWEEN_ROUNDS, or to FINISHED after the last round; both throw IllegalStateException with that sentence when called while refused. From the deadline on, any end is TIME_UP at the deadline. GameSession checks one way only: rounds start in order (every round before a started one has ended) and a running round exists only while IN_ROUND; an IN_ROUND game whose rounds are all PENDING, as LS-2's tests use, stays valid. Until LS-4d maps the V5 columns, the entity mapper loads rounds with no times, so only PENDING rows load.",
               "acceptanceCriteria": [
-                "Starting the next PENDING round gives COUNTDOWN with countdown start = now, start = now + 5 s, and deadline = start + the time limit; the session becomes IN_ROUND.",
-                "phaseAt gives COUNTDOWN before the start, ACTIVE from the start, and out of time at the deadline; isOpenAt is false at exactly the deadline and after an ending.",
-                "Starting is refused when the number is not the next PENDING round, while a round is running, when the game is FINISHED, and with no active player, each with its own sentence.",
-                "Ending records the reason and the time; ending the last round makes the game FINISHED, any other round BETWEEN_ROUNDS; ending a round that is not running is refused.",
-                "A round's timing and ending are consistent by construction: an ENDED round always has both, a PENDING round neither."
+                "Starting the next round gives COUNTDOWN with countdown start = now, start = now + 5 s, and deadline = start + the time limit; the game becomes IN_ROUND and its other values stay.",
+                "stateAt gives PENDING, COUNTDOWN before the start, ACTIVE from the start (still ACTIVE past the deadline until ended, when isOverdueAt is true), and ENDED; isOpenAt is true from the start up to, not at, the deadline and false once ended.",
+                "Starting is refused with NO_SUCH_ROUND (round 0 or beyond the last), GAME_FINISHED, ROUND_RUNNING, NOT_NEXT_ROUND (out of order or again), and NO_PLAYERS, in that order, each with its own sentence.",
+                "Ending records the reason and the time; from the deadline on, every reason becomes TIME_UP at the deadline, and TIME_UP before the deadline is rejected; the host may end a round during its countdown. Ending the last round makes the game FINISHED, any other BETWEEN_ROUNDS; ending a round that has not started or has ended is refused with ROUND_NOT_STARTED or ROUND_ALREADY_ENDED.",
+                "A round's times match its state (PENDING none, COUNTDOWN or ACTIVE start times only, ENDED both); the deadline is the start plus the time limit; an ending fits its reason (TIME_UP exactly at the deadline, HOST from the countdown start, ALL_FINISHED from the start, both before the deadline).",
+                "A game whose round started before an earlier one ended, with two rounds running, or with a running round outside IN_ROUND is rejected; a three-round game runs start, HOST, start, TIME_UP, start, ALL_FINISHED to FINISHED."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundTiming, RoundEnding, RoundEndReason, RoundControlRefusal, SessionRound, GameSession, NewGameSession}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/GameSessionEntityMapper.java (rounds load with no times until LS-4d)"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundTimingTest, SessionRoundTest, GameSessionTest, GameSessionRoundsTest, LiveSessionDomainFixtures}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/LiveSessionUseCaseFixtures.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/LiveSessionPresentationFixtures.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/GameSessionEntityMapperTest.java"
               ]
             },
             {

@@ -13,7 +13,6 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfigura
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
@@ -50,8 +49,8 @@ final class LiveSessionUseCaseFixtures {
     /** What launching {@code configuration(CONFIGURATION, HOST)} at {@link #NOW} should save. */
     static GameSession expectedSession(long id, String code) {
         var rounds = new RoundSchedule<>(java.util.List.of(
-                new SessionRound(1, 41, 5, RoundState.PENDING),
-                new SessionRound(2, 42, 10, RoundState.PENDING)));
+                SessionRound.pending(1, 41, 5),
+                SessionRound.pending(2, 42, 10)));
         return new GameSession(id, HOST, OptionalLong.of(CONFIGURATION), new JoinCode(code), SETTINGS,
                 SessionState.LOBBY, NOW, rounds);
     }

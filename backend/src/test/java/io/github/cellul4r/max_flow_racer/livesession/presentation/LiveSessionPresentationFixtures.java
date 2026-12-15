@@ -9,7 +9,6 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
@@ -27,8 +26,8 @@ public final class LiveSessionPresentationFixtures {
         var settings = new GameSettings("Friday race", "Two rounds before lunch", Difficulty.MEDIUM,
                 GameMode.CHALLENGE, true, false);
         var rounds = new RoundSchedule<>(List.of(
-                new SessionRound(1, 41, 5, RoundState.PENDING),
-                new SessionRound(2, 42, 10, RoundState.PENDING)));
+                SessionRound.pending(1, 41, 5),
+                SessionRound.pending(2, 42, 10)));
         return new GameSession(id, HOST, source, new JoinCode("012345"), settings, SessionState.LOBBY, LAUNCHED,
                 rounds);
     }

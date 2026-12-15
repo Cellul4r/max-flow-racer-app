@@ -79,15 +79,15 @@ class GameSessionEntityMapperTest {
 
     @Test
     void toDomainKeepsTheStoredSessionAndRoundStates() {
+        // Started and ended rounds need the round time columns, which LS-4d maps.
         var entity = entity(5L, SessionState.BETWEEN_ROUNDS);
-        entity.addRound(1, 41, 5, RoundState.ENDED);
+        entity.addRound(1, 41, 5, RoundState.PENDING);
         entity.addRound(2, 42, 10, RoundState.PENDING);
 
         GameSession session = GameSessionEntityMapper.toDomain(entity);
 
         assertEquals(SessionState.BETWEEN_ROUNDS, session.state());
-        assertEquals(List.of(RoundState.ENDED, RoundState.PENDING),
-                session.rounds().stream().map(SessionRound::state).toList());
+        assertEquals(List.of(SessionRound.pending(1, 41, 5), SessionRound.pending(2, 42, 10)), session.rounds());
     }
 
     private static GameSessionEntity entity(Long sourceConfigurationId, SessionState state) {

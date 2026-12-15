@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.domain;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.stream.IntStream;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
@@ -11,7 +12,10 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfigura
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 
-/** A saved configuration to launch, and the session values that launching should produce. */
+/**
+ * A saved configuration to launch, the session values that launching should
+ * produce, and a launched game whose rounds can be started and ended.
+ */
 final class LiveSessionDomainFixtures {
     static final long HOST = 12;
     static final long CONFIGURATION = 5;
@@ -32,10 +36,19 @@ final class LiveSessionDomainFixtures {
         return new GameConfiguration(CONFIGURATION, HOST, SETTINGS, 3, SAVED, SAVED, new RoundSchedule<>(rounds));
     }
 
+    /** The server time the host first starts a round in the round tests. */
+    static final Instant WHISTLE = Instant.parse("2026-12-07T10:00:00Z");
+
+    /** A launched game in LOBBY with {@link #pendingRounds(int)}: round n has a limit of 5 * n minutes. */
+    static GameSession lobbyGame(int rounds) {
+        return new GameSession(1, HOST, OptionalLong.of(CONFIGURATION), CODE, SETTINGS, SessionState.LOBBY, NOW,
+                pendingRounds(rounds));
+    }
+
     /** The PENDING session rounds matching {@link #configuration(int)}. */
     static RoundSchedule<SessionRound> pendingRounds(int count) {
         return new RoundSchedule<>(IntStream.rangeClosed(1, count)
-                .mapToObj(n -> new SessionRound(n, 40 + n, 5 * n, RoundState.PENDING))
+                .mapToObj(n -> SessionRound.pending(n, 40 + n, 5 * n))
                 .toList());
     }
 }

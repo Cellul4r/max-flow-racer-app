@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
@@ -39,8 +40,9 @@ final class GameSessionEntityMapper {
     static GameSession toDomain(GameSessionEntity entity) {
         List<SessionRound> rounds = entity.getRounds().stream()
                 .sorted(Comparator.comparingInt(SessionRoundEntity::getRoundNumber))
+                // Round times have no columns until Flyway V5; LS-4d maps them, so only PENDING rows load yet.
                 .map(round -> new SessionRound(round.getRoundNumber(), round.getProblemId(),
-                        round.getTimeLimitMinutes(), round.getState()))
+                        round.getTimeLimitMinutes(), round.getState(), Optional.empty(), Optional.empty()))
                 .toList();
         GameSettings settings = new GameSettings(entity.getTitle(), entity.getDescription(),
                 entity.getDifficulty(), entity.getMode(), entity.isPenaltiesEnabled(), entity.isSpectatingEnabled());
