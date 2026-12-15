@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-07",
+  "updated": "2026-12-15",
   "features": [
     {
       "id": "GC-API",
@@ -828,6 +828,7 @@
         "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
         "Join codes (owner, 2026-12-03): a 6-digit numeric PIN like Kahoot and Wayground, from 000000 to 999999 (1,000,000 codes), drawn with SecureRandom. A leading 0 is part of the code, so the code is always text, never a number: TEXT in the database, a JSON string in the API, and a text input with inputMode=\"numeric\" (not type=\"number\") in the frontend. A code is unique only among unfinished sessions and is reused once a session is FINISHED; a collision draws again, up to 5 times. Because a 6-digit PIN can be guessed by trying many numbers, joining is open only in LOBBY and the join rate limit (WEB-SECURITY SEC-4) matters.",
         "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds.",
+        "Ranking ties (owner, 2026-12-15, LS-4b): in a round, players with the same points and the same server finish, or both without a finish, share a rank (1, 2, 2, 4); in the session standings, equal totals share a rank the same way. Tied players are listed in join order. A round that ended as ALL_FINISHED cannot have an unfinished player.",
         "Lobby joining (owner, 2026-12-05): like Kahoot, a player enters the game PIN (checked first, FR-003) and then a nickname of 1 to 15 characters after trimming spaces, with no line breaks or tabs; an emoji counts as one character. Nicknames are unique among a session's active players, ignoring case, and removing a player frees theirs. Avatars are 8 fixed shapes (CIRCLE, SQUARE, TRIANGLE, DIAMOND, PENTAGON, HEXAGON, STAR, CROSS), one picked at random on joining and changeable only while the session is in LOBBY. A removed player may join again as a new player. A browser that already holds an active seat in the game gets that seat back instead of a second one, also after the game has started; joining another game replaces the cookie, so a browser sits in one game at a time.",
         "Capacity (owner, 2026-12-05): 25 racers per session for now, held in Lobby.CAPACITY, so performance is tested and tuned at this size first. FR-032, NFR-001, and NFR-039 keep 100 as the target; raising the limit is a one-line change plus its tests. Joins to one game take turns on its row lock (SELECT ... FOR NO KEY UPDATE), so two players can never both take the last place or the same nickname; the partial unique index on active nicknames is the database's last guard.",
         "API naming (owner, 2026-12-06): the web API says player (/api/sessions/{sessionId}/players/{playerId}, playerId in JSON); the domain and the participants table keep Participant, and the DTOs translate at the edge. Joining uses the word join everywhere, never admit.",
@@ -1098,14 +1099,21 @@
             {
               "id": "LS-4b",
               "title": "Scoring and standings",
-              "status": "todo",
-              "description": "Domain only. RoundScoring.points(timeLimit, deadline, finishedAt, incorrectFinals, penaltiesEnabled) = max(0, round(1000 x time left / time limit) - (penalties ? min(50 x incorrect finals, 250) : 0)). RoundResults ranks each active player's status and points, ties going to the earlier server finish time; a joined player with no attempt shows as TIMEOUT or ENDED_BY_HOST with 0 points. SessionStandings adds up the points of the ended rounds.",
+              "status": "done",
+              "description": "Domain only. RoundScoring.points(timing, finishedAt, incorrectFinals, penaltiesEnabled) = max(0, round(1000 x time left / time limit) - (penalties ? min(50 x incorrect finals, 250) : 0)), counted in microseconds (what PostgreSQL keeps) and rounded half up in whole numbers; a finish must lie between the round's start and its deadline. GameSettings already forbids penalties in Guided Mode, so the game's penaltiesEnabled is passed as is. RoundResults.of(endedRound, penaltiesEnabled, activePlayerIds in join order, AttemptSummary list) gives one PlayerRoundResult per active player: a verified finish is scored; a SOLVING attempt or no attempt closes as TIMEOUT (TIME_UP) or ENDED_BY_HOST (HOST) with 0 points; an attempt already closed for the round's reason stays closed. Lines rank finishers first, then more points, then the earlier server finish. Exact ties (same points and finish, or both without a finish) share a rank, 1, 2, 2, 4, and stay in join order (owner, 2026-12-15); SessionStandings.of adds up the ended rounds' points and ranks equal totals the same way. The statuses reuse gameplay's AttemptStatus (livesession already depends on gameplay, never the other way). LS-4f writes these statuses and points; LS-4g shows them.",
               "acceptanceCriteria": [
-                "A finish at the start earns 1000 and a finish at the deadline 0; points are rounded to the nearest whole number and never fall below 0.",
+                "A finish at the start earns 1000 and a finish at the deadline 0; points are rounded half up to a whole number and never fall below 0; a finish outside the round is rejected.",
                 "With penalties on, each incorrect final costs 50, at most 250; with penalties off, and always in Guided Mode, they cost nothing (FR-013, FR-078, FR-079).",
-                "TIMEOUT, ENDED_BY_HOST, and no attempt earn 0 (FR-080).",
-                "Equal points rank by the earlier finish time; players without a finish rank after every finisher.",
-                "Session totals add the points of every ended round (FR-082)."
+                "TIMEOUT, ENDED_BY_HOST, and no attempt earn 0 (FR-080); unfinished players close as TIMEOUT when time ran out and ENDED_BY_HOST when the host ended the round.",
+                "Equal points rank by the earlier finish time; players without a finish rank after every finisher, also after a finisher on 0 points; exact ties share a rank (1, 2, 2, 4) in join order.",
+                "Session totals add the points of every ended round (FR-082); equal totals share a rank in join order; before any round ends everyone shares rank 1 on 0.",
+                "Rejected: results of a round that has not ended, an unfinished player in an ALL_FINISHED round, a finish after the round ended, an attempt closed for another reason, a player or round listed twice."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundScoring, AttemptSummary, PlayerRoundResult, RoundResults, PlayerStanding, SessionStandings, SharedRanking}.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundScoringTest, AttemptSummaryTest, PlayerRoundResultTest, RoundResultsTest, SessionStandingsTest, LiveSessionDomainFixtures}.java"
               ]
             },
             {

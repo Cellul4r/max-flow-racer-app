@@ -45,6 +45,14 @@ final class LiveSessionDomainFixtures {
                 pendingRounds(rounds));
     }
 
+    /**
+     * Round 1 of a one-round game, started at {@link #WHISTLE} (open from
+     * WHISTLE + 5 s for 5 minutes) and ended for the reason at the time given.
+     */
+    static SessionRound endedRound(RoundEndReason reason, Instant endedAt) {
+        return lobbyGame(1).startRound(1, 1, WHISTLE).endRound(1, reason, endedAt).rounds().get(0);
+    }
+
     /** The PENDING session rounds matching {@link #configuration(int)}. */
     static RoundSchedule<SessionRound> pendingRounds(int count) {
         return new RoundSchedule<>(IntStream.rangeClosed(1, count)
