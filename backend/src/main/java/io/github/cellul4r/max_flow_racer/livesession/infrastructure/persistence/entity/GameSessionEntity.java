@@ -58,6 +58,8 @@ public class GameSessionEntity {
     private SessionState state;
     @Column(nullable = false, updatable = false)
     private Instant launchedAt;
+    /** When the last round ended; set exactly when FINISHED (V5). */
+    private Instant endedAt;
 
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL)
     @OrderBy("roundNumber")
@@ -132,6 +134,16 @@ public class GameSessionEntity {
 
     public Instant getLaunchedAt() {
         return launchedAt;
+    }
+
+    public Instant getEndedAt() {
+        return endedAt;
+    }
+
+    /** Copies the game's progress from the domain: its state, and its end once FINISHED. */
+    public void recordProgress(SessionState newState, Instant newEndedAt) {
+        this.state = newState;
+        this.endedAt = newEndedAt;
     }
 
     /** Read-only view; add rounds through {@link #addRound}. */

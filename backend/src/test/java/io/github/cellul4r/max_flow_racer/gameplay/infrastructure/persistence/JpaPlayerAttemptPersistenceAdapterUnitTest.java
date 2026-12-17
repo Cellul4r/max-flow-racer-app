@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository.AttemptCommandJpaRepository;
@@ -31,9 +32,10 @@ class JpaPlayerAttemptPersistenceAdapterUnitTest {
     private final AugmentationStepJpaRepository steps = mock(AugmentationStepJpaRepository.class);
     private final AttemptCommandJpaRepository commands = mock(AttemptCommandJpaRepository.class);
     private final RoundProblemGateway roundProblems = mock(RoundProblemGateway.class);
+    private final RoundDoorGateway roundDoor = mock(RoundDoorGateway.class);
     private final Clock clock = Clock.systemUTC();
     private final JpaPlayerAttemptPersistenceAdapter adapter = new JpaPlayerAttemptPersistenceAdapter(attempts, steps,
-            commands, roundProblems, clock);
+            commands, roundProblems, roundDoor, clock);
 
     /** A save always has something new: the runner saves only when an action moved the revision. */
     @Test
@@ -45,7 +47,7 @@ class JpaPlayerAttemptPersistenceAdapterUnitTest {
                 () -> assertThrows(IllegalArgumentException.class, () -> adapter.saveIfRevisionMatches(KEY, 1, atRevisionOne)),
                 () -> assertThrows(IllegalArgumentException.class, () -> adapter.saveIfRevisionMatches(KEY, 2, atRevisionOne)),
                 () -> assertThrows(IllegalArgumentException.class, () -> adapter.saveIfRevisionMatches(KEY, -1, atRevisionOne)));
-        verifyNoInteractions(attempts, steps, commands);
+        verifyNoInteractions(attempts, steps, commands, roundDoor);
     }
 
     @Test
@@ -57,21 +59,29 @@ class JpaPlayerAttemptPersistenceAdapterUnitTest {
                 () -> assertThrows(IllegalArgumentException.class, () -> adapter.findByKey(null)),
                 () -> assertThrows(IllegalArgumentException.class, () -> adapter.saveIfRevisionMatches(null, 0, attempt)),
                 () -> assertThrows(IllegalArgumentException.class, () -> adapter.saveIfRevisionMatches(KEY, 0, null)));
-        verifyNoInteractions(attempts, steps, commands);
+        verifyNoInteractions(attempts, steps, commands, roundDoor);
     }
 
     @Test
     void refusesMissingCollaborators() {
         assertAll(
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new JpaPlayerAttemptPersistenceAdapter(null, steps, commands, roundProblems, clock)),
+                        () -> new JpaPlayerAttemptPersistenceAdapter(null, steps, commands, roundProblems, roundDoor,
+                                clock)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, null, commands, roundProblems, clock)),
+                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, null, commands, roundProblems,
+                                roundDoor, clock)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, null, roundProblems, clock)),
+                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, null, roundProblems, roundDoor,
+                                clock)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, commands, null, clock)),
+                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, commands, null, roundDoor,
+                                clock)),
                 () -> assertThrows(IllegalArgumentException.class,
-                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, commands, roundProblems, null)));
+                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, commands, roundProblems, null,
+                                clock)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> new JpaPlayerAttemptPersistenceAdapter(attempts, steps, commands, roundProblems,
+                                roundDoor, null)));
     }
 }

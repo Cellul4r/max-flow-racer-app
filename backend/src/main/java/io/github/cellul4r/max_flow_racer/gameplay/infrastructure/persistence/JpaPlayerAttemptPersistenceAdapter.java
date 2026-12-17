@@ -13,9 +13,11 @@ import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.cellul4r.max_flow_racer.gameplay.application.RoundClosedException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptHistory;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
@@ -36,7 +38,13 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
  * method runs in one adapter-owned transaction.
  *
  * <p>
- * A save first writes the attempt row with one statement that also checks
+ * A save first goes through the round door ({@link RoundDoorGateway}), which
+ * keeps the round from ending until the save commits; a save into an ended
+ * round throws {@link RoundClosedException} and writes nothing (FR-049,
+ * FR-112). Saves in one round go through the door together.
+ *
+ * <p>
+ * The save then writes the attempt row with one statement that also checks
  * it: an insert that does nothing when the player already has an attempt in
  * the round (expected revision 0), or an update only from the expected
  * revision. When two saves race, PostgreSQL makes the second wait for the
@@ -65,17 +73,21 @@ public class JpaPlayerAttemptPersistenceAdapter implements PlayerAttemptReposito
     private final AugmentationStepJpaRepository steps;
     private final AttemptCommandJpaRepository commands;
     private final RoundProblemGateway roundProblems;
+    private final RoundDoorGateway roundDoor;
     private final Clock clock;
 
     public JpaPlayerAttemptPersistenceAdapter(PlayerAttemptJpaRepository attempts, AugmentationStepJpaRepository steps,
-            AttemptCommandJpaRepository commands, RoundProblemGateway roundProblems, Clock clock) {
-        if (attempts == null || steps == null || commands == null || roundProblems == null || clock == null) {
-            throw new IllegalArgumentException("Repositories, round problems, and clock must not be null");
+            AttemptCommandJpaRepository commands, RoundProblemGateway roundProblems, RoundDoorGateway roundDoor,
+            Clock clock) {
+        if (attempts == null || steps == null || commands == null || roundProblems == null || roundDoor == null
+                || clock == null) {
+            throw new IllegalArgumentException("Repositories, round problems, round door, and clock must not be null");
         }
         this.attempts = attempts;
         this.steps = steps;
         this.commands = commands;
         this.roundProblems = roundProblems;
+        this.roundDoor = roundDoor;
         this.clock = clock;
     }
 
@@ -97,6 +109,9 @@ public class JpaPlayerAttemptPersistenceAdapter implements PlayerAttemptReposito
         if (expectedRevision < 0 || attempt.revision() <= expectedRevision) {
             throw new IllegalArgumentException("Nothing new to save: the attempt is at revision "
                     + attempt.revision() + ", expected " + expectedRevision + " or before");
+        }
+        if (!roundDoor.enterIfNotEnded(key.roundId())) {
+            throw new RoundClosedException();
         }
         Instant now = clock.instant();
         if (!writeAttemptRow(key, expectedRevision, attempt, now)) {

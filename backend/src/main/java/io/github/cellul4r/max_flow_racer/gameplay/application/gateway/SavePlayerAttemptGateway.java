@@ -11,6 +11,8 @@ public interface SavePlayerAttemptGateway {
      * NFR-016). Expected revision 0 means the attempt was just started and is
      * inserted; it is refused when the player already has an attempt in that
      * round. Returns false and writes nothing when another request saved first.
+     * Throws {@code RoundClosedException}, writing nothing, when the round has
+     * ended: a save never lands in an ended round (FR-049, FR-112).
      */
     boolean saveIfRevisionMatches(AttemptKey key, long expectedRevision, PlayerAttempt attempt);
 }

@@ -191,6 +191,24 @@ class GameSessionRoundsTest {
         assertEquals(Optional.of(RoundControlRefusal.GAME_FINISHED), finished.refusalToStart(1, PLAYERS));
     }
 
+    @Test
+    void aGameHasNoEndTimeUntilItsLastRoundEnds() {
+        GameSession inRoundOne = lobbyGame(2).startRound(1, PLAYERS, WHISTLE);
+        GameSession betweenRounds = inRoundOne.endRound(1, RoundEndReason.HOST, ROUND_ONE_GO);
+
+        assertEquals(Optional.empty(), lobbyGame(2).endedAt());
+        assertEquals(Optional.empty(), inRoundOne.endedAt());
+        assertEquals(Optional.empty(), betweenRounds.endedAt());
+    }
+
+    @Test
+    void aFinishedGameEndedWhenItsLastRoundEnded() {
+        GameSession finishedLate = lobbyGame(1).startRound(1, PLAYERS, WHISTLE)
+                .endRound(1, RoundEndReason.HOST, ROUND_ONE_STOP.plusSeconds(3));
+
+        assertEquals(Optional.of(ROUND_ONE_STOP), finishedLate.endedAt(), "an end after the deadline is time up");
+    }
+
     @ParameterizedTest
     @EnumSource(RoundControlRefusal.class)
     void everyRefusalHasASentenceForTheHost(RoundControlRefusal refusal) {

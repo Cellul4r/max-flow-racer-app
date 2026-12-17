@@ -7,6 +7,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
@@ -29,8 +31,10 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaActiveRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
@@ -121,5 +125,17 @@ public class LiveSessionConfiguration {
     @Bean
     RoundProblemGateway roundProblemGateway(SessionRoundJpaRepository rounds, LoadProblemGraphGateway graphs) {
         return new JpaRoundProblemAdapter(rounds, graphs);
+    }
+
+    /** Gameplay's "is the round open?", answered from the round's saved times. */
+    @Bean
+    ActiveRoundGateway activeRoundGateway(SessionRoundJpaRepository rounds) {
+        return new JpaActiveRoundAdapter(rounds);
+    }
+
+    /** Gameplay's round door: attempt saves hold it open, and ending the round shuts it. */
+    @Bean
+    RoundDoorGateway roundDoorGateway(SessionRoundJpaRepository rounds) {
+        return new JpaRoundDoorAdapter(rounds);
     }
 }

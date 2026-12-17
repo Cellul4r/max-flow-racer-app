@@ -58,6 +58,17 @@ public record GameSession(
         return rounds().stream().filter(SessionRound::isRunning).findFirst();
     }
 
+    /**
+     * When the game finished: the end of its last round, once FINISHED
+     * (FR-047). Derived from the rounds, so the two can never disagree.
+     */
+    public Optional<Instant> endedAt() {
+        if (state != SessionState.FINISHED) {
+            return Optional.empty();
+        }
+        return rounds().getLast().ending().map(RoundEnding::endedAt);
+    }
+
     /** Why the host may not start this round now; empty when they may (FR-035, FR-047). */
     public Optional<RoundControlRefusal> refusalToStart(int roundNumber, int activePlayers) {
         if (activePlayers < 0) {

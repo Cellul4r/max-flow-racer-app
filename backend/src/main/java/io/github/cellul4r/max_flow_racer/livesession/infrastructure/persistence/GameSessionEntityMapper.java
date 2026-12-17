@@ -1,24 +1,28 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.Function;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundTiming;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.SessionRoundEntity;
 
 /**
- * Maps sessions between the domain and the entities. {@link #toDomain} must
- * run inside the transaction that loaded the entity, because it reads the
- * rounds.
+ * Maps sessions between the domain and the entities. {@link #toDomain} and
+ * {@link #writeProgress} must run inside the transaction that loaded the
+ * entity, because they read the rounds.
  */
 final class GameSessionEntityMapper {
     private GameSessionEntityMapper() {
@@ -40,9 +44,7 @@ final class GameSessionEntityMapper {
     static GameSession toDomain(GameSessionEntity entity) {
         List<SessionRound> rounds = entity.getRounds().stream()
                 .sorted(Comparator.comparingInt(SessionRoundEntity::getRoundNumber))
-                // Round times have no columns until Flyway V5; LS-4d maps them, so only PENDING rows load yet.
-                .map(round -> new SessionRound(round.getRoundNumber(), round.getProblemId(),
-                        round.getTimeLimitMinutes(), round.getState(), Optional.empty(), Optional.empty()))
+                .map(GameSessionEntityMapper::toDomain)
                 .toList();
         GameSettings settings = new GameSettings(entity.getTitle(), entity.getDescription(),
                 entity.getDifficulty(), entity.getMode(), entity.isPenaltiesEnabled(), entity.isSpectatingEnabled());
@@ -51,5 +53,76 @@ final class GameSessionEntityMapper {
                 source == null ? OptionalLong.empty() : OptionalLong.of(source),
                 new JoinCode(entity.getJoinCode()), settings, entity.getState(), entity.getLaunchedAt(),
                 new RoundSchedule<>(rounds));
+    }
+
+    /**
+     * One round with its times. V5 stores a round's three start times
+     * together and its end time with its reason, so each group is there or
+     * not as a whole.
+     */
+    static SessionRound toDomain(SessionRoundEntity round) {
+        return new SessionRound(round.getRoundNumber(), round.getProblemId(), round.getTimeLimitMinutes(),
+                round.getState(), timingOf(round), endingOf(round));
+    }
+
+    /**
+     * Copies a changed game back into the entity it was loaded from: the
+     * game's state and end, and each round's state and times. Frozen values
+     * never change, so a game with another ID or other rounds is refused.
+     */
+    static void writeProgress(GameSession game, GameSessionEntity entity) {
+        requireSameGame(game, entity);
+        entity.recordProgress(game.state(), game.endedAt().orElse(null));
+        for (SessionRoundEntity row : entity.getRounds()) {
+            recordRound(game.rounds().get(row.getRoundNumber() - 1), row);
+        }
+    }
+
+    private static Optional<RoundTiming> timingOf(SessionRoundEntity round) {
+        if (round.getCountdownStartedAt() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new RoundTiming(round.getCountdownStartedAt(), round.getStartedAt(),
+                round.getDeadlineAt()));
+    }
+
+    private static Optional<RoundEnding> endingOf(SessionRoundEntity round) {
+        if (round.getEndedAt() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new RoundEnding(round.getEndedAt(), round.getEndReason()));
+    }
+
+    private static void recordRound(SessionRound round, SessionRoundEntity row) {
+        row.recordProgress(round.state(),
+                timeOf(round.timing(), RoundTiming::countdownStartedAt),
+                timeOf(round.timing(), RoundTiming::startedAt),
+                timeOf(round.timing(), RoundTiming::deadlineAt),
+                timeOf(round.ending(), RoundEnding::endedAt),
+                round.ending().map(RoundEnding::reason).orElse(null));
+    }
+
+    /** The time, or NULL until the round has it. */
+    private static <T> Instant timeOf(Optional<T> times, Function<T, Instant> time) {
+        return times.map(time).orElse(null);
+    }
+
+    private static void requireSameGame(GameSession game, GameSessionEntity entity) {
+        if (game == null || entity == null) {
+            throw new IllegalArgumentException("Game and entity must not be null");
+        }
+        if (game.id() != entity.getId()) {
+            throw new IllegalArgumentException("Game " + game.id() + " cannot be written to session row "
+                    + entity.getId());
+        }
+        List<Integer> storedNumbers = entity.getRounds().stream()
+                .map(SessionRoundEntity::getRoundNumber)
+                .sorted()
+                .toList();
+        List<Integer> gameNumbers = game.rounds().stream().map(SessionRound::roundNumber).toList();
+        if (!storedNumbers.equals(gameNumbers)) {
+            throw new IllegalArgumentException("Game " + game.id() + " has rounds " + gameNumbers
+                    + " but its row has " + storedNumbers);
+        }
     }
 }

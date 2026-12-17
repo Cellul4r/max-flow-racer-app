@@ -58,6 +58,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameplay.application.RoundClosedException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
@@ -75,18 +76,22 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitF
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so
  * every save and load runs and commits in its own transaction, as in
  * production. Games, rounds, and players are inserted with SQL. The round
  * lookup is a stand-in ({@link TestRoundProblems}); the real one is covered
- * by JpaRoundProblemAdapterTest.
+ * by JpaRoundProblemAdapterTest. The round door is live-session's real
+ * adapter, because racing a save against the round's end is about the round
+ * row's lock; ending a round (LS-4f) is simulated in SQL.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers
-@Import({ JpaPlayerAttemptPersistenceAdapter.class, JpaPlayerAttemptPersistenceAdapterTest.Beans.class })
+@Import({ JpaPlayerAttemptPersistenceAdapter.class, JpaRoundDoorAdapter.class,
+        JpaPlayerAttemptPersistenceAdapterTest.Beans.class })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class JpaPlayerAttemptPersistenceAdapterTest {
 
@@ -509,6 +514,115 @@ class JpaPlayerAttemptPersistenceAdapterTest {
         } finally {
             release.countDown();
             threads.shutdownNow();
+        }
+    }
+
+    @Test
+    void aFirstSaveIntoAnEndedRoundIsRefusedAndWritesNothing() {
+        AttemptKey key = keyFor(GameMode.CHALLENGE);
+        endRound(challengeRound);
+
+        assertThrows(RoundClosedException.class, () -> adapter.saveIfRevisionMatches(key, 0, played(A)));
+
+        assertEquals(0, count("player_attempts"));
+        assertEquals(0, count("attempt_commands"));
+    }
+
+    @Test
+    void aLaterSaveIntoAnEndedRoundIsRefusedAndWritesNothing() {
+        AttemptKey key = keyFor(GameMode.CHALLENGE);
+        act(key, GameMode.CHALLENGE, new SubmitAugmentation(newId(), 0, Optional.empty(), A));
+        PlayerAttempt loaded = adapter.findByKey(key).orElseThrow();
+        perform(loaded, submit(loaded, B));
+        List<String> before = rows("player_attempts");
+        endRound(challengeRound);
+
+        assertThrows(RoundClosedException.class, () -> adapter.saveIfRevisionMatches(key, 1, loaded));
+
+        assertEquals(before, rows("player_attempts"));
+        assertEquals(1, count("attempt_commands"));
+        assertEquals(1, count("augmentation_steps"));
+    }
+
+    /** The round is being ended: the save waits at the door, then finds it shut and saves nothing. */
+    @Test
+    void aSaveRacingAnEndingThatCameFirstWaitsThenIsRefused() throws Exception {
+        AttemptKey key = keyFor(GameMode.CHALLENGE);
+
+        boolean saved = race(() -> {
+            endRound(challengeRound);
+            return true;
+        }, () -> savedOrRefused(() -> adapter.saveIfRevisionMatches(key, 0, played(A))));
+
+        assertFalse(saved);
+        assertEquals(0, count("player_attempts"));
+    }
+
+    /** A save is inside the door: the ending waits for it to commit, then sees the saved attempt. */
+    @Test
+    void anEndingWaitsForASaveAlreadyInside() throws Exception {
+        AttemptKey key = keyFor(GameMode.CHALLENGE);
+
+        boolean endingSawTheSave = race(() -> adapter.saveIfRevisionMatches(key, 0, played(A)),
+                () -> Boolean.TRUE.equals(new TransactionTemplate(transactionManager).execute(status -> {
+                    endRound(challengeRound);
+                    return count("player_attempts") == 1;
+                })));
+
+        assertTrue(endingSawTheSave);
+        assertEquals("ENDED", jdbc.queryForObject("SELECT state FROM session_rounds WHERE id = ?", String.class,
+                challengeRound));
+    }
+
+    /** Two players' saves in one round go through the door together. */
+    @Test
+    void savesOfTwoPlayersInOneRoundDoNotWaitForEachOther() throws Exception {
+        var holding = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> alexSave = threads.submit(() -> new TransactionTemplate(transactionManager).execute(
+                    status -> {
+                        boolean saved = adapter.saveIfRevisionMatches(new AttemptKey(challengeRound, alex), 0,
+                                played(A));
+                        holding.countDown();
+                        awaitQuietly(release);
+                        return saved;
+                    }));
+            assertTrue(holding.await(10, TimeUnit.SECONDS));
+
+            Future<Boolean> samSave = threads.submit(
+                    () -> adapter.saveIfRevisionMatches(new AttemptKey(challengeRound, sam), 0, played(C)));
+
+            assertTrue(samSave.get(10, TimeUnit.SECONDS), "Sam's save must not wait for Alex's");
+            release.countDown();
+            assertTrue(alexSave.get(10, TimeUnit.SECONDS));
+            assertEquals(2, count("player_attempts"));
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+    }
+
+    /**
+     * Ends the round the way LS-4f will: lock its row, then mark it ended by
+     * the host. Run alone it commits at once; inside a transaction it holds
+     * the row until that commits.
+     */
+    private void endRound(long roundId) {
+        jdbc.queryForObject("SELECT id FROM session_rounds WHERE id = ? FOR NO KEY UPDATE", Long.class, roundId);
+        jdbc.update("""
+                UPDATE session_rounds SET state = 'ENDED', ended_at = '2026-12-07T10:03:00Z', end_reason = 'HOST'
+                WHERE id = ?
+                """, roundId);
+    }
+
+    /** True when the save went in, false when the round door refused it. */
+    private static boolean savedOrRefused(java.util.function.BooleanSupplier save) {
+        try {
+            return save.getAsBoolean();
+        } catch (RoundClosedException refused) {
+            return false;
         }
     }
 

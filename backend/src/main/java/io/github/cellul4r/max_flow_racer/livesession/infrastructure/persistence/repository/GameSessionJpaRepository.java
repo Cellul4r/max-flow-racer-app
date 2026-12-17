@@ -33,4 +33,16 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<GameSessionEntity> findLockedByJoinCodeAndStateNot(String joinCode, SessionState state);
+
+    /**
+     * The host's session with its row locked until the transaction ends
+     * (PostgreSQL: {@code SELECT ... FOR NO KEY UPDATE}), so the host's
+     * actions on one game, and joins and removals, take turns; other games
+     * never wait. Empty for both missing sessions and sessions hosted by
+     * someone else. The rounds load in a second query of the same
+     * transaction: PostgreSQL cannot lock the nullable side of the outer join
+     * that fetching them together would need.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<GameSessionEntity> findLockedByIdAndHostUserId(long id, long hostUserId);
 }
