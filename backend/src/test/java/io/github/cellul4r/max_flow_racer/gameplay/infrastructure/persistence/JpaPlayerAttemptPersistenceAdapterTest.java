@@ -581,10 +581,13 @@ class JpaPlayerAttemptPersistenceAdapterTest {
                 """, Long.class, joinCode, mode.name(), mode == GameMode.CHALLENGE);
     }
 
+    /** An open 5-minute round; V5 requires its three start times. */
     private long round(long game, int number, long problem) {
         return jdbc.queryForObject("""
-                INSERT INTO session_rounds (session_id, round_number, problem_id, time_limit_minutes, state)
-                VALUES (?, ?, ?, 5, 'ACTIVE') RETURNING id
+                INSERT INTO session_rounds (session_id, round_number, problem_id, time_limit_minutes, state,
+                                            countdown_started_at, started_at, deadline_at)
+                VALUES (?, ?, ?, 5, 'ACTIVE', '2026-12-07T10:00:00Z', '2026-12-07T10:00:05Z', '2026-12-07T10:05:05Z')
+                RETURNING id
                 """, Long.class, game, number, problem);
     }
 

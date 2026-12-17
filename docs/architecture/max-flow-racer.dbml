@@ -2,7 +2,8 @@
 // V1 implements graph_problems, graph_nodes, graph_edges, game_configurations, and
 // round_configurations; V2 implements game_sessions and session_rounds; V3 implements
 // participants; V4 implements player_attempts, augmentation_steps, and attempt_commands, whose
-// cross-table keys are checked at commit. Their SQL is authoritative; this broader proposal
+// cross-table keys are checked at commit; V5 adds the round timing, game_sessions.ended_at, and
+// player_attempts.completion_points. Their SQL is authoritative; this broader proposal
 // retains the singular table names and proposed fields of the tables not yet built.
 // See entity-relationship-design.md.
 // Identifiers: every table with its own id uses an auto-increment bigint
@@ -146,12 +147,12 @@ Table game_session {
   mode validation_mode [not null]
   penalties_enabled boolean [not null]
   spectating_enabled boolean [not null]
-  state text [not null, note: 'LOBBY, IN_ROUND, BETWEEN_ROUNDS, or FINISHED (V2). Transitions come with LS-4.']
+  state text [not null, note: 'LOBBY, IN_ROUND, BETWEEN_ROUNDS, or FINISHED (V2). The host starts and ends rounds (LS-4).']
   host_disconnected_at timestamptz
   host_grace_ends_at timestamptz
   host_suspension_ends_at timestamptz
   launched_at timestamptz [not null]
-  ended_at timestamptz
+  ended_at timestamptz [note: 'When the last round ended; set exactly when state is FINISHED (V5).']
   indexes {
     source_configuration_id
     host_user_id
@@ -159,6 +160,8 @@ Table game_session {
   checks {
     `mode = 'CHALLENGE' OR NOT penalties_enabled`
     `join_code ~ '^[0-9]{6}$'`
+    `(state = 'FINISHED') = (ended_at IS NOT NULL)`
+    `ended_at >= launched_at`
   }
   Note: 'Copied settings are frozen at launch. Host is authenticated and non-playing. Runtime state and recovery timestamps remain mutable.'
 }
@@ -169,20 +172,23 @@ Table session_round {
   round_number smallint [not null]
   problem_id bigint [not null]
   time_limit_minutes integer [not null]
-  state text [not null, note: 'PENDING, COUNTDOWN, ACTIVE, or ENDED (V2). Timing columns below come with LS-4.']
-  countdown_started_at timestamptz
-  started_at timestamptz
-  deadline_at timestamptz
-  ended_at timestamptz
-  end_reason text
+  state text [not null, note: 'PENDING, COUNTDOWN, ACTIVE, or ENDED (V2). PENDING has no times; COUNTDOWN and ACTIVE have the three start times; ENDED has all five (V5).']
+  countdown_started_at timestamptz [note: 'When the host started the round (V5).']
+  started_at timestamptz [note: 'After the countdown; players may act from here (V5).']
+  deadline_at timestamptz [note: 'started_at + time_limit_minutes; players may act until, not at, this time (V5).']
+  ended_at timestamptz [note: 'The deadline for TIME_UP; before it for HOST (from the countdown) or ALL_FINISHED (from the start) (V5).']
+  end_reason text [note: 'TIME_UP, HOST, or ALL_FINISHED (V5).']
   indexes {
     (session_id, round_number) [unique]
     (session_id, id) [unique]
     problem_id
+    deadline_at [note: 'Running rounds only (WHERE state IN (COUNTDOWN, ACTIVE)), for the deadline job (V5).']
   }
   checks {
     `round_number BETWEEN 1 AND 3`
     `time_limit_minutes > 0`
+    `started_at > countdown_started_at`
+    `deadline_at - started_at = time_limit_minutes * INTERVAL '1 minute'`
   }
   Note: 'Session-specific frozen round number, problem reference, and time limit. All racers use this immutable problem. Runtime timestamps are server-owned.'
 }
@@ -222,6 +228,7 @@ Table player_attempt {
   verified_finished_at timestamptz [note: 'Set exactly when status is VERIFIED_FINISHED.']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
+  completion_points integer [note: 'Written when the round ends (V5): NULL while SOLVING, 0 for TIMEOUT or ENDED_BY_HOST, 0 to 1000 for a verified finish, which has none until its round ends.']
   indexes {
     (round_id, participant_id) [unique]
   }
@@ -229,8 +236,9 @@ Table player_attempt {
     `attempt_revision >= 1`
     `incorrect_final_submissions >= 0`
     `head_step_number IS NULL OR tail_step_number IS NOT NULL`
+    `completion_points BETWEEN 0 AND 1000`
   }
-  Note: 'V4 player_attempts. One attempt per player per round, created on their first action. Composite keys keep its round and player in its own session. The round result (completion_points, ended_at) comes with LS-4.'
+  Note: 'V4 player_attempts, V5 completion_points. One attempt per player per round, created on their first action. Composite keys keep its round and player in its own session. It has no end time of its own: it closes when its round ends (session_round.ended_at).'
 }
 
 Table attempt_command {

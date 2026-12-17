@@ -257,8 +257,11 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
         return new Cookie(SEAT_COOKIE, value);
     }
 
+    /** V5 gives a FINISHED game, and only a FINISHED game, an end time. */
     private void setState(Game game, String state) {
-        jdbc.update("UPDATE game_sessions SET state = ? WHERE id = ?", state, game.sessionId());
+        jdbc.update("""
+                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END WHERE id = ?
+                """, state, state.equals("FINISHED"), game.sessionId());
     }
 
     private void insertPlayer(Game game, String nickname) {

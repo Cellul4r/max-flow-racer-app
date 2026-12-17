@@ -119,8 +119,8 @@ class JpaGameSessionPersistenceAdapterTest {
     @Test
     void aFinishedSessionsCodeCanBeUsedAgain() {
         adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
-        // Nothing finishes a session before LS-4, so the test does it directly.
-        jdbc.update("UPDATE game_sessions SET state = 'FINISHED'");
+        // Nothing finishes a session until LS-4f, so the test does it directly; V5 requires its end time.
+        jdbc.update("UPDATE game_sessions SET state = 'FINISHED', ended_at = launched_at");
 
         var reused = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1));
 

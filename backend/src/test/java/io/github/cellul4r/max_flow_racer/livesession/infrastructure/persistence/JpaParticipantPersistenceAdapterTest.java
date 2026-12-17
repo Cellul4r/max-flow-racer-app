@@ -310,8 +310,11 @@ class JpaParticipantPersistenceAdapterTest {
                 """, Long.class, code.value(), title);
     }
 
+    /** V5 gives a FINISHED game, and only a FINISHED game, an end time. */
     private void setState(long sessionId, SessionState state) {
-        jdbc.update("UPDATE game_sessions SET state = ? WHERE id = ?", state.name(), sessionId);
+        jdbc.update("""
+                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END WHERE id = ?
+                """, state.name(), state == SessionState.FINISHED, sessionId);
     }
 
     /** Players who only need to exist, numbered from 1000 so they never clash with a test's own. */

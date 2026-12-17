@@ -17,8 +17,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * V4: players' attempts, their moves, and their accepted actions (LIVE-SESSION
- * LS-3c), checked in plain SQL against every migration up to the latest. Each
- * fact is stored once, and the database refuses rows no real attempt can have.
+ * LS-3c), checked in plain SQL. It migrates only up to version 4, so later
+ * migrations are checked by their own tests. Each fact is stored once, and
+ * the database refuses rows no real attempt can have.
  */
 class AttemptTablesMigrationTest extends MigrationTestSupport {
     private static final String CHECK_VIOLATION = "23514";
@@ -40,7 +41,7 @@ class AttemptTablesMigrationTest extends MigrationTestSupport {
 
     @BeforeEach
     void migrateWithTwoGames() throws SQLException {
-        migrateIsolatedSchema("latest");
+        assertEquals(4, migrateIsolatedSchema("4"));
         long problem = number("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version, reference_max_flow)
                 VALUES (42, 'EASY', 1, 'v1', 5) RETURNING id
@@ -319,14 +320,6 @@ class AttemptTablesMigrationTest extends MigrationTestSupport {
     private static String insert(String table, Map<String, String> values) {
         return "INSERT INTO " + table + " (" + String.join(", ", values.keySet()) + ") VALUES ("
                 + String.join(", ", values.values()) + ")";
-    }
-
-    private List<String> columns(String table) throws SQLException {
-        return strings("""
-                SELECT column_name FROM information_schema.columns
-                WHERE table_schema = current_schema() AND table_name = '%s'
-                ORDER BY ordinal_position
-                """.formatted(table));
     }
 
     private long session(String code) throws SQLException {
