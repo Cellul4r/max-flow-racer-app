@@ -53,6 +53,22 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
         return new RoundResults(endedRound.roundNumber(), ranked(lines));
     }
 
+    /**
+     * True when the round can end as ALL_FINISHED (FR-044): there is at least
+     * one active player, and every one of them has a verified finish. A
+     * player still solving or with no attempt yet keeps the round running,
+     * connected or not; finishes of anyone else do not count.
+     *
+     * @param activePlayerIds the game's active players
+     */
+    public static boolean everyoneFinished(List<Long> activePlayerIds, List<AttemptSummary> attempts) {
+        requireEachPlayerOnce(requireNonNull(activePlayerIds));
+        Map<Long, AttemptSummary> attemptByPlayer = byPlayer(requireNonNull(attempts));
+        return !activePlayerIds.isEmpty() && activePlayerIds.stream()
+                .map(attemptByPlayer::get)
+                .allMatch(attempt -> attempt != null && attempt.status() == AttemptStatus.VERIFIED_FINISHED);
+    }
+
     /** A line scored but not yet ranked. */
     private record UnrankedLine(long participantId, AttemptStatus status, int points, Optional<Instant> finishedAt) {
 

@@ -9,10 +9,12 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.LoadPlayerAttemptGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.SavePlayerAttemptGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaPlayerAttemptPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository.AttemptCommandJpaRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository.AugmentationStepJpaRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository.PlayerAttemptJpaRepository;
@@ -44,6 +46,14 @@ class GameplayConfigurationTest {
             assertThat(repository).isInstanceOf(JpaPlayerAttemptPersistenceAdapter.class);
             assertThat(context.getBean(LoadPlayerAttemptGateway.class)).isSameAs(repository);
             assertThat(context.getBean(SavePlayerAttemptGateway.class)).isSameAs(repository);
+        });
+    }
+
+    @Test
+    void wiresTheRoundsAttemptsForEndingARound() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(RoundAttemptsGateway.class)).isInstanceOf(JpaRoundAttemptsAdapter.class);
         });
     }
 

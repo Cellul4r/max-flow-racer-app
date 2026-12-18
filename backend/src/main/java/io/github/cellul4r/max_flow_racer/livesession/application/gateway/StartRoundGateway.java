@@ -12,5 +12,5 @@ public interface StartRoundGateway {
      * take turns with it, so none of them can slip in between the check and
      * the save.
      */
-    StartRoundResult startRound(long sessionId, long hostId, int roundNumber, Instant now);
+    RoundControlResult startRound(long sessionId, long hostId, int roundNumber, Instant now);
 }

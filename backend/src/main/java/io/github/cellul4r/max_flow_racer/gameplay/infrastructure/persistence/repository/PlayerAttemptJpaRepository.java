@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,13 +13,33 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.ent
 
 /**
  * Spring Data access to attempt rows. Callers own the surrounding transaction.
- * Both writes check and change in one statement, so nothing can slip in
+ * The two saves check and change in one statement, so nothing can slip in
  * between: when two saves race, PostgreSQL makes the second wait for the
  * first to commit and then checks its condition again, so it changes no row.
  */
 public interface PlayerAttemptJpaRepository extends JpaRepository<PlayerAttemptEntity, Long> {
 
     Optional<PlayerAttemptEntity> findByRoundIdAndParticipantId(long roundId, long participantId);
+
+    /** Every attempt in the round. */
+    List<PlayerAttemptEntity> findByRoundId(long roundId);
+
+    /**
+     * Closes the round's attempts in one statement: the i-th participant's
+     * attempt gets the i-th status and points. Only an attempt still solving,
+     * or already in that status, changes; returns how many did. The revision
+     * stays.
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            UPDATE player_attempts a
+            SET status = c.status, completion_points = c.points, updated_at = :now
+            FROM unnest(CAST(:participantIds AS bigint[]), CAST(:statuses AS text[]), CAST(:points AS integer[]))
+                 AS c(participant_id, status, points)
+            WHERE a.round_id = :roundId AND a.participant_id = c.participant_id
+              AND (a.status = 'SOLVING' OR a.status = c.status)
+            """)
+    int closeInRound(long roundId, Long[] participantIds, String[] statuses, Integer[] points, Instant now);
 
     /**
      * Inserts the player's first attempt in the round, taking the game from

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameSessionResponse;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
@@ -32,13 +33,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class RoundControlController {
 
     private final StartRoundUseCase startUseCase;
+    private final EndRoundByHostUseCase endUseCase;
     private final Clock clock;
 
-    public RoundControlController(StartRoundUseCase startUseCase, Clock clock) {
-        if (startUseCase == null || clock == null) {
-            throw new IllegalArgumentException("Round control use case and clock must not be null");
+    public RoundControlController(StartRoundUseCase startUseCase, EndRoundByHostUseCase endUseCase, Clock clock) {
+        if (startUseCase == null || endUseCase == null || clock == null) {
+            throw new IllegalArgumentException("Round control use cases and clock must not be null");
         }
         this.startUseCase = startUseCase;
+        this.endUseCase = endUseCase;
         this.clock = clock;
     }
 
@@ -71,5 +74,36 @@ public class RoundControlController {
             @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @PathVariable long sessionId, @PathVariable int roundNumber) {
         return GameSessionResponse.from(startUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
+    }
+
+    @Operation(operationId = "endRound",
+            description = "Ends a running round now, also during its countdown. Players still solving get 0 points "
+                    + "and finishers keep theirs; after the deadline, the round counts as timed out. The game then "
+                    + "waits for the next round, or is finished after its last round.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "The game with the round ended, its end time and reason, and the server time",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = GameSessionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404",
+                    description = "Session missing or hosted by someone else, or the game has no such round",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "The round has not started or has already ended",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping(path = "/{roundNumber}/end", produces = "application/json")
+    public GameSessionResponse endRound(
+            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
+            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @PathVariable long sessionId, @PathVariable int roundNumber) {
+        return GameSessionResponse.from(endUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
     }
 }

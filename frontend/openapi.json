@@ -1818,6 +1818,97 @@
         ]
       }
     },
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/end": {
+      "post": {
+        "description": "Ends a running round now, also during its countdown. Players still solving get 0 points and finishers keep theirs; after the deadline, the round counts as timed out. The game then waits for the next round, or is finished after its last round.",
+        "operationId": "endRound",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSessionResponse"
+                }
+              }
+            },
+            "description": "The game with the round ended, its end time and reason, and the server time"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host ID, session ID, or round number"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else, or the game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not started or has already ended"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
     "/api/sessions/{sessionId}/rounds/{roundNumber}/start": {
       "post": {
         "description": "Starts the next round: a 5-second countdown, then the round runs for its time limit. Once the first round starts, nobody new can join and players can no longer be removed.",

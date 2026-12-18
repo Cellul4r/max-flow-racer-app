@@ -84,6 +84,26 @@ Hosts' reusable game configurations are served at `/api/game-configurations` (FR
 
 `GameConfigurationControllerTest` covers HTTP behaviour with mocked use cases. `GameConfigurationApiIntegrationTest` runs the whole application against a disposable Postgres container through MockMvc: create and read back, update and a stale retry, another owner's requests, deletion, and rejected creations that save nothing.
 
+## Round deadline job
+
+A live round ends in one of three ways (LIVE-SESSION LS-4f): the host's `POST /api/sessions/{sessionId}/rounds/{roundNumber}/end`, the last verified finish, or a scheduled deadline job (`RoundTimerJob`). Each tick of the job does two things:
+
+- It ends every round past its deadline as `TIME_UP`.
+- It saves `ACTIVE` for rounds whose 5-second countdown is over.
+
+Two settings in `application.properties` control it:
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `max-flow-racer.round-timer.enabled` | `true` | Runs the job. The full-context tests (`support/PostgresContainerTest`) set it to `false` and call `CloseDueRoundsUseCase` themselves. |
+| `max-flow-racer.round-timer.interval` | `1s` | Delay between the end of one tick and the start of the next. A slow tick is never overtaken. |
+
+The interval only sets how soon a round's results appear after its deadline. Players can never act late: every action is checked against the round's stored deadline, and a save into an ended round is refused.
+
+The job keeps no timers in memory, because deadlines are database columns. The first tick after a restart therefore closes rounds that ran out while the server was down. Every replica may run the job: ending a round locks it, so a round never ends twice.
+
+A deployment must keep at least one replica running, or nothing ends rounds on time. With the default interval, the job runs about 86,000 small indexed queries a day per replica. That is negligible for PostgreSQL, but it would keep awake a database tier that pauses when idle.
+
 ## Tests and coverage
 
 Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire writes test results to `backend/target/surefire-reports/`, and JaCoCo generates coverage reports:

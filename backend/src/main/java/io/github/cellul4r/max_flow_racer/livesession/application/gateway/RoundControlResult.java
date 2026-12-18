@@ -7,19 +7,21 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
 
 /**
- * What {@link StartRoundGateway#startRound} found. Like {@link JoinResult},
- * each outcome knows what it means for the host, so callers need no switch.
+ * What the host's start ({@link StartRoundGateway#startRound}) or end
+ * ({@link EndRoundGateway#endByHost}) of a round found. Like
+ * {@link JoinResult}, each outcome knows what it means for the host, so
+ * callers need no switch.
  */
-public sealed interface StartRoundResult {
+public sealed interface RoundControlResult {
 
-    /** The game with the round started, or the host-facing error that explains why it did not start. */
+    /** The game with the round started or ended, or the host-facing error that explains why not. */
     GameSession sessionOrThrow();
 
-    /** The round's countdown started and was saved. */
-    record Started(GameSession session) implements StartRoundResult {
-        public Started {
+    /** The round was started or ended, and the game was saved. */
+    record Done(GameSession session) implements RoundControlResult {
+        public Done {
             if (session == null) {
-                throw new IllegalArgumentException("Started session must not be null");
+                throw new IllegalArgumentException("Changed session must not be null");
             }
         }
 
@@ -29,8 +31,8 @@ public sealed interface StartRoundResult {
         }
     }
 
-    /** The game's rules refused the start; nothing was saved. A round number the game lacks is not found. */
-    record Refused(RoundControlRefusal reason) implements StartRoundResult {
+    /** The game's rules refused; nothing was saved. A round number the game lacks is not found. */
+    record Refused(RoundControlRefusal reason) implements RoundControlResult {
         public Refused {
             if (reason == null) {
                 throw new IllegalArgumentException("Refusal reason must not be null");
@@ -47,7 +49,7 @@ public sealed interface StartRoundResult {
     }
 
     /** The game is missing or hosted by someone else; nothing was saved. */
-    record NoSession() implements StartRoundResult {
+    record NoSession() implements RoundControlResult {
         @Override
         public GameSession sessionOrThrow() {
             throw new GameSessionNotFoundException();

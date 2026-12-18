@@ -761,6 +761,78 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getRemoveLobbyPlayerMutationOptions(options), queryClient);
     }
+    export const getEndRoundUrl = (sessionId: number,
+    roundNumber: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/rounds/${roundNumber}/end`
+}
+
+/**
+ * Ends a running round now, also during its countdown. Players still solving get 0 points and finishers keep theirs; after the deadline, the round counts as timed out. The game then waits for the next round, or is finished after its last round.
+ */
+export const endRound = async (sessionId: number,
+    roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameSessionResponse> => {
+
+  return apiFetch<GameSessionResponse>(getEndRoundUrl(sessionId,roundNumber),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndRoundMutationKey = () => ['endRound'] as const;
+
+export const getEndRoundMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endRound>>, TError,EndRoundMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endRound>>, TError,EndRoundMutationVariables, TContext> => {
+
+const mutationKey = getEndRoundMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endRound>>, EndRoundMutationVariables> = (props) => {
+          const {sessionId,roundNumber} = props ?? {};
+
+          return  endRound(sessionId,roundNumber,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndRoundMutationResult = NonNullable<Awaited<ReturnType<typeof endRound>>>
+
+    export type EndRoundMutationError = ErrorType<ApiErrorResponse>
+    export type EndRoundMutationVariables = {sessionId: number;roundNumber: number}
+
+    export const useEndRound = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endRound>>, TError,EndRoundMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endRound>>,
+        TError,
+        EndRoundMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndRoundMutationOptions(options), queryClient);
+    }
     export const getStartRoundUrl = (sessionId: number,
     roundNumber: number,) => {
 

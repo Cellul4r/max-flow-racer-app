@@ -9,10 +9,14 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundIfAllFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
@@ -21,12 +25,14 @@ import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayer
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
@@ -38,6 +44,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundEndingAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
@@ -57,7 +64,8 @@ class LiveSessionConfigurationTest {
             .withBean(ParticipantJpaRepository.class, () -> mock(ParticipantJpaRepository.class))
             .withBean(SessionRoundJpaRepository.class, () -> mock(SessionRoundJpaRepository.class))
             .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
-            .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class));
+            .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
+            .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class));
 
     @Test
     void wiresOneJpaAdapterForAllThreeSessionGateways() {
@@ -135,5 +143,47 @@ class LiveSessionConfigurationTest {
             assertThat(context.getBean(ActiveRoundGateway.class)).isInstanceOf(JpaActiveRoundAdapter.class);
             assertThat(context.getBean(RoundDoorGateway.class)).isInstanceOf(JpaRoundDoorAdapter.class);
         });
+    }
+
+    /** One adapter ends rounds for the host, the deadline job, and the last finish, and serves the job's reads. */
+    @Test
+    void wiresOneJpaAdapterForEndingRoundsAndTheDeadlineJob() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            EndRoundGateway ends = context.getBean(EndRoundGateway.class);
+            assertThat(ends).isInstanceOf(JpaRoundEndingAdapter.class);
+            assertThat(context.getBean(RoundTimerGateway.class)).isSameAs(ends);
+        });
+    }
+
+    @Test
+    void registersTheThreeWaysToEndARound() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(EndRoundByHostUseCase.class);
+            assertThat(context).hasSingleBean(CloseDueRoundsUseCase.class);
+            assertThat(context).hasSingleBean(EndRoundIfAllFinishedUseCase.class);
+        });
+    }
+
+    /** A use case may be created before the adapter; it still finds the adapter by its role. */
+    @Test
+    void givesTheEndRoundRoleToABeanCreatedBeforeIt() {
+        new ApplicationContextRunner()
+                .withBean(EndsRounds.class)
+                .withUserConfiguration(ClockConfiguration.class, LiveSessionConfiguration.class)
+                .withBean(GameSessionJpaRepository.class, () -> mock(GameSessionJpaRepository.class))
+                .withBean(ParticipantJpaRepository.class, () -> mock(ParticipantJpaRepository.class))
+                .withBean(SessionRoundJpaRepository.class, () -> mock(SessionRoundJpaRepository.class))
+                .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
+                .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
+                .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(EndsRounds.class).rounds())
+                            .isSameAs(context.getBean(JpaRoundEndingAdapter.class));
+                });
+    }
+
+    record EndsRounds(EndRoundGateway rounds) {
     }
 }

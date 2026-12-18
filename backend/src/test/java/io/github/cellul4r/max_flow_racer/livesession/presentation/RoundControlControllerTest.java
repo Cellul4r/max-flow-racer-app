@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.HOST;
+import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.endedSession;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.startedSession;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
@@ -35,12 +37,16 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 class RoundControlControllerTest {
     private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String START = "/api/sessions/9/rounds/1/start";
+    private static final String END = "/api/sessions/9/rounds/1/end";
 
     @Autowired
     private MockMvc mvc;
 
     @MockitoBean
     private StartRoundUseCase start;
+
+    @MockitoBean
+    private EndRoundByHostUseCase end;
 
     @Test
     void startingARoundAnswers200WithItsCountdownAndTheServerTime() throws Exception {
@@ -108,9 +114,71 @@ class RoundControlControllerTest {
     }
 
     @Test
+    void endingARoundAnswers200WithItsEndAndTheServerTime() throws Exception {
+        when(end.execute(HOST, 9, 1)).thenReturn(endedSession(9));
+
+        mvc.perform(post(END).header(OWNER_HEADER, HOST))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.state").value("BETWEEN_ROUNDS"))
+                .andExpect(jsonPath("$.serverTime").value("2026-12-04T10:00:00Z"))
+                .andExpect(jsonPath("$.rounds[0].state").value("ENDED"))
+                .andExpect(jsonPath("$.rounds[0].endedAt").value("2026-12-04T10:00:00Z"))
+                .andExpect(jsonPath("$.rounds[0].endReason").value("HOST"))
+                .andExpect(jsonPath("$.rounds[1].state").value("PENDING"));
+    }
+
+    @Test
+    void endingAnotherHostsOrAMissingGameOrRoundAnswers404() throws Exception {
+        when(end.execute(HOST, 9, 1)).thenThrow(new GameSessionNotFoundException());
+        when(end.execute(HOST, 9, 3)).thenThrow(new RoundNotFoundException());
+
+        mvc.perform(post(END).header(OWNER_HEADER, HOST))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
+        mvc.perform(post("/api/sessions/9/rounds/3/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("This game has no round with that number."));
+    }
+
+    @Test
+    void endingARoundThatIsNotRunningAnswers409WithItsSentence() throws Exception {
+        when(end.execute(HOST, 9, 1))
+                .thenThrow(new RoundControlRefusedException(RoundControlRefusal.ROUND_ALREADY_ENDED));
+        when(end.execute(HOST, 9, 2))
+                .thenThrow(new RoundControlRefusedException(RoundControlRefusal.ROUND_NOT_STARTED));
+
+        mvc.perform(post(END).header(OWNER_HEADER, HOST))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("That round has already ended."));
+        mvc.perform(post("/api/sessions/9/rounds/2/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("That round hasn't started yet."));
+    }
+
+    @Test
+    void endingWithAMissingOrInvalidHostSessionOrRoundAnswers400() throws Exception {
+        when(end.execute(HOST, 9, 0)).thenThrow(new InvalidSessionRequestException("Round number must be positive"));
+
+        mvc.perform(post("/api/sessions/9/rounds/0/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Round number must be positive"));
+        mvc.perform(post(END)).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/sessions/abc/rounds/1/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/sessions/9/rounds/last/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void refusesAMissingUseCaseOrClock() {
-        assertThrows(IllegalArgumentException.class, () -> new RoundControlController(null, Clock.systemUTC()));
+        StartRoundUseCase startUseCase = mock(StartRoundUseCase.class);
+        EndRoundByHostUseCase endUseCase = mock(EndRoundByHostUseCase.class);
+
         assertThrows(IllegalArgumentException.class,
-                () -> new RoundControlController(mock(StartRoundUseCase.class), null));
+                () -> new RoundControlController(null, endUseCase, Clock.systemUTC()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RoundControlController(startUseCase, null, Clock.systemUTC()));
+        assertThrows(IllegalArgumentException.class, () -> new RoundControlController(startUseCase, endUseCase, null));
     }
 }

@@ -4,7 +4,9 @@ import static io.github.cellul4r.max_flow_racer.livesession.domain.LiveSessionDo
 import static io.github.cellul4r.max_flow_racer.livesession.domain.LiveSessionDomainFixtures.endedRound;
 import static io.github.cellul4r.max_flow_racer.livesession.domain.LiveSessionDomainFixtures.lobbyGame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.time.Instant;
@@ -195,6 +197,46 @@ class RoundResultsTest {
         assertThrows(IllegalArgumentException.class, () -> RoundResults.of(null, true, List.of(), List.of()));
         assertThrows(IllegalArgumentException.class, () -> RoundResults.of(TIME_UP, true, null, List.of()));
         assertThrows(IllegalArgumentException.class, () -> RoundResults.of(TIME_UP, true, List.of(), null));
+    }
+
+    @Test
+    void everyoneHasFinishedOnlyWhenEachActivePlayerHasAVerifiedFinish() {
+        assertTrue(RoundResults.everyoneFinished(List.of(ANA, BEN), List.of(
+                finished(BEN, GO.plusSeconds(30), 0),
+                finished(ANA, GO.plusSeconds(60), 2))));
+    }
+
+    @Test
+    void aPlayerStillSolvingOrWithoutAnAttemptKeepsTheRoundRunning() {
+        assertFalse(RoundResults.everyoneFinished(List.of(ANA, BEN), List.of(
+                finished(ANA, GO.plusSeconds(60), 0),
+                solving(BEN))));
+        assertFalse(RoundResults.everyoneFinished(List.of(ANA, BEN), List.of(
+                finished(ANA, GO.plusSeconds(60), 0))));
+    }
+
+    @Test
+    void finishesOfPlayersWhoAreNotActiveDoNotCount() {
+        assertFalse(RoundResults.everyoneFinished(List.of(ANA), List.of(
+                finished(BEN, GO.plusSeconds(60), 0))));
+        assertTrue(RoundResults.everyoneFinished(List.of(ANA), List.of(
+                finished(ANA, GO.plusSeconds(60), 0),
+                solving(BEN))));
+    }
+
+    @Test
+    void aRoundWithNoActivePlayersHasNotBeenFinishedByEveryone() {
+        assertFalse(RoundResults.everyoneFinished(List.of(), List.of()));
+    }
+
+    @Test
+    void everyoneFinishedRejectsMissingOrRepeatedValues() {
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.everyoneFinished(null, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.everyoneFinished(List.of(ANA), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> RoundResults.everyoneFinished(List.of(ANA, ANA), List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> RoundResults.everyoneFinished(List.of(ANA), List.of(solving(ANA), solving(ANA))));
     }
 
     @Test

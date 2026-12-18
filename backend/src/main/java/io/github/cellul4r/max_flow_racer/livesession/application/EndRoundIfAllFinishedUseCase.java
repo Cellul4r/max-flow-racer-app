@@ -1,0 +1,32 @@
+package io.github.cellul4r.max_flow_racer.livesession.application;
+
+import java.time.Clock;
+
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
+
+/**
+ * FR-044: once every active player has a verified finish, the round ends as
+ * ALL_FINISHED without waiting for its deadline. A player who has not
+ * finished, connected or not, keeps it running. LS-5 calls this after each
+ * verified final answer; two last finishes at once end the round once.
+ */
+public final class EndRoundIfAllFinishedUseCase {
+    private final EndRoundGateway rounds;
+    private final Clock clock;
+
+    public EndRoundIfAllFinishedUseCase(EndRoundGateway rounds, Clock clock) {
+        if (rounds == null || clock == null) {
+            throw new IllegalArgumentException("End round dependencies must not be null");
+        }
+        this.rounds = rounds;
+        this.clock = clock;
+    }
+
+    /** True when this call ended the round. */
+    public boolean execute(long roundId) {
+        if (roundId <= 0) {
+            throw new IllegalArgumentException("Round ID must be positive");
+        }
+        return rounds.endIfAllFinished(roundId, clock.instant());
+    }
+}

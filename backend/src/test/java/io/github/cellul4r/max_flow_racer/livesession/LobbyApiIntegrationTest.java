@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 import jakarta.servlet.http.Cookie;
@@ -40,8 +42,9 @@ import jakarta.servlet.http.Cookie;
 /**
  * Joining the lobby for real: HTTP, use cases, the JPA adapter and Postgres.
  * Each test launches its own game through the API, as a host would. Cookies
- * are carried by hand, as a browser would. The host starts rounds through the
- * API; nothing can finish a game before LS-4f, so that state is set with SQL.
+ * are carried by hand, as a browser would. The host starts and ends rounds
+ * through the API. The deadline job is switched off here, so a test runs one
+ * tick itself after moving a round's times into the past with SQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -58,6 +61,9 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private CloseDueRoundsUseCase closeDueRounds;
 
     @Test
     void aPlayerChecksThePinJoinsAndGetsTheSameSeatBackFromTheSameBrowser() throws Exception {
@@ -185,6 +191,56 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(status().isNotFound());
     }
 
+    /**
+     * A three-round game to the end: the host ends round 1, the deadline job
+     * ends round 2, and ending round 3 finishes the game and frees its PIN.
+     */
+    @Test
+    void roundsEndByTheHostOrTheDeadlineUntilTheGameFinishes() throws Exception {
+        Game game = launchGame(3);
+        Cookie alex = seatCookie(join(game.pin(), "Alex").andReturn());
+        startRound(game, 1).andExpect(status().isOk());
+
+        endRound(game, 1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("BETWEEN_ROUNDS"))
+                .andExpect(jsonPath("$.rounds[0].state").value("ENDED"))
+                .andExpect(jsonPath("$.rounds[0].endReason").value("HOST"))
+                .andExpect(jsonPath("$.rounds[0].endedAt").isString())
+                .andExpect(jsonPath("$.rounds[1].state").value("PENDING"));
+        endRound(game, 1)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("That round has already ended."));
+        endRound(game, 2)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("That round hasn't started yet."));
+        mvc.perform(post("/api/sessions/%d/rounds/1/end".formatted(game.sessionId()))
+                        .header(OWNER_HEADER, game.host() + 1))
+                .andExpect(status().isNotFound());
+
+        startRound(game, 2).andExpect(status().isOk());
+        moveRoundIntoThePast(game, 2);
+        closeDueRounds.execute();
+
+        mvc.perform(get("/api/seats/me").cookie(alex))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("BETWEEN_ROUNDS"))
+                .andExpect(jsonPath("$.rounds[1].state").value("ENDED"))
+                .andExpect(jsonPath("$.rounds[1].endReason").value("TIME_UP"));
+
+        startRound(game, 3).andExpect(status().isOk());
+        endRound(game, 3)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("FINISHED"));
+        startRound(game, 3)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("This game has finished."));
+        mvc.perform(get("/api/join-codes/" + game.pin())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/seats/me").cookie(alex))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("FINISHED"));
+    }
+
     @Test
     void onceTheGameStartsNobodyNewGetsInButSeatedPlayersKeepTheirSeat() throws Exception {
         Game game = launchGame();
@@ -253,15 +309,25 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     }
 
     private Game launchGame() throws Exception {
+        return launchGame(1);
+    }
+
+    /** A game of {@code rounds} 5-minute rounds, launched by a host of its own. */
+    private Game launchGame(int rounds) throws Exception {
         long host = HOSTS.incrementAndGet();
+        String roundsJson = IntStream.rangeClosed(1, rounds)
+                .mapToObj(n -> """
+                        { "roundNumber": %d, "timeLimitMinutes": 5, "problem":
+                          { "type": "PREVIEW", "requestedSeed": "%d", "generatorVersion": "dag-v1" } }"""
+                        .formatted(n, 10 + n))
+                .collect(Collectors.joining(", "));
         MvcResult configuration = mvc.perform(post("/api/game-configurations").header(OWNER_HEADER, host)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "title": "Friday race", "description": null, "difficulty": "EASY",
                                   "mode": "CHALLENGE", "penaltiesEnabled": true, "spectatingEnabled": false,
-                                  "rounds": [ { "roundNumber": 1, "timeLimitMinutes": 5, "problem":
-                                    { "type": "PREVIEW", "requestedSeed": "11", "generatorVersion": "dag-v1" } } ] }
-                                """))
+                                  "rounds": [ %s ] }
+                                """.formatted(roundsJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
         MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)
@@ -285,6 +351,22 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     private ResultActions startRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.sessionId(), roundNumber))
                 .header(OWNER_HEADER, game.host()));
+    }
+
+    private ResultActions endRound(Game game, int roundNumber) throws Exception {
+        return mvc.perform(post("/api/sessions/%d/rounds/%d/end".formatted(game.sessionId(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
+    }
+
+    /** As if the round had started 6 minutes ago, so its 5 minutes are up. Its times move together. */
+    private void moveRoundIntoThePast(Game game, int roundNumber) {
+        jdbc.update("""
+                UPDATE session_rounds
+                SET countdown_started_at = countdown_started_at - INTERVAL '6 minutes',
+                    started_at = started_at - INTERVAL '6 minutes',
+                    deadline_at = deadline_at - INTERVAL '6 minutes'
+                WHERE session_id = ? AND round_number = ?
+                """, game.sessionId(), roundNumber);
     }
 
     private ResultActions hostList(Game game) throws Exception {

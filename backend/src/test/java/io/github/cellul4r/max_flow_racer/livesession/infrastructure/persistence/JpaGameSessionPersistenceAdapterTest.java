@@ -38,7 +38,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.repository.GameConfigurationJpaRepository;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
@@ -230,10 +230,10 @@ class JpaGameSessionPersistenceAdapterTest {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
         insertPlayer(created.id(), "Alex", 1);
 
-        StartRoundResult result = adapter.startRound(created.id(), HOST, 1, WHISTLE);
+        RoundControlResult result = adapter.startRound(created.id(), HOST, 1, WHISTLE);
 
         GameSession expected = created.startRound(1, 1, WHISTLE);
-        assertEquals(new StartRoundResult.Started(expected), result);
+        assertEquals(new RoundControlResult.Done(expected), result);
         assertEquals(Optional.of(expected), adapter.findByIdAndHostId(created.id(), HOST));
         assertEquals(List.of(List.of(1, 1L, 5, "COUNTDOWN"), List.of(2, 2L, 10, "PENDING")), roundRows(created.id()));
         assertEquals("IN_ROUND", jdbc.queryForObject("SELECT state FROM game_sessions", String.class));
@@ -245,12 +245,12 @@ class JpaGameSessionPersistenceAdapterTest {
         insertPlayer(created.id(), "Gone", 1);
         jdbc.update("UPDATE participants SET removed_at = '2026-12-07T09:59:00Z'");
 
-        assertEquals(new StartRoundResult.Refused(RoundControlRefusal.NO_PLAYERS),
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NO_PLAYERS),
                 adapter.startRound(created.id(), HOST, 1, WHISTLE));
         insertPlayer(created.id(), "Alex", 2);
-        assertEquals(new StartRoundResult.Refused(RoundControlRefusal.NOT_NEXT_ROUND),
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NOT_NEXT_ROUND),
                 adapter.startRound(created.id(), HOST, 2, WHISTLE));
-        assertEquals(new StartRoundResult.Refused(RoundControlRefusal.NO_SUCH_ROUND),
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NO_SUCH_ROUND),
                 adapter.startRound(created.id(), HOST, 3, WHISTLE));
 
         assertEquals(Optional.of(created), adapter.findByIdAndHostId(created.id(), HOST));
@@ -261,8 +261,8 @@ class JpaGameSessionPersistenceAdapterTest {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
         insertPlayer(created.id(), "Alex", 1);
 
-        assertEquals(new StartRoundResult.NoSession(), adapter.startRound(created.id(), OTHER_HOST, 1, WHISTLE));
-        assertEquals(new StartRoundResult.NoSession(), adapter.startRound(Long.MAX_VALUE, HOST, 1, WHISTLE));
+        assertEquals(new RoundControlResult.NoSession(), adapter.startRound(created.id(), OTHER_HOST, 1, WHISTLE));
+        assertEquals(new RoundControlResult.NoSession(), adapter.startRound(Long.MAX_VALUE, HOST, 1, WHISTLE));
         assertEquals(Optional.of(created), adapter.findByIdAndHostId(created.id(), HOST));
     }
 
@@ -272,7 +272,7 @@ class JpaGameSessionPersistenceAdapterTest {
         insertPlayer(created.id(), "Alex", 1);
         GameSession started = adapter.startRound(created.id(), HOST, 1, WHISTLE).sessionOrThrow();
 
-        assertEquals(new StartRoundResult.Refused(RoundControlRefusal.ROUND_RUNNING),
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.ROUND_RUNNING),
                 adapter.startRound(created.id(), HOST, 2, WHISTLE.plusSeconds(1)));
         assertEquals(Optional.of(started), adapter.findByIdAndHostId(created.id(), HOST));
     }
@@ -300,13 +300,13 @@ class JpaGameSessionPersistenceAdapterTest {
                     }));
             assertTrue(holding.await(10, TimeUnit.SECONDS));
 
-            Future<StartRoundResult> start = threads.submit(() -> adapter.startRound(game.id(), HOST, 1, WHISTLE));
+            Future<RoundControlResult> start = threads.submit(() -> adapter.startRound(game.id(), HOST, 1, WHISTLE));
 
             assertThrows(TimeoutException.class, () -> start.get(300, TimeUnit.MILLISECONDS),
                     "the start must wait while the removal holds the game");
             release.countDown();
             removal.get(10, TimeUnit.SECONDS);
-            assertEquals(new StartRoundResult.Refused(RoundControlRefusal.NO_PLAYERS), start.get(10, TimeUnit.SECONDS));
+            assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NO_PLAYERS), start.get(10, TimeUnit.SECONDS));
         } finally {
             release.countDown();
             threads.shutdownNow();

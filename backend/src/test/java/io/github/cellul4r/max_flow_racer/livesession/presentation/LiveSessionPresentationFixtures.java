@@ -14,6 +14,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
@@ -44,6 +45,11 @@ public final class LiveSessionPresentationFixtures {
     /** {@link #session} with round 1 started at {@link #WHISTLE}: still counting down at {@link #SERVER_TIME}. */
     public static GameSession startedSession(long id) {
         return session(id, OptionalLong.of(5)).startRound(1, 1, WHISTLE);
+    }
+
+    /** {@link #startedSession} with round 1 ended by the host at {@link #SERVER_TIME}, during its countdown. */
+    public static GameSession endedSession(long id) {
+        return startedSession(id).endRound(1, RoundEndReason.HOST, SERVER_TIME);
     }
 
     /** The application's clock in the web-layer tests, stopped at {@link #SERVER_TIME}. */

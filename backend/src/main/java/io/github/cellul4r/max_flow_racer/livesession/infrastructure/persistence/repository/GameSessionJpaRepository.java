@@ -45,4 +45,12 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<GameSessionEntity> findLockedByIdAndHostUserId(long id, long hostUserId);
+
+    /**
+     * The session with its row locked like {@link #findLockedByIdAndHostUserId},
+     * whoever hosts it: the deadline job and the last finish end rounds for
+     * the game, not for a host.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<GameSessionEntity> findLockedById(long id);
 }

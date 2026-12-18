@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.function.LongToIntFunction;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
@@ -68,6 +68,14 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
         return Optional.ofNullable(sessions.get(id));
     }
 
+    /** Replaces a stored session, as the round-ending fake does after the domain has changed it. */
+    void store(GameSession session) {
+        if (!sessions.containsKey(session.id())) {
+            throw new IllegalArgumentException("Session " + session.id() + " is not stored");
+        }
+        sessions.put(session.id(), session);
+    }
+
     @Override
     public Optional<GameSession> createIfJoinCodeFree(NewGameSession session) {
         createCalls++;
@@ -85,21 +93,21 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
     }
 
     @Override
-    public StartRoundResult startRound(long sessionId, long hostId, int roundNumber, Instant now) {
+    public RoundControlResult startRound(long sessionId, long hostId, int roundNumber, Instant now) {
         Optional<GameSession> found = findByIdAndHostId(sessionId, hostId);
         if (found.isEmpty()) {
-            return new StartRoundResult.NoSession();
+            return new RoundControlResult.NoSession();
         }
         GameSession game = found.get();
         int players = activePlayers.applyAsInt(sessionId);
-        Optional<StartRoundResult> refused = game.refusalToStart(roundNumber, players)
-                .map(StartRoundResult.Refused::new);
+        Optional<RoundControlResult> refused = game.refusalToStart(roundNumber, players)
+                .map(RoundControlResult.Refused::new);
         if (refused.isPresent()) {
             return refused.get();
         }
         GameSession started = game.startRound(roundNumber, players, now);
         sessions.put(sessionId, started);
-        return new StartRoundResult.Started(started);
+        return new RoundControlResult.Done(started);
     }
 
     private boolean isTaken(JoinCode code) {

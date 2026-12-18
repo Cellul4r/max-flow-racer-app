@@ -6,7 +6,7 @@ import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
@@ -64,22 +64,22 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
 
     @Override
     @Transactional
-    public StartRoundResult startRound(long sessionId, long hostId, int roundNumber, Instant now) {
+    public RoundControlResult startRound(long sessionId, long hostId, int roundNumber, Instant now) {
         Optional<GameSessionEntity> locked = sessions.findLockedByIdAndHostUserId(sessionId, hostId);
         if (locked.isEmpty()) {
-            return new StartRoundResult.NoSession();
+            return new RoundControlResult.NoSession();
         }
         GameSessionEntity entity = locked.get();
         GameSession game = GameSessionEntityMapper.toDomain(entity);
         int players = participants.countBySessionIdAndRemovedAtIsNull(sessionId);
         return game.refusalToStart(roundNumber, players)
-                .<StartRoundResult>map(StartRoundResult.Refused::new)
+                .<RoundControlResult>map(RoundControlResult.Refused::new)
                 .orElseGet(() -> started(game.startRound(roundNumber, players, now), entity));
     }
 
     /** Copies the started round into the locked entity; the commit writes it. */
-    private static StartRoundResult started(GameSession game, GameSessionEntity entity) {
+    private static RoundControlResult started(GameSession game, GameSessionEntity entity) {
         GameSessionEntityMapper.writeProgress(game, entity);
-        return new StartRoundResult.Started(game);
+        return new RoundControlResult.Done(game);
     }
 }

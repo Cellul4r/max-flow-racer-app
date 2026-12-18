@@ -8,10 +8,14 @@ import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundIfAllFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
@@ -20,12 +24,14 @@ import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayer
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
@@ -37,6 +43,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundEndingAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
@@ -126,6 +133,32 @@ public class LiveSessionConfiguration {
     @Bean
     StartRoundUseCase startRoundUseCase(StartRoundGateway rounds, Clock clock) {
         return new StartRoundUseCase(rounds, clock);
+    }
+
+    /**
+     * One adapter serves the three ways a round ends and the deadline job's
+     * reads. Declared as the class, so a bean that needs only one role finds
+     * it even when Spring creates that bean first.
+     */
+    @Bean
+    JpaRoundEndingAdapter roundEndingAdapter(GameSessionJpaRepository sessions, SessionRoundJpaRepository rounds,
+            ParticipantJpaRepository participants, RoundAttemptsGateway attempts) {
+        return new JpaRoundEndingAdapter(sessions, rounds, participants, attempts);
+    }
+
+    @Bean
+    EndRoundByHostUseCase endRoundByHostUseCase(EndRoundGateway rounds, Clock clock) {
+        return new EndRoundByHostUseCase(rounds, clock);
+    }
+
+    @Bean
+    EndRoundIfAllFinishedUseCase endRoundIfAllFinishedUseCase(EndRoundGateway rounds, Clock clock) {
+        return new EndRoundIfAllFinishedUseCase(rounds, clock);
+    }
+
+    @Bean
+    CloseDueRoundsUseCase closeDueRoundsUseCase(RoundTimerGateway timer, EndRoundGateway rounds, Clock clock) {
+        return new CloseDueRoundsUseCase(timer, rounds, clock);
     }
 
     /** Gameplay's round lookup: a round's graph and its game's mode, from live-session's rounds. */
