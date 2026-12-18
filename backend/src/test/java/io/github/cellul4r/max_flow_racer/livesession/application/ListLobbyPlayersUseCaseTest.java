@@ -33,7 +33,7 @@ class ListLobbyPlayersUseCaseTest {
         var alex = join.execute(PIN, "Alex", Optional.empty()).participant();
         var ben = join.execute(PIN, "Ben", Optional.empty()).participant();
         var cara = join.execute(PIN, "Cara", Optional.empty()).participant();
-        participants.removeIfActive(game.id(), ben.id(), NOW);
+        participants.removeFromLobby(game.id(), HOST, ben.id(), NOW);
 
         assertEquals(List.of(alex, cara), useCase.execute(HOST, game.id()));
     }

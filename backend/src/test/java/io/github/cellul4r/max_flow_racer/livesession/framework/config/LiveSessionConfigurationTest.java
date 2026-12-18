@@ -19,6 +19,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseC
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
@@ -26,6 +27,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGam
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
@@ -58,13 +60,14 @@ class LiveSessionConfigurationTest {
             .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class));
 
     @Test
-    void wiresOneJpaAdapterForBothSessionGateways() {
+    void wiresOneJpaAdapterForAllThreeSessionGateways() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             GameSessionRepository repository = context.getBean(GameSessionRepository.class);
             assertThat(repository).isInstanceOf(JpaGameSessionPersistenceAdapter.class);
             assertThat(context.getBean(CreateGameSessionGateway.class)).isSameAs(repository);
             assertThat(context.getBean(LoadGameSessionGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(StartRoundGateway.class)).isSameAs(repository);
         });
     }
 
@@ -75,10 +78,11 @@ class LiveSessionConfigurationTest {
     }
 
     @Test
-    void registersTheLaunchAndGetUseCases() {
+    void registersTheLaunchGetAndStartRoundUseCases() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(LaunchSessionUseCase.class);
             assertThat(context).hasSingleBean(GetGameSessionUseCase.class);
+            assertThat(context).hasSingleBean(StartRoundUseCase.class);
         });
     }
 

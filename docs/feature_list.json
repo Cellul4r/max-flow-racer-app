@@ -841,6 +841,9 @@
         "The round row is the door (2026-12-07, LS-4): today the runner's open check and the attempt save run in separate transactions, so an answer could be saved just after the round ended. Every attempt save therefore holds a shared lock on its round row and refuses when the round is ENDED, and ending a round takes the exclusive lock, so it waits for the saves already inside. An action received before the deadline counts; nothing is saved once the round has ended (FR-049, FR-112).",
         "The round door's shape (owner, 2026-12-17, LS-4d): gameplay owns a small RoundDoorGateway port, enterIfNotEnded(roundId), which live-session implements (JpaRoundDoorAdapter) with SELECT ... FOR SHARE on the round row inside the save's transaction (Propagation.MANDATORY, so the lock lasts until the save commits). JpaPlayerAttemptPersistenceAdapter goes through it before writing and throws the existing RoundClosedException ('This round has ended.') for an ended round, so the player gets the same message as the runner's early check; SavePlayerAttemptGateway keeps its true/false result for stale saves. Shared locks never wait for each other, so saves in one round go in together; ending a round locks the row FOR NO KEY UPDATE (LS-4f) and waits for the saves inside. The door checks only ENDED, not the deadline: an action accepted before the deadline is saved if the round has not been ended yet.",
         "Starting a round needs at least one active player (owner, 2026-12-07): otherwise 409 'Wait for at least one player to join.' Rounds are started by number (POST /api/sessions/{sessionId}/rounds/{roundNumber}/start), so a double click cannot skip a round.",
+        "Round times reach the browsers with the server's time (owner, 2026-12-17, LS-4e): the host's GET /api/sessions/{id}, the start answer, and the player's GET /api/seats/me carry serverTime, read from the Clock by the controllers when they answer; use cases keep returning the domain. Each round shows its real state at that instant (SessionRound.stateAt), not the stored state, which stays COUNTDOWN until LS-4f's job saves ACTIVE, and its countdown, start, deadline, end, and end reason (null until they happen). A browser compares serverTime with its own clock to show the same countdown (FR-039).",
+        "Players see every round, never its problem (owner, 2026-12-17, LS-4e): GET /api/seats/me lists each round's number, time limit, real state, and times as RoundProgressResponse, without problemId (FR-027), so the player screen can show 'Round 2 of 3' and the countdown.",
+        "Starting a round and removing a player take turns on the game's row lock (2026-12-17, LS-4e), like joining: the start counts active players under the lock, and the removal re-checks LOBBY under it (LobbyPlayersGateway.removeFromLobby replaces removeIfActive; RemovePlayerUseCase no longer reads the game first). Whichever comes second sees what the first did. A round number the game lacks answers 404 (RoundNotFoundException), since /rounds/9 of a 3-round game is a missing resource; the other refusals answer 409 with RoundControlRefusal's sentence (RoundControlRefusedException), which LS-4f reuses for ending.",
         "The game is FINISHED as soon as its last round ends (owner, 2026-12-07): the final results show (FR-047), they stay readable afterwards, and the join code is freed for another game. game_sessions.ended_at records the moment."
       ],
       "openQuestions": [
@@ -1170,14 +1173,29 @@
             {
               "id": "LS-4e",
               "title": "Start a round",
-              "status": "todo",
-              "description": "StartRoundUseCase lets the X-Owner-Id host start the next round under the session row lock (FR-035, FR-036). POST /api/sessions/{sessionId}/rounds/{roundNumber}/start. GET /api/sessions/{id} and GET /api/seats/me show each round's state and times plus serverTime, so browsers show the same countdown (FR-039). RemovePlayerUseCase re-checks LOBBY under the same lock, so a removal cannot race the start. Then api:sync.",
+              "status": "done",
+              "description": "StartRoundUseCase lets the X-Owner-Id host start the next round at the server time (FR-035, FR-036, FR-039) through StartRoundGateway, which JpaGameSessionPersistenceAdapter implements with the join pattern: lock the host's game (findLockedByIdAndHostUserId), count active players, ask GameSession.refusalToStart, then startRound and writeProgress. Each outcome of StartRoundResult knows its error, like JoinResult. POST /api/sessions/{sessionId}/rounds/{roundNumber}/start (RoundControlController) answers 200 with the game. GameSessionResponse and the player's PlayerLobbyResponse gain serverTime and each round's real state and times; players get RoundProgressResponse without problemId. RemovePlayerUseCase removes through LobbyPlayersGateway.removeFromLobby, which re-checks LOBBY under the same lock. api:sync regenerated the live-sessions client.",
               "acceptanceCriteria": [
                 "The host starting the next round gets 200 with the session in IN_ROUND, the round in COUNTDOWN, its times, and serverTime.",
-                "Another host's or a missing game gets 404; a round number that is not the next one, a running round, a FINISHED game, and a game without players get 409 with their sentences; a bad ID or round number gets 400.",
-                "Once the first round starts, joining is refused (FR-037) and removal answers 409, also when the two race.",
-                "Players see the round's state and times in GET /api/seats/me.",
-                "The OpenAPI contract and the generated frontend client include the new endpoint and fields; api:check passes."
+                "Another host's or a missing game, and a round number the game lacks, get 404; a round that is not the next one, a running round, a FINISHED game, and a game without players get 409 with their sentences; a non-positive or non-numeric ID or round number, or a missing host header, gets 400.",
+                "Once the first round starts, joining is refused (FR-037) and removal answers 409, also when the two race: both wait for a start holding the game, and a start waiting behind the removal of the only player finds nobody.",
+                "The host and the players see each round's real state at serverTime and its times; players never see problem IDs (FR-027).",
+                "The OpenAPI contract and the generated frontend client include the new endpoint and fields; api:test and api:check pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/StartRoundUseCase.java, RemovePlayerUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{StartRoundGateway, StartRoundResult, RemoveResult, GameSessionRepository, LobbyPlayersGateway, PlayerSeat}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/error/{RoundControlRefusedException, RoundNotFoundException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaGameSessionPersistenceAdapter, JpaParticipantPersistenceAdapter}.java, repository/ParticipantJpaRepository.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{RoundControlController, LiveSessionController, PlayerSeatController, LiveSessionApi}.java, dto/{GameSessionResponse, SessionRoundResponse, RoundProgressResponse, PlayerLobbyResponse}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java",
+                "frontend/openapi.json, frontend/src/api/generated/ (live-sessions client and models)"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/{StartRoundUseCaseTest, RemovePlayerUseCaseTest, GetPlayerLobbyUseCaseTest, InMemoryGameSessionRepository, InMemoryParticipantRepository}.java, error/LiveSessionExceptionsTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaGameSessionPersistenceAdapterTest, JpaGameSessionPersistenceAdapterUnitTest, JpaParticipantPersistenceAdapterTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{RoundControlControllerTest, LiveSessionControllerTest, PlayerSeatControllerTest, LiveSessionPresentationFixtures}.java, dto/GameSessionResponseTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/{LobbyApiIntegrationTest, LiveSessionApiIntegrationTest}.java, framework/config/LiveSessionConfigurationTest.java"
               ]
             },
             {

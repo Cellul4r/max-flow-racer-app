@@ -12,9 +12,11 @@ public interface LobbyPlayersGateway {
     List<Participant> findActiveBySession(long sessionId);
 
     /**
-     * Marks an active player of the session as removed at the given time.
-     * Returns false, changing nothing, when no active player of that session
-     * has the ID.
+     * Removes an active player of the host's game at the given time, only
+     * while the game is still in LOBBY (FR-034). Locks the game first, so a
+     * removal and the start of the first round take turns: whichever comes
+     * second sees what the first one did. Changes nothing unless it answers
+     * {@link RemoveResult#REMOVED}.
      */
-    boolean removeIfActive(long sessionId, long participantId, Instant removedAt);
+    RemoveResult removeFromLobby(long sessionId, long hostId, long participantId, Instant removedAt);
 }

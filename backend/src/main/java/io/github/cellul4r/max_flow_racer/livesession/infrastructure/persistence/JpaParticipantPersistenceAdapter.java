@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
@@ -31,6 +32,10 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * previous join has committed. The join rule itself is {@link Lobby}'s, the
  * same one the in-memory test double uses; this class only gathers its
  * inputs and saves the seat it allows.
+ *
+ * <p>{@link #removeFromLobby} locks the same row before it checks that the
+ * game is still in LOBBY, so a removal and the start of the first round take
+ * turns too.
  *
  * <p>Known edge: {@link Lobby} compares nicknames with Java's lowercasing and
  * the unique index with PostgreSQL's {@code lower()}. For a few unusual
@@ -95,8 +100,17 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
 
     @Override
     @Transactional
-    public boolean removeIfActive(long sessionId, long participantId, Instant removedAt) {
-        return participants.markRemoved(sessionId, participantId, removedAt) == 1;
+    public RemoveResult removeFromLobby(long sessionId, long hostId, long participantId, Instant removedAt) {
+        Optional<GameSessionEntity> locked = sessions.findLockedByIdAndHostUserId(sessionId, hostId);
+        if (locked.isEmpty()) {
+            return RemoveResult.NO_SESSION;
+        }
+        if (locked.get().getState() != SessionState.LOBBY) {
+            return RemoveResult.NOT_IN_LOBBY;
+        }
+        return participants.markRemoved(sessionId, participantId, removedAt) == 1
+                ? RemoveResult.REMOVED
+                : RemoveResult.NO_PLAYER;
     }
 
     /** The only place this class touches the join rule: the session's state and its active players' nicknames. */
@@ -116,7 +130,8 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
     private PlayerSeat seatOf(ParticipantEntity seat) {
         GameSessionEntity session = sessions.findById(seat.getSessionId())
                 .orElseThrow(() -> new IllegalStateException("Seat " + seat.getId() + " has no session"));
-        return new PlayerSeat(ParticipantEntityMapper.toDomain(seat), session.getTitle(), session.getState());
+        return new PlayerSeat(ParticipantEntityMapper.toDomain(seat), session.getTitle(), session.getState(),
+                session.getRounds().stream().map(GameSessionEntityMapper::toDomain).toList());
     }
 
     private List<ParticipantEntity> activeSeats(long sessionId) {

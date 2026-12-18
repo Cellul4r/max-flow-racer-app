@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import java.time.Clock;
 import java.util.Optional;
 
 import org.springframework.http.HttpHeaders;
@@ -51,12 +52,15 @@ public class PlayerSeatController {
     private final JoinSessionUseCase joinUseCase;
     private final GetPlayerLobbyUseCase lobbyUseCase;
     private final ChangeAvatarUseCase changeAvatarUseCase;
+    private final Clock clock;
 
     public PlayerSeatController(CheckJoinCodeUseCase checkUseCase, JoinSessionUseCase joinUseCase,
-            GetPlayerLobbyUseCase lobbyUseCase, ChangeAvatarUseCase changeAvatarUseCase) {
-        if (checkUseCase == null || joinUseCase == null || lobbyUseCase == null || changeAvatarUseCase == null) {
-            throw new IllegalArgumentException("Player seat use cases must not be null");
+            GetPlayerLobbyUseCase lobbyUseCase, ChangeAvatarUseCase changeAvatarUseCase, Clock clock) {
+        if (checkUseCase == null || joinUseCase == null || lobbyUseCase == null || changeAvatarUseCase == null
+                || clock == null) {
+            throw new IllegalArgumentException("Player seat use cases and clock must not be null");
         }
+        this.clock = clock;
         this.checkUseCase = checkUseCase;
         this.joinUseCase = joinUseCase;
         this.lobbyUseCase = lobbyUseCase;
@@ -125,7 +129,8 @@ public class PlayerSeatController {
 
     @Operation(operationId = "getMyLobby", description = SeatCookie.DESCRIPTION)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "The game, the player's seat, and everyone in it",
+            @ApiResponse(responseCode = "200",
+                    description = "The game and its rounds, the player's seat, everyone in it, and the server time",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = PlayerLobbyResponse.class))),
             @ApiResponse(responseCode = "401", description = "No seat cookie, or the seat was removed",
@@ -138,7 +143,7 @@ public class PlayerSeatController {
     @GetMapping(path = "/seats/me", produces = "application/json")
     public PlayerLobbyResponse getMyLobby(
             @Parameter(hidden = true) @CookieValue(name = SeatCookie.NAME) Optional<String> seatToken) {
-        return PlayerLobbyResponse.from(lobbyUseCase.execute(seatToken));
+        return PlayerLobbyResponse.from(lobbyUseCase.execute(seatToken), clock.instant());
     }
 
     @Operation(operationId = "changeMyAvatar", description = SeatCookie.DESCRIPTION)

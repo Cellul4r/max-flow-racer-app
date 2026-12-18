@@ -18,6 +18,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseC
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
@@ -25,6 +26,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGam
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
@@ -50,8 +52,9 @@ public class LiveSessionConfiguration {
 
     /** One adapter serves both session gateways. */
     @Bean
-    GameSessionRepository gameSessionRepository(GameSessionJpaRepository sessions) {
-        return new JpaGameSessionPersistenceAdapter(sessions);
+    GameSessionRepository gameSessionRepository(GameSessionJpaRepository sessions,
+            ParticipantJpaRepository participants) {
+        return new JpaGameSessionPersistenceAdapter(sessions, participants);
     }
 
     /** SecureRandom, so the next join code can't be predicted from earlier ones. */
@@ -116,9 +119,13 @@ public class LiveSessionConfiguration {
     }
 
     @Bean
-    RemovePlayerUseCase removePlayerUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players,
-            Clock clock) {
-        return new RemovePlayerUseCase(sessions, players, clock);
+    RemovePlayerUseCase removePlayerUseCase(LobbyPlayersGateway players, Clock clock) {
+        return new RemovePlayerUseCase(players, clock);
+    }
+
+    @Bean
+    StartRoundUseCase startRoundUseCase(StartRoundGateway rounds, Clock clock) {
+        return new StartRoundUseCase(rounds, clock);
     }
 
     /** Gameplay's round lookup: a round's graph and its game's mode, from live-session's rounds. */

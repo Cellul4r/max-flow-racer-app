@@ -36,4 +36,7 @@ public interface ParticipantJpaRepository extends JpaRepository<ParticipantEntit
             WHERE p.id = :id AND p.sessionId = :sessionId AND p.removedAt IS NULL
             """)
     int markRemoved(long sessionId, long id, Instant removedAt);
+
+    /** How many players of the session have not been removed. */
+    int countBySessionIdAndRemovedAtIsNull(long sessionId);
 }

@@ -40,8 +40,8 @@ import jakarta.servlet.http.Cookie;
 /**
  * Joining the lobby for real: HTTP, use cases, the JPA adapter and Postgres.
  * Each test launches its own game through the API, as a host would. Cookies
- * are carried by hand, as a browser would. Nothing can start or finish a game
- * before LS-4, so those states are set with SQL.
+ * are carried by hand, as a browser would. The host starts rounds through the
+ * API; nothing can finish a game before LS-4f, so that state is set with SQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -149,11 +149,48 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     }
 
     @Test
+    void theHostStartsTheFirstRoundOnceSomeoneHasJoined() throws Exception {
+        Game game = launchGame();
+        startRound(game, 1)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Wait for at least one player to join."));
+        Cookie alex = seatCookie(join(game.pin(), "Alex").andReturn());
+
+        MvcResult started = startRound(game, 1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("IN_ROUND"))
+                .andExpect(jsonPath("$.rounds[0].state").value("COUNTDOWN"))
+                .andExpect(jsonPath("$.serverTime").isString())
+                .andReturn();
+
+        String countdown = JsonPath.read(started.getResponse().getContentAsString(), "$.rounds[0].countdownStartedAt");
+        String deadline = JsonPath.read(started.getResponse().getContentAsString(), "$.rounds[0].deadlineAt");
+        mvc.perform(get("/api/seats/me").cookie(alex))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("IN_ROUND"))
+                .andExpect(jsonPath("$.rounds[0].countdownStartedAt").value(countdown))
+                .andExpect(jsonPath("$.rounds[0].deadlineAt").value(deadline))
+                .andExpect(jsonPath("$.rounds[0].problemId").doesNotExist())
+                .andExpect(jsonPath("$.serverTime").isString());
+        mvc.perform(get("/api/sessions/" + game.sessionId()).header(OWNER_HEADER, game.host()))
+                .andExpect(jsonPath("$.rounds[0].countdownStartedAt").value(countdown));
+        startRound(game, 1)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("A round is still running. End it before starting another one."));
+        startRound(game, 2)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("This game has no round with that number."));
+        mvc.perform(post("/api/sessions/%d/rounds/1/start".formatted(game.sessionId())).header(OWNER_HEADER,
+                        game.host() + 1))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void onceTheGameStartsNobodyNewGetsInButSeatedPlayersKeepTheirSeat() throws Exception {
         Game game = launchGame();
         MvcResult joined = join(game.pin(), "Alex").andReturn();
         Cookie alex = seatCookie(joined);
-        setState(game, "IN_ROUND");
+        startRound(game, 1).andExpect(status().isOk());
 
         mvc.perform(get("/api/join-codes/" + game.pin()))
                 .andExpect(status().isConflict())
@@ -243,6 +280,11 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
             request.cookie(cookies);
         }
         return mvc.perform(request);
+    }
+
+    private ResultActions startRound(Game game, int roundNumber) throws Exception {
+        return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.sessionId(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
     }
 
     private ResultActions hostList(Game game) throws Exception {

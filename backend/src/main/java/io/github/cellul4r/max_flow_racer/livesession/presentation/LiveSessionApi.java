@@ -7,7 +7,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation;
  */
 final class LiveSessionApi {
     static final String TAG = "live-sessions";
-    static final String TAG_DESCRIPTION = "Live sessions: launching, joining, and the lobby";
+    static final String TAG_DESCRIPTION = "Live sessions: launching, joining, the lobby, and rounds";
 
     static final String OWNER_HEADER = "X-Owner-Id";
     static final String OWNER_DESCRIPTION =

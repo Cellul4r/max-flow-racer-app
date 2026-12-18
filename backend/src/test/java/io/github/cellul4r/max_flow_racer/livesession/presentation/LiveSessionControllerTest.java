@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.HOST;
+import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.SERVER_TIME;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.session;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
@@ -19,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.util.OptionalLong;
 
 import org.junit.jupiter.api.Test;
@@ -38,11 +40,12 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSe
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.ServerClock;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 
 /** Web layer only: the use cases are mocks, so no database or rules run here. */
 @WebMvcTest(LiveSessionController.class)
-@Import({ApiExceptionHandler.class, LiveSessionExceptionHandler.class})
+@Import({ApiExceptionHandler.class, LiveSessionExceptionHandler.class, ServerClock.class})
 class LiveSessionControllerTest {
 
     private static final String URL = "/api/sessions";
@@ -85,7 +88,7 @@ class LiveSessionControllerTest {
 
         mvc.perform(get(URL + "/9").header(OWNER_HEADER, HOST))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(12))
+                .andExpect(jsonPath("$.length()").value(13))
                 .andExpect(jsonPath("$.sourceConfigurationId").value(nullValue()));
     }
 
@@ -198,9 +201,12 @@ class LiveSessionControllerTest {
 
     @Test
     void refusesMissingUseCases() {
-        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(null, get));
+        Clock clock = Clock.systemUTC();
+        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(null, get, clock));
         assertThrows(IllegalArgumentException.class,
-                () -> new LiveSessionController(mock(LaunchSessionUseCase.class), null));
+                () -> new LiveSessionController(mock(LaunchSessionUseCase.class), null, clock));
+        assertThrows(IllegalArgumentException.class,
+                () -> new LiveSessionController(mock(LaunchSessionUseCase.class), get, null));
     }
 
     private ResultActions postLaunch(String body) throws Exception {
@@ -211,7 +217,7 @@ class LiveSessionControllerTest {
     /** Session 9 from the fixtures: code 012345, source 5, two PENDING rounds. */
     private static void expectSessionNine(ResultActions result) throws Exception {
         result.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(12))
+                .andExpect(jsonPath("$.length()").value(13))
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.joinCode").value("012345"))
                 .andExpect(content().string(containsString("\"joinCode\":\"012345\"")))
@@ -225,11 +231,14 @@ class LiveSessionControllerTest {
                 .andExpect(jsonPath("$.spectatingEnabled").value(false))
                 .andExpect(jsonPath("$.launchedAt").value("2026-12-04T09:30:00Z"))
                 .andExpect(jsonPath("$.rounds.length()").value(2))
-                .andExpect(jsonPath("$.rounds[0].length()").value(4))
+                .andExpect(jsonPath("$.serverTime").value(SERVER_TIME.toString()))
+                .andExpect(jsonPath("$.rounds[0].length()").value(9))
                 .andExpect(jsonPath("$.rounds[0].roundNumber").value(1))
                 .andExpect(jsonPath("$.rounds[0].problemId").value(41))
                 .andExpect(jsonPath("$.rounds[0].timeLimitMinutes").value(5))
                 .andExpect(jsonPath("$.rounds[0].state").value("PENDING"))
+                .andExpect(jsonPath("$.rounds[0].countdownStartedAt").value(nullValue()))
+                .andExpect(jsonPath("$.rounds[0].endReason").value(nullValue()))
                 .andExpect(jsonPath("$.rounds[1].roundNumber").value(2))
                 .andExpect(jsonPath("$.rounds[1].problemId").value(42));
     }

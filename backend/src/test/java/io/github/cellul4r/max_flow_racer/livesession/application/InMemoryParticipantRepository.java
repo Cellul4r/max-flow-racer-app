@@ -8,12 +8,14 @@ import java.util.Optional;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 
 /**
  * Seats kept in memory with IDs 1, 2, 3, ..., next to the sessions of an
@@ -28,6 +30,7 @@ final class InMemoryParticipantRepository implements ParticipantRepository {
 
     InMemoryParticipantRepository(InMemoryGameSessionRepository sessions) {
         this.sessions = sessions;
+        sessions.countPlayersWith(sessionId -> activeIn(sessionId).size());
     }
 
     /** Every seat ever saved, removed ones included, in join order. */
@@ -66,7 +69,8 @@ final class InMemoryParticipantRepository implements ParticipantRepository {
                 .findFirst()
                 .map(seat -> {
                     var session = sessions.byId(seat.participant().sessionId()).orElseThrow();
-                    return new PlayerSeat(seat.participant(), session.settings().title(), session.state());
+                    return new PlayerSeat(seat.participant(), session.settings().title(), session.state(),
+                            session.rounds());
                 });
     }
 
@@ -86,16 +90,23 @@ final class InMemoryParticipantRepository implements ParticipantRepository {
     }
 
     @Override
-    public boolean removeIfActive(long sessionId, long participantId, Instant removedAt) {
+    public RemoveResult removeFromLobby(long sessionId, long hostId, long participantId, Instant removedAt) {
+        var session = sessions.findByIdAndHostId(sessionId, hostId);
+        if (session.isEmpty()) {
+            return RemoveResult.NO_SESSION;
+        }
+        if (session.get().state() != SessionState.LOBBY) {
+            return RemoveResult.NOT_IN_LOBBY;
+        }
         for (int i = 0; i < seats.size(); i++) {
             Seat seat = seats.get(i);
             Participant participant = seat.participant();
             if (seat.isActive() && participant.id() == participantId && participant.sessionId() == sessionId) {
                 seats.set(i, new Seat(participant, seat.digest(), removedAt));
-                return true;
+                return RemoveResult.REMOVED;
             }
         }
-        return false;
+        return RemoveResult.NO_PLAYER;
     }
 
     /** When the seat was removed; empty while the player is in the game. */

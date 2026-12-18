@@ -1,5 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import java.time.Clock;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +31,8 @@ import jakarta.validation.Valid;
  * use-case calls and results into responses; the rules stay in the use cases.
  * The host comes from the temporary {@value LiveSessionApi#OWNER_HEADER} header until host
  * authentication (HOST-AUTH) exists; the header is not authentication. Errors
- * are mapped by {@link LiveSessionExceptionHandler}.
+ * are mapped by {@link LiveSessionExceptionHandler}. Each answer carries the
+ * server time it was made at, read from the application's {@link Clock}.
  */
 @Tag(name = LiveSessionApi.TAG, description = LiveSessionApi.TAG_DESCRIPTION)
 @RestController
@@ -38,13 +41,15 @@ public class LiveSessionController {
 
     private final LaunchSessionUseCase launchUseCase;
     private final GetGameSessionUseCase getUseCase;
+    private final Clock clock;
 
-    public LiveSessionController(LaunchSessionUseCase launchUseCase, GetGameSessionUseCase getUseCase) {
-        if (launchUseCase == null || getUseCase == null) {
-            throw new IllegalArgumentException("Live session use cases must not be null");
+    public LiveSessionController(LaunchSessionUseCase launchUseCase, GetGameSessionUseCase getUseCase, Clock clock) {
+        if (launchUseCase == null || getUseCase == null || clock == null) {
+            throw new IllegalArgumentException("Live session use cases and clock must not be null");
         }
         this.launchUseCase = launchUseCase;
         this.getUseCase = getUseCase;
+        this.clock = clock;
     }
 
     @Operation(operationId = "launchSession")
@@ -71,7 +76,8 @@ public class LiveSessionController {
             @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
             @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @Valid @RequestBody LaunchSessionRequest request) {
-        var launched = GameSessionResponse.from(launchUseCase.execute(hostId, request.configurationId()));
+        var launched = GameSessionResponse.from(launchUseCase.execute(hostId, request.configurationId()),
+                clock.instant());
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
                 .buildAndExpand(launched.id()).toUri();
         return ResponseEntity.created(location).body(launched);
@@ -97,6 +103,6 @@ public class LiveSessionController {
             @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
             @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @PathVariable long id) {
-        return GameSessionResponse.from(getUseCase.execute(hostId, id));
+        return GameSessionResponse.from(getUseCase.execute(hostId, id), clock.instant());
     }
 }

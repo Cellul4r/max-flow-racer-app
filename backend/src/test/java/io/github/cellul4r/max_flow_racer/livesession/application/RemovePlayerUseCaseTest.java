@@ -30,7 +30,7 @@ class RemovePlayerUseCaseTest {
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
             new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
-    private final RemovePlayerUseCase useCase = new RemovePlayerUseCase(sessions, participants, clock());
+    private final RemovePlayerUseCase useCase = new RemovePlayerUseCase(participants, clock());
     private final GameSession game = launch(sessions, PIN);
     private final Participant alex = join.execute(PIN, "Alex", Optional.empty()).participant();
 
@@ -99,8 +99,7 @@ class RemovePlayerUseCaseTest {
 
     @Test
     void rejectsMissingDependencies() {
-        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(null, participants, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(sessions, null, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(sessions, participants, null));
+        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(null, clock()));
+        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(participants, null));
     }
 }

@@ -254,6 +254,10 @@
             },
             "type": "array"
           },
+          "serverTime": {
+            "format": "date-time",
+            "type": "string"
+          },
           "sourceConfigurationId": {
             "format": "int64",
             "type": "integer"
@@ -282,6 +286,7 @@
           "mode",
           "penaltiesEnabled",
           "rounds",
+          "serverTime",
           "spectatingEnabled",
           "state",
           "title"
@@ -447,6 +452,16 @@
             },
             "type": "array"
           },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundProgressResponse"
+            },
+            "type": "array"
+          },
+          "serverTime": {
+            "format": "date-time",
+            "type": "string"
+          },
           "sessionId": {
             "format": "int64",
             "type": "integer"
@@ -467,6 +482,8 @@
         "required": [
           "me",
           "players",
+          "rounds",
+          "serverTime",
           "sessionId",
           "state",
           "title"
@@ -585,6 +602,57 @@
         ],
         "type": "object"
       },
+      "RoundProgressResponse": {
+        "properties": {
+          "countdownStartedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deadlineAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endReason": {
+            "enum": [
+              "TIME_UP",
+              "HOST",
+              "ALL_FINISHED"
+            ],
+            "type": "string"
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "COUNTDOWN",
+              "ACTIVE",
+              "ENDED"
+            ],
+            "type": "string"
+          },
+          "timeLimitMinutes": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "roundNumber",
+          "state",
+          "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
       "RoundRequest": {
         "properties": {
           "problem": {
@@ -643,6 +711,26 @@
       },
       "SessionRoundResponse": {
         "properties": {
+          "countdownStartedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deadlineAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endReason": {
+            "enum": [
+              "TIME_UP",
+              "HOST",
+              "ALL_FINISHED"
+            ],
+            "type": "string"
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "problemId": {
             "format": "int64",
             "type": "integer"
@@ -650,6 +738,10 @@
           "roundNumber": {
             "format": "int32",
             "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
           },
           "state": {
             "enum": [
@@ -1316,7 +1408,7 @@
                 }
               }
             },
-            "description": "The game, the player's seat, and everyone in it"
+            "description": "The game and its rounds, the player's seat, everyone in it, and the server time"
           },
           "401": {
             "content": {
@@ -1725,6 +1817,97 @@
           "live-sessions"
         ]
       }
+    },
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/start": {
+      "post": {
+        "description": "Starts the next round: a 5-second countdown, then the round runs for its time limit. Once the first round starts, nobody new can join and players can no longer be removed.",
+        "operationId": "startRound",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSessionResponse"
+                }
+              }
+            },
+            "description": "The game in a round, with the round counting down, its times, and the server time"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host ID, session ID, or round number"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else, or the game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not the next round, a round is still running, the game has finished, or nobody has joined"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
     }
   },
   "servers": [
@@ -1734,16 +1917,16 @@
   ],
   "tags": [
     {
-      "description": "Live sessions: launching, joining, and the lobby",
-      "name": "live-sessions"
-    },
-    {
       "description": "A host's saved game configurations",
       "name": "game-configurations"
     },
     {
       "description": "Generated problem previews and saved problems",
       "name": "problems"
+    },
+    {
+      "description": "Live sessions: launching, joining, the lobby, and rounds",
+      "name": "live-sessions"
     }
   ]
 }

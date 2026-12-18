@@ -1,8 +1,13 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.OptionalLong;
+
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
@@ -17,6 +22,10 @@ import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 public final class LiveSessionPresentationFixtures {
     public static final long HOST = 7;
     public static final Instant LAUNCHED = Instant.parse("2026-12-04T09:30:00Z");
+    /** When the web layer answers: the fixed time of {@link ServerClock}. */
+    public static final Instant SERVER_TIME = Instant.parse("2026-12-04T10:00:00Z");
+    /** When the host started round 1 of {@link #startedSession}: 2 seconds before {@link #SERVER_TIME}. */
+    public static final Instant WHISTLE = SERVER_TIME.minusSeconds(2);
 
     private LiveSessionPresentationFixtures() {
     }
@@ -30,5 +39,19 @@ public final class LiveSessionPresentationFixtures {
                 SessionRound.pending(2, 42, 10)));
         return new GameSession(id, HOST, source, new JoinCode("012345"), settings, SessionState.LOBBY, LAUNCHED,
                 rounds);
+    }
+
+    /** {@link #session} with round 1 started at {@link #WHISTLE}: still counting down at {@link #SERVER_TIME}. */
+    public static GameSession startedSession(long id) {
+        return session(id, OptionalLong.of(5)).startRound(1, 1, WHISTLE);
+    }
+
+    /** The application's clock in the web-layer tests, stopped at {@link #SERVER_TIME}. */
+    @TestConfiguration
+    public static class ServerClock {
+        @Bean
+        Clock clock() {
+            return Clock.fixed(SERVER_TIME, ZoneOffset.UTC);
+        }
     }
 }

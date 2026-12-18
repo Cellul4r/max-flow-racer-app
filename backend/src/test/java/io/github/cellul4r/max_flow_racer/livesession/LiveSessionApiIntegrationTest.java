@@ -8,11 +8,11 @@ import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,9 +24,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
@@ -75,7 +75,7 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
 
         mvc.perform(get(SESSIONS + "/" + sessionId).header(OWNER_HEADER, host))
                 .andExpect(status().isOk())
-                .andExpect(content().json(launched.getResponse().getContentAsString(), JsonCompareMode.STRICT));
+                .andExpect(sameGameAs(launched.getResponse().getContentAsString()));
     }
 
     @Test
@@ -117,7 +117,7 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(jsonPath("$.rounds.length()").value(1));
         mvc.perform(get(SESSIONS + "/" + sessionId).header(OWNER_HEADER, host))
                 .andExpect(status().isOk())
-                .andExpect(content().json(asLaunched, JsonCompareMode.STRICT));
+                .andExpect(sameGameAs(asLaunched));
 
         mvc.perform(delete(CONFIGURATIONS + "/" + configurationId).header(OWNER_HEADER, host))
                 .andExpect(status().isNoContent());
@@ -176,6 +176,22 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
         return """
                 { "roundNumber": %d, "timeLimitMinutes": 5, "problem": { "type": "EXISTING", "problemId": %d } }
                 """.formatted(roundNumber, problemId);
+    }
+
+    /**
+     * The same game as {@code expected}, every field equal except
+     * {@code serverTime}, which is when each answer was made.
+     */
+    private static ResultMatcher sameGameAs(String expected) {
+        return result -> {
+            String actual = result.getResponse().getContentAsString();
+            assertNotNull(JsonPath.read(actual, "$.serverTime"));
+            assertEquals(withoutServerTime(expected), withoutServerTime(actual));
+        };
+    }
+
+    private static Object withoutServerTime(String json) {
+        return JsonPath.parse(json).delete("$.serverTime").json();
     }
 
     private static long longAt(MvcResult result, String path) throws Exception {

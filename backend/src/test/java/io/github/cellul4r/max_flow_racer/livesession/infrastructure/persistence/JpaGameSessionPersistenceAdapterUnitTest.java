@@ -19,6 +19,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
 
 /**
  * The adapter's own decisions, with Spring Data replaced by a mock: when to
@@ -27,7 +28,9 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  */
 class JpaGameSessionPersistenceAdapterUnitTest {
     private final GameSessionJpaRepository repository = mock(GameSessionJpaRepository.class);
-    private final JpaGameSessionPersistenceAdapter adapter = new JpaGameSessionPersistenceAdapter(repository);
+    private final ParticipantJpaRepository participants = mock(ParticipantJpaRepository.class);
+    private final JpaGameSessionPersistenceAdapter adapter = new JpaGameSessionPersistenceAdapter(repository,
+            participants);
     private final NewGameSession session = launched(5, "012345", 41, 42);
 
     @Test
@@ -68,6 +71,7 @@ class JpaGameSessionPersistenceAdapterUnitTest {
 
     @Test
     void rejectsAMissingRepository() {
-        assertThrows(IllegalArgumentException.class, () -> new JpaGameSessionPersistenceAdapter(null));
+        assertThrows(IllegalArgumentException.class, () -> new JpaGameSessionPersistenceAdapter(null, participants));
+        assertThrows(IllegalArgumentException.class, () -> new JpaGameSessionPersistenceAdapter(repository, null));
     }
 }

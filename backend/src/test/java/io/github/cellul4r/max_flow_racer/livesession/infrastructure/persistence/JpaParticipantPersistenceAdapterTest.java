@@ -1,7 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +9,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,6 +38,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
@@ -45,7 +46,12 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundTiming;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 
 /**
@@ -70,6 +76,8 @@ class JpaParticipantPersistenceAdapterTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
     }
 
+    /** The host of both games. */
+    private static final long HOST = 42;
     private static final JoinCode PIN = new JoinCode("482915");
     private static final JoinCode OTHER_PIN = new JoinCode("777777");
     private static final Instant JOINED = Instant.parse("2026-12-03T10:15:30Z");
@@ -95,7 +103,7 @@ class JpaParticipantPersistenceAdapterTest {
 
     @AfterEach
     void deleteAllRows() {
-        jdbc.execute("TRUNCATE participants, session_rounds, game_sessions RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE participants, session_rounds, game_sessions, graph_problems RESTART IDENTITY CASCADE");
     }
 
     @Test
@@ -151,7 +159,7 @@ class JpaParticipantPersistenceAdapterTest {
         joined(PIN, seat("Alex", 1));
         Participant bo = joined(PIN, seat("Bo", 2));
         joined(OTHER_PIN, seat("Cy", 3));
-        adapter.removeIfActive(session, bo.id(), REMOVED);
+        adapter.removeFromLobby(session, HOST, bo.id(), REMOVED);
 
         assertEquals(Optional.of(new Lobby(session, SessionState.LOBBY, List.of(new Nickname("Alex")))),
                 adapter.findOpenLobby(PIN));
@@ -168,11 +176,29 @@ class JpaParticipantPersistenceAdapterTest {
     }
 
     @Test
-    void aSeatIsFoundByItsDigestWithItsGamesTitleAndState() {
+    void aSeatIsFoundByItsDigestWithItsGamesTitleStateAndRounds() {
         Participant alex = joined(PIN, seat("Alex", 1));
         setState(session, SessionState.BETWEEN_ROUNDS);
+        long problem = jdbc.queryForObject("""
+                INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
+                                            reference_max_flow)
+                VALUES (42, 'MEDIUM', 1, 'v1', 5) RETURNING id
+                """, Long.class);
+        jdbc.update("""
+                INSERT INTO session_rounds (session_id, round_number, problem_id, time_limit_minutes, state,
+                                            countdown_started_at, started_at, deadline_at, ended_at, end_reason)
+                VALUES (?, 1, ?, 5, 'ENDED', '2026-12-03T10:30:00Z', '2026-12-03T10:30:05Z',
+                        '2026-12-03T10:35:05Z', '2026-12-03T10:32:00Z', 'HOST'),
+                       (?, 2, ?, 10, 'PENDING', NULL, NULL, NULL, NULL, NULL)
+                """, session, problem, session, problem);
+        var times = new RoundTiming(Instant.parse("2026-12-03T10:30:00Z"), Instant.parse("2026-12-03T10:30:05Z"),
+                Instant.parse("2026-12-03T10:35:05Z"));
+        var ending = new RoundEnding(Instant.parse("2026-12-03T10:32:00Z"), RoundEndReason.HOST);
+        List<SessionRound> rounds = List.of(
+                new SessionRound(1, problem, 5, RoundState.ENDED, Optional.of(times), Optional.of(ending)),
+                SessionRound.pending(2, problem, 10));
 
-        assertEquals(Optional.of(new PlayerSeat(alex, "Friday race", SessionState.BETWEEN_ROUNDS)),
+        assertEquals(Optional.of(new PlayerSeat(alex, "Friday race", SessionState.BETWEEN_ROUNDS, rounds)),
                 adapter.findActiveSeat(digest(1)));
         assertEquals(Optional.empty(), adapter.findActiveSeat(digest(2)));
     }
@@ -181,7 +207,7 @@ class JpaParticipantPersistenceAdapterTest {
     void aRemovedSeatIsNoLongerFound() {
         Participant alex = joined(PIN, seat("Alex", 1));
 
-        adapter.removeIfActive(session, alex.id(), REMOVED);
+        adapter.removeFromLobby(session, HOST, alex.id(), REMOVED);
 
         assertEquals(Optional.empty(), adapter.findActiveSeat(digest(1)));
     }
@@ -191,7 +217,7 @@ class JpaParticipantPersistenceAdapterTest {
         Participant alex = joined(PIN, seat("Alex", 1));
         Participant bo = joined(PIN, seat("Bo", 2));
         Participant cy = joined(PIN, seat("Cy", 3));
-        adapter.removeIfActive(session, cy.id(), REMOVED);
+        adapter.removeFromLobby(session, HOST, cy.id(), REMOVED);
 
         adapter.changeAvatar(alex.id(), Avatar.CROSS);
         adapter.changeAvatar(cy.id(), Avatar.CIRCLE);
@@ -207,7 +233,7 @@ class JpaParticipantPersistenceAdapterTest {
         Participant early = joined(PIN, seat("Early", 2, 10));
         Participant removed = joined(PIN, seat("Gone", 3, 20));
         joined(OTHER_PIN, seat("Elsewhere", 4, 5));
-        adapter.removeIfActive(session, removed.id(), REMOVED);
+        adapter.removeFromLobby(session, HOST, removed.id(), REMOVED);
 
         assertEquals(List.of(early, late), adapter.findActiveBySession(session));
         assertEquals(List.of(), adapter.findActiveBySession(Long.MAX_VALUE));
@@ -226,14 +252,33 @@ class JpaParticipantPersistenceAdapterTest {
         Participant alex = joined(PIN, seat("Alex", 1));
         Participant cy = joined(OTHER_PIN, seat("Cy", 2));
 
-        assertTrue(adapter.removeIfActive(session, alex.id(), REMOVED));
-        assertFalse(adapter.removeIfActive(session, alex.id(), REMOVED.plusSeconds(60)));
-        assertFalse(adapter.removeIfActive(session, cy.id(), REMOVED));
-        assertFalse(adapter.removeIfActive(session, Long.MAX_VALUE, REMOVED));
+        assertEquals(RemoveResult.REMOVED, adapter.removeFromLobby(session, HOST, alex.id(), REMOVED));
+        assertEquals(RemoveResult.NO_PLAYER,
+                adapter.removeFromLobby(session, HOST, alex.id(), REMOVED.plusSeconds(60)));
+        assertEquals(RemoveResult.NO_PLAYER, adapter.removeFromLobby(session, HOST, cy.id(), REMOVED));
+        assertEquals(RemoveResult.NO_PLAYER, adapter.removeFromLobby(session, HOST, Long.MAX_VALUE, REMOVED));
 
         assertEquals(REMOVED, jdbc.queryForObject("SELECT removed_at FROM participants WHERE id = ?",
                 Timestamp.class, alex.id()).toInstant());
         assertEquals(List.of(cy), adapter.findActiveBySession(otherSession));
+    }
+
+    @Test
+    void anotherHostsOrAMissingGameRemovesNobody() {
+        Participant alex = joined(PIN, seat("Alex", 1));
+
+        assertEquals(RemoveResult.NO_SESSION, adapter.removeFromLobby(session, HOST + 1, alex.id(), REMOVED));
+        assertEquals(RemoveResult.NO_SESSION, adapter.removeFromLobby(Long.MAX_VALUE, HOST, alex.id(), REMOVED));
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
+    }
+
+    @Test
+    void aStartedGameRemovesNobody() {
+        Participant alex = joined(PIN, seat("Alex", 1));
+        setState(session, SessionState.IN_ROUND);
+
+        assertEquals(RemoveResult.NOT_IN_LOBBY, adapter.removeFromLobby(session, HOST, alex.id(), REMOVED));
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
     }
 
     @Test
@@ -242,7 +287,7 @@ class JpaParticipantPersistenceAdapterTest {
         Participant alex = joined(PIN, seat("Alex", 100));
         assertEquals(new JoinResult.Refused(JoinRefusal.FULL), adapter.join(PIN, seat("Bo", 101)));
 
-        adapter.removeIfActive(session, alex.id(), REMOVED);
+        adapter.removeFromLobby(session, HOST, alex.id(), REMOVED);
 
         assertInstanceOf(JoinResult.Joined.class, adapter.join(PIN, seat("ALEX", 102)));
         assertEquals(Lobby.CAPACITY, activePlayers(session));
@@ -257,6 +302,42 @@ class JpaParticipantPersistenceAdapterTest {
     @Test
     void aJoinWaitsForTheSessionLockAndThenSeesTheLastPlaceTaken() throws Exception {
         insertPlayers(session, Lobby.CAPACITY - 1);
+
+        JoinResult result = waitsForTheLockHolder(() -> insertPlayer(session, "Holder", 99),
+                () -> adapter.join(PIN, seat("Late", 100)));
+
+        assertEquals(new JoinResult.Refused(JoinRefusal.FULL), result);
+        assertEquals(Lobby.CAPACITY, activePlayers(session));
+    }
+
+    /** The host starts the first round while a player is joining: the join waits, then finds the game started. */
+    @Test
+    void aJoinWaitingBehindAStartFindsTheGameStarted() throws Exception {
+        JoinResult result = waitsForTheLockHolder(() -> setState(session, SessionState.IN_ROUND),
+                () -> adapter.join(PIN, seat("Late", 100)));
+
+        assertEquals(new JoinResult.Refused(JoinRefusal.ALREADY_STARTED), result);
+        assertEquals(0, activePlayers(session));
+    }
+
+    /** The host starts the first round while removing a player: the removal waits, then removes nobody. */
+    @Test
+    void aRemovalWaitingBehindAStartRemovesNobody() throws Exception {
+        Participant alex = joined(PIN, seat("Alex", 1));
+
+        RemoveResult result = waitsForTheLockHolder(() -> setState(session, SessionState.IN_ROUND),
+                () -> adapter.removeFromLobby(session, HOST, alex.id(), REMOVED));
+
+        assertEquals(RemoveResult.NOT_IN_LOBBY, result);
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
+    }
+
+    /**
+     * Another transaction locks the session's row, as a join or a round start
+     * in progress does, and then does {@code holderWork}. The {@code waiter}
+     * must wait for it to commit, and only then give its answer.
+     */
+    private <T> T waitsForTheLockHolder(Runnable holderWork, Callable<T> waiter) throws Exception {
         var holding = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         ExecutorService threads = Executors.newFixedThreadPool(2);
@@ -267,22 +348,21 @@ class JpaParticipantPersistenceAdapterTest {
                                 Long.class, session);
                         holding.countDown();
                         awaitQuietly(release);
-                        insertPlayer(session, "Holder", 99);
+                        holderWork.run();
                     }));
             assertTrue(holding.await(10, TimeUnit.SECONDS));
 
-            Future<JoinResult> join = threads.submit(() -> adapter.join(PIN, seat("Late", 100)));
+            Future<T> waiting = threads.submit(waiter);
 
-            assertThrows(TimeoutException.class, () -> join.get(300, TimeUnit.MILLISECONDS),
-                    "the join must wait while another transaction holds the session");
+            assertThrows(TimeoutException.class, () -> waiting.get(300, TimeUnit.MILLISECONDS),
+                    "it must wait while another transaction holds the session");
             release.countDown();
             holder.get(10, TimeUnit.SECONDS);
-            assertEquals(new JoinResult.Refused(JoinRefusal.FULL), join.get(10, TimeUnit.SECONDS));
+            return waiting.get(10, TimeUnit.SECONDS);
         } finally {
             release.countDown();
             threads.shutdownNow();
         }
-        assertEquals(Lobby.CAPACITY, activePlayers(session));
     }
 
     private Participant joined(JoinCode code, NewParticipant seat) {

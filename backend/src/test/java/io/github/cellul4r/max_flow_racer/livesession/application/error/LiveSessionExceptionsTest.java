@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NicknameProblem;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
 
 /**
  * Every live-session error: its category (the handler turns it into an HTTP
@@ -48,6 +49,8 @@ class LiveSessionExceptionsTest {
                         "We couldn't find that game configuration.", null),
                 row(new ParticipantNotFoundException(), NotFoundException.class,
                         "That player has already left or was removed.", null),
+                row(new RoundNotFoundException(), NotFoundException.class,
+                        "This game has no round with that number.", null),
                 // 409: allowed in general, but not now
                 row(new JoinRefusedException(JoinRefusal.ALREADY_STARTED), ConflictException.class,
                         "This game has already started, so new players can't join.", "joinCode"),
@@ -59,6 +62,8 @@ class LiveSessionExceptionsTest {
                         "You can only change your avatar before the game starts.", null),
                 row(NotInLobbyException.forRemoval(), ConflictException.class,
                         "You can only remove players before the first round starts.", null),
+                row(new RoundControlRefusedException(RoundControlRefusal.ROUND_RUNNING), ConflictException.class,
+                        "A round is still running. End it before starting another one.", null),
                 // 503: try again later
                 row(new JoinCodeUnavailableException(), UnavailableException.class,
                         "We couldn't create a join code. Please try again.", null));
@@ -71,6 +76,12 @@ class LiveSessionExceptionsTest {
         assertInstanceOf(category, error);
         assertEquals(message, error.getMessage());
         assertEquals(Optional.ofNullable(field), error.field());
+    }
+
+    @Test
+    void aRoundControlRefusalKeepsItsReason() {
+        assertEquals(RoundControlRefusal.NO_PLAYERS,
+                new RoundControlRefusedException(RoundControlRefusal.NO_PLAYERS).reason());
     }
 
     @Test

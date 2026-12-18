@@ -7,11 +7,14 @@
  */
 import type { LobbyPlayerResponse } from './lobbyPlayerResponse';
 import type { PlayerLobbyResponseState } from './playerLobbyResponseState';
+import type { RoundProgressResponse } from './roundProgressResponse';
 import type { SeatResponse } from './seatResponse';
 
 export interface PlayerLobbyResponse {
   me: SeatResponse;
   players: LobbyPlayerResponse[];
+  rounds: RoundProgressResponse[];
+  serverTime: string;
   sessionId: number;
   state: PlayerLobbyResponseState;
   title: string;

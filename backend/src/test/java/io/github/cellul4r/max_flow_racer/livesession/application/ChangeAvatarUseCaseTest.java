@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.application;
 
+import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.HOST;
 import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.NOW;
 import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.clock;
 import static io.github.cellul4r.max_flow_racer.livesession.application.LobbyUseCaseFixtures.*;
@@ -45,7 +46,7 @@ class ChangeAvatarUseCaseTest {
 
     @Test
     void aRemovedPlayerCannotChangeTheirAvatar() {
-        participants.removeIfActive(game.id(), alex.id(), NOW);
+        participants.removeFromLobby(game.id(), HOST, alex.id(), NOW);
 
         assertThrows(SeatNotFoundException.class, () -> useCase.execute(cookie(1), Avatar.HEXAGON));
     }

@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -49,12 +50,13 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.ServerClock;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 import jakarta.servlet.http.Cookie;
 
 /** Web layer only: the use cases are mocks, so no database or rules run here. */
 @WebMvcTest(PlayerSeatController.class)
-@Import({ApiExceptionHandler.class, LiveSessionExceptionHandler.class})
+@Import({ApiExceptionHandler.class, LiveSessionExceptionHandler.class, ServerClock.class})
 class PlayerSeatControllerTest {
 
     private static final String PIN = "012345";
@@ -162,20 +164,32 @@ class PlayerSeatControllerTest {
 
     // --- the player's lobby ---
 
+    /** Round 1 started 2 seconds before the server time, so it is counting down; no problem IDs (FR-027). */
     @Test
-    void theLobbyShowsTheGameMySeatAndEveryoneInJoinOrder() throws Exception {
+    void myGameShowsItsRoundsMySeatEveryoneInJoinOrderAndTheServerTime() throws Exception {
+        var rounds = LiveSessionPresentationFixtures.startedSession(9).rounds();
         when(lobby.execute(Optional.of(TOKEN)))
-                .thenReturn(new PlayerLobby(new PlayerSeat(ALEX, "Friday race", SessionState.LOBBY), List.of(ALEX, BO)));
+                .thenReturn(new PlayerLobby(new PlayerSeat(ALEX, "Friday race", SessionState.IN_ROUND, rounds),
+                        List.of(ALEX, BO)));
 
         mvc.perform(get("/api/seats/me").cookie(new Cookie("mfr_seat", TOKEN)))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"sessionId": 9, "title": "Friday race", "state": "LOBBY",
+                        {"sessionId": 9, "title": "Friday race", "state": "IN_ROUND",
                          "me": {"playerId": 3, "sessionId": 9, "nickname": "Alex", "avatar": "STAR"},
                          "players": [{"playerId": 3, "nickname": "Alex", "avatar": "STAR"},
-                                     {"playerId": 4, "nickname": "Bo", "avatar": "CROSS"}]}
+                                     {"playerId": 4, "nickname": "Bo", "avatar": "CROSS"}],
+                         "rounds": [{"roundNumber": 1, "timeLimitMinutes": 5, "state": "COUNTDOWN",
+                                     "countdownStartedAt": "2026-12-04T09:59:58Z",
+                                     "startedAt": "2026-12-04T10:00:03Z", "deadlineAt": "2026-12-04T10:05:03Z",
+                                     "endedAt": null, "endReason": null},
+                                    {"roundNumber": 2, "timeLimitMinutes": 10, "state": "PENDING",
+                                     "countdownStartedAt": null, "startedAt": null, "deadlineAt": null,
+                                     "endedAt": null, "endReason": null}],
+                         "serverTime": "2026-12-04T10:00:00Z"}
                         """, JsonCompareMode.STRICT))
-                .andExpect(content().string(not(containsString(TOKEN))));
+                .andExpect(content().string(not(containsString(TOKEN))))
+                .andExpect(content().string(not(containsString("problemId"))));
     }
 
     @Test
@@ -229,11 +243,13 @@ class PlayerSeatControllerTest {
         var j = mock(JoinSessionUseCase.class);
         var l = mock(GetPlayerLobbyUseCase.class);
         var a = mock(ChangeAvatarUseCase.class);
+        var clock = Clock.systemUTC();
 
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(null, j, l, a));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, null, l, a));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, null, a));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, null));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(null, j, l, a, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, null, l, a, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, null, a, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, null, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, a, null));
     }
 
     private ResultActions postJoin(String body, Cookie... cookies) throws Exception {
