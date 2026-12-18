@@ -3,16 +3,31 @@ package io.github.cellul4r.max_flow_racer.gameplay.framework.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameplay.application.AttemptActionRunner;
+import io.github.cellul4r.max_flow_racer.gameplay.application.MoveToStepUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.RedoAugmentationUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.RestartAttemptUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitAugmentationUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitFinalAnswerUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.UndoAugmentationUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.LoadPlayerAttemptGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.SavePlayerAttemptGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.ChallengeMoveValidation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.MoveValidations;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.GuidedMoveValidation;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaPlayerAttemptPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository.AttemptCommandJpaRepository;
@@ -20,11 +35,15 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.repository.PlayerAttemptJpaRepository;
 
 /**
- * Wiring only: the Spring Data repositories, the round lookup, and the
- * round door are stand-ins because no database runs here. Real persistence is covered by
- * JpaPlayerAttemptPersistenceAdapterTest.
+ * Wiring only: the Spring Data repositories and live-session's round lookup,
+ * round door, and open-round check are stand-ins because no database runs
+ * here. Real persistence is covered by JpaPlayerAttemptPersistenceAdapterTest.
  */
 class GameplayConfigurationTest {
+
+    private static final List<Class<?>> USE_CASES = List.of(SubmitAugmentationUseCase.class,
+            UndoAugmentationUseCase.class, RedoAugmentationUseCase.class, MoveToStepUseCase.class,
+            RestartAttemptUseCase.class, SubmitFinalAnswerUseCase.class);
 
     private final ApplicationContextRunner runner = withStandIns(new ApplicationContextRunner()
             .withUserConfiguration(ClockConfiguration.class, GameplayConfiguration.class));
@@ -35,7 +54,37 @@ class GameplayConfigurationTest {
                 .withBean(AugmentationStepJpaRepository.class, () -> mock(AugmentationStepJpaRepository.class))
                 .withBean(AttemptCommandJpaRepository.class, () -> mock(AttemptCommandJpaRepository.class))
                 .withBean(RoundProblemGateway.class, () -> mock(RoundProblemGateway.class))
-                .withBean(RoundDoorGateway.class, () -> mock(RoundDoorGateway.class));
+                .withBean(RoundDoorGateway.class, () -> mock(RoundDoorGateway.class))
+                .withBean(ActiveRoundGateway.class, () -> mock(ActiveRoundGateway.class));
+    }
+
+    @Test
+    void registersTheSixPlayerActionUseCases() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            USE_CASES.forEach(useCase -> assertThat(context).hasSingleBean(useCase));
+        });
+    }
+
+    @Test
+    void wiresOneRunnerAndOneSetOfMoveRules() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(AttemptActionRunner.class);
+            assertThat(context).hasSingleBean(MoveValidations.class);
+            assertThat(context).hasSingleBean(FinalAnswerChecker.class);
+        });
+    }
+
+    @Test
+    void givesEachModeItsMoveValidation() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            MoveValidations validations = context.getBean(MoveValidations.class);
+            assertThat(validations.forMode(GameMode.GUIDED))
+                    .isSameAs(context.getBean(GuidedMoveValidation.class));
+            assertThat(validations.forMode(GameMode.CHALLENGE)).isInstanceOf(ChallengeMoveValidation.class);
+        });
     }
 
     @Test

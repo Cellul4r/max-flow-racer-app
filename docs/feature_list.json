@@ -848,7 +848,8 @@
         "Gameplay owns the attempt writes when a round ends (owner, 2026-12-18, LS-4f): gameplay offers RoundAttemptsGateway (progressInRound(roundId), close(roundId, closings, now)), which JpaRoundAttemptsAdapter implements with Propagation.MANDATORY, and live-session's end-round transaction calls it after shutting the round's door, the mirror image of the round door. Only gameplay code writes player_attempts. close writes every listed attempt's status and completion_points in one UPDATE ... FROM unnest(...) that changes only attempts still SOLVING or already in that status, and fails (rolling back the end) when the count does not match. Closing keeps the attempt's revision: it is not a player action and writes no receipt, and every save afterwards is refused at the door. Players who never acted have no attempt row; LS-4g reports them from RoundResults like an unfinished one.",
         "The deadline job polls (owner, 2026-12-18, LS-4f): RoundTimerJob ticks with a fixed delay of max-flow-racer.round-timer.interval (default 1s) and can be switched off with max-flow-racer.round-timer.enabled (the full-context tests switch it off and call CloseDueRoundsUseCase themselves). Deadlines are enforced on every player action, so the interval only sets how soon results appear. Polling the V5 partial index of running deadlines costs under a millisecond, survives restarts, and is safe on several replicas because ending locks the round; it would keep awake a database tier that pauses when idle (Azure Postgres Flexible Server does not pause). LS-6 may add precise one-shot timers at each deadline, keeping this poll as the safety net. The bulk COUNTDOWN -> ACTIVE update mirrors RoundTiming's rule; decisions still read the times.",
         "Results views (owner, 2026-12-18, LS-4g): players see the same full results table as the host, with their own line marked (Wayground style; a class game has at most 25 players). The game's results show each ended round's points and the total per player. A player with no attempt in a round is listed like an unfinished player, with the round's closing status (TIMEOUT or ENDED_BY_HOST), 0 points, and 0 wrong answers (as agreed 2026-12-03), and is in the totals. Each round's lines show the number of wrong final answers, which explains a Challenge Mode penalty and reveals nothing about the answer. Game results before any round has ended answer 200 with everyone on 0; state tells standings so far from final results.",
-        "Results are worked out, not read back (owner, 2026-12-18, LS-4g): the results pages compute each ended round's points with RoundResults.of from the closed attempts, the same pure rule that stored completion_points when the round ended; the inputs never change after the round's door is shut, and JpaGameResultsAdapterTest checks the two agree. If the scoring rule ever changes, results must read the stored points instead, or games scored under the old rule would show different points."
+        "Results are worked out, not read back (owner, 2026-12-18, LS-4g): the results pages compute each ended round's points with RoundResults.of from the closed attempts, the same pure rule that stored completion_points when the round ended; the inputs never change after the round's door is shut, and JpaGameResultsAdapterTest checks the two agree. If the scoring rule ever changes, results must read the stored points instead, or games scored under the old rule would show different points.",
+        "Player gameplay API (owner, 2026-12-18, LS-5): the round number is in the URL (/api/seats/me/rounds/{roundNumber}/attempt/...), like the results and the host's start, so a delayed request from round 1 can never act on round 2's attempt. LS-5 also adds GET /api/seats/me/rounds/{roundNumber}/attempt, so a stale reply's 'Reload to continue' and a page refresh have something to reload. The endpoints live in the gameplay module under a new OpenAPI tag, gameplay (generated folder frontend/src/api/generated/gameplay); gameplay reaches the seat and round lookup and the everyone-finished check through ports that live-session implements, as with RoundProblemGateway and RoundDoorGateway."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
@@ -1273,8 +1274,63 @@
         {
           "id": "LS-5",
           "title": "Gameplay endpoints",
-          "status": "todo",
-          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the current round (NFR-020, NFR-025); domain errors become ProblemDetail responses. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase(roundId) (LS-4f) through a port of its own, since gameplay never depends on live-session, so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gap noted in LS-4d (2026-12-17): AttemptActionRunner checks that the round is open before it looks for an earlier reply, so a player retrying an action after the round ended gets 'This round has ended.' instead of their recorded reply, which entity-relationship-design.md asks for (NFR-012). LS-5 decides where the retry check goes."
+          "status": "in_progress",
+          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the round named in the URL (NFR-020, NFR-025); gameplay errors become ApiErrorResponse bodies like every other module's. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase(roundId) (LS-4f) through a port of its own, since gameplay never depends on live-session, so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gap noted in LS-4d (2026-12-17): AttemptActionRunner checks that the round is open before it looks for an earlier reply, so a player retrying an action after the round ended gets 'This round has ended.' instead of their recorded reply, which entity-relationship-design.md asks for (NFR-012). LS-5 decides where the retry check goes. The owner chose on 2026-12-18 to put the round number in the URL, to add a read endpoint for the player's attempt, and to keep the endpoints in the gameplay module under a new gameplay tag (see decisions). Done in seven steps, each finished and reviewed before the next: LS-5a gameplay beans, LS-5b retries after the round ends, LS-5c everyone finished ends the round, LS-5d seat and round lookup, LS-5e read the player's attempt, LS-5f HTTP endpoints and errors, LS-5g full-context test, api:sync, and docs.",
+          "steps": [
+            {
+              "id": "LS-5a",
+              "title": "Gameplay beans",
+              "status": "done",
+              "description": "Configuration only. GameplayConfiguration registers one MoveStructureChecker, one GuidedMoveValidation (shared by Guided Mode's move validation and the FinalAnswerChecker, which replays moves with the exact rules), MoveValidations (GUIDED: the guided validation, CHALLENGE: a ChallengeMoveValidation), the FinalAnswerChecker, one AttemptActionRunner (the PlayerAttemptRepository serves both its load and save roles; RoundProblemGateway and ActiveRoundGateway come from live-session's configuration), and the six player-action use cases. The same wiring the use-case tests build in AttemptUseCaseFixtures.",
+              "acceptanceCriteria": [
+                "The context holds exactly one of each of the six use cases, one AttemptActionRunner, one MoveValidations, and one FinalAnswerChecker.",
+                "MoveValidations gives Guided Mode the GuidedMoveValidation bean and Challenge Mode a ChallengeMoveValidation.",
+                "The full application context starts with live-session's ActiveRoundGateway, and ./mvnw verify passes with coverage at least 0.80."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfigurationTest.java"
+              ]
+            },
+            {
+              "id": "LS-5b",
+              "title": "Retries after the round ends",
+              "status": "todo",
+              "description": "AttemptActionRunner looks for the action's recorded reply before it checks that the round is open, so a player retrying an action after the round ended gets their recorded reply instead of 'This round has ended.' (NFR-012, entity-relationship-design.md). A new action after the end is still refused with 'This round has ended.'"
+            },
+            {
+              "id": "LS-5c",
+              "title": "Everyone finished ends the round",
+              "status": "todo",
+              "description": "After a verified final answer (also a retried one), SubmitFinalAnswerUseCase calls a gameplay port that live-session implements with EndRoundIfAllFinishedUseCase (LS-4f), so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gameplay never depends on live-session."
+            },
+            {
+              "id": "LS-5d",
+              "title": "Seat and round lookup",
+              "status": "todo",
+              "description": "A gameplay port turns the mfr_seat cookie and a round number into the participant and round IDs the use cases take; live-session implements it with the active seat (by token digest) and a (session, round number) -> round ID query. No seat answers 401 'You're not in this game. Enter the game PIN to join.', an unknown round 404 (NFR-020, NFR-025)."
+            },
+            {
+              "id": "LS-5e",
+              "title": "Read the player's attempt",
+              "status": "todo",
+              "description": "GetPlayerAttemptUseCase returns the player's attempt in a round: revision, status, mode, head, snapshot, visible history, and wrong-answer count, so 'Reload to continue' and a page refresh have something to reload. Before the player's first action it returns the round's starting state and stores nothing."
+            },
+            {
+              "id": "LS-5f",
+              "title": "HTTP endpoints and errors",
+              "status": "todo",
+              "description": "GameplayController under the new OpenAPI tag gameplay: POST /api/seats/me/rounds/{roundNumber}/attempt/{moves, undo, redo, move-to-step, restart, final-answer} and GET /api/seats/me/rounds/{roundNumber}/attempt, with request and response DTOs and the seat cookie hidden from the contract. GameplayExceptionHandler maps every gameplay error to ApiErrorResponse (400, 401, 404, 409), so none answers 500. OpenApiContractTest accepts the gameplay tag. Slice tests per endpoint."
+            },
+            {
+              "id": "LS-5g",
+              "title": "Full-context test, api:sync, and docs",
+              "status": "todo",
+              "description": "A full-context test joins players, starts a round, plays to a verified finish, sees the round end as ALL_FINISHED, and retries an action after the end to get its recorded reply. Then api:sync generates frontend/src/api/generated/gameplay, and AGENTS.md, CLAUDE.md's backend layout, and this file describe the endpoints."
+            }
+          ]
         },
         {
           "id": "LS-6",
