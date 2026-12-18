@@ -53,7 +53,7 @@ class RoundResultsTest {
         assertEquals(1, results.roundNumber());
         assertEquals(List.of(
                 won(BEN, 800, GO.plusSeconds(60), 1),
-                won(CAT, 750, GO.plusSeconds(60), 2),
+                won(CAT, 750, GO.plusSeconds(60), 1, 2),
                 won(ANA, 500, GO.plusSeconds(150), 3),
                 closed(DAN, AttemptStatus.TIMEOUT, 4)), results.rows());
     }
@@ -77,7 +77,7 @@ class RoundResultsTest {
                 finished(ANA, GO.plusSeconds(290), 5)));
 
         assertEquals(List.of(
-                won(ANA, 0, GO.plusSeconds(290), 1),
+                won(ANA, 0, GO.plusSeconds(290), 5, 1),
                 closed(BEN, AttemptStatus.TIMEOUT, 2)), results.rows());
     }
 
@@ -126,10 +126,22 @@ class RoundResultsTest {
     }
 
     @Test
+    void eachLineCarriesItsWrongFinalAnswersAndAPlayerWithNoAttemptHasNone() {
+        RoundResults results = RoundResults.of(TIME_UP, true, List.of(ANA, BEN, CAT), List.of(
+                finished(ANA, GO.plusSeconds(60), 2),
+                solving(BEN, 4)));
+
+        assertEquals(List.of(
+                won(ANA, 700, GO.plusSeconds(60), 2, 1),
+                closed(BEN, AttemptStatus.TIMEOUT, 4, 2),
+                closed(CAT, AttemptStatus.TIMEOUT, 0, 2)), results.rows());
+    }
+
+    @Test
     void wrongFinalAnswersCostNothingWithPenaltiesOffAsInEveryGuidedGame() {
         RoundResults results = RoundResults.of(TIME_UP, false, List.of(ANA), List.of(finished(ANA, GO, 3)));
 
-        assertEquals(List.of(won(ANA, 1000, GO, 1)), results.rows());
+        assertEquals(List.of(won(ANA, 1000, GO, 3, 1)), results.rows());
     }
 
     @Test
@@ -253,18 +265,33 @@ class RoundResultsTest {
     }
 
     private static AttemptSummary solving(long player) {
-        return unfinished(player, AttemptStatus.SOLVING);
+        return solving(player, 0);
+    }
+
+    private static AttemptSummary solving(long player, int incorrectFinals) {
+        return new AttemptSummary(player, AttemptStatus.SOLVING, incorrectFinals, Optional.empty());
     }
 
     private static AttemptSummary unfinished(long player, AttemptStatus status) {
-        return new AttemptSummary(player, status, 1, Optional.empty());
+        return new AttemptSummary(player, status, 0, Optional.empty());
     }
 
+    /** A verified finish with no wrong final answers. */
     private static PlayerRoundResult won(long player, int points, Instant at, int rank) {
-        return new PlayerRoundResult(player, AttemptStatus.VERIFIED_FINISHED, points, Optional.of(at), rank);
+        return won(player, points, at, 0, rank);
     }
 
+    private static PlayerRoundResult won(long player, int points, Instant at, int incorrectFinals, int rank) {
+        return new PlayerRoundResult(player, AttemptStatus.VERIFIED_FINISHED, points, Optional.of(at),
+                incorrectFinals, rank);
+    }
+
+    /** An unfinished line with no wrong final answers. */
     private static PlayerRoundResult closed(long player, AttemptStatus status, int rank) {
-        return new PlayerRoundResult(player, status, 0, Optional.empty(), rank);
+        return closed(player, status, 0, rank);
+    }
+
+    private static PlayerRoundResult closed(long player, AttemptStatus status, int incorrectFinals, int rank) {
+        return new PlayerRoundResult(player, status, 0, Optional.empty(), incorrectFinals, rank);
     }
 }

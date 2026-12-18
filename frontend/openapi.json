@@ -212,6 +212,51 @@
         ],
         "type": "object"
       },
+      "GameResultsResponse": {
+        "properties": {
+          "endedRounds": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "myPlayerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "standings": {
+            "items": {
+              "$ref": "#/components/schemas/StandingResponse"
+            },
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "LOBBY",
+              "IN_ROUND",
+              "BETWEEN_ROUNDS",
+              "FINISHED"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endedRounds",
+          "sessionId",
+          "standings",
+          "state",
+          "title"
+        ],
+        "type": "object"
+      },
       "GameSessionResponse": {
         "properties": {
           "description": {
@@ -602,6 +647,23 @@
         ],
         "type": "object"
       },
+      "RoundPointsResponse": {
+        "properties": {
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "points",
+          "roundNumber"
+        ],
+        "type": "object"
+      },
       "RoundProgressResponse": {
         "properties": {
           "countdownStartedAt": {
@@ -670,6 +732,111 @@
         "required": [
           "problem",
           "roundNumber",
+          "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
+      "RoundResultRowResponse": {
+        "properties": {
+          "avatar": {
+            "enum": [
+              "CIRCLE",
+              "SQUARE",
+              "TRIANGLE",
+              "DIAMOND",
+              "PENTAGON",
+              "HEXAGON",
+              "STAR",
+              "CROSS"
+            ],
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rank": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "FINISHED",
+              "TIMEOUT",
+              "ENDED_BY_HOST"
+            ],
+            "type": "string"
+          },
+          "timeTakenMillis": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "wrongFinalAnswers": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "avatar",
+          "nickname",
+          "playerId",
+          "points",
+          "rank",
+          "status",
+          "wrongFinalAnswers"
+        ],
+        "type": "object"
+      },
+      "RoundResultsResponse": {
+        "properties": {
+          "endReason": {
+            "enum": [
+              "TIME_UP",
+              "HOST",
+              "ALL_FINISHED"
+            ],
+            "type": "string"
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "myPlayerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RoundResultRowResponse"
+            },
+            "type": "array"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "timeLimitMinutes": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endReason",
+          "endedAt",
+          "roundNumber",
+          "rows",
+          "sessionId",
           "timeLimitMinutes"
         ],
         "type": "object"
@@ -762,6 +929,53 @@
           "roundNumber",
           "state",
           "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
+      "StandingResponse": {
+        "properties": {
+          "avatar": {
+            "enum": [
+              "CIRCLE",
+              "SQUARE",
+              "TRIANGLE",
+              "DIAMOND",
+              "PENTAGON",
+              "HEXAGON",
+              "STAR",
+              "CROSS"
+            ],
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rank": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundPointsResponse"
+            },
+            "type": "array"
+          },
+          "totalPoints": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "avatar",
+          "nickname",
+          "playerId",
+          "rank",
+          "rounds",
+          "totalPoints"
         ],
         "type": "object"
       },
@@ -1507,6 +1721,129 @@
         ]
       }
     },
+    "/api/seats/me/results": {
+      "get": {
+        "description": "Every player's points in each ended round and their total, best first. Before any round has ended, everyone has 0. Once the game has finished, these are its final results. Uses the player's seat cookie, which the browser sends by itself.",
+        "operationId": "getMyGameResults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResultsResponse"
+                }
+              }
+            },
+            "description": "The standings, or the final results, with the player's own line marked"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/results": {
+      "get": {
+        "description": "Every player of the game, best first, with their status, points, time taken, and wrong final answers. A player who never acted is listed like any unfinished player. Uses the player's seat cookie, which the browser sends by itself.",
+        "operationId": "getMyRoundResults",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundResultsResponse"
+                }
+              }
+            },
+            "description": "The round's results, with the player's own line marked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not ended"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
     "/api/sessions": {
       "post": {
         "operationId": "launchSession",
@@ -1818,6 +2155,78 @@
         ]
       }
     },
+    "/api/sessions/{sessionId}/results": {
+      "get": {
+        "description": "Every player's points in each ended round and their total, best first. Before any round has ended, everyone has 0. Once the game has finished, these are its final results.",
+        "operationId": "getGameResults",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResultsResponse"
+                }
+              }
+            },
+            "description": "The standings, or the final results"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host ID or session ID"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
     "/api/sessions/{sessionId}/rounds/{roundNumber}/end": {
       "post": {
         "description": "Ends a running round now, also during its countdown. Players still solving get 0 points and finishers keep theirs; after the deadline, the round counts as timed out. The game then waits for the next round, or is finished after its last round.",
@@ -1892,6 +2301,97 @@
               }
             },
             "description": "The round has not started or has already ended"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/results": {
+      "get": {
+        "description": "Every player of the game, best first, with their status, points, time taken, and wrong final answers. A player who never acted is listed like any unfinished player.",
+        "operationId": "getRoundResults",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundResultsResponse"
+                }
+              }
+            },
+            "description": "The round's results"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host ID, session ID, or round number"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else, or the game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not ended"
           },
           "500": {
             "content": {
@@ -2008,16 +2508,16 @@
   ],
   "tags": [
     {
+      "description": "Live sessions: launching, joining, the lobby, rounds, and results",
+      "name": "live-sessions"
+    },
+    {
       "description": "A host's saved game configurations",
       "name": "game-configurations"
     },
     {
       "description": "Generated problem previews and saved problems",
       "name": "problems"
-    },
-    {
-      "description": "Live sessions: launching, joining, the lobby, and rounds",
-      "name": "live-sessions"
     }
   ]
 }

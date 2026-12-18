@@ -7,11 +7,12 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 
 /**
  * One player's line in a round's results: how their attempt closed, the
- * points it earned, when they finished, and their rank. Players with the same
+ * points it earned, when they finished, how many wrong final answers they
+ * gave (FR-083; 0 without an attempt), and their rank. Players with the same
  * points and the same finish share a rank (owner, 2026-12-15).
  */
 public record PlayerRoundResult(long participantId, AttemptStatus status, int points, Optional<Instant> finishedAt,
-        int rank) {
+        int incorrectFinalSubmissions, int rank) {
 
     public PlayerRoundResult {
         if (participantId <= 0) {
@@ -31,6 +32,9 @@ public record PlayerRoundResult(long participantId, AttemptStatus status, int po
         }
         if (status != AttemptStatus.VERIFIED_FINISHED && points != 0) {
             throw new IllegalArgumentException("Only a verified finish earns points");
+        }
+        if (incorrectFinalSubmissions < 0) {
+            throw new IllegalArgumentException("Incorrect final submissions must not be negative");
         }
         if (rank < 1) {
             throw new IllegalArgumentException("Rank must be at least 1");

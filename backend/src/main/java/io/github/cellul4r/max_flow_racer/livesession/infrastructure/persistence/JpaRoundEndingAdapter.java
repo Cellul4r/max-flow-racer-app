@@ -2,7 +2,6 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -10,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptClosing;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptProgress;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
@@ -155,10 +153,7 @@ public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway
                 .stream()
                 .map(ParticipantEntity::getId)
                 .toList();
-        List<AttemptSummary> summaries = attempts.progressInRound(round.getId()).entrySet().stream()
-                .map(JpaRoundEndingAdapter::summaryOf)
-                .toList();
-        return new ShutRound(round.getId(), roundNumber, players, summaries);
+        return new ShutRound(round.getId(), roundNumber, players, AttemptSummaries.inRound(attempts, round.getId()));
     }
 
     /** Ends the round in the domain, scores it, and writes the round, the game, and the attempts. */
@@ -179,11 +174,5 @@ public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway
 
     private static Optional<SessionRound> roundOf(GameSession game, int roundNumber) {
         return game.rounds().stream().filter(round -> round.roundNumber() == roundNumber).findFirst();
-    }
-
-    private static AttemptSummary summaryOf(Map.Entry<Long, AttemptProgress> attempt) {
-        AttemptProgress progress = attempt.getValue();
-        return new AttemptSummary(attempt.getKey(), progress.status(), progress.incorrectFinalSubmissions(),
-                progress.finishedAt());
     }
 }

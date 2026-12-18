@@ -27,11 +27,13 @@ import type {
 import type {
   ApiErrorResponse,
   ChangeAvatarRequest,
+  GameResultsResponse,
   GameSessionResponse,
   JoinSessionRequest,
   LaunchSessionRequest,
   LobbyPlayerResponse,
   PlayerLobbyResponse,
+  RoundResultsResponse,
   SeatResponse
 } from '../models';
 
@@ -420,7 +422,201 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getChangeMyAvatarMutationOptions(options), queryClient);
     }
-    export const getLaunchSessionUrl = () => {
+    export const getGetMyGameResultsUrl = () => {
+
+
+
+
+  return `/api/seats/me/results`
+}
+
+/**
+ * Every player's points in each ended round and their total, best first. Before any round has ended, everyone has 0. Once the game has finished, these are its final results. Uses the player's seat cookie, which the browser sends by itself.
+ */
+export const getMyGameResults = async ( options?: Parameters<typeof apiFetch>[1]): Promise<GameResultsResponse> => {
+
+  return apiFetch<GameResultsResponse>(getGetMyGameResultsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyGameResultsQueryKey = () => {
+    return [
+    `/api/seats/me/results`
+    ] as const;
+    }
+
+
+export const getGetMyGameResultsQueryOptions = <TData = Awaited<ReturnType<typeof getMyGameResults>>, TError = ErrorType<ApiErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGameResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyGameResultsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyGameResults>>> = ({ signal }) => getMyGameResults({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyGameResults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyGameResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getMyGameResults>>>
+export type GetMyGameResultsQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetMyGameResults<TData = Awaited<ReturnType<typeof getMyGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGameResults>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyGameResults>>,
+          TError,
+          Awaited<ReturnType<typeof getMyGameResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyGameResults<TData = Awaited<ReturnType<typeof getMyGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGameResults>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyGameResults>>,
+          TError,
+          Awaited<ReturnType<typeof getMyGameResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyGameResults<TData = Awaited<ReturnType<typeof getMyGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGameResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyGameResults<TData = Awaited<ReturnType<typeof getMyGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyGameResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyGameResultsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetMyRoundResultsUrl = (roundNumber: number,) => {
+
+
+
+
+  return `/api/seats/me/rounds/${roundNumber}/results`
+}
+
+/**
+ * Every player of the game, best first, with their status, points, time taken, and wrong final answers. A player who never acted is listed like any unfinished player. Uses the player's seat cookie, which the browser sends by itself.
+ */
+export const getMyRoundResults = async (roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<RoundResultsResponse> => {
+
+  return apiFetch<RoundResultsResponse>(getGetMyRoundResultsUrl(roundNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMyRoundResultsQueryKey = (roundNumber: number,) => {
+    return [
+    `/api/seats/me/rounds/${roundNumber}/results`
+    ] as const;
+    }
+
+
+export const getGetMyRoundResultsQueryOptions = <TData = Awaited<ReturnType<typeof getMyRoundResults>>, TError = ErrorType<ApiErrorResponse>>(roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyRoundResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMyRoundResultsQueryKey(roundNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyRoundResults>>> = ({ signal }) => getMyRoundResults(roundNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roundNumber !== null && roundNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMyRoundResults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMyRoundResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getMyRoundResults>>>
+export type GetMyRoundResultsQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetMyRoundResults<TData = Awaited<ReturnType<typeof getMyRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ roundNumber: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyRoundResults>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyRoundResults>>,
+          TError,
+          Awaited<ReturnType<typeof getMyRoundResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyRoundResults<TData = Awaited<ReturnType<typeof getMyRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyRoundResults>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyRoundResults>>,
+          TError,
+          Awaited<ReturnType<typeof getMyRoundResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetMyRoundResults<TData = Awaited<ReturnType<typeof getMyRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyRoundResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetMyRoundResults<TData = Awaited<ReturnType<typeof getMyRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyRoundResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMyRoundResultsQueryOptions(roundNumber,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getLaunchSessionUrl = () => {
 
 
 
@@ -761,7 +957,104 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getRemoveLobbyPlayerMutationOptions(options), queryClient);
     }
-    export const getEndRoundUrl = (sessionId: number,
+    export const getGetGameResultsUrl = (sessionId: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/results`
+}
+
+/**
+ * Every player's points in each ended round and their total, best first. Before any round has ended, everyone has 0. Once the game has finished, these are its final results.
+ */
+export const getGameResults = async (sessionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameResultsResponse> => {
+
+  return apiFetch<GameResultsResponse>(getGetGameResultsUrl(sessionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGameResultsQueryKey = (sessionId: number,) => {
+    return [
+    `/api/sessions/${sessionId}/results`
+    ] as const;
+    }
+
+
+export const getGetGameResultsQueryOptions = <TData = Awaited<ReturnType<typeof getGameResults>>, TError = ErrorType<ApiErrorResponse>>(sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGameResultsQueryKey(sessionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGameResults>>> = ({ signal }) => getGameResults(sessionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sessionId !== null && sessionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGameResults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGameResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getGameResults>>>
+export type GetGameResultsQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetGameResults<TData = Awaited<ReturnType<typeof getGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameResults>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGameResults>>,
+          TError,
+          Awaited<ReturnType<typeof getGameResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGameResults<TData = Awaited<ReturnType<typeof getGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameResults>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGameResults>>,
+          TError,
+          Awaited<ReturnType<typeof getGameResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetGameResults<TData = Awaited<ReturnType<typeof getGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetGameResults<TData = Awaited<ReturnType<typeof getGameResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGameResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGameResultsQueryOptions(sessionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getEndRoundUrl = (sessionId: number,
     roundNumber: number,) => {
 
 
@@ -833,7 +1126,112 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getEndRoundMutationOptions(options), queryClient);
     }
-    export const getStartRoundUrl = (sessionId: number,
+    export const getGetRoundResultsUrl = (sessionId: number,
+    roundNumber: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/rounds/${roundNumber}/results`
+}
+
+/**
+ * Every player of the game, best first, with their status, points, time taken, and wrong final answers. A player who never acted is listed like any unfinished player.
+ */
+export const getRoundResults = async (sessionId: number,
+    roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<RoundResultsResponse> => {
+
+  return apiFetch<RoundResultsResponse>(getGetRoundResultsUrl(sessionId,roundNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoundResultsQueryKey = (sessionId: number,
+    roundNumber: number,) => {
+    return [
+    `/api/sessions/${sessionId}/rounds/${roundNumber}/results`
+    ] as const;
+    }
+
+
+export const getGetRoundResultsQueryOptions = <TData = Awaited<ReturnType<typeof getRoundResults>>, TError = ErrorType<ApiErrorResponse>>(sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoundResultsQueryKey(sessionId,roundNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoundResults>>> = ({ signal }) => getRoundResults(sessionId,roundNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sessionId !== null && sessionId !== undefined && roundNumber !== null && roundNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoundResults>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRoundResultsQueryResult = NonNullable<Awaited<ReturnType<typeof getRoundResults>>>
+export type GetRoundResultsQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetRoundResults<TData = Awaited<ReturnType<typeof getRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundResults>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoundResults>>,
+          TError,
+          Awaited<ReturnType<typeof getRoundResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRoundResults<TData = Awaited<ReturnType<typeof getRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundResults>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoundResults>>,
+          TError,
+          Awaited<ReturnType<typeof getRoundResults>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRoundResults<TData = Awaited<ReturnType<typeof getRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetRoundResults<TData = Awaited<ReturnType<typeof getRoundResults>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoundResults>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRoundResultsQueryOptions(sessionId,roundNumber,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getStartRoundUrl = (sessionId: number,
     roundNumber: number,) => {
 
 

@@ -3,7 +3,9 @@ package io.github.cellul4r.max_flow_racer.livesession;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -44,7 +46,8 @@ import jakarta.servlet.http.Cookie;
  * Each test launches its own game through the API, as a host would. Cookies
  * are carried by hand, as a browser would. The host starts and ends rounds
  * through the API. The deadline job is switched off here, so a test runs one
- * tick itself after moving a round's times into the past with SQL.
+ * tick itself after moving a round's times into the past with SQL. Attempts
+ * are inserted with SQL until the gameplay endpoints arrive (LS-5).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -242,6 +245,80 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     }
 
     @Test
+    void theHostAndEveryPlayerSeeEachRoundsResultsAndTheTotals() throws Exception {
+        Game game = launchGame(2);
+        MvcResult alexJoined = join(game.pin(), "Alex").andReturn();
+        MvcResult boJoined = join(game.pin(), "Bo").andReturn();
+        Cookie alex = seatCookie(alexJoined);
+        Cookie bo = seatCookie(boJoined);
+        long alexId = longAt(alexJoined, "$.playerId");
+        long boId = longAt(boJoined, "$.playerId");
+
+        gameResults(game)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("LOBBY"))
+                .andExpect(jsonPath("$.endedRounds", hasSize(0)))
+                .andExpect(jsonPath("$.standings[*].totalPoints", contains(0, 0)))
+                .andExpect(jsonPath("$.standings[*].rank", contains(1, 1)));
+
+        startRound(game, 1).andExpect(status().isOk());
+        roundResults(game, 1)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("This round's results show once it has ended."));
+        // Alex finishes 60 s into the 5-minute round with one wrong final answer; Bo never acts.
+        moveRoundIntoThePast(game, 1);
+        insertAttempt(game, 1, alexId, "VERIFIED_FINISHED", 1, "started_at + INTERVAL '60 seconds'");
+        closeDueRounds.execute();
+
+        roundResults(game, 1)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endReason").value("TIME_UP"))
+                .andExpect(jsonPath("$.myPlayerId").value(nullValue()))
+                .andExpect(jsonPath("$.rows[0].playerId").value(alexId))
+                .andExpect(jsonPath("$.rows[0].status").value("FINISHED"))
+                .andExpect(jsonPath("$.rows[0].points").value(750))
+                .andExpect(jsonPath("$.rows[0].timeTakenMillis").value(60_000))
+                .andExpect(jsonPath("$.rows[0].wrongFinalAnswers").value(1))
+                .andExpect(jsonPath("$.rows[1].playerId").value(boId))
+                .andExpect(jsonPath("$.rows[1].nickname").value("Bo"))
+                .andExpect(jsonPath("$.rows[1].status").value("TIMEOUT"))
+                .andExpect(jsonPath("$.rows[1].points").value(0))
+                .andExpect(jsonPath("$.rows[1].rank").value(2));
+        mvc.perform(get("/api/seats/me/rounds/1/results").cookie(bo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.myPlayerId").value(boId))
+                .andExpect(jsonPath("$.rows[0].points").value(750));
+        assertEquals(750, jdbc.queryForObject("SELECT completion_points FROM player_attempts WHERE participant_id = ?",
+                Integer.class, alexId), "the results show the points stored when the round ended");
+
+        // Bo gives two wrong final answers and is still solving when the host ends the last round.
+        startRound(game, 2).andExpect(status().isOk());
+        insertAttempt(game, 2, boId, "SOLVING", 2, "NULL");
+        endRound(game, 2).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("FINISHED"));
+
+        roundResults(game, 2)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endReason").value("HOST"))
+                .andExpect(jsonPath("$.rows[*].status", contains("ENDED_BY_HOST", "ENDED_BY_HOST")))
+                .andExpect(jsonPath("$.rows[*].wrongFinalAnswers", contains(0, 2)));
+        mvc.perform(get("/api/seats/me/results").cookie(alex))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("FINISHED"))
+                .andExpect(jsonPath("$.myPlayerId").value(alexId))
+                .andExpect(jsonPath("$.endedRounds", contains(1, 2)))
+                .andExpect(jsonPath("$.standings[0].nickname").value("Alex"))
+                .andExpect(jsonPath("$.standings[0].totalPoints").value(750))
+                .andExpect(jsonPath("$.standings[0].rounds[*].points", contains(750, 0)))
+                .andExpect(jsonPath("$.standings[1].nickname").value("Bo"))
+                .andExpect(jsonPath("$.standings[1].totalPoints").value(0))
+                .andExpect(jsonPath("$.standings[1].rank").value(2));
+
+        mvc.perform(get("/api/seats/me/results")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/sessions/%d/results".formatted(game.sessionId())).header(OWNER_HEADER, game.host() + 1))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void onceTheGameStartsNobodyNewGetsInButSeatedPlayersKeepTheirSeat() throws Exception {
         Game game = launchGame();
         MvcResult joined = join(game.pin(), "Alex").andReturn();
@@ -367,6 +444,32 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                     deadline_at = deadline_at - INTERVAL '6 minutes'
                 WHERE session_id = ? AND round_number = ?
                 """, game.sessionId(), roundNumber);
+    }
+
+    private ResultActions roundResults(Game game, int roundNumber) throws Exception {
+        return mvc.perform(get("/api/sessions/%d/rounds/%d/results".formatted(game.sessionId(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
+    }
+
+    private ResultActions gameResults(Game game) throws Exception {
+        return mvc.perform(get("/api/sessions/%d/results".formatted(game.sessionId()))
+                .header(OWNER_HEADER, game.host()));
+    }
+
+    /**
+     * An attempt saved with SQL, since players act through the gameplay
+     * endpoints only from LS-5. {@code finishedAtSql} is an SQL expression
+     * over the round's columns, or {@code NULL}.
+     */
+    private void insertAttempt(Game game, int roundNumber, long player, String status, int wrongFinals,
+            String finishedAtSql) {
+        jdbc.update("""
+                INSERT INTO player_attempts (session_id, round_id, participant_id, attempt_revision, status,
+                                             incorrect_final_submissions, verified_finished_at, created_at,
+                                             updated_at)
+                SELECT session_id, id, ?, 1, ?, ?, %s, countdown_started_at, countdown_started_at
+                FROM session_rounds WHERE session_id = ? AND round_number = ?
+                """.formatted(finishedAtSql), player, status, wrongFinals, game.sessionId(), roundNumber);
     }
 
     private ResultActions hostList(Game game) throws Exception {

@@ -16,37 +16,39 @@ class PlayerRoundResultTest {
 
     @Test
     void aFinisherEarnsUpToTheMostPoints() {
-        assertTrue(new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 1000, Optional.of(WHISTLE), 1)
+        assertTrue(new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 1000, Optional.of(WHISTLE), 0, 1)
                 .finished());
-        assertDoesNotThrow(() -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 0, Optional.of(WHISTLE), 3));
+        assertDoesNotThrow(() -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 0, Optional.of(WHISTLE), 0, 3));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 1001, Optional.of(WHISTLE), 1));
+                () -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 1001, Optional.of(WHISTLE), 0, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, -1, Optional.of(WHISTLE), 1));
+                () -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, -1, Optional.of(WHISTLE), 0, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 500, Optional.empty(), 1));
+                () -> new PlayerRoundResult(7, AttemptStatus.VERIFIED_FINISHED, 500, Optional.empty(), 0, 1));
     }
 
     @Test
     void anUnfinishedPlayerHasNoPointsAndNoFinishTime() {
-        assertFalse(new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.empty(), 2).finished());
+        assertFalse(new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.empty(), 0, 2).finished());
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.ENDED_BY_HOST, 10, Optional.empty(), 2));
+                () -> new PlayerRoundResult(7, AttemptStatus.ENDED_BY_HOST, 10, Optional.empty(), 0, 2));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.of(WHISTLE), 2));
+                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.of(WHISTLE), 0, 2));
     }
 
     @Test
     void badValuesAreRejected() {
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.SOLVING, 0, Optional.empty(), 1));
+                () -> new PlayerRoundResult(7, AttemptStatus.SOLVING, 0, Optional.empty(), 0, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(0, AttemptStatus.TIMEOUT, 0, Optional.empty(), 1));
+                () -> new PlayerRoundResult(0, AttemptStatus.TIMEOUT, 0, Optional.empty(), 0, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, null, 0, Optional.empty(), 1));
+                () -> new PlayerRoundResult(7, null, 0, Optional.empty(), 0, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, null, 1));
+                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, null, 0, 1));
         assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.empty(), 0));
+                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.empty(), 0, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.empty(), -1, 1));
     }
 }

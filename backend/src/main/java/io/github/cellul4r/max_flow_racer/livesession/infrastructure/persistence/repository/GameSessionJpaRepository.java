@@ -20,6 +20,10 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
     @EntityGraph(attributePaths = "rounds")
     Optional<GameSessionEntity> findByIdAndHostUserId(long id, long hostUserId);
 
+    /** The session with its rounds in the same query, whoever hosts it. A plain read, without a lock. */
+    @EntityGraph(attributePaths = "rounds")
+    Optional<GameSessionEntity> findWithRoundsById(long id);
+
     /** The session in any state other than {@code state} that holds the code. A plain read, without a lock. */
     Optional<GameSessionEntity> findByJoinCodeAndStateNot(String joinCode, SessionState state);
 

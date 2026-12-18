@@ -16,8 +16,10 @@ import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUs
 import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundIfAllFinishedUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
@@ -27,6 +29,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateG
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
@@ -40,6 +43,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenera
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaActiveRoundAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
@@ -159,6 +163,25 @@ public class LiveSessionConfiguration {
     @Bean
     CloseDueRoundsUseCase closeDueRoundsUseCase(RoundTimerGateway timer, EndRoundGateway rounds, Clock clock) {
         return new CloseDueRoundsUseCase(timer, rounds, clock);
+    }
+
+    /** Reads a game's ended rounds and their attempts, through gameplay's port, for the results pages. */
+    @Bean
+    LoadEndedRoundsGateway loadEndedRoundsGateway(GameSessionJpaRepository sessions,
+            RoundAttemptsGateway attempts) {
+        return new JpaGameResultsAdapter(sessions, attempts);
+    }
+
+    @Bean
+    GetRoundResultsUseCase getRoundResultsUseCase(LoadEndedRoundsGateway endedRounds, LobbyPlayersGateway players,
+            PlayerSeatGateway seats) {
+        return new GetRoundResultsUseCase(endedRounds, players, seats);
+    }
+
+    @Bean
+    GetGameResultsUseCase getGameResultsUseCase(LoadEndedRoundsGateway endedRounds, LobbyPlayersGateway players,
+            PlayerSeatGateway seats) {
+        return new GetGameResultsUseCase(endedRounds, players, seats);
     }
 
     /** Gameplay's round lookup: a round's graph and its game's mode, from live-session's rounds. */

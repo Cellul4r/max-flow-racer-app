@@ -92,10 +92,10 @@ class SessionStandingsTest {
     }
 
     private static PlayerRoundResult won(long player, int points, int rank) {
-        return new PlayerRoundResult(player, AttemptStatus.VERIFIED_FINISHED, points, Optional.of(WHISTLE), rank);
+        return new PlayerRoundResult(player, AttemptStatus.VERIFIED_FINISHED, points, Optional.of(WHISTLE), 0, rank);
     }
 
     private static PlayerRoundResult closed(long player, int rank) {
-        return new PlayerRoundResult(player, AttemptStatus.TIMEOUT, 0, Optional.empty(), rank);
+        return new PlayerRoundResult(player, AttemptStatus.TIMEOUT, 0, Optional.empty(), 0, rank);
     }
 }

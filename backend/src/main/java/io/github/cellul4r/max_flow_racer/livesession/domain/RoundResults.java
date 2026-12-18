@@ -19,7 +19,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
  *
  * <p>A player who did not finish, or never acted, is closed for the round's
  * end reason with 0 points: TIMEOUT when time ran out, ENDED_BY_HOST when the
- * host ended it. Finishers come first, more points first, and equal points go
+ * host ended it. Every line keeps the attempt's wrong final answers, 0
+ * without an attempt. Finishers come first, more points first, and equal points go
  * to the earlier server finish. Players with the same points and the same
  * finish, or both without one, share a rank and stay in join order (owner,
  * 2026-12-15).
@@ -70,7 +71,8 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
     }
 
     /** A line scored but not yet ranked. */
-    private record UnrankedLine(long participantId, AttemptStatus status, int points, Optional<Instant> finishedAt) {
+    private record UnrankedLine(long participantId, AttemptStatus status, int points, Optional<Instant> finishedAt,
+            int incorrectFinalSubmissions) {
 
         /** Best first: finishers, then more points, then the earlier finish. A stable sort keeps join order. */
         static final Comparator<UnrankedLine> BEST_FIRST = Comparator
@@ -88,7 +90,7 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
         }
 
         PlayerRoundResult withRank(int rank) {
-            return new PlayerRoundResult(participantId, status, points, finishedAt, rank);
+            return new PlayerRoundResult(participantId, status, points, finishedAt, incorrectFinalSubmissions, rank);
         }
     }
 
@@ -116,7 +118,8 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
             throw new IllegalArgumentException("Player " + player + "'s attempt was closed as " + attempt.status()
                     + " in a round that ended for " + ending.reason());
         }
-        return new UnrankedLine(player, closedAs, 0, Optional.empty());
+        int incorrectFinals = attempt == null ? 0 : attempt.incorrectFinalSubmissions();
+        return new UnrankedLine(player, closedAs, 0, Optional.empty(), incorrectFinals);
     }
 
     private static UnrankedLine scored(AttemptSummary attempt, SessionRound round, RoundEnding ending,
@@ -127,7 +130,8 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
         }
         int points = RoundScoring.points(round.timing().orElseThrow(), finishedAt,
                 attempt.incorrectFinalSubmissions(), penaltiesEnabled);
-        return new UnrankedLine(attempt.participantId(), attempt.status(), points, attempt.finishedAt());
+        return new UnrankedLine(attempt.participantId(), attempt.status(), points, attempt.finishedAt(),
+                attempt.incorrectFinalSubmissions());
     }
 
     /** How an unfinished attempt closes; a round where everyone finished has none. */
