@@ -21,8 +21,8 @@ public final class SubmitFinalAnswerUseCase {
         this.checker = checker;
     }
 
-    public FinalAnswerReply execute(long participantId, long attemptId, SubmitFinalAnswer command) {
-        return actions.run(participantId, attemptId,
+    public FinalAnswerReply execute(long participantId, long roundId, SubmitFinalAnswer command) {
+        return actions.run(participantId, roundId,
                 (attempt, now) -> attempt.submitFinalAnswer(command, checker, now));
     }
 }

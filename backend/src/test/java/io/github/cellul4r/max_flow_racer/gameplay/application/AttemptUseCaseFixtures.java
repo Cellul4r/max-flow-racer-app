@@ -11,6 +11,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientActionId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
@@ -26,14 +28,16 @@ import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 
 /**
- * Shared setup for the gameplay use-case tests: one participant's attempt
- * {@link #ATTEMPT}, a fixed server time, and attempts already played up to a
- * given move. Network: S=1, 2, 3, T=4 from {@code GameplayFixtures}.
+ * Shared setup for the gameplay use-case tests: one participant's attempt in
+ * round {@link #ROUND} (found by {@link #KEY}), a fixed server time, and
+ * attempts already played up to a given move. Network: S=1, 2, 3, T=4 from {@code GameplayFixtures}.
  */
 final class AttemptUseCaseFixtures {
     static final long PARTICIPANT = 7;
     static final long OTHER_PARTICIPANT = 8;
-    static final long ATTEMPT = 15;
+    static final long ROUND = 15;
+    static final long OTHER_ROUND = 16;
+    static final AttemptKey KEY = new AttemptKey(ROUND, PARTICIPANT);
     static final Instant NOW = Instant.parse("2026-12-02T10:15:30Z");
 
     static final MoveValidations VALIDATIONS = new MoveValidations(Map.of(
@@ -59,8 +63,18 @@ final class AttemptUseCaseFixtures {
 
     /** A runner whose round is open and whose clock always reads {@link #NOW}. */
     static AttemptActionRunner runner(InMemoryPlayerAttemptRepository attempts) {
-        return new AttemptActionRunner(attempts, attempts, new FakeActiveRoundGateway(),
+        return runner(attempts, new InMemoryRoundProblems());
+    }
+
+    /** The same, starting a player's first attempt from {@code roundProblems}. */
+    static AttemptActionRunner runner(InMemoryPlayerAttemptRepository attempts, InMemoryRoundProblems roundProblems) {
+        return new AttemptActionRunner(attempts, attempts, roundProblems, new FakeActiveRoundGateway(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    /** Round {@link #ROUND} on the fixture network in {@code mode}, for a player's first action. */
+    static InMemoryRoundProblems roundIn(GameMode mode) {
+        return new InMemoryRoundProblems().add(ROUND, new RoundProblem(network(), mode));
     }
 
     /** A new attempt with {@code moves} already submitted in order, at revision {@code moves.length}. */

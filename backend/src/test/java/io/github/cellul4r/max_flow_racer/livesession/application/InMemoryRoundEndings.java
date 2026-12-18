@@ -1,0 +1,134 @@
+package io.github.cellul4r.max_flow_racer.livesession.application;
+
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+
+/**
+ * Ends rounds of the games in an {@link InMemoryGameSessionRepository} with
+ * the same {@link GameSession} rules as the JPA adapter. Attempts are not
+ * kept here: a test says which rounds everyone has finished. Closing the
+ * attempts, the locks, and the round door are covered by the JPA adapter tests.
+ */
+final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
+    private final InMemoryGameSessionRepository sessions;
+    private final Map<Long, DueRound> roundsById = new HashMap<>();
+    private final Set<Long> finishedByEveryone = new HashSet<>();
+    private final Set<DueRound> failing = new HashSet<>();
+
+    InMemoryRoundEndings(InMemoryGameSessionRepository sessions) {
+        this.sessions = sessions;
+    }
+
+    /** Gives a round the database ID gameplay would know it by. */
+    void identify(long roundId, long sessionId, int roundNumber) {
+        roundsById.put(roundId, new DueRound(sessionId, roundNumber));
+    }
+
+    /** Every active player of the round has a verified finish. */
+    void everyoneFinished(long roundId) {
+        finishedByEveryone.add(roundId);
+    }
+
+    /** Ending this round fails, standing in for a database error. */
+    void failToEnd(long sessionId, int roundNumber) {
+        failing.add(new DueRound(sessionId, roundNumber));
+    }
+
+    @Override
+    public RoundControlResult endByHost(long sessionId, long hostId, int roundNumber, Instant now) {
+        Optional<GameSession> found = sessions.findByIdAndHostId(sessionId, hostId);
+        if (found.isEmpty()) {
+            return new RoundControlResult.NoSession();
+        }
+        GameSession game = found.get();
+        Optional<RoundControlResult> refused = game.refusalToEnd(roundNumber).map(RoundControlResult.Refused::new);
+        return refused.orElseGet(() -> new RoundControlResult.Done(end(game, roundNumber, RoundEndReason.HOST, now)));
+    }
+
+    @Override
+    public boolean endIfOverdue(long sessionId, int roundNumber, Instant now) {
+        if (failing.contains(new DueRound(sessionId, roundNumber))) {
+            throw new IllegalStateException("The database is down");
+        }
+        GameSession game = sessions.byId(sessionId).orElseThrow();
+        if (!game.rounds().get(roundNumber - 1).isOverdueAt(now)) {
+            return false;
+        }
+        end(game, roundNumber, RoundEndReason.TIME_UP, now);
+        return true;
+    }
+
+    @Override
+    public boolean endIfAllFinished(long roundId, Instant now) {
+        DueRound round = roundsById.get(roundId);
+        if (round == null || !finishedByEveryone.contains(roundId)) {
+            return false;
+        }
+        GameSession game = sessions.byId(round.sessionId()).orElseThrow();
+        if (!game.rounds().get(round.roundNumber() - 1).isRunning()) {
+            return false;
+        }
+        end(game, round.roundNumber(), RoundEndReason.ALL_FINISHED, now);
+        return true;
+    }
+
+    @Override
+    public List<DueRound> findOverdueRounds(Instant now) {
+        return sessions.saved().stream()
+                .flatMap(game -> game.rounds().stream()
+                        .filter(round -> round.isOverdueAt(now))
+                        .map(round -> new Overdue(new DueRound(game.id(), round.roundNumber()),
+                                round.timing().orElseThrow().deadlineAt())))
+                .sorted(Comparator.comparing(Overdue::deadline))
+                .map(Overdue::round)
+                .toList();
+    }
+
+    @Override
+    public int activateStartedRounds(Instant now) {
+        int activated = 0;
+        for (GameSession game : sessions.saved()) {
+            List<SessionRound> rounds = game.rounds().stream().map(round -> activated(round, now)).toList();
+            if (!rounds.equals(game.rounds())) {
+                activated += (int) rounds.stream().filter(round -> !game.rounds().contains(round)).count();
+                sessions.store(new GameSession(game.id(), game.hostId(), game.sourceConfigurationId(),
+                        game.joinCode(), game.settings(), game.state(), game.launchedAt(), new RoundSchedule<>(rounds)));
+            }
+        }
+        return activated;
+    }
+
+    private GameSession end(GameSession game, int roundNumber, RoundEndReason reason, Instant now) {
+        GameSession ended = game.endRound(roundNumber, reason, now);
+        sessions.store(ended);
+        return ended;
+    }
+
+    /** The stored COUNTDOWN round as ACTIVE once its countdown is over. */
+    private static SessionRound activated(SessionRound round, Instant now) {
+        if (round.state() != RoundState.COUNTDOWN || round.stateAt(now) != RoundState.ACTIVE) {
+            return round;
+        }
+        return new SessionRound(round.roundNumber(), round.problemId(), round.timeLimitMinutes(), RoundState.ACTIVE,
+                round.timing(), round.ending());
+    }
+
+    private record Overdue(DueRound round, Instant deadline) {
+    }
+}

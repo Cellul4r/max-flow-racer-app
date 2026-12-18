@@ -1,0 +1,58 @@
+package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
+
+import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundControlRefusedException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+
+/**
+ * What the host's start ({@link StartRoundGateway#startRound}) or end
+ * ({@link EndRoundGateway#endByHost}) of a round found. Like
+ * {@link JoinResult}, each outcome knows what it means for the host, so
+ * callers need no switch.
+ */
+public sealed interface RoundControlResult {
+
+    /** The game with the round started or ended, or the host-facing error that explains why not. */
+    GameSession sessionOrThrow();
+
+    /** The round was started or ended, and the game was saved. */
+    record Done(GameSession session) implements RoundControlResult {
+        public Done {
+            if (session == null) {
+                throw new IllegalArgumentException("Changed session must not be null");
+            }
+        }
+
+        @Override
+        public GameSession sessionOrThrow() {
+            return session;
+        }
+    }
+
+    /** The game's rules refused; nothing was saved. A round number the game lacks is not found. */
+    record Refused(RoundControlRefusal reason) implements RoundControlResult {
+        public Refused {
+            if (reason == null) {
+                throw new IllegalArgumentException("Refusal reason must not be null");
+            }
+        }
+
+        @Override
+        public GameSession sessionOrThrow() {
+            if (reason == RoundControlRefusal.NO_SUCH_ROUND) {
+                throw new RoundNotFoundException();
+            }
+            throw new RoundControlRefusedException(reason);
+        }
+    }
+
+    /** The game is missing or hosted by someone else; nothing was saved. */
+    record NoSession() implements RoundControlResult {
+        @Override
+        public GameSession sessionOrThrow() {
+            throw new GameSessionNotFoundException();
+        }
+    }
+}

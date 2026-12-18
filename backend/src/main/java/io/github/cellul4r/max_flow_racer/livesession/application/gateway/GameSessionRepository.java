@@ -17,5 +17,6 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
  * configuration keeps the session with an empty source.</li>
  * </ul>
  */
-public interface GameSessionRepository extends CreateGameSessionGateway, LoadGameSessionGateway {
+public interface GameSessionRepository extends CreateGameSessionGateway, LoadGameSessionGateway,
+        StartRoundGateway {
 }

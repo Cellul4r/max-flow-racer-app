@@ -19,7 +19,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * V2: live sessions and their frozen rounds (LIVE-SESSION LS-1), checked in
- * plain SQL against every migration up to the latest.
+ * plain SQL. It migrates only up to version 2, so later migrations are
+ * checked by their own tests.
  */
 class SessionTablesMigrationTest extends MigrationTestSupport {
     private static final String CHECK_VIOLATION = "23514";
@@ -31,7 +32,7 @@ class SessionTablesMigrationTest extends MigrationTestSupport {
 
     @BeforeEach
     void migrateWithAProblemAndAConfiguration() throws SQLException {
-        migrateIsolatedSchema("latest");
+        assertEquals(2, migrateIsolatedSchema("2"));
         execute("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version, reference_max_flow)
                 VALUES (42, 'EASY', 1, 'v1', 5), (42, 'EASY', 2, 'v1', 7)

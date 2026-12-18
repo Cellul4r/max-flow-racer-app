@@ -3,9 +3,12 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 import static io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.SessionPersistenceFixtures.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.OptionalLong;
 
@@ -15,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
@@ -27,6 +31,10 @@ import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
  * database assigns IDs, so tests that need one set it the way Hibernate would.
  */
 class GameSessionEntityMapperTest {
+    /** Round 1 (5 minutes) started by the host. */
+    private static final Instant WHISTLE = Instant.parse("2026-12-07T10:00:00Z");
+    private static final Instant GO = WHISTLE.plusSeconds(5);
+    private static final Instant DEADLINE = GO.plusSeconds(300);
 
     @Test
     void toEntityCopiesEveryValueKeepsTheCodeAsTextAndOpensTheLobby() {
@@ -80,14 +88,91 @@ class GameSessionEntityMapperTest {
     @Test
     void toDomainKeepsTheStoredSessionAndRoundStates() {
         var entity = entity(5L, SessionState.BETWEEN_ROUNDS);
-        entity.addRound(1, 41, 5, RoundState.ENDED);
+        entity.addRound(1, 41, 5, RoundState.PENDING);
         entity.addRound(2, 42, 10, RoundState.PENDING);
 
         GameSession session = GameSessionEntityMapper.toDomain(entity);
 
         assertEquals(SessionState.BETWEEN_ROUNDS, session.state());
-        assertEquals(List.of(RoundState.ENDED, RoundState.PENDING),
-                session.rounds().stream().map(SessionRound::state).toList());
+        assertEquals(List.of(SessionRound.pending(1, 41, 5), SessionRound.pending(2, 42, 10)), session.rounds());
+    }
+
+    @Test
+    void writingARunningRoundBackStoresItsTimesAndLoadsTheSameGame() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession started = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE);
+
+        GameSessionEntityMapper.writeProgress(started, entity);
+
+        SessionRoundEntity round = entity.getRounds().get(0);
+        assertEquals(RoundState.COUNTDOWN, round.getState());
+        assertEquals(List.of(WHISTLE, GO, DEADLINE), List.of(round.getCountdownStartedAt(), round.getStartedAt(),
+                round.getDeadlineAt()));
+        assertNull(round.getEndedAt());
+        assertNull(round.getEndReason());
+        assertEquals(SessionState.IN_ROUND, entity.getState());
+        assertNull(entity.getEndedAt());
+        assertEquals(started, GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void writingAnEndedRoundBackStoresItsEndAndLoadsTheSameGame() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession betweenRounds = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE)
+                .endRound(1, RoundEndReason.HOST, GO.plusSeconds(60));
+
+        GameSessionEntityMapper.writeProgress(betweenRounds, entity);
+
+        SessionRoundEntity round = entity.getRounds().get(0);
+        assertEquals(RoundState.ENDED, round.getState());
+        assertEquals(GO.plusSeconds(60), round.getEndedAt());
+        assertEquals(RoundEndReason.HOST, round.getEndReason());
+        assertEquals(RoundState.PENDING, entity.getRounds().get(1).getState());
+        assertEquals(SessionState.BETWEEN_ROUNDS, entity.getState());
+        assertEquals(betweenRounds, GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void writingAFinishedGameBackStoresWhenItEnded() {
+        GameSessionEntity entity = savedEntity(41);
+        GameSession finished = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE)
+                .endRound(1, RoundEndReason.TIME_UP, DEADLINE);
+
+        GameSessionEntityMapper.writeProgress(finished, entity);
+
+        assertEquals(SessionState.FINISHED, entity.getState());
+        assertEquals(DEADLINE, entity.getEndedAt());
+        assertEquals(finished, GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void writingBackKeepsTheFrozenValues() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession before = GameSessionEntityMapper.toDomain(entity);
+
+        GameSessionEntityMapper.writeProgress(before.startRound(1, 3, WHISTLE), entity);
+
+        assertEquals(List.of(List.of(1, 41L, 5, RoundState.COUNTDOWN), List.of(2, 42L, 10, RoundState.PENDING)),
+                entity.getRounds().stream().map(GameSessionEntityMapperTest::values).toList());
+        assertEquals(before.settings(), GameSessionEntityMapper.toDomain(entity).settings());
+        assertEquals(before.joinCode(), GameSessionEntityMapper.toDomain(entity).joinCode());
+    }
+
+    @Test
+    void writingBackAnotherGameIsRefused() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession otherId = GameSessionEntityMapper.toDomain(withId(GameSessionEntityMapper.toEntity(
+                launched(5, "482915", 41, 42)), 8));
+        GameSession otherRounds = GameSessionEntityMapper.toDomain(savedEntity(41));
+
+        assertThrows(IllegalArgumentException.class, () -> GameSessionEntityMapper.writeProgress(otherId, entity));
+        assertThrows(IllegalArgumentException.class,
+                () -> GameSessionEntityMapper.writeProgress(otherRounds, entity));
+    }
+
+    /** A launched game as it is loaded: ID 7, round n using the given problem for 5 * n minutes. */
+    private static GameSessionEntity savedEntity(long... problemIds) {
+        return withId(GameSessionEntityMapper.toEntity(launched(5, "482915", problemIds)), 7);
     }
 
     private static GameSessionEntity entity(Long sourceConfigurationId, SessionState state) {

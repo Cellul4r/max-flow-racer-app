@@ -41,8 +41,7 @@ public record NewGameSession(
             throw new IllegalArgumentException("Launch values must not be null");
         }
         var rounds = configuration.rounds().stream()
-                .map(round -> new SessionRound(round.roundNumber(), round.problemId(), round.timeLimitMinutes(),
-                        RoundState.PENDING))
+                .map(round -> SessionRound.pending(round.roundNumber(), round.problemId(), round.timeLimitMinutes()))
                 .toList();
         return new NewGameSession(configuration.ownerId(), configuration.id(), joinCode, configuration.settings(),
                 now, new RoundSchedule<>(rounds));

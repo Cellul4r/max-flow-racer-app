@@ -1,0 +1,67 @@
+package io.github.cellul4r.max_flow_racer.livesession.application;
+
+import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.HOST;
+import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.NOW;
+import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.OTHER_HOST;
+import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.clock;
+import static io.github.cellul4r.max_flow_racer.livesession.application.LobbyUseCaseFixtures.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+
+/** The host sees the players in their game's lobby, in join order. */
+class ListLobbyPlayersUseCaseTest {
+    private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
+    private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
+    private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
+    private final ListLobbyPlayersUseCase useCase = new ListLobbyPlayersUseCase(sessions, participants);
+    private final GameSession game = launch(sessions, PIN);
+
+    @Test
+    void listsTheActivePlayersInJoinOrder() {
+        var alex = join.execute(PIN, "Alex", Optional.empty()).participant();
+        var ben = join.execute(PIN, "Ben", Optional.empty()).participant();
+        var cara = join.execute(PIN, "Cara", Optional.empty()).participant();
+        participants.removeFromLobby(game.id(), HOST, ben.id(), NOW);
+
+        assertEquals(List.of(alex, cara), useCase.execute(HOST, game.id()));
+    }
+
+    @Test
+    void anEmptyLobbyHasNoPlayers() {
+        assertEquals(List.of(), useCase.execute(HOST, game.id()));
+    }
+
+    @Test
+    void anotherHostsGameLooksMissing() {
+        var unowned = assertThrows(GameSessionNotFoundException.class, () -> useCase.execute(OTHER_HOST, game.id()));
+        var missing = assertThrows(GameSessionNotFoundException.class, () -> useCase.execute(HOST, 999));
+
+        assertEquals("We couldn't find that game session.", unowned.getMessage());
+        assertEquals(unowned.getMessage(), missing.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = { 0, -1 })
+    void rejectsInvalidIds(long invalid) {
+        assertThrows(InvalidSessionRequestException.class, () -> useCase.execute(invalid, game.id()));
+        assertThrows(InvalidSessionRequestException.class, () -> useCase.execute(HOST, invalid));
+    }
+
+    @Test
+    void rejectsMissingGateways() {
+        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(null, participants));
+        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(sessions, null));
+    }
+}

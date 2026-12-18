@@ -29,5 +29,8 @@ public abstract class PostgresContainerTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        // No background deadline job: a tick could end or change rounds while a test reads them.
+        // Tests that need it call CloseDueRoundsUseCase themselves.
+        registry.add("max-flow-racer.round-timer.enabled", () -> "false");
     }
 }

@@ -14,7 +14,7 @@ public final class RestartAttemptUseCase {
         this.actions = actions;
     }
 
-    public AttemptReply execute(long participantId, long attemptId, RestartAttempt command) {
-        return actions.run(participantId, attemptId, (attempt, now) -> attempt.restart(command));
+    public AttemptReply execute(long participantId, long roundId, RestartAttempt command) {
+        return actions.run(participantId, roundId, (attempt, now) -> attempt.restart(command));
     }
 }

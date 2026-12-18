@@ -1,13 +1,16 @@
 package io.github.cellul4r.max_flow_racer.livesession.application;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.LongToIntFunction;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
@@ -16,14 +19,22 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 /**
  * Sessions kept in memory with IDs 1, 2, 3, ... A join code is taken when an
  * unfinished stored session uses it, or when a test holds it to stand in for
- * another host's session. Database guarantees are covered by the JPA adapter
- * tests.
+ * another host's session. Starting a round asks the same {@link GameSession}
+ * rules as the JPA adapter, counting players through the
+ * {@link InMemoryParticipantRepository} built on this one (none without it).
+ * Database guarantees, such as the lock, are covered by the JPA adapter tests.
  */
 final class InMemoryGameSessionRepository implements GameSessionRepository {
     private final Map<Long, GameSession> sessions = new LinkedHashMap<>();
     private final Set<JoinCode> heldCodes = new HashSet<>();
     private long nextId = 1;
     private int createCalls;
+    private LongToIntFunction activePlayers = sessionId -> 0;
+
+    /** Called by the participant fake, so starting a round counts its active players. */
+    void countPlayersWith(LongToIntFunction counter) {
+        activePlayers = counter;
+    }
 
     void holdCodes(String... codes) {
         for (String code : codes) {
@@ -37,6 +48,32 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
 
     List<GameSession> saved() {
         return List.copyOf(sessions.values());
+    }
+
+    /** Moves a stored session to another state, standing in for LS-4's round controls. */
+    void changeState(long id, SessionState state) {
+        GameSession s = byId(id).orElseThrow();
+        sessions.put(id, new GameSession(s.id(), s.hostId(), s.sourceConfigurationId(), s.joinCode(), s.settings(),
+                state, s.launchedAt(), s.schedule()));
+    }
+
+    /** The unfinished stored session using the code. */
+    Optional<GameSession> openByCode(JoinCode code) {
+        return sessions.values().stream()
+                .filter(session -> session.state() != SessionState.FINISHED && session.joinCode().equals(code))
+                .findFirst();
+    }
+
+    Optional<GameSession> byId(long id) {
+        return Optional.ofNullable(sessions.get(id));
+    }
+
+    /** Replaces a stored session, as the round-ending fake does after the domain has changed it. */
+    void store(GameSession session) {
+        if (!sessions.containsKey(session.id())) {
+            throw new IllegalArgumentException("Session " + session.id() + " is not stored");
+        }
+        sessions.put(session.id(), session);
     }
 
     @Override
@@ -53,6 +90,24 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
     @Override
     public Optional<GameSession> findByIdAndHostId(long id, long hostId) {
         return Optional.ofNullable(sessions.get(id)).filter(session -> session.hostId() == hostId);
+    }
+
+    @Override
+    public RoundControlResult startRound(long sessionId, long hostId, int roundNumber, Instant now) {
+        Optional<GameSession> found = findByIdAndHostId(sessionId, hostId);
+        if (found.isEmpty()) {
+            return new RoundControlResult.NoSession();
+        }
+        GameSession game = found.get();
+        int players = activePlayers.applyAsInt(sessionId);
+        Optional<RoundControlResult> refused = game.refusalToStart(roundNumber, players)
+                .map(RoundControlResult.Refused::new);
+        if (refused.isPresent()) {
+            return refused.get();
+        }
+        GameSession started = game.startRound(roundNumber, players, now);
+        sessions.put(sessionId, started);
+        return new RoundControlResult.Done(started);
     }
 
     private boolean isTaken(JoinCode code) {

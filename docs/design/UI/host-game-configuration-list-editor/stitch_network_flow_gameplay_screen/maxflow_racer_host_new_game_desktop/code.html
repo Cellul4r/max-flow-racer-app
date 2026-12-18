@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>New game — MaxFlow Racer</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#131b2e",
+            "inverse-on-surface": "#eef0ff",
+            "on-background": "#131b2e",
+            "background": "#faf8ff",
+            "on-tertiary-fixed": "#331200",
+            "secondary": "#515f74",
+            "primary": "#004ac6",
+            "surface-container": "#eaedff",
+            "on-primary-container": "#eeefff",
+            "on-surface-variant": "#434655",
+            "primary-fixed": "#dbe1ff",
+            "surface-container-highest": "#dae2fd",
+            "surface-bright": "#faf8ff",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-tertiary-container": "#ffece4",
+            "tertiary-container": "#b15106",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#ffdbca",
+            "on-secondary-fixed": "#0d1c2e",
+            "inverse-primary": "#b4c5ff",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#00174b",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#003ea8",
+            "secondary-container": "#d5e3fc",
+            "surface-dim": "#d2d9f4",
+            "surface-container-high": "#e2e7ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "surface-container-low": "#f2f3ff",
+            "surface": "#faf8ff",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#283044",
+            "secondary-fixed": "#d5e3fc",
+            "surface-tint": "#0053db",
+            "surface-variant": "#dae2fd",
+            "primary-fixed-dim": "#b4c5ff",
+            "outline": "#737686",
+            "tertiary": "#8c3d00",
+            "on-secondary-fixed-variant": "#3a485b",
+            "secondary-fixed-dim": "#b9c7df",
+            "primary-container": "#2563eb",
+            "on-secondary-container": "#57657a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface font-body min-h-screen flex flex-col antialiased">
+<!-- Slim Top Bar -->
+<header class="bg-surface-container-lowest border-b border-outline-variant docked full-width top-0 sticky z-30">
+<div class="flex justify-between items-center w-full px-10 h-16 max-w-full">
+<div class="flex items-center gap-8">
+<a class="text-xl font-black font-headline text-on-surface tracking-tight" href="#">MaxFlow Racer</a>
+<nav class="flex items-center gap-2">
+<a class="px-3 py-1.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" href="#">My games</a>
+</nav>
+</div>
+</div>
+</header>
+<!-- Main Centered Column (~880px) -->
+<main class="flex-1 w-full max-w-[880px] mx-auto px-6 py-8 pb-16">
+<!-- Back Link & Page Title -->
+<div class="mb-6">
+<a class="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline mb-3" href="#">
+<span class="material-symbols-outlined text-base leading-none">arrow_back</span>
+<span>Back to my games</span>
+</a>
+<h1 class="text-3xl font-bold font-headline text-on-surface tracking-tight">New game</h1>
+</div>
+<div class="space-y-6">
+<!-- Card 1: Details -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<h2 class="text-lg font-semibold font-headline text-on-surface mb-5">Details</h2>
+<div class="space-y-5">
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="game-title">
+              Title <span class="text-error">*</span>
+</label>
+<input class="w-full bg-surface-container-lowest border border-outline rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary-container" id="game-title" required="" type="text" value="Graph basics"/>
+</div>
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="game-description">
+              Description <span class="text-on-surface-variant font-normal">(optional)</span>
+</label>
+<textarea class="w-full bg-surface-container-lowest border border-outline rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary-container resize-y" id="game-description" rows="3">Warm-up for week 3</textarea>
+</div>
+</div>
+</section>
+<!-- Card 2: Rules -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<h2 class="text-lg font-semibold font-headline text-on-surface mb-5">Rules</h2>
+<div class="space-y-6">
+<!-- Difficulty Select -->
+<div>
+<label class="block text-sm font-medium text-on-surface mb-1.5" for="difficulty-select">Difficulty</label>
+<select class="w-full sm:w-80 bg-surface-container-lowest border border-outline rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container focus:border-primary-container" id="difficulty-select">
+<option selected="">Easy · 5 nodes, 6 edges</option>
+<option>Medium · 7 nodes, 11 edges</option>
+<option>Hard · 10 nodes, 18 edges</option>
+</select>
+</div>
+<!-- Mode Segmented Control -->
+<div>
+<span class="block text-sm font-medium text-on-surface mb-1.5">Mode</span>
+<div aria-label="Game mode" class="inline-flex p-1 bg-surface-container-low border border-outline-variant rounded-lg" role="group">
+<button class="mode-btn px-4 py-1.5 text-sm font-medium rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" data-mode="guided" type="button">
+                Guided
+              </button>
+<button aria-pressed="true" class="mode-btn px-4 py-1.5 text-sm font-semibold rounded-md bg-surface-container-lowest text-primary border border-outline-variant transition-colors duration-150" data-mode="challenge" type="button">
+                Challenge
+              </button>
+</div>
+<p class="mt-2 text-xs text-on-surface-variant" id="mode-help-text">
+              Moves are saved without checking; only the final answer is checked.
+            </p>
+</div>
+<hr class="border-outline-variant"/>
+<!-- Switch 1: Penalty -->
+<div class="flex items-start justify-between gap-4">
+<div>
+<label class="text-sm font-medium text-on-surface cursor-pointer" for="switch-penalty">
+                Penalty for incorrect final answers
+              </label>
+<p class="text-xs text-on-surface-variant mt-0.5">
+                −50 pts each, at most −250 per round
+              </p>
+</div>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2" id="switch-penalty" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest translate-x-5 transition duration-150"></span>
+</button>
+</div>
+<!-- Switch 2: Watch others -->
+<div class="flex items-center justify-between gap-4">
+<label class="text-sm font-medium text-on-surface cursor-pointer" for="switch-watch">
+              Players who finish can watch others
+            </label>
+<button aria-checked="true" class="toggle-switch relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-primary-container transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2" id="switch-watch" role="switch" type="button">
+<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface-container-lowest translate-x-5 transition duration-150"></span>
+</button>
+</div>
+</div>
+</section>
+<!-- Card 3: Rounds (2 of 3) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<div class="flex items-center justify-between mb-5">
+<h2 class="text-lg font-semibold font-headline text-on-surface">Rounds (2 of 3)</h2>
+</div>
+<div class="space-y-4">
+<!-- Round 1 Card -->
+<div class="border border-outline-variant rounded-xl p-4 bg-surface-container-lowest flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between">
+<div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+<!-- 240x140 Network Graph Thumbnail -->
+<div class="shrink-0">
+<div class="w-[240px] h-[140px] bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex items-center justify-center">
+<svg aria-label="Network graph for Round 1" class="w-full h-full" viewbox="0 0 240 140">
+<defs>
+<marker id="arrow-slate" markerheight="5" markerwidth="5" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#515f74"></path>
+</marker>
+</defs>
+<!-- Edges -->
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="1.75" x1="36" x2="94" y1="70" y2="34"></line>
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="1.75" x1="36" x2="94" y1="70" y2="106"></line>
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="1.75" x1="106" x2="106" y1="42" y2="96"></line>
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="1.75" x1="118" x2="188" y1="30" y2="63"></line>
+<line marker-end="url(#arrow-slate)" stroke="#515f74" stroke-width="1.75" x1="118" x2="188" y1="110" y2="77"></line>
+<line stroke="#515f74" stroke-width="1.75" x1="115" x2="152" y1="102" y2="55"></line>
+<!-- Capacity Pills -->
+<g>
+<rect fill="#ffffff" height="15" rx="4" stroke="#c3c6d7" stroke-width="1" width="20" x="53" y="42"></rect>
+<text fill="#131b2e" font-size="9" font-weight="600" text-anchor="middle" x="63" y="53">8</text>
+</g>
+<g>
+<rect fill="#ffffff" height="15" rx="4" stroke="#c3c6d7" stroke-width="1" width="20" x="53" y="83"></rect>
+<text fill="#131b2e" font-size="9" font-weight="600" text-anchor="middle" x="63" y="94">6</text>
+</g>
+<g>
+<rect fill="#ffffff" height="15" rx="4" stroke="#c3c6d7" stroke-width="1" width="20" x="96" y="62"></rect>
+<text fill="#131b2e" font-size="9" font-weight="600" text-anchor="middle" x="106" y="73">4</text>
+</g>
+<g>
+<rect fill="#ffffff" height="15" rx="4" stroke="#c3c6d7" stroke-width="1" width="20" x="145" y="38"></rect>
+<text fill="#131b2e" font-size="9" font-weight="600" text-anchor="middle" x="155" y="49">7</text>
+</g>
+<g>
+<rect fill="#ffffff" height="15" rx="4" stroke="#c3c6d7" stroke-width="1" width="20" x="145" y="87"></rect>
+<text fill="#131b2e" font-size="9" font-weight="600" text-anchor="middle" x="155" y="98">9</text>
+</g>
+<!-- Source Node S (outlined) -->
+<circle cx="28" cy="70" fill="#ffffff" r="12" stroke="#2563eb" stroke-width="2.5"></circle>
+<text fill="#131b2e" font-size="11" font-weight="700" text-anchor="middle" x="28" y="74">S</text>
+<!-- Intermediate Nodes -->
+<circle cx="106" cy="30" fill="#ffffff" r="11" stroke="#515f74" stroke-width="1.5"></circle>
+<text fill="#131b2e" font-size="10" font-weight="600" text-anchor="middle" x="106" y="34">A</text>
+<circle cx="106" cy="110" fill="#ffffff" r="11" stroke="#515f74" stroke-width="1.5"></circle>
+<text fill="#131b2e" font-size="10" font-weight="600" text-anchor="middle" x="106" y="114">B</text>
+<circle cx="158" cy="48" fill="#ffffff" r="10" stroke="#515f74" stroke-width="1.5"></circle>
+<text fill="#131b2e" font-size="10" font-weight="600" text-anchor="middle" x="158" y="52">C</text>
+<!-- Sink Node T (filled #0F172A / on-surface) -->
+<circle cx="204" cy="70" fill="#131b2e" r="12"></circle>
+<text fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle" x="204" y="74">T</text>
+</svg>
+</div>
+<p class="text-xs text-on-surface-variant mt-1.5 font-medium">Easy · 5 nodes · 6 edges</p>
+</div>
+<!-- Round 1 Controls -->
+<div class="space-y-3">
+<div class="text-sm font-semibold text-on-surface">Round 1</div>
+<div>
+<span class="block text-xs font-medium text-on-surface-variant mb-1">Time limit</span>
+<div class="inline-flex items-center border border-outline-variant rounded-lg bg-surface-container-lowest">
+<button aria-label="Decrease time limit" class="time-dec px-2.5 py-1.5 text-on-surface-variant hover:bg-surface-container-low rounded-l-lg transition-colors" type="button">−</button>
+<input class="time-val w-10 text-center text-sm font-semibold tabular-nums text-on-surface border-0 p-0 focus:ring-0 bg-transparent" readonly="" type="text" value="8"/>
+<span class="pr-2.5 text-xs text-on-surface-variant">min</span>
+<button aria-label="Increase time limit" class="time-inc px-2.5 py-1.5 text-on-surface-variant hover:bg-surface-container-low rounded-r-lg border-l border-outline-variant transition-colors" type="button">+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Round 1 Actions -->
+<div class="flex flex-wrap items-center gap-2 self-end sm:self-center">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-base leading-none">open_in_full</span>
+<span>Preview</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-base leading-none">refresh</span>
+<span>Regenerate</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-error bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-error-container transition-colors" type="button">
+<span class="material-symbols-outlined text-base leading-none">delete</span>
+<span>Remove round</span>
+</button>
+</div>
+</div>
+<!-- Round 2 Card (Generating) -->
+<div class="border border-outline-variant rounded-xl p-4 bg-surface-container-lowest flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between">
+<div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+<!-- 240x140 Skeleton Thumbnail -->
+<div class="shrink-0">
+<div class="w-[240px] h-[140px] bg-surface-container-low border border-outline-variant rounded-lg flex flex-col items-center justify-center gap-2 px-4 text-center">
+<span class="material-symbols-outlined text-2xl text-on-surface-variant animate-spin">progress_activity</span>
+<span class="text-xs font-medium text-on-surface-variant">Generating a problem…</span>
+</div>
+</div>
+<!-- Round 2 Controls -->
+<div class="space-y-3">
+<div class="text-sm font-semibold text-on-surface">Round 2</div>
+<div>
+<span class="block text-xs font-medium text-on-surface-variant mb-1">Time limit</span>
+<div class="inline-flex items-center border border-outline-variant rounded-lg bg-surface-container-lowest">
+<button aria-label="Decrease time limit" class="time-dec px-2.5 py-1.5 text-on-surface-variant hover:bg-surface-container-low rounded-l-lg transition-colors" type="button">−</button>
+<input class="time-val w-10 text-center text-sm font-semibold tabular-nums text-on-surface border-0 p-0 focus:ring-0 bg-transparent" readonly="" type="text" value="10"/>
+<span class="pr-2.5 text-xs text-on-surface-variant">min</span>
+<button aria-label="Increase time limit" class="time-inc px-2.5 py-1.5 text-on-surface-variant hover:bg-surface-container-low rounded-r-lg border-l border-outline-variant transition-colors" type="button">+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Round 2 Actions -->
+<div class="flex flex-wrap items-center gap-2 self-end sm:self-center">
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-base leading-none">open_in_full</span>
+<span>Preview</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-outline bg-surface-container-low border border-outline-variant rounded-lg cursor-not-allowed" disabled="" type="button">
+<span class="material-symbols-outlined text-base leading-none">refresh</span>
+<span>Regenerate</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-error bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-error-container transition-colors" type="button">
+<span class="material-symbols-outlined text-base leading-none">delete</span>
+<span>Remove round</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Add round button -->
+<div class="mt-4">
+<button class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors" type="button">
+<span class="material-symbols-outlined text-lg leading-none">add</span>
+<span>Add round</span>
+</button>
+</div>
+</section>
+</div>
+</main>
+<!-- Sticky Footer Bar -->
+<footer class="sticky bottom-0 z-20 bg-surface-container-lowest border-t border-outline-variant">
+<div class="max-w-[880px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+<button class="px-4 py-2 text-sm font-medium text-on-surface bg-surface-container-lowest border border-outline-variant rounded-lg hover:bg-surface-container-low transition-colors" type="button">
+        Cancel
+      </button>
+<div class="flex items-center gap-4">
+<span class="text-xs text-on-surface-variant">Wait until every round has a problem.</span>
+<button class="px-5 py-2 text-sm font-semibold text-outline bg-surface-container-low border border-outline-variant rounded-lg cursor-not-allowed" disabled="" type="button">
+          Save game
+        </button>
+</div>
+</div>
+</footer>
+<script>
+    // Segmented control interaction
+    const modeButtons = document.querySelectorAll('.mode-btn');
+    const modeHelpText = document.getElementById('mode-help-text');
+    const modeDescriptions = {
+      guided: 'Each move is checked immediately with instant feedback on augmenting paths.',
+      challenge: 'Moves are saved without checking; only the final answer is checked.'
+    };
+
+    modeButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const selectedMode = btn.dataset.mode;
+        modeButtons.forEach(b => {
+          b.setAttribute('aria-pressed', 'false');
+          b.className = 'mode-btn px-4 py-1.5 text-sm font-medium rounded-md text-on-surface-variant hover:text-on-surface transition-colors duration-150';
+        });
+        btn.setAttribute('aria-pressed', 'true');
+        btn.className = 'mode-btn px-4 py-1.5 text-sm font-semibold rounded-md bg-surface-container-lowest text-primary border border-outline-variant transition-colors duration-150';
+        modeHelpText.textContent = modeDescriptions[selectedMode];
+      });
+    });
+
+    // Toggle switches interaction
+    document.querySelectorAll('.toggle-switch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        const isChecked = sw.getAttribute('aria-checked') === 'true';
+        const knob = sw.querySelector('span');
+        sw.setAttribute('aria-checked', String(!isChecked));
+        if (!isChecked) {
+          sw.classList.remove('bg-outline-variant');
+          sw.classList.add('bg-primary-container');
+          knob.classList.remove('translate-x-0');
+          knob.classList.add('translate-x-5');
+        } else {
+          sw.classList.remove('bg-primary-container');
+          sw.classList.add('bg-outline-variant');
+          knob.classList.remove('translate-x-5');
+          knob.classList.add('translate-x-0');
+        }
+      });
+    });
+
+    // Time limit +/- stepper interaction
+    document.querySelectorAll('.time-dec').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = btn.parentElement.querySelector('.time-val');
+        const val = parseInt(input.value, 10);
+        if (val > 1) input.value = val - 1;
+      });
+    });
+
+    document.querySelectorAll('.time-inc').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = btn.parentElement.querySelector('.time-val');
+        const val = parseInt(input.value, 10);
+        if (val < 60) input.value = val + 1;
+      });
+    });
+  </script>
+</body></html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Join Game</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed": "#ffdbca",
+            "on-tertiary-fixed": "#331200",
+            "surface-dim": "#d2d9f4",
+            "on-error-container": "#93000a",
+            "on-primary-container": "#eeefff",
+            "secondary-fixed": "#d5e3fc",
+            "primary-container": "#2563eb",
+            "outline": "#737686",
+            "outline-variant": "#c3c6d7",
+            "tertiary-container": "#b15106",
+            "on-primary-fixed": "#00174b",
+            "background": "#faf8ff",
+            "inverse-primary": "#b4c5ff",
+            "surface-container-low": "#f2f3ff",
+            "on-tertiary-container": "#ffece4",
+            "primary-fixed-dim": "#b4c5ff",
+            "on-secondary": "#ffffff",
+            "surface": "#faf8ff",
+            "on-error": "#ffffff",
+            "on-surface": "#131b2e",
+            "tertiary-fixed-dim": "#ffb68e",
+            "surface-bright": "#faf8ff",
+            "inverse-on-surface": "#eef0ff",
+            "secondary": "#515f74",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-primary": "#ffffff",
+            "error-container": "#ffdad6",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#eaedff",
+            "surface-variant": "#dae2fd",
+            "secondary-fixed-dim": "#b9c7df",
+            "primary-fixed": "#dbe1ff",
+            "on-primary-fixed-variant": "#003ea8",
+            "error": "#ba1a1a",
+            "surface-tint": "#0053db",
+            "on-tertiary": "#ffffff",
+            "on-surface-variant": "#434655",
+            "primary": "#004ac6",
+            "surface-container-high": "#e2e7ff",
+            "inverse-surface": "#283044",
+            "on-secondary-container": "#57657a",
+            "on-tertiary-fixed-variant": "#763300",
+            "surface-container-highest": "#dae2fd",
+            "on-secondary-fixed": "#0d1c2e",
+            "secondary-container": "#d5e3fc",
+            "on-background": "#131b2e",
+            "tertiary": "#8c3d00"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface font-body antialiased min-h-screen flex flex-col items-center justify-center px-4 py-8">
+<main class="w-full max-w-[390px] flex flex-col items-center">
+<div class="text-center mb-6">
+<div class="inline-flex items-center justify-center gap-2 mb-2">
+<span class="material-symbols-outlined text-primary-container text-3xl" data-icon="hub">hub</span>
+<h1 class="font-headline text-2xl font-bold tracking-tight text-on-surface">MaxFlow Racer</h1>
+</div>
+<p class="text-sm text-on-surface-variant">Join your class race with the code on the screen.</p>
+</div>
+<section class="w-full bg-surface-container-lowest border border-outline-variant rounded-xl p-6">
+<form class="flex flex-col" id="join-form" novalidate="">
+<label class="block text-sm font-semibold text-on-surface mb-2" for="game-pin">Enter code</label>
+<input aria-describedby="pin-error" aria-invalid="true" class="w-full bg-surface-container-lowest border-2 border-error rounded-lg px-4 py-3 text-center text-2xl font-bold tracking-[0.28em] tabular-nums text-on-surface focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-1 transition-colors" id="game-pin" inputmode="numeric" maxlength="6" name="game-pin" type="text" value="042719"/>
+<div class="mt-2.5 flex items-start gap-1.5 text-xs font-medium text-error" id="pin-error" role="alert">
+<span class="material-symbols-outlined text-base leading-none shrink-0 mt-0.5" data-icon="error">error</span>
+<span>No open game with this PIN. Check the PIN on the screen.</span>
+</div>
+<button class="mt-5 w-full bg-primary-container hover:bg-primary text-on-primary font-semibold text-sm py-3 px-4 rounded-lg transition-colors active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2" type="submit">
+          Continue
+        </button>
+</form>
+</section>
+<div class="mt-5 text-center">
+<a class="text-xs font-medium text-primary-container hover:underline focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-2 rounded" href="#login">
+        Already have an account? Log in
+      </a>
+</div>
+</main>
+<script>
+    const pinInput = document.getElementById('game-pin');
+    const pinError = document.getElementById('pin-error');
+    const joinForm = document.getElementById('join-form');
+
+    pinInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+    });
+
+    joinForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      pinInput.focus();
+    });
+  </script>
+</body></html>

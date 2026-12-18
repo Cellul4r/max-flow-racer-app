@@ -62,6 +62,36 @@ describe('API transport', () => {
     await assertion
   })
 
+  describe('temporary host identity (X-Owner-Id until HOST-AUTH)', () => {
+    it('sends owner 1 when no owner is configured', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', origin)
+      vi.stubEnv('VITE_DEV_OWNER_ID', undefined)
+      server.use(http.get(`${origin}/example`, ({ request }) =>
+        HttpResponse.json({ owner: request.headers.get('X-Owner-Id') }),
+      ))
+      await expect(apiFetch('/example')).resolves.toEqual({ owner: '1' })
+    })
+
+    it('sends the configured owner', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', origin)
+      vi.stubEnv('VITE_DEV_OWNER_ID', '7')
+      server.use(http.get(`${origin}/example`, ({ request }) =>
+        HttpResponse.json({ owner: request.headers.get('X-Owner-Id') }),
+      ))
+      await expect(apiFetch('/example')).resolves.toEqual({ owner: '7' })
+    })
+
+    it('keeps an owner the caller already set, along with its other headers', async () => {
+      vi.stubEnv('VITE_API_BASE_URL', origin)
+      vi.stubEnv('VITE_DEV_OWNER_ID', '7')
+      server.use(http.get(`${origin}/example`, ({ request }) => HttpResponse.json({
+        owner: request.headers.get('X-Owner-Id'), requestId: request.headers.get('X-Request-ID'),
+      })))
+      await expect(apiFetch('/example', { headers: { 'X-Owner-Id': '9', 'X-Request-ID': 'action-1' } }))
+        .resolves.toEqual({ owner: '9', requestId: 'action-1' })
+    })
+  })
+
   it('retains HTTP status even when an error body contains invalid JSON', async () => {
     vi.stubEnv('VITE_API_BASE_URL', origin)
     server.use(http.get(`${origin}/example`, () => new HttpResponse('{', {

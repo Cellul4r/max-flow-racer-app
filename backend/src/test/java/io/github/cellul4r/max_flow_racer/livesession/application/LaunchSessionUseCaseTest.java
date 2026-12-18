@@ -11,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 
 /**

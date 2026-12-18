@@ -1,5 +1,8 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity;
 
+import java.time.Instant;
+
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,7 +16,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** A round frozen into a session. It has its own ID because player attempts will reference it. */
+/**
+ * A round frozen into a session, with its times once started and ended. It
+ * has its own ID because player attempts reference it.
+ */
 @Entity
 @Table(name = "session_rounds")
 public class SessionRoundEntity {
@@ -32,6 +38,13 @@ public class SessionRoundEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private RoundState state;
+    // Written when the round starts and ends (V5); NULL while PENDING.
+    private Instant countdownStartedAt;
+    private Instant startedAt;
+    private Instant deadlineAt;
+    private Instant endedAt;
+    @Enumerated(EnumType.STRING)
+    private RoundEndReason endReason;
 
     protected SessionRoundEntity() {
     }
@@ -67,5 +80,40 @@ public class SessionRoundEntity {
 
     public RoundState getState() {
         return state;
+    }
+
+    public Instant getCountdownStartedAt() {
+        return countdownStartedAt;
+    }
+
+    public Instant getStartedAt() {
+        return startedAt;
+    }
+
+    public Instant getDeadlineAt() {
+        return deadlineAt;
+    }
+
+    public Instant getEndedAt() {
+        return endedAt;
+    }
+
+    public RoundEndReason getEndReason() {
+        return endReason;
+    }
+
+    /**
+     * Copies the round's progress from the domain: its state, its three start
+     * times, and its ending, each NULL until it happens. The frozen number,
+     * problem, and time limit never change.
+     */
+    public void recordProgress(RoundState newState, Instant newCountdownStartedAt, Instant newStartedAt,
+            Instant newDeadlineAt, Instant newEndedAt, RoundEndReason newEndReason) {
+        this.state = newState;
+        this.countdownStartedAt = newCountdownStartedAt;
+        this.startedAt = newStartedAt;
+        this.deadlineAt = newDeadlineAt;
+        this.endedAt = newEndedAt;
+        this.endReason = newEndReason;
     }
 }

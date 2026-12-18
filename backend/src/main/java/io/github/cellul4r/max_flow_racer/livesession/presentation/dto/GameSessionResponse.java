@@ -14,6 +14,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * leading 0 survives every client. The source configuration is {@code null}
  * once that configuration has been deleted. Problem IDs are shown because only
  * racers must not see future graphs (FR-027); the host ID is not exposed.
+ * {@code serverTime} is when the server answered: a browser compares it with
+ * its own clock, so every screen counts down to the same round times (FR-039).
  */
 public record GameSessionResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
@@ -28,9 +30,11 @@ public record GameSessionResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean penaltiesEnabled,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean spectatingEnabled,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant launchedAt,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SessionRoundResponse> rounds) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SessionRoundResponse> rounds,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant serverTime) {
 
-    public static GameSessionResponse from(GameSession session) {
+    /** The session as it stands at the server time, which decides each round's real state. */
+    public static GameSessionResponse from(GameSession session, Instant serverTime) {
         var settings = session.settings();
         var source = session.sourceConfigurationId();
         return new GameSessionResponse(
@@ -45,9 +49,7 @@ public record GameSessionResponse(
                 settings.penaltiesEnabled(),
                 settings.spectatingEnabled(),
                 session.launchedAt(),
-                session.rounds().stream()
-                        .map(round -> new SessionRoundResponse(round.roundNumber(), round.problemId(),
-                                round.timeLimitMinutes(), round.state()))
-                        .toList());
+                session.rounds().stream().map(round -> SessionRoundResponse.from(round, serverTime)).toList(),
+                serverTime);
     }
 }

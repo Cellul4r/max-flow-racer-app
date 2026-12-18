@@ -6,6 +6,8 @@ import java.util.Optional;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;

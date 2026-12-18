@@ -1,15 +1,18 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
 
 /**
  * JPA implementation of the session gateways. Each method runs in one
@@ -21,6 +24,11 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * rejects the second insert, which fails with nothing saved. With 1,000,000
  * codes this is extremely rare.
  *
+ * <p>{@link #startRound} follows the join's pattern: lock the game's row,
+ * ask the domain ({@code GameSession#refusalToStart}) with the active players
+ * counted under the lock, and write only what it allows. Joins and removals
+ * lock the same row, so they take turns with the start.
+ *
  * <p>Not component-scanned: {@code LiveSessionConfiguration} registers it as
  * the single {@code GameSessionRepository} bean, like every adapter in this
  * project.
@@ -28,12 +36,14 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
 
     private final GameSessionJpaRepository sessions;
+    private final ParticipantJpaRepository participants;
 
-    public JpaGameSessionPersistenceAdapter(GameSessionJpaRepository sessions) {
-        if (sessions == null) {
-            throw new IllegalArgumentException("Repository must not be null");
+    public JpaGameSessionPersistenceAdapter(GameSessionJpaRepository sessions, ParticipantJpaRepository participants) {
+        if (sessions == null || participants == null) {
+            throw new IllegalArgumentException("Repositories must not be null");
         }
         this.sessions = sessions;
+        this.participants = participants;
     }
 
     @Override
@@ -50,5 +60,26 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
     @Transactional(readOnly = true)
     public Optional<GameSession> findByIdAndHostId(long id, long hostId) {
         return sessions.findByIdAndHostUserId(id, hostId).map(GameSessionEntityMapper::toDomain);
+    }
+
+    @Override
+    @Transactional
+    public RoundControlResult startRound(long sessionId, long hostId, int roundNumber, Instant now) {
+        Optional<GameSessionEntity> locked = sessions.findLockedByIdAndHostUserId(sessionId, hostId);
+        if (locked.isEmpty()) {
+            return new RoundControlResult.NoSession();
+        }
+        GameSessionEntity entity = locked.get();
+        GameSession game = GameSessionEntityMapper.toDomain(entity);
+        int players = participants.countBySessionIdAndRemovedAtIsNull(sessionId);
+        return game.refusalToStart(roundNumber, players)
+                .<RoundControlResult>map(RoundControlResult.Refused::new)
+                .orElseGet(() -> started(game.startRound(roundNumber, players, now), entity));
+    }
+
+    /** Copies the started round into the locked entity; the commit writes it. */
+    private static RoundControlResult started(GameSession game, GameSessionEntity entity) {
+        GameSessionEntityMapper.writeProgress(game, entity);
+        return new RoundControlResult.Done(game);
     }
 }

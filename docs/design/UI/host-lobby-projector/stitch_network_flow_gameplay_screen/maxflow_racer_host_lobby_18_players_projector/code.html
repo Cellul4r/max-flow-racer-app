@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Host Lobby</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#004ac6",
+            "secondary-fixed": "#d5e3fc",
+            "surface-container-low": "#f2f3ff",
+            "inverse-on-surface": "#eef0ff",
+            "inverse-surface": "#283044",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-tertiary-fixed": "#331200",
+            "secondary-container": "#d5e3fc",
+            "on-primary-container": "#eeefff",
+            "primary-fixed-dim": "#b4c5ff",
+            "secondary": "#515f74",
+            "secondary-fixed-dim": "#b9c7df",
+            "error-container": "#ffdad6",
+            "tertiary": "#8c3d00",
+            "on-tertiary": "#ffffff",
+            "background": "#faf8ff",
+            "surface-container-highest": "#dae2fd",
+            "surface-bright": "#faf8ff",
+            "surface-container": "#eaedff",
+            "tertiary-fixed": "#ffdbca",
+            "on-primary": "#ffffff",
+            "outline": "#737686",
+            "surface-variant": "#dae2fd",
+            "primary-fixed": "#dbe1ff",
+            "on-surface-variant": "#434655",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "tertiary-container": "#b15106",
+            "surface-container-high": "#e2e7ff",
+            "on-background": "#131b2e",
+            "outline-variant": "#c3c6d7",
+            "on-tertiary-container": "#ffece4",
+            "surface-tint": "#0053db",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-secondary-container": "#57657a",
+            "primary-container": "#2563eb",
+            "surface": "#faf8ff",
+            "on-secondary-fixed-variant": "#3a485b",
+            "on-surface": "#131b2e",
+            "surface-dim": "#d2d9f4",
+            "error": "#ba1a1a",
+            "inverse-primary": "#b4c5ff",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-primary-fixed": "#00174b",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#003ea8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": ["Geist"],
+            "display": ["Geist"],
+            "body": ["Geist"],
+            "label": ["Geist"]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body min-h-screen flex flex-col antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<header class="bg-surface-container-lowest dark:bg-inverse-surface docked full-width top-0 flex justify-between items-center w-full px-10 h-16 max-w-full shrink-0">
+<div class="flex items-center gap-3">
+<span class="text-xl font-black font-headline text-on-surface dark:text-inverse-on-surface tracking-tight">MaxFlow Racer</span>
+</div>
+<div class="flex items-center gap-3">
+<button aria-label="Toggle sound" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-2xl" data-icon="volume_up">volume_up</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-2xl" data-icon="help">help</span>
+</button>
+<img alt="Player profile avatar" class="w-9 h-9 rounded-full object-cover border border-outline-variant ml-1" data-alt="A clean, minimalist geometric avatar portrait for a computer science classroom host in a flat cobalt blue and slate grey palette on a crisp white background, modern flat vector style with sharp edges and high contrast." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCt5-nNat7B4cL1nh0K3bo8AgS3qVZk0GfjFFb__mwDJE0zNvbnhM5tfHWsvj16jFSSmEMh8e3Jvvu7IkJxZLLsp5FAI7nNwEag0MltsPi_IwuoSBpoaqMvti5WXjtCA26NgKmN20jMnzIKCmDo8vX0Z8lA6LpT26x3gP1rnT1-XCWSE1X_gaaC9YjYLBlZ1bQ5eFJ0vjC2ac7kL2u7WVSQ7QgHAR_vrMGP0Wp-ZEY"/>
+</div>
+</header>
+<main class="flex-1 w-full max-w-[1920px] mx-auto px-10 py-6 flex flex-col justify-between gap-6">
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl px-10 py-6 flex items-center justify-between">
+<div>
+<h1 class="text-4xl font-bold text-on-surface tracking-tight">Join at mfr.example/join</h1>
+<p class="text-2xl text-on-surface-variant mt-2">on a phone or laptop</p>
+</div>
+<div class="text-right">
+<p class="text-2xl font-semibold text-on-surface-variant">Game PIN</p>
+<p class="font-black text-primary-container tabular-nums tracking-tight leading-none mt-1" style="font-size: 120px;">042 719</p>
+</div>
+</section>
+<section class="flex items-baseline justify-between px-1">
+<div class="flex items-baseline gap-5">
+<h2 class="text-3xl font-bold text-on-surface">Graph basics</h2>
+<span class="text-2xl text-on-surface-variant">3 rounds · Challenge Mode · Medium</span>
+</div>
+</section>
+<section class="flex-1 flex flex-col gap-4">
+<div class="flex items-center justify-between px-1">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-2.5 text-2xl font-bold text-on-surface">
+<span class="material-symbols-outlined text-3xl text-primary-container" data-icon="group">group</span>
+<span class="tabular-nums">18 / 25 players</span>
+</div>
+<div class="flex items-center gap-2.5 text-2xl font-medium text-on-surface-variant">
+<span class="material-symbols-outlined text-3xl text-outline" data-icon="wifi_off">wifi_off</span>
+<span class="tabular-nums">1 disconnected</span>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-6 gap-4">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<circle cx="20" cy="20" fill="currentColor" r="15"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Alex_K</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-secondary" viewbox="0 0 40 40">
+<rect fill="currentColor" height="28" rx="4" width="28" x="6" y="6"></rect>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Priya_S</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center justify-between gap-2">
+<div class="flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,5 35,33 5,33"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Mai</span>
+</div>
+<button aria-label="Remove Mai" class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface ring-2 ring-primary-container ring-offset-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-2xl" data-icon="close">close</span>
+</button>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-on-surface" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,4 36,20 20,36 4,20"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Jordan_T</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-secondary" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,4 35,15 29,34 11,34 5,15"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Elena_V</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,4 34,12 34,28 20,36 6,28 6,12"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Marcus_W</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-on-surface" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,3 25,14 37,15 28,23 30,35 20,29 10,35 12,23 3,15 15,14"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Samira_H</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<path d="M15,5 H25 V15 H35 V25 H25 V35 H15 V25 H5 V15 H15 Z" fill="currentColor"></path>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Leo_Chen</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-secondary" viewbox="0 0 40 40">
+<circle cx="20" cy="20" fill="none" r="14" stroke="currentColor" stroke-width="5"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Nadia_B</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<rect fill="none" height="26" rx="4" stroke="currentColor" stroke-width="5" width="26" x="7" y="7"></rect>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Tariq_M</span>
+</div>
+<div class="bg-surface-container-lowest border-2 border-dashed border-outline rounded-xl px-5 py-4 flex items-center justify-between gap-2">
+<div class="flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-outline" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,5 35,33 5,33"></polygon>
+</svg>
+<div>
+<span class="text-2xl font-semibold text-on-surface-variant whitespace-nowrap block leading-tight">Chloe_R</span>
+<span class="text-lg font-medium text-on-surface-variant flex items-center gap-1.5 mt-0.5">
+<span class="material-symbols-outlined text-xl" data-icon="wifi_off">wifi_off</span>
+                Disconnected
+              </span>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-secondary" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,4 36,20 20,36 4,20"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Devon_P</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,4 35,15 29,34 11,34 5,15"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Hannah_L</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-on-surface" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,4 34,12 34,28 20,36 6,28 6,12"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Omar_F</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-secondary" viewbox="0 0 40 40">
+<polygon fill="currentColor" points="20,3 25,14 37,15 28,23 30,35 20,29 10,35 12,23 3,15 15,14"></polygon>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Zoe_G</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-on-surface" viewbox="0 0 40 40">
+<path d="M15,5 H25 V15 H35 V25 H25 V35 H15 V25 H5 V15 H15 Z" fill="currentColor"></path>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Liam_N</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-primary-container" viewbox="0 0 40 40">
+<circle cx="20" cy="20" fill="currentColor" r="15"></circle>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Aisha_K</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl px-5 py-4 flex items-center gap-4">
+<svg aria-hidden="true" class="w-10 h-10 shrink-0 text-secondary" viewbox="0 0 40 40">
+<rect fill="currentColor" height="28" rx="4" width="28" x="6" y="6"></rect>
+</svg>
+<span class="text-2xl font-semibold text-on-surface whitespace-nowrap">Noah_D</span>
+</div>
+</div>
+</section>
+<footer class="flex items-center justify-between pt-2">
+<p class="text-2xl text-on-surface-variant">Players can change their avatar until the game starts.</p>
+<button class="bg-primary-container hover:bg-primary text-on-primary text-2xl font-bold px-8 py-4 rounded-xl flex items-center gap-3 transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-3xl" data-icon="play_arrow" data-weight="fill" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span>Start round 1</span>
+</button>
+</footer>
+</main>
+</body></html>

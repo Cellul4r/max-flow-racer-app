@@ -5,11 +5,17 @@
  * HTTP API for MaxFlow Racer. WebSocket events are defined separately.
  * OpenAPI spec version: 0.0.1
  */
+import type { SessionRoundResponseEndReason } from './sessionRoundResponseEndReason';
 import type { SessionRoundResponseState } from './sessionRoundResponseState';
 
 export interface SessionRoundResponse {
+  countdownStartedAt?: string;
+  deadlineAt?: string;
+  endReason?: SessionRoundResponseEndReason;
+  endedAt?: string;
   problemId: number;
   roundNumber: number;
+  startedAt?: string;
   state: SessionRoundResponseState;
   timeLimitMinutes: number;
 }

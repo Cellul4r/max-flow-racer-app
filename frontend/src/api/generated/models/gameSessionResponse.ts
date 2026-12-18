@@ -20,6 +20,7 @@ export interface GameSessionResponse {
   mode: GameSessionResponseMode;
   penaltiesEnabled: boolean;
   rounds: SessionRoundResponse[];
+  serverTime: string;
   sourceConfigurationId?: number;
   spectatingEnabled: boolean;
   state: GameSessionResponseState;

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — My games</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#131b2e",
+            "inverse-on-surface": "#eef0ff",
+            "on-background": "#131b2e",
+            "background": "#faf8ff",
+            "on-tertiary-fixed": "#331200",
+            "secondary": "#515f74",
+            "primary": "#004ac6",
+            "surface-container": "#eaedff",
+            "on-primary-container": "#eeefff",
+            "on-surface-variant": "#434655",
+            "primary-fixed": "#dbe1ff",
+            "surface-container-highest": "#dae2fd",
+            "surface-bright": "#faf8ff",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-tertiary-container": "#ffece4",
+            "tertiary-container": "#b15106",
+            "on-primary": "#ffffff",
+            "tertiary-fixed": "#ffdbca",
+            "on-secondary-fixed": "#0d1c2e",
+            "inverse-primary": "#b4c5ff",
+            "on-secondary": "#ffffff",
+            "surface-container-lowest": "#ffffff",
+            "on-primary-fixed": "#00174b",
+            "on-tertiary": "#ffffff",
+            "error": "#ba1a1a",
+            "on-primary-fixed-variant": "#003ea8",
+            "secondary-container": "#d5e3fc",
+            "surface-dim": "#d2d9f4",
+            "surface-container-high": "#e2e7ff",
+            "on-error-container": "#93000a",
+            "tertiary-fixed-dim": "#ffb68e",
+            "on-error": "#ffffff",
+            "outline-variant": "#c3c6d7",
+            "surface-container-low": "#f2f3ff",
+            "surface": "#faf8ff",
+            "error-container": "#ffdad6",
+            "inverse-surface": "#283044",
+            "secondary-fixed": "#d5e3fc",
+            "surface-tint": "#0053db",
+            "surface-variant": "#dae2fd",
+            "primary-fixed-dim": "#b4c5ff",
+            "outline": "#737686",
+            "tertiary": "#8c3d00",
+            "on-secondary-fixed-variant": "#3a485b",
+            "secondary-fixed-dim": "#b9c7df",
+            "primary-container": "#2563eb",
+            "on-secondary-container": "#57657a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface-container-low text-on-surface min-h-screen flex flex-col antialiased">
+<!-- TopNavBar -->
+<header class="bg-surface-container-lowest border-b border-outline-variant sticky top-0 z-30">
+<div class="flex justify-between items-center w-full px-10 h-16 max-w-full">
+<div class="flex items-center gap-10">
+<a class="text-xl font-black font-headline text-on-surface tracking-tight" href="#">MaxFlow Racer</a>
+<nav class="flex items-center gap-6">
+<a class="text-primary font-bold text-sm py-1 transition-colors duration-150" href="#">My games</a>
+</nav>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Audio settings" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="volume_up">volume_up</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-xl" data-icon="help">help</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-10 py-10">
+<!-- Page Header -->
+<div class="flex items-center justify-between mb-8">
+<h1 class="text-3xl font-bold font-headline text-on-surface tracking-tight">My games</h1>
+<button class="bg-primary-container hover:bg-primary text-on-primary font-medium text-sm px-4 py-2.5 rounded-lg inline-flex items-center gap-2 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="add">add</span>
+<span>Create game</span>
+</button>
+</div>
+<!-- 3-Column Grid of Saved Game Cards -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+<!-- Card 1: Graph basics -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="mb-4">
+<h2 class="text-lg font-bold font-headline text-on-surface tracking-tight">Graph basics</h2>
+<p class="text-sm text-on-surface-variant mt-1">Warm-up for week 3</p>
+</div>
+<div class="space-y-3 py-4 border-t border-outline-variant">
+<div class="flex items-center gap-2 text-sm text-on-surface">
+<span class="material-symbols-outlined text-base text-on-surface-variant" data-icon="schedule">schedule</span>
+<span>3 rounds · 8, 10, 12 min</span>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-surface-container-low text-primary border border-outline-variant">
+                Guided Mode
+              </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant">
+<svg aria-hidden="true" class="w-3.5 h-3.5 text-primary" fill="none" viewbox="0 0 16 16">
+<rect fill="currentColor" height="4" rx="0.5" width="3" x="2" y="10"></rect>
+<rect fill="currentColor" height="8" opacity="0.25" rx="0.5" width="3" x="6.5" y="6"></rect>
+<rect fill="currentColor" height="12" opacity="0.25" rx="0.5" width="3" x="11" y="2"></rect>
+</svg>
+<span>Easy</span>
+</span>
+</div>
+<p class="text-xs text-on-surface-variant pt-1">Edited 2 Dec 2026</p>
+</div>
+</div>
+<div class="flex items-center gap-2 pt-4 border-t border-outline-variant">
+<button class="flex-1 bg-primary-container hover:bg-primary text-on-primary font-medium text-sm px-4 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="play_arrow">play_arrow</span>
+<span>Launch</span>
+</button>
+<button class="bg-surface-container-lowest hover:bg-surface-container-low text-on-surface border border-outline-variant font-medium text-sm px-4 py-2 rounded-lg transition-colors duration-150 active:scale-95" type="button">
+            Edit
+          </button>
+<button aria-label="More options" class="bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant p-2 rounded-lg inline-flex items-center justify-center transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="more_horiz">more_horiz</span>
+</button>
+</div>
+</article>
+<!-- Card 2: Residual paths -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="mb-4">
+<h2 class="text-lg font-bold font-headline text-on-surface tracking-tight">Residual paths</h2>
+<p class="text-sm text-on-surface-variant mt-1">Midterm practice set</p>
+</div>
+<div class="space-y-3 py-4 border-t border-outline-variant">
+<div class="flex items-center gap-2 text-sm text-on-surface">
+<span class="material-symbols-outlined text-base text-on-surface-variant" data-icon="schedule">schedule</span>
+<span>3 rounds · 10, 10, 12 min</span>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant">
+                Challenge Mode
+              </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant">
+<svg aria-hidden="true" class="w-3.5 h-3.5 text-primary" fill="none" viewbox="0 0 16 16">
+<rect fill="currentColor" height="4" rx="0.5" width="3" x="2" y="10"></rect>
+<rect fill="currentColor" height="8" rx="0.5" width="3" x="6.5" y="6"></rect>
+<rect fill="currentColor" height="12" opacity="0.25" rx="0.5" width="3" x="11" y="2"></rect>
+</svg>
+<span>Medium</span>
+</span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-tertiary-fixed text-on-tertiary-fixed-variant border border-outline-variant">
+                Penalties on
+              </span>
+</div>
+<p class="text-xs text-on-surface-variant pt-1">Edited 1 Dec 2026</p>
+</div>
+</div>
+<div class="flex items-center gap-2 pt-4 border-t border-outline-variant">
+<button class="flex-1 bg-primary-container hover:bg-primary text-on-primary font-medium text-sm px-4 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="play_arrow">play_arrow</span>
+<span>Launch</span>
+</button>
+<button class="bg-surface-container-lowest hover:bg-surface-container-low text-on-surface border border-outline-variant font-medium text-sm px-4 py-2 rounded-lg transition-colors duration-150 active:scale-95" type="button">
+            Edit
+          </button>
+<button aria-label="More options" class="bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant p-2 rounded-lg inline-flex items-center justify-center transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="more_horiz">more_horiz</span>
+</button>
+</div>
+</article>
+<!-- Card 3: Max-flow sprint -->
+<article class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 flex flex-col justify-between">
+<div>
+<div class="mb-4">
+<h2 class="text-lg font-bold font-headline text-on-surface tracking-tight">Max-flow sprint</h2>
+<p class="text-sm text-on-surface-variant mt-1">Timed class competition</p>
+</div>
+<div class="space-y-3 py-4 border-t border-outline-variant">
+<div class="flex items-center gap-2 text-sm text-on-surface">
+<span class="material-symbols-outlined text-base text-on-surface-variant" data-icon="schedule">schedule</span>
+<span>2 rounds · 12, 15 min</span>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant">
+                Challenge Mode
+              </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium bg-surface-container-low text-on-surface border border-outline-variant">
+<svg aria-hidden="true" class="w-3.5 h-3.5 text-primary" fill="none" viewbox="0 0 16 16">
+<rect fill="currentColor" height="4" rx="0.5" width="3" x="2" y="10"></rect>
+<rect fill="currentColor" height="8" rx="0.5" width="3" x="6.5" y="6"></rect>
+<rect fill="currentColor" height="12" rx="0.5" width="3" x="11" y="2"></rect>
+</svg>
+<span>Hard</span>
+</span>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-tertiary-fixed text-on-tertiary-fixed-variant border border-outline-variant">
+                Penalties on
+              </span>
+</div>
+<p class="text-xs text-on-surface-variant pt-1">Edited 28 Nov 2026</p>
+</div>
+</div>
+<div class="flex items-center gap-2 pt-4 border-t border-outline-variant">
+<button class="flex-1 bg-primary-container hover:bg-primary text-on-primary font-medium text-sm px-4 py-2 rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="play_arrow">play_arrow</span>
+<span>Launch</span>
+</button>
+<button class="bg-surface-container-lowest hover:bg-surface-container-low text-on-surface border border-outline-variant font-medium text-sm px-4 py-2 rounded-lg transition-colors duration-150 active:scale-95" type="button">
+            Edit
+          </button>
+<button aria-label="More options" class="bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-outline-variant p-2 rounded-lg inline-flex items-center justify-center transition-colors duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-lg" data-icon="more_horiz">more_horiz</span>
+</button>
+</div>
+</article>
+</div>
+</main>
+</body></html>

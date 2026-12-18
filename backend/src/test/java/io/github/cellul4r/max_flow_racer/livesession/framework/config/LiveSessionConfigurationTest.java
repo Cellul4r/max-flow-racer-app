@@ -8,36 +8,78 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundIfAllFinishedUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
+import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaActiveRoundAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundEndingAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.SessionRoundJpaRepository;
+import io.github.cellul4r.max_flow_racer.problem.application.gateway.LoadProblemGraphGateway;
 
 /**
- * Wiring only: the Spring Data repository and the configuration gateway are
- * stand-ins because no database runs here. Real persistence is covered by
- * JpaGameSessionPersistenceAdapterTest and LiveSessionApiIntegrationTest.
+ * Wiring only: the Spring Data repositories and the other modules' gateways are
+ * stand-ins because no database runs here. Real persistence is covered by the
+ * JPA adapter tests and the API integration tests.
  */
 class LiveSessionConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(ClockConfiguration.class, LiveSessionConfiguration.class)
             .withBean(GameSessionJpaRepository.class, () -> mock(GameSessionJpaRepository.class))
-            .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class));
+            .withBean(ParticipantJpaRepository.class, () -> mock(ParticipantJpaRepository.class))
+            .withBean(SessionRoundJpaRepository.class, () -> mock(SessionRoundJpaRepository.class))
+            .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
+            .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
+            .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class));
 
     @Test
-    void wiresOneJpaAdapterForBothSessionGateways() {
+    void wiresOneJpaAdapterForAllThreeSessionGateways() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             GameSessionRepository repository = context.getBean(GameSessionRepository.class);
             assertThat(repository).isInstanceOf(JpaGameSessionPersistenceAdapter.class);
             assertThat(context.getBean(CreateGameSessionGateway.class)).isSameAs(repository);
             assertThat(context.getBean(LoadGameSessionGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(StartRoundGateway.class)).isSameAs(repository);
         });
     }
 
@@ -48,10 +90,113 @@ class LiveSessionConfigurationTest {
     }
 
     @Test
-    void registersTheLaunchAndGetUseCases() {
+    void registersTheLaunchGetAndStartRoundUseCases() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(LaunchSessionUseCase.class);
             assertThat(context).hasSingleBean(GetGameSessionUseCase.class);
+            assertThat(context).hasSingleBean(StartRoundUseCase.class);
         });
+    }
+
+    @Test
+    void wiresOneJpaAdapterForAllThreeSeatGateways() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            ParticipantRepository repository = context.getBean(ParticipantRepository.class);
+            assertThat(repository).isInstanceOf(JpaParticipantPersistenceAdapter.class);
+            assertThat(context.getBean(JoinLobbyGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(PlayerSeatGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(LobbyPlayersGateway.class)).isSameAs(repository);
+        });
+    }
+
+    @Test
+    void drawsSeatTokensAndAvatarsFromTheRandomGenerators() {
+        runner.run(context -> {
+            assertThat(context.getBean(SeatTokenGenerator.class)).isInstanceOf(RandomSeatTokenGenerator.class);
+            assertThat(context.getBean(AvatarPicker.class)).isInstanceOf(RandomAvatarPicker.class);
+        });
+    }
+
+    @Test
+    void registersTheSixLobbyUseCases() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(CheckJoinCodeUseCase.class);
+            assertThat(context).hasSingleBean(JoinSessionUseCase.class);
+            assertThat(context).hasSingleBean(GetPlayerLobbyUseCase.class);
+            assertThat(context).hasSingleBean(ChangeAvatarUseCase.class);
+            assertThat(context).hasSingleBean(ListLobbyPlayersUseCase.class);
+            assertThat(context).hasSingleBean(RemovePlayerUseCase.class);
+        });
+    }
+
+    /** Gameplay's round lookup is answered from live-session's rounds. */
+    @Test
+    void wiresTheJpaRoundLookupForGameplay() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(RoundProblemGateway.class)).isInstanceOf(JpaRoundProblemAdapter.class);
+        });
+    }
+
+    /** Gameplay asks whether a round is open, and saves through its door, from live-session's rounds. */
+    @Test
+    void wiresTheJpaRoundClockAndDoorForGameplay() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(ActiveRoundGateway.class)).isInstanceOf(JpaActiveRoundAdapter.class);
+            assertThat(context.getBean(RoundDoorGateway.class)).isInstanceOf(JpaRoundDoorAdapter.class);
+        });
+    }
+
+    /** One adapter ends rounds for the host, the deadline job, and the last finish, and serves the job's reads. */
+    @Test
+    void wiresOneJpaAdapterForEndingRoundsAndTheDeadlineJob() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            EndRoundGateway ends = context.getBean(EndRoundGateway.class);
+            assertThat(ends).isInstanceOf(JpaRoundEndingAdapter.class);
+            assertThat(context.getBean(RoundTimerGateway.class)).isSameAs(ends);
+        });
+    }
+
+    @Test
+    void registersTheThreeWaysToEndARound() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(EndRoundByHostUseCase.class);
+            assertThat(context).hasSingleBean(CloseDueRoundsUseCase.class);
+            assertThat(context).hasSingleBean(EndRoundIfAllFinishedUseCase.class);
+        });
+    }
+
+    @Test
+    void wiresTheResultsReadsAndUseCases() {
+        runner.run(context -> {
+            assertThat(context.getBean(LoadEndedRoundsGateway.class)).isInstanceOf(JpaGameResultsAdapter.class);
+            assertThat(context).hasSingleBean(GetRoundResultsUseCase.class);
+            assertThat(context).hasSingleBean(GetGameResultsUseCase.class);
+        });
+    }
+
+    /** A use case may be created before the adapter; it still finds the adapter by its role. */
+    @Test
+    void givesTheEndRoundRoleToABeanCreatedBeforeIt() {
+        new ApplicationContextRunner()
+                .withBean(EndsRounds.class)
+                .withUserConfiguration(ClockConfiguration.class, LiveSessionConfiguration.class)
+                .withBean(GameSessionJpaRepository.class, () -> mock(GameSessionJpaRepository.class))
+                .withBean(ParticipantJpaRepository.class, () -> mock(ParticipantJpaRepository.class))
+                .withBean(SessionRoundJpaRepository.class, () -> mock(SessionRoundJpaRepository.class))
+                .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
+                .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
+                .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(EndsRounds.class).rounds())
+                            .isSameAs(context.getBean(JpaRoundEndingAdapter.class));
+                });
+    }
+
+    record EndsRounds(EndRoundGateway rounds) {
     }
 }

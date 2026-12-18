@@ -5,9 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,8 +38,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.repository.GameConfigurationJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so every
@@ -57,12 +72,17 @@ class JpaGameSessionPersistenceAdapterTest {
 
     private static final long CONFIGURATION = 1;
     private static final long MISSING_PROBLEM = 999;
+    /** When the host starts round 1 in the round tests. */
+    private static final Instant WHISTLE = Instant.parse("2026-12-07T10:00:00Z");
 
     @Autowired
     private JpaGameSessionPersistenceAdapter adapter;
 
     @Autowired
     private GameConfigurationJpaRepository configurations;
+
+    @Autowired
+    private GameSessionJpaRepository sessions;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -87,7 +107,7 @@ class JpaGameSessionPersistenceAdapterTest {
     @AfterEach
     void deleteAllRows() {
         jdbc.execute("""
-                TRUNCATE session_rounds, game_sessions, round_configurations, game_configurations,
+                TRUNCATE participants, session_rounds, game_sessions, round_configurations, game_configurations,
                          graph_edges, graph_nodes, graph_problems
                 RESTART IDENTITY CASCADE
                 """);
@@ -119,8 +139,8 @@ class JpaGameSessionPersistenceAdapterTest {
     @Test
     void aFinishedSessionsCodeCanBeUsedAgain() {
         adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
-        // Nothing finishes a session before LS-4, so the test does it directly.
-        jdbc.update("UPDATE game_sessions SET state = 'FINISHED'");
+        // Nothing finishes a session until LS-4f, so the test does it directly; V5 requires its end time.
+        jdbc.update("UPDATE game_sessions SET state = 'FINISHED', ended_at = launched_at");
 
         var reused = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1));
 
@@ -156,6 +176,212 @@ class JpaGameSessionPersistenceAdapterTest {
         assertThrows(DataIntegrityViolationException.class, () -> adapter.createIfJoinCodeFree(broken));
         assertEquals(0, count("game_sessions"));
         assertEquals(0, count("session_rounds"));
+    }
+
+    @Test
+    void aStartedRoundIsSavedAndLoadsBackUnchanged() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        List<Long> roundIds = roundIds(created.id());
+
+        GameSession started = change(created.id(), game -> game.startRound(1, 3, WHISTLE));
+
+        assertEquals(Optional.of(started), adapter.findByIdAndHostId(created.id(), HOST));
+        assertEquals(roundIds, roundIds(created.id()), "the round rows keep their IDs");
+        assertEquals(List.of(List.of(1, 1L, 5, "COUNTDOWN"), List.of(2, 2L, 10, "PENDING")), roundRows(created.id()));
+    }
+
+    @Test
+    void aWholeGameIsSavedRoundByRoundAndStoresWhenItFinished() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        Instant roundTwoWhistle = WHISTLE.plusSeconds(120);
+        Instant roundTwoDeadline = roundTwoWhistle.plusSeconds(5 + 600);
+
+        change(created.id(), game -> game.startRound(1, 3, WHISTLE));
+        GameSession betweenRounds = change(created.id(),
+                game -> game.endRound(1, RoundEndReason.HOST, WHISTLE.plusSeconds(65)));
+        assertEquals(Optional.of(betweenRounds), adapter.findByIdAndHostId(created.id(), HOST));
+
+        change(created.id(), game -> game.startRound(2, 3, roundTwoWhistle));
+        GameSession finished = change(created.id(),
+                game -> game.endRound(2, RoundEndReason.TIME_UP, roundTwoDeadline));
+
+        assertEquals(SessionState.FINISHED, finished.state());
+        assertEquals(Optional.of(finished), adapter.findByIdAndHostId(created.id(), HOST));
+        assertEquals(roundTwoDeadline, jdbc.queryForObject("SELECT ended_at FROM game_sessions WHERE id = ?",
+                Timestamp.class, created.id()).toInstant());
+        assertEquals(List.of("HOST", "TIME_UP"), jdbc.queryForList(
+                "SELECT end_reason FROM session_rounds WHERE session_id = ? ORDER BY round_number", String.class,
+                created.id()));
+    }
+
+    @Test
+    void theLockedFindFindsOnlyTheHostsGame() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+
+        assertEquals(Optional.empty(), new TransactionTemplate(transactionManager).execute(
+                status -> sessions.findLockedByIdAndHostUserId(created.id(), OTHER_HOST)));
+        assertEquals(Optional.empty(), new TransactionTemplate(transactionManager).execute(
+                status -> sessions.findLockedByIdAndHostUserId(Long.MAX_VALUE, HOST)));
+    }
+
+    /** The host's start: the round counts down from the whistle, and the game is in a round. */
+    @Test
+    void theHostStartsTheFirstRoundAndItLoadsBackCountingDown() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        insertPlayer(created.id(), "Alex", 1);
+
+        RoundControlResult result = adapter.startRound(created.id(), HOST, 1, WHISTLE);
+
+        GameSession expected = created.startRound(1, 1, WHISTLE);
+        assertEquals(new RoundControlResult.Done(expected), result);
+        assertEquals(Optional.of(expected), adapter.findByIdAndHostId(created.id(), HOST));
+        assertEquals(List.of(List.of(1, 1L, 5, "COUNTDOWN"), List.of(2, 2L, 10, "PENDING")), roundRows(created.id()));
+        assertEquals("IN_ROUND", jdbc.queryForObject("SELECT state FROM game_sessions", String.class));
+    }
+
+    @Test
+    void aRefusedStartChangesNothing() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        insertPlayer(created.id(), "Gone", 1);
+        jdbc.update("UPDATE participants SET removed_at = '2026-12-07T09:59:00Z'");
+
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NO_PLAYERS),
+                adapter.startRound(created.id(), HOST, 1, WHISTLE));
+        insertPlayer(created.id(), "Alex", 2);
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NOT_NEXT_ROUND),
+                adapter.startRound(created.id(), HOST, 2, WHISTLE));
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NO_SUCH_ROUND),
+                adapter.startRound(created.id(), HOST, 3, WHISTLE));
+
+        assertEquals(Optional.of(created), adapter.findByIdAndHostId(created.id(), HOST));
+    }
+
+    @Test
+    void anotherHostOrAMissingGameStartsNothing() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+        insertPlayer(created.id(), "Alex", 1);
+
+        assertEquals(new RoundControlResult.NoSession(), adapter.startRound(created.id(), OTHER_HOST, 1, WHISTLE));
+        assertEquals(new RoundControlResult.NoSession(), adapter.startRound(Long.MAX_VALUE, HOST, 1, WHISTLE));
+        assertEquals(Optional.of(created), adapter.findByIdAndHostId(created.id(), HOST));
+    }
+
+    @Test
+    void aSecondStartFindsTheRoundRunning() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        insertPlayer(created.id(), "Alex", 1);
+        GameSession started = adapter.startRound(created.id(), HOST, 1, WHISTLE).sessionOrThrow();
+
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.ROUND_RUNNING),
+                adapter.startRound(created.id(), HOST, 2, WHISTLE.plusSeconds(1)));
+        assertEquals(Optional.of(started), adapter.findByIdAndHostId(created.id(), HOST));
+    }
+
+    /**
+     * The host removes the only player while starting the first round, and
+     * the removal holds the game first: the start waits for it, then counts
+     * nobody. Without the lock it would count the player and start an empty
+     * round.
+     */
+    @Test
+    void aStartWaitingBehindTheRemovalOfTheOnlyPlayerFindsNobody() throws Exception {
+        GameSession game = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+        insertPlayer(game.id(), "Alex", 1);
+        var holding = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> removal = threads.submit(() -> new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                        sessions.findLockedByIdAndHostUserId(game.id(), HOST).orElseThrow();
+                        holding.countDown();
+                        awaitQuietly(release);
+                        jdbc.update("UPDATE participants SET removed_at = '2026-12-07T09:59:59Z'");
+                    }));
+            assertTrue(holding.await(10, TimeUnit.SECONDS));
+
+            Future<RoundControlResult> start = threads.submit(() -> adapter.startRound(game.id(), HOST, 1, WHISTLE));
+
+            assertThrows(TimeoutException.class, () -> start.get(300, TimeUnit.MILLISECONDS),
+                    "the start must wait while the removal holds the game");
+            release.countDown();
+            removal.get(10, TimeUnit.SECONDS);
+            assertEquals(new RoundControlResult.Refused(RoundControlRefusal.NO_PLAYERS), start.get(10, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+        assertEquals(Optional.of(game), adapter.findByIdAndHostId(game.id(), HOST));
+    }
+
+    /** Host actions on one game take turns; another game never waits. */
+    @Test
+    void theLockedFindMakesTheSameGameWaitButNotAnother() throws Exception {
+        GameSession game = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+        GameSession otherGame = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "777777", 1)).orElseThrow();
+        var holding = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(3);
+        try {
+            Future<?> holder = threads.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
+                sessions.findLockedByIdAndHostUserId(game.id(), HOST).orElseThrow();
+                holding.countDown();
+                awaitQuietly(release);
+                return null;
+            }));
+            assertTrue(holding.await(10, TimeUnit.SECONDS));
+
+            Future<Boolean> sameGame = threads.submit(() -> lockAndRelease(game.id()));
+            Future<Boolean> anotherGame = threads.submit(() -> lockAndRelease(otherGame.id()));
+
+            assertTrue(anotherGame.get(10, TimeUnit.SECONDS), "another game must not wait");
+            assertThrows(TimeoutException.class, () -> sameGame.get(300, TimeUnit.MILLISECONDS),
+                    "the same game must wait while it is locked");
+            release.countDown();
+            holder.get(10, TimeUnit.SECONDS);
+            assertTrue(sameGame.get(10, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+    }
+
+    /**
+     * Locks the host's game, lets the domain change it, and writes it back in
+     * one transaction, as LS-4e and LS-4f will; returns the changed game.
+     */
+    private GameSession change(long sessionId, UnaryOperator<GameSession> step) {
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            GameSessionEntity entity = sessions.findLockedByIdAndHostUserId(sessionId, HOST).orElseThrow();
+            GameSession changed = step.apply(GameSessionEntityMapper.toDomain(entity));
+            GameSessionEntityMapper.writeProgress(changed, entity);
+            return changed;
+        });
+    }
+
+    private boolean lockAndRelease(long sessionId) {
+        return Boolean.TRUE.equals(new TransactionTemplate(transactionManager)
+                .execute(status -> sessions.findLockedByIdAndHostUserId(sessionId, HOST).isPresent()));
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void insertPlayer(long sessionId, String nickname, int n) {
+        jdbc.update("""
+                INSERT INTO participants (session_id, nickname, avatar, seat_token_digest, joined_at)
+                VALUES (?, ?, 'CIRCLE', ?, '2026-12-07T09:30:00Z')
+                """, sessionId, nickname, "%064x".formatted(n));
+    }
+
+    private List<Long> roundIds(long sessionId) {
+        return jdbc.queryForList("SELECT id FROM session_rounds WHERE session_id = ? ORDER BY round_number",
+                Long.class, sessionId);
     }
 
     private long count(String table) {

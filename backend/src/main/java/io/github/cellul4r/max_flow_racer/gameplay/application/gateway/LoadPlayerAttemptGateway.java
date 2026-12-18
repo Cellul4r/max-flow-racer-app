@@ -4,12 +4,12 @@ import java.util.Optional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 
-/** Participant-scoped reads of player attempts; see {@link PlayerAttemptRepository} for the shared contract. */
+/** Reads one player's attempt in one round; see {@link PlayerAttemptRepository} for the shared contract. */
 public interface LoadPlayerAttemptGateway {
 
     /**
-     * Returns empty for both a missing attempt and another participant's
-     * attempt, so the caller cannot tell them apart.
+     * The player's attempt in the round, rebuilt from storage; empty when the
+     * player has not acted in that round yet, so no attempt has been saved.
      */
-    Optional<PlayerAttempt> findByIdAndParticipantId(long attemptId, long participantId);
+    Optional<PlayerAttempt> findByKey(AttemptKey key);
 }

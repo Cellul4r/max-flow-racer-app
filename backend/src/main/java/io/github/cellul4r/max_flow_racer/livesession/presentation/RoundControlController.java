@@ -1,0 +1,109 @@
+package io.github.cellul4r.max_flow_racer.livesession.presentation;
+
+import java.time.Clock;
+
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameSessionResponse;
+import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+/**
+ * HTTP adapter for the host's round buttons. It only translates requests into
+ * use-case calls and results into responses; the rules stay in the domain.
+ * Rounds are named by number in the path, so a double click cannot skip one.
+ * The host comes from the temporary host header until HOST-AUTH; errors are
+ * mapped by {@link LiveSessionExceptionHandler}.
+ */
+@Tag(name = LiveSessionApi.TAG, description = LiveSessionApi.TAG_DESCRIPTION)
+@RestController
+@RequestMapping("/api/sessions/{sessionId}/rounds")
+public class RoundControlController {
+
+    private final StartRoundUseCase startUseCase;
+    private final EndRoundByHostUseCase endUseCase;
+    private final Clock clock;
+
+    public RoundControlController(StartRoundUseCase startUseCase, EndRoundByHostUseCase endUseCase, Clock clock) {
+        if (startUseCase == null || endUseCase == null || clock == null) {
+            throw new IllegalArgumentException("Round control use cases and clock must not be null");
+        }
+        this.startUseCase = startUseCase;
+        this.endUseCase = endUseCase;
+        this.clock = clock;
+    }
+
+    @Operation(operationId = "startRound",
+            description = "Starts the next round: a 5-second countdown, then the round runs for its time limit. "
+                    + "Once the first round starts, nobody new can join and players can no longer be removed.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "The game in a round, with the round counting down, its times, and the server time",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = GameSessionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404",
+                    description = "Session missing or hosted by someone else, or the game has no such round",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Not the next round, a round is still running, "
+                    + "the game has finished, or nobody has joined",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping(path = "/{roundNumber}/start", produces = "application/json")
+    public GameSessionResponse startRound(
+            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
+            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @PathVariable long sessionId, @PathVariable int roundNumber) {
+        return GameSessionResponse.from(startUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
+    }
+
+    @Operation(operationId = "endRound",
+            description = "Ends a running round now, also during its countdown. Players still solving get 0 points "
+                    + "and finishers keep theirs; after the deadline, the round counts as timed out. The game then "
+                    + "waits for the next round, or is finished after its last round.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200",
+                    description = "The game with the round ended, its end time and reason, and the server time",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = GameSessionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404",
+                    description = "Session missing or hosted by someone else, or the game has no such round",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "The round has not started or has already ended",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping(path = "/{roundNumber}/end", produces = "application/json")
+    public GameSessionResponse endRound(
+            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
+            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @PathVariable long sessionId, @PathVariable int roundNumber) {
+        return GameSessionResponse.from(endUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
+    }
+}

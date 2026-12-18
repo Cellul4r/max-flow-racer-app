@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MaxFlow Racer — Finish Your Attempt</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-container": "#b15106",
+            "on-surface-variant": "#434655",
+            "surface": "#faf8ff",
+            "on-background": "#131b2e",
+            "on-secondary-fixed-variant": "#3a485b",
+            "outline-variant": "#c3c6d7",
+            "surface-container-highest": "#dae2fd",
+            "on-tertiary-fixed": "#331200",
+            "surface-container-high": "#e2e7ff",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f2f3ff",
+            "surface-variant": "#dae2fd",
+            "primary-fixed-dim": "#b4c5ff",
+            "surface-dim": "#d2d9f4",
+            "on-primary-fixed": "#00174b",
+            "on-error": "#ffffff",
+            "on-surface": "#131b2e",
+            "on-secondary": "#ffffff",
+            "primary": "#004ac6",
+            "primary-container": "#2563eb",
+            "background": "#faf8ff",
+            "tertiary-fixed-dim": "#ffb68e",
+            "secondary-fixed": "#d5e3fc",
+            "surface-container-lowest": "#ffffff",
+            "surface-container": "#eaedff",
+            "outline": "#737686",
+            "on-tertiary-container": "#ffece4",
+            "secondary-container": "#d5e3fc",
+            "error": "#ba1a1a",
+            "on-tertiary": "#ffffff",
+            "surface-tint": "#0053db",
+            "inverse-primary": "#b4c5ff",
+            "tertiary": "#8c3d00",
+            "primary-fixed": "#dbe1ff",
+            "on-primary-container": "#eeefff",
+            "on-primary-fixed-variant": "#003ea8",
+            "tertiary-fixed": "#ffdbca",
+            "secondary": "#515f74",
+            "on-tertiary-fixed-variant": "#763300",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#b9c7df",
+            "on-secondary-fixed": "#0d1c2e",
+            "on-secondary-container": "#57657a",
+            "inverse-surface": "#283044",
+            "inverse-on-surface": "#eef0ff",
+            "surface-bright": "#faf8ff",
+            "error-container": "#ffdad6"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {},
+          "fontFamily": {
+            "headline": [
+              "Geist"
+            ],
+            "display": [
+              "Geist"
+            ],
+            "body": [
+              "Geist"
+            ],
+            "label": [
+              "Geist"
+            ]
+          },
+          "fontSize": {}
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .dot-grid {
+      background-image: radial-gradient(#c3c6d7 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen flex flex-col antialiased">
+<header class="bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline docked full-width top-0 sticky z-30">
+<div class="flex justify-between items-center w-full px-10 h-16 max-w-full">
+<div class="flex items-center gap-6">
+<a class="text-xl font-black font-headline text-on-surface dark:text-inverse-on-surface tracking-tight flex items-center gap-2.5" href="#">
+<span class="w-7 h-7 rounded-lg bg-primary-container text-on-primary flex items-center justify-center text-sm font-black">M</span>
+<span>MaxFlow Racer</span>
+</a>
+<div class="h-5 w-px bg-outline-variant"></div>
+<div class="flex items-center gap-3">
+<span class="px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant text-xs font-semibold text-on-surface tracking-wide tabular-nums">
+            ROOM #MFR-8429
+          </span>
+<span class="inline-flex items-center gap-1.5 text-xs font-medium text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+            Connected
+          </span>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button aria-label="Audio settings" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-[20px] leading-none" data-icon="volume_up">volume_up</span>
+</button>
+<button aria-label="Help" class="p-2 rounded-lg text-on-surface-variant dark:text-surface-variant hover:bg-surface-container-low dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-inverse-on-surface transition-colors duration-150 active:scale-98" type="button">
+<span class="material-symbols-outlined text-[20px] leading-none" data-icon="help">help</span>
+</button>
+<div class="pl-2">
+<img alt="Player profile avatar" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-alt="A clean, minimalist geometric avatar portrait of a computer science student in a flat academic illustration style. The character wears modern glasses and a cobalt blue hoodie against a crisp slate-white background, rendered with sharp vector-like edges, high-key lighting, and no gradients, matching a focused, analytical classroom software aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCdV7P64ko994YqYQbPWw5FATmeNErxj0opW8S8bqJdkBspGX9ipccki31y_5oaCZlIHRa0JwF_QVJdPcARFoLVEV48d6jHhG_djP5XOBzQNTaXvC6QUgtzjDXGG98DPZ4-XFSm7RsjGXmdMfxoMJAFq6XECOlNLc97n0HVx-yxdpSskaqr6vlu19p6sW0ype0yHXhPlxLCeSIuW5sD_BXagZ5BnRmbXXJIqFVGtDY"/>
+</div>
+</div>
+</div>
+</header>
+<div class="bg-surface-container-lowest border-b border-outline-variant px-10 py-3">
+<div class="flex items-center justify-between max-w-full">
+<div class="flex items-center gap-3">
+<span class="text-sm font-semibold text-on-surface">Round 1 of 3</span>
+<span class="text-outline-variant">•</span>
+<span class="text-xs font-medium text-on-surface-variant">Residual Network Verification</span>
+</div>
+<div class="flex items-center gap-6">
+<div class="flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-container-low border border-outline-variant">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant" data-icon="timer">timer</span>
+<span class="text-sm font-bold text-on-surface tabular-nums">01:42</span>
+</div>
+<div class="flex items-center gap-2 px-3 py-1 rounded-lg bg-primary-fixed border border-primary-container">
+<span class="text-xs font-bold text-on-primary-fixed-variant tracking-wide tabular-nums">FLOW: 11</span>
+</div>
+</div>
+</div>
+</div>
+<main class="flex-1 px-10 py-6 max-w-[1440px] w-full mx-auto">
+<div class="grid grid-cols-12 gap-6 h-full">
+<section class="col-span-12 lg:col-span-8 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col overflow-hidden">
+<div class="flex items-center justify-between px-5 py-3.5 border-b border-outline-variant bg-surface-container-lowest">
+<div class="flex items-center gap-2.5">
+<h1 class="text-sm font-bold text-on-surface">Your residual network</h1>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-on-surface hover:bg-surface-container-low transition-colors duration-150" id="fit-btn" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="fit_screen">fit_screen</span>
+<span>Fit</span>
+</button>
+</div>
+<div class="relative flex-1 min-h-[540px] dot-grid flex items-center justify-center p-6">
+<svg aria-label="Residual network directed graph" class="w-full h-full max-h-[500px] select-none" id="residual-graph" viewbox="0 0 820 460">
+<defs>
+<marker id="arrow-fwd" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"></path>
+</marker>
+<marker id="arrow-zero" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#7B879A"></path>
+</marker>
+<marker id="arrow-bwd" markerheight="6" markerwidth="6" orient="auto-start-reverse" refx="8" refy="5" viewbox="0 0 10 10">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#B45309"></path>
+</marker>
+</defs>
+<!-- Forward Edges -->
+<!-- S -> A (2) -->
+<path d="M 116 212 Q 190 130 278 122" fill="none" marker-end="url(#arrow-fwd)" stroke="#64748B" stroke-width="2"></path>
+<!-- S -> B (0) -->
+<path d="M 116 248 Q 190 330 278 338" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1"></path>
+<!-- A -> B (2) -->
+<path d="M 294 146 Q 272 230 294 314" fill="none" marker-end="url(#arrow-fwd)" stroke="#64748B" stroke-width="2"></path>
+<!-- A -> C (0) -->
+<path d="M 326 112 Q 410 92 494 112" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1"></path>
+<!-- B -> D (0) -->
+<path d="M 326 332 Q 410 312 494 332" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1"></path>
+<!-- C -> D (2) -->
+<path d="M 506 146 Q 484 230 506 314" fill="none" marker-end="url(#arrow-fwd)" stroke="#64748B" stroke-width="2"></path>
+<!-- C -> T (0) -->
+<path d="M 542 122 Q 630 130 704 212" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1"></path>
+<!-- D -> T (0) -->
+<path d="M 542 338 Q 630 330 704 248" fill="none" marker-end="url(#arrow-zero)" stroke="#7B879A" stroke-width="1"></path>
+<!-- Backward Residual Edges (Amber #B45309, long dashes) -->
+<!-- A -> S (6) -->
+<path d="M 282 140 Q 210 198 122 224" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- B -> S (5) -->
+<path d="M 282 320 Q 210 262 122 236" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- B -> A (1) -->
+<path d="M 314 314 Q 336 230 314 146" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- C -> A (5) -->
+<path d="M 494 128 Q 410 148 326 128" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- D -> B (6) -->
+<path d="M 494 348 Q 410 368 326 348" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- D -> C (1) -->
+<path d="M 526 314 Q 548 230 526 146" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- T -> C (4) -->
+<path d="M 698 224 Q 610 198 538 140" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- T -> D (7) -->
+<path d="M 698 236 Q 610 262 538 320" fill="none" marker-end="url(#arrow-bwd)" stroke="#B45309" stroke-dasharray="8 5" stroke-width="2"></path>
+<!-- Edge Capacity Labels -->
+<!-- S -> A: 2 -->
+<g transform="translate(190, 148)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#131B2E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">2</text>
+</g>
+<!-- A -> S: 6 -->
+<g transform="translate(210, 192)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">6</text>
+</g>
+<!-- S -> B: 0 -->
+<g transform="translate(190, 312)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#7B879A" font-size="11" font-weight="600" text-anchor="middle" x="0" y="4">0</text>
+</g>
+<!-- B -> S: 5 -->
+<g transform="translate(210, 268)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">5</text>
+</g>
+<!-- A -> B: 2 -->
+<g transform="translate(274, 230)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#131B2E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">2</text>
+</g>
+<!-- B -> A: 1 -->
+<g transform="translate(334, 230)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">1</text>
+</g>
+<!-- A -> C: 0 -->
+<g transform="translate(410, 96)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#7B879A" font-size="11" font-weight="600" text-anchor="middle" x="0" y="4">0</text>
+</g>
+<!-- C -> A: 5 -->
+<g transform="translate(410, 144)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">5</text>
+</g>
+<!-- B -> D: 0 -->
+<g transform="translate(410, 316)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#7B879A" font-size="11" font-weight="600" text-anchor="middle" x="0" y="4">0</text>
+</g>
+<!-- D -> B: 6 -->
+<g transform="translate(410, 364)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">6</text>
+</g>
+<!-- C -> D: 2 -->
+<g transform="translate(486, 230)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#131B2E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">2</text>
+</g>
+<!-- D -> C: 1 -->
+<g transform="translate(546, 230)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">1</text>
+</g>
+<!-- C -> T: 0 -->
+<g transform="translate(630, 148)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#7B879A" font-size="11" font-weight="600" text-anchor="middle" x="0" y="4">0</text>
+</g>
+<!-- T -> C: 4 -->
+<g transform="translate(610, 192)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">4</text>
+</g>
+<!-- D -> T: 0 -->
+<g transform="translate(630, 312)">
+<rect fill="#FFFFFF" height="20" rx="4" stroke="#D6DEEB" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#7B879A" font-size="11" font-weight="600" text-anchor="middle" x="0" y="4">0</text>
+</g>
+<!-- T -> D: 7 -->
+<g transform="translate(610, 268)">
+<rect fill="#FFFBEB" height="20" rx="4" stroke="#B45309" stroke-width="1" width="22" x="-11" y="-10"></rect>
+<text fill="#92400E" font-size="11" font-weight="700" text-anchor="middle" x="0" y="4">7</text>
+</g>
+<!-- Nodes -->
+<!-- Source Node S (Double-ring outlined) -->
+<g transform="translate(96, 230)">
+<circle fill="#FFFFFF" r="24" stroke="#2563EB" stroke-width="2.5"></circle>
+<circle fill="#FFFFFF" r="19" stroke="#2563EB" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-size="15" font-weight="800" text-anchor="middle" x="0" y="5">S</text>
+</g>
+<!-- Node A -->
+<g transform="translate(304, 120)">
+<circle fill="#FFFFFF" r="22" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-size="15" font-weight="700" text-anchor="middle" x="0" y="5">A</text>
+</g>
+<!-- Node B -->
+<g transform="translate(304, 340)">
+<circle fill="#FFFFFF" r="22" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-size="15" font-weight="700" text-anchor="middle" x="0" y="5">B</text>
+</g>
+<!-- Node C -->
+<g transform="translate(516, 120)">
+<circle fill="#FFFFFF" r="22" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-size="15" font-weight="700" text-anchor="middle" x="0" y="5">C</text>
+</g>
+<!-- Node D -->
+<g transform="translate(516, 340)">
+<circle fill="#FFFFFF" r="22" stroke="#64748B" stroke-width="1.5"></circle>
+<text fill="#0F172A" font-size="15" font-weight="700" text-anchor="middle" x="0" y="5">D</text>
+</g>
+<!-- Sink Node T (Filled #0F172A) -->
+<g transform="translate(724, 230)">
+<circle fill="#0F172A" r="24"></circle>
+<text fill="#FFFFFF" font-size="15" font-weight="800" text-anchor="middle" x="0" y="5">T</text>
+</g>
+</svg>
+<div class="absolute bottom-4 left-5 flex items-center gap-4 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs text-on-surface-variant">
+<span class="inline-flex items-center gap-1.5">
+<span class="w-4 h-0.5 bg-secondary inline-block"></span>
+              Forward (&gt;0)
+            </span>
+<span class="inline-flex items-center gap-1.5">
+<span class="w-4 h-px bg-outline inline-block"></span>
+              Saturated (0)
+            </span>
+<span class="inline-flex items-center gap-1.5">
+<span class="w-4 h-0.5 border-t-2 border-dashed border-tertiary-container inline-block"></span>
+              Residual (reverse)
+            </span>
+</div>
+</div>
+</section>
+<aside class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col justify-between p-6">
+<div class="space-y-6">
+<div class="flex items-start justify-between gap-4">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-primary-fixed text-primary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-[18px]" data-icon="flag">flag</span>
+</div>
+<h2 class="text-base font-bold text-on-surface">Finish your attempt</h2>
+</div>
+<a class="inline-flex items-center gap-1 text-xs font-semibold text-primary-container hover:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[15px]" data-icon="arrow_back">arrow_back</span>
+<span>Back to moves</span>
+</a>
+</div>
+<nav aria-label="Verification steps" class="flex items-center flex-wrap gap-1.5 text-xs border-y border-outline-variant py-3">
+<span class="inline-flex items-center gap-1.5 font-bold text-primary-container">
+<span class="w-5 h-5 rounded-full bg-primary-container text-on-primary inline-flex items-center justify-center text-[11px]">1</span>
+<span>Maximum flow</span>
+</span>
+<span class="text-outline-variant px-0.5">·</span>
+<span class="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant inline-flex items-center justify-center text-[11px]">2</span>
+<span>Reachable nodes</span>
+</span>
+<span class="text-outline-variant px-0.5">·</span>
+<span class="inline-flex items-center gap-1.5 font-medium text-on-surface-variant">
+<span class="w-5 h-5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant inline-flex items-center justify-center text-[11px]">3</span>
+<span>Minimum-cut edges</span>
+</span>
+</nav>
+<form class="space-y-4" id="step1-form">
+<div class="space-y-2">
+<label class="block text-sm font-semibold text-on-surface" for="max-flow-input">
+                Your maximum-flow value
+              </label>
+<input class="w-full rounded-lg border border-outline bg-surface-container-lowest px-3.5 py-2.5 text-base font-bold text-on-surface tabular-nums focus:border-primary-container focus:outline-none focus:ring-2 focus:ring-primary-container focus:ring-offset-1" id="max-flow-input" min="0" type="number" value="11"/>
+<p class="text-xs text-on-surface-variant">
+                Your answer is checked after all three steps.
+              </p>
+</div>
+</form>
+</div>
+<div class="pt-6 border-t border-outline-variant flex items-center justify-end">
+<button class="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-primary-container hover:bg-primary text-on-primary text-sm font-semibold transition-colors duration-150 active:scale-98" form="step1-form" type="submit">
+            Next
+          </button>
+</div>
+</aside>
+</div>
+</main>
+</body></html>

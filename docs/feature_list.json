@@ -1,6 +1,6 @@
 {
-  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-04",
+  "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
+  "updated": "2026-12-18",
   "features": [
     {
       "id": "GC-API",
@@ -815,17 +815,44 @@
         "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
         "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest.",
         "Hosts are identified by the temporary X-Owner-Id header, as in GC-API, until HOST-AUTH (owner, 2026-12-03). game_session.host_user_id stores that value with no foreign key; HOST-AUTH replaces the header and adds the key. The check that a host cannot also be a racer in their own session comes with HOST-AUTH, because guests have no account to compare.",
-        "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs; ActiveRoundGateway finds the round through the attempt row.",
-        "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, an admitted player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
-        "Players prove their seat with a secret seat token set at join as an HttpOnly, Secure, SameSite=Strict cookie on /api; only its SHA-256 digest is stored (participant.reconnect_token_digest). A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
+        "PlayerAttempt stays free of IDs. The player_attempt row carries round_id and participant_id, unique on (round_id, participant_id): one attempt per player per round, each started fresh from that round's problem and mode. The adapter maps the IDs.",
+        "Attempts are found by round and player, not by attempt ID (2026-12-06, LS-3), because an attempt has no ID before the player's first action. The GP-5 gateways change to LoadPlayerAttemptGateway.findByRoundAndParticipant(roundId, participantId), SavePlayerAttemptGateway.saveIfRevisionMatches(roundId, participantId, expectedRevision, attempt), and ActiveRoundGateway.isOpen(roundId, now); this replaces the earlier plan that ActiveRoundGateway finds the round through the attempt row. A save from expected revision 0 inserts the attempt (a saved attempt always has revision 1 or more); any other save updates WHERE attempt_revision = expected.",
+        "RoundProblemGateway.find(roundId) -> Optional<RoundProblem(FlowNetwork network, GameMode mode)> (owner, 2026-12-06): a gameplay port the livesession module implements, like ActiveRoundGateway, so gameplay never depends on livesession. It follows session_rounds.problem_id to the problem's graph and session_rounds.session_id to game_sessions.mode. The runner uses it to start an attempt on the first action, and the attempt adapter uses it to rebuild a saved attempt, because the attempt rows hold the steps but not the graph or the mode.",
+        "Attempt saves check and write in one statement (2026-12-07, LS-3e): from revision 0, INSERT ... ON CONFLICT (round_id, participant_id) DO NOTHING; otherwise UPDATE ... WHERE attempt_revision = expected. When two saves race, PostgreSQL makes the second wait for the first to commit and then re-checks, so it changes 0 rows and the adapter returns false before writing anything; no lock code and no exception handling. Loads use REPEATABLE READ so the attempt row, its steps, and its commands come from one snapshot; JpaPlayerAttemptPersistenceAdapterTest commits another save halfway through a load (from inside the round lookup the adapter calls between the reads) and shows the load still sees one moment, while without REPEATABLE READ it fails. Stored JSON uses fixed shapes in AttemptJson, independent of the domain records and of the web JSON settings.",
+        "Players read a round's graph through a new problem port, LoadProblemGraphGateway.findGraph(problemId) (owner, 2026-12-07, LS-3d): the host-only LoadProblemGateway.findByIdAndOwnerId stays as it is, players never own the round's problem, and live-session calls the problem module's port rather than its JPA classes, as it calls gameconfiguration's LoadGameConfigurationGateway. LS-3d was split so the round lookup and the attempt adapter (LS-3e) are reviewed and committed separately.",
+        "Every fact is stored once (owner, 2026-12-06, LS-3c), so saved rows can never disagree: augmentation_steps keeps no snapshot column; there is no final_submissions table, because a final answer is one attempt_commands row (what was sent and the verdict) and the attempt keeps the wrong-answer count and finish time; attempt_commands.command_payload is filled only for MOVE_TO_STEP ({target}) and SUBMIT_FINAL_ANSWER ({expectedHead, maxFlow, sourceSide, cutEdges}), since Undo, Redo, and Restart need only the action ID and expected revision columns and a Submit is rebuilt from its step row (its move, and its parent as the expected head); and the reply is resulting_revision plus reply_head_step_number (history actions) or final_status and failed_part (final answers). Steps carry no created revision or time, which are on their command row. The keys between the three tables are checked at commit (DEFERRABLE INITIALLY DEFERRED), because one save writes the attempt, its command, and its step together.",
+        "Snapshots are rebuilt from the moves on load, not read back (owner, 2026-12-06, LS-3b): a saved step is its number, parent, and move, and restore applies each move's edits to its parent's snapshot, which gives the typed values back exactly because withEdits copies them. PlayerSnapshot stays made only by initial() and withEdits(), and an action loads no snapshots. LS-3c therefore stores no snapshot column.",
+        "Saved receipts keep the whole command (owner, 2026-12-06): attempt_commands.command_payload stores the command as JSON, and loading turns it back into the same command record, so CommandReceipts still recognises a retry by comparing commands and the domain does not change for persistence. A digest (request_digest) was rejected: it needs the same per-command encoding, moves a storage concern into the domain, and saves nothing measurable at one attempt's few hundred actions. How the command is stored was refined in LS-3c (see the next decisions).",
+        "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, a joined player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
+        "Players prove their seat with a secret seat token set at join as the mfr_seat cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, until the browser closes); only its SHA-256 digest is stored (participants.seat_token_digest), and the token never appears in a response body or the OpenAPI contract. A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
         "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
         "Join codes (owner, 2026-12-03): a 6-digit numeric PIN like Kahoot and Wayground, from 000000 to 999999 (1,000,000 codes), drawn with SecureRandom. A leading 0 is part of the code, so the code is always text, never a number: TEXT in the database, a JSON string in the API, and a text input with inputMode=\"numeric\" (not type=\"number\") in the frontend. A code is unique only among unfinished sessions and is reused once a session is FINISHED; a collision draws again, up to 5 times. Because a 6-digit PIN can be guessed by trying many numbers, joining is open only in LOBBY and the join rate limit (WEB-SECURITY SEC-4) matters.",
-        "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds."
+        "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds.",
+        "Ranking ties (owner, 2026-12-15, LS-4b): in a round, players with the same points and the same server finish, or both without a finish, share a rank (1, 2, 2, 4); in the session standings, equal totals share a rank the same way. Tied players are listed in join order. A round that ended as ALL_FINISHED cannot have an unfinished player.",
+        "Round points are stored once, at round end (owner, 2026-12-15, LS-4c): player_attempts gains completion_points only, with no ended_at of its own, because an attempt closes when its round ends and session_rounds.ended_at is that one fact. LS-4f's end-round transaction writes every attempt's points and closing status in one UPDATE, with no parallel threads: scoring 100 players is under a millisecond, threads cannot share one transaction, and the write is one trip to Postgres. While the round runs, a VERIFIED_FINISHED attempt has no stored points (NULL); the live scoreboard works each finisher's points out with RoundScoring at their verified finish, and the stored value always equals what it showed, because the round's times, the finish time, and the wrong-answer count never change afterwards.",
+        "Lobby joining (owner, 2026-12-05): like Kahoot, a player enters the game PIN (checked first, FR-003) and then a nickname of 1 to 15 characters after trimming spaces, with no line breaks or tabs; an emoji counts as one character. Nicknames are unique among a session's active players, ignoring case, and removing a player frees theirs. Avatars are 8 fixed shapes (CIRCLE, SQUARE, TRIANGLE, DIAMOND, PENTAGON, HEXAGON, STAR, CROSS), one picked at random on joining and changeable only while the session is in LOBBY. A removed player may join again as a new player. A browser that already holds an active seat in the game gets that seat back instead of a second one, also after the game has started; joining another game replaces the cookie, so a browser sits in one game at a time.",
+        "Capacity (owner, 2026-12-05): 25 racers per session for now, held in Lobby.CAPACITY, so performance is tested and tuned at this size first. FR-032, NFR-001, and NFR-039 keep 100 as the target; raising the limit is a one-line change plus its tests. Joins to one game take turns on its row lock (SELECT ... FOR NO KEY UPDATE), so two players can never both take the last place or the same nickname; the partial unique index on active nicknames is the database's last guard.",
+        "API naming (owner, 2026-12-06): the web API says player (/api/sessions/{sessionId}/players/{playerId}, playerId in JSON); the domain and the participants table keep Participant, and the DTOs translate at the edge. Joining uses the word join everywhere, never admit.",
+        "Errors: live-session errors live in livesession/application/error. A sealed LiveSessionException root permits five categories, mapped once by LiveSessionExceptionHandler: invalid input 400, seat required 401, not found 404, conflict 409, unavailable 503. Each error carries a sentence written for players, kept on the error or its enum (JoinRefusal, NicknameProblem), and names the input it belongs under, which the response repeats in errors[].field. A new error picks a category and needs no handler change.",
+        "Round countdown (owner, 2026-12-07, LS-4): a fixed 5 seconds held in one domain constant, like Kahoot's 'Get ready' screen; configurations do not change. Starting a round stores countdown_started_at = now, started_at = now + 5 s, and deadline_at = started_at + the time limit. Decisions are made from these times, not from the stored state: player actions are accepted only while started_at <= now < deadline_at (ActiveRoundGateway.isOpen), so no decision waits for a background job.",
+        "Deadline job in LS-4, not LS-6 (owner, 2026-12-07): a small @Scheduled RoundTimerJob runs about once a second, ends overdue rounds as TIME_UP, and moves COUNTDOWN rounds to ACTIVE in the stored state. It only calls a use case (CloseDueRoundsUseCase), which the tests call directly with a fixed Clock. LS-6 pushes these changes over WebSocket.",
+        "The deadline job is safe to deploy on Azure Container Apps (owner, 2026-12-07; system-architecture.md, NFR-034, NFR-041). No timers are kept in memory: deadlines are columns, so the first tick after a restart closes any round that ran out while the server was down. Ending a round locks the round row and does nothing when it has already ended, so two replicas, or a host's click racing the job, never end a round twice. The deployment feature must keep minReplicas = 1, because scaling to zero stops the job and drops WebSockets during a game.",
+        "One way to end a round (2026-12-07, LS-4): the host's button (HOST), the deadline job (TIME_UP), and the last verified finish (ALL_FINISHED, called by LS-5) all use one end-round adapter transaction. It locks the round, marks it ENDED with its end_reason and ended_at, closes the attempts still SOLVING as TIMEOUT or ENDED_BY_HOST, stores every attempt's completion_points, and moves the session to BETWEEN_ROUNDS, or FINISHED after the last round. Pure domain code (RoundScoring) decides the points; the adapter follows the LS-2 join pattern: lock, ask the domain, write.",
+        "The round row is the door (2026-12-07, LS-4): today the runner's open check and the attempt save run in separate transactions, so an answer could be saved just after the round ended. Every attempt save therefore holds a shared lock on its round row and refuses when the round is ENDED, and ending a round takes the exclusive lock, so it waits for the saves already inside. An action received before the deadline counts; nothing is saved once the round has ended (FR-049, FR-112).",
+        "The round door's shape (owner, 2026-12-17, LS-4d): gameplay owns a small RoundDoorGateway port, enterIfNotEnded(roundId), which live-session implements (JpaRoundDoorAdapter) with SELECT ... FOR SHARE on the round row inside the save's transaction (Propagation.MANDATORY, so the lock lasts until the save commits). JpaPlayerAttemptPersistenceAdapter goes through it before writing and throws the existing RoundClosedException ('This round has ended.') for an ended round, so the player gets the same message as the runner's early check; SavePlayerAttemptGateway keeps its true/false result for stale saves. Shared locks never wait for each other, so saves in one round go in together; ending a round locks the row FOR NO KEY UPDATE (LS-4f) and waits for the saves inside. The door checks only ENDED, not the deadline: an action accepted before the deadline is saved if the round has not been ended yet.",
+        "Starting a round needs at least one active player (owner, 2026-12-07): otherwise 409 'Wait for at least one player to join.' Rounds are started by number (POST /api/sessions/{sessionId}/rounds/{roundNumber}/start), so a double click cannot skip a round.",
+        "Round times reach the browsers with the server's time (owner, 2026-12-17, LS-4e): the host's GET /api/sessions/{id}, the start answer, and the player's GET /api/seats/me carry serverTime, read from the Clock by the controllers when they answer; use cases keep returning the domain. Each round shows its real state at that instant (SessionRound.stateAt), not the stored state, which stays COUNTDOWN until LS-4f's job saves ACTIVE, and its countdown, start, deadline, end, and end reason (null until they happen). A browser compares serverTime with its own clock to show the same countdown (FR-039).",
+        "Players see every round, never its problem (owner, 2026-12-17, LS-4e): GET /api/seats/me lists each round's number, time limit, real state, and times as RoundProgressResponse, without problemId (FR-027), so the player screen can show 'Round 2 of 3' and the countdown.",
+        "Starting a round and removing a player take turns on the game's row lock (2026-12-17, LS-4e), like joining: the start counts active players under the lock, and the removal re-checks LOBBY under it (LobbyPlayersGateway.removeFromLobby replaces removeIfActive; RemovePlayerUseCase no longer reads the game first). Whichever comes second sees what the first did. A round number the game lacks answers 404 (RoundNotFoundException), since /rounds/9 of a 3-round game is a missing resource; the other refusals answer 409 with RoundControlRefusal's sentence (RoundControlRefusedException), which LS-4f reuses for ending.",
+        "The game is FINISHED as soon as its last round ends (owner, 2026-12-07): the final results show (FR-047), they stay readable afterwards, and the join code is freed for another game. game_sessions.ended_at records the moment.",
+        "Gameplay owns the attempt writes when a round ends (owner, 2026-12-18, LS-4f): gameplay offers RoundAttemptsGateway (progressInRound(roundId), close(roundId, closings, now)), which JpaRoundAttemptsAdapter implements with Propagation.MANDATORY, and live-session's end-round transaction calls it after shutting the round's door, the mirror image of the round door. Only gameplay code writes player_attempts. close writes every listed attempt's status and completion_points in one UPDATE ... FROM unnest(...) that changes only attempts still SOLVING or already in that status, and fails (rolling back the end) when the count does not match. Closing keeps the attempt's revision: it is not a player action and writes no receipt, and every save afterwards is refused at the door. Players who never acted have no attempt row; LS-4g reports them from RoundResults like an unfinished one.",
+        "The deadline job polls (owner, 2026-12-18, LS-4f): RoundTimerJob ticks with a fixed delay of max-flow-racer.round-timer.interval (default 1s) and can be switched off with max-flow-racer.round-timer.enabled (the full-context tests switch it off and call CloseDueRoundsUseCase themselves). Deadlines are enforced on every player action, so the interval only sets how soon results appear. Polling the V5 partial index of running deadlines costs under a millisecond, survives restarts, and is safe on several replicas because ending locks the round; it would keep awake a database tier that pauses when idle (Azure Postgres Flexible Server does not pause). LS-6 may add precise one-shot timers at each deadline, keeping this poll as the safety net. The bulk COUNTDOWN -> ACTIVE update mirrors RoundTiming's rule; decisions still read the times.",
+        "Results views (owner, 2026-12-18, LS-4g): players see the same full results table as the host, with their own line marked (Wayground style; a class game has at most 25 players). The game's results show each ended round's points and the total per player. A player with no attempt in a round is listed like an unfinished player, with the round's closing status (TIMEOUT or ENDED_BY_HOST), 0 points, and 0 wrong answers (as agreed 2026-12-03), and is in the totals. Each round's lines show the number of wrong final answers, which explains a Challenge Mode penalty and reveals nothing about the answer. Game results before any round has ended answer 200 with everyone on 0; state tells standings so far from final results.",
+        "Results are worked out, not read back (owner, 2026-12-18, LS-4g): the results pages compute each ended round's points with RoundResults.of from the closed attempts, the same pure rule that stored completion_points when the round ended; the inputs never change after the round's door is shut, and JpaGameResultsAdapterTest checks the two agree. If the scoring rule ever changes, results must read the stored points instead, or games scored under the old rule would show different points."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
         "Seat cookie lifetime and rotation: how long reconnect_expires_at lasts after the session ends (LS-7).",
-        "Nickname rules: allowed length and characters, and whether nicknames must be unique within a session.",
         "WebSocket protocol for LS-6. Leaning to STOMP over Spring WebSocket: its topics fit the lobby, round, and leaderboard broadcasts. The seat cookie, and the host session cookie after HOST-AUTH, ride on the handshake automatically.",
         "When an abandoned session that never left LOBBY is closed, so its join code is freed (LS-4 or LS-7)."
       ],
@@ -849,7 +876,8 @@
           "files": [
             "backend/src/main/resources/db/migration/V2__create_session_tables.sql",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{JoinCode, JoinCodeGenerator, RandomJoinCodeGenerator, SessionState, RoundState, SessionRound, NewGameSession, GameSession}.java",
-            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{LaunchSessionUseCase, GetGameSessionUseCase, SessionInputIds, InvalidSessionRequestException, LaunchConfigurationNotFoundException, GameSessionNotFoundException, JoinCodeUnavailableException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{LaunchSessionUseCase, GetGameSessionUseCase, SessionInputIds}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/error/{InvalidSessionRequestException, LaunchConfigurationNotFoundException, GameSessionNotFoundException, JoinCodeUnavailableException}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{CreateGameSessionGateway, LoadGameSessionGateway, GameSessionRepository}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{GameSessionEntityMapper, JpaGameSessionPersistenceAdapter}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/entity/{GameSessionEntity, SessionRoundEntity}.java",
@@ -858,7 +886,7 @@
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{LiveSessionController, LiveSessionExceptionHandler}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/dto/{GameSessionResponse, SessionRoundResponse, LaunchSessionRequest}.java",
             "frontend/openapi.json",
-            "frontend/src/api/generated/{api, models}.ts"
+            "frontend/src/api/generated/{live-sessions/live-sessions.ts, models}"
           ],
           "tests": [
             "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{JoinCodeTest, RandomJoinCodeGeneratorTest, SessionRoundTest, NewGameSessionTest, GameSessionTest, LiveSessionDomainFixtures}.java",
@@ -875,38 +903,512 @@
         {
           "id": "LS-2",
           "title": "Join the lobby",
-          "status": "todo",
-          "description": "Player side (FR-031, FR-032, FR-034, FR-037). Flyway migration for participant. Joining follows FR-003: a join-code check first (is there an open session with this code; rate-limited like joining, SEC-4), then JoinSessionUseCase takes the join code and nickname, gives the player a provided default avatar, admits the player only while the session is in LOBBY and has fewer than 100 racers, and sets the seat cookie. The player may change the avatar while the session is in LOBBY. The host lists the lobby and removes a player, after which that seat cookie no longer works. Adds the Vite /api proxy."
+          "status": "done",
+          "description": "Player side (FR-003, FR-031, FR-032, FR-034, FR-037). A player checks the game PIN, then joins with a nickname: JoinSessionUseCase gives a new seat a random avatar and a secret seat token, and the JPA adapter locks the game's row, asks Lobby (LOBBY only, at most 25 players, nickname unique ignoring case), and saves the seat. The token goes to the browser as the mfr_seat cookie and only its digest is stored; the same browser joining again gets its seat back. The player sees the lobby and may change the avatar while in LOBBY. The host lists the players and removes one, after which that seat cookie no longer works and the nickname is free. Flyway V3 adds participants; the Vite dev server forwards /api to the backend.",
+          "acceptanceCriteria": [
+            "GET /api/join-codes/{joinCode} answers 204 for an unfinished game in LOBBY with room; 400 for a PIN that is not 6 digits, 404 when no unfinished game uses it (also for a FINISHED game), and 409 when the game has started or is full.",
+            "POST /api/seats with {joinCode, nickname} answers 201 with the seat, Location /api/seats/me, and Set-Cookie mfr_seat=<token>; Path=/api; Secure; HttpOnly; SameSite=Strict. The same browser joining again (an active seat cookie for this game) gets 200 with the same playerId and no new cookie, also after the game has started.",
+            "Nicknames are trimmed, 1 to 15 characters, without line breaks or tabs, and unique among the game's active players ignoring case; a taken one answers 409 under the nickname input. A new seat gets one of the 8 avatars at random.",
+            "At most 25 players join a game; the 26th gets 409 \"This game is full. It already has 25 players.\" Joins to one game wait on its row lock, so a race for the last place lets in exactly one player.",
+            "GET /api/seats/me returns the game's title and state, the player's own seat, and every active player in join order; without a working seat cookie it answers 401. PUT /api/seats/me/avatar changes the avatar only in LOBBY (409 afterwards).",
+            "GET /api/sessions/{sessionId}/players lists the active players in join order for the X-Owner-Id host only; another host's or a missing game gets 404. DELETE /api/sessions/{sessionId}/players/{playerId} answers 204 in LOBBY, 404 when that player is not active in the game, and 409 after the start.",
+            "A removed player's seat cookie answers 401; they may join again as a new player, and their nickname and place are free again.",
+            "Every error answers {message} with a sentence written for players, plus errors[{field, message}] when it is about one input (joinCode, nickname, or avatar).",
+            "The seat token and its digest never appear in a response body or the OpenAPI contract; the cookie is not an OpenAPI parameter because the browser sends it by itself."
+          ],
+          "files": [
+            "backend/src/main/resources/db/migration/V3__create_participants_table.sql",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{Avatar, AvatarPicker, RandomAvatarPicker, Nickname, NicknameProblem, SeatToken, SeatTokenDigest, SeatTokenGenerator, RandomSeatTokenGenerator, NewParticipant, Participant, Lobby, JoinRefusal}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{CheckJoinCodeUseCase, JoinSessionUseCase, GetPlayerLobbyUseCase, ChangeAvatarUseCase, ListLobbyPlayersUseCase, RemovePlayerUseCase, PlayerInputs, JoinedSeat, PlayerLobby}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/error/{LiveSessionException, InvalidInputException, SeatRequiredException, NotFoundException, ConflictException, UnavailableException, InvalidPlayerInputException, SeatNotFoundException, OpenSessionNotFoundException, ParticipantNotFoundException, JoinRefusedException, NotInLobbyException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{JoinLobbyGateway, PlayerSeatGateway, LobbyPlayersGateway, ParticipantRepository, PlayerSeat, JoinResult}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{ParticipantEntityMapper, JpaParticipantPersistenceAdapter}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/entity/ParticipantEntity.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/repository/{ParticipantJpaRepository, GameSessionJpaRepository}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{PlayerSeatController, LobbyPlayersController, SeatCookie, LiveSessionApi, LiveSessionExceptionHandler}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/dto/{JoinSessionRequest, ChangeAvatarRequest, SeatResponse, LobbyPlayerResponse, PlayerLobbyResponse}.java",
+            "frontend/vite.config.ts",
+            "frontend/openapi.json",
+            "frontend/src/api/generated/{live-sessions/live-sessions.ts, models}"
+          ],
+          "tests": [
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RandomAvatarPickerTest, NicknameTest, SeatTokenTest, SeatTokenDigestTest, RandomSeatTokenGeneratorTest, ParticipantTest, LobbyTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/{CheckJoinCodeUseCaseTest, JoinSessionUseCaseTest, GetPlayerLobbyUseCaseTest, ChangeAvatarUseCaseTest, ListLobbyPlayersUseCaseTest, RemovePlayerUseCaseTest, PlayerInputsTest, InMemoryParticipantRepository, ScriptedSeatTokenGenerator, ScriptedAvatarPicker, LobbyUseCaseFixtures}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/error/LiveSessionExceptionsTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{JoinResultTest, GatewayDependenciesTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{ParticipantEntityMapperTest, JpaParticipantPersistenceAdapterUnitTest, JpaParticipantPersistenceAdapterTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/persistence/ParticipantsMigrationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{PlayerSeatControllerTest, LobbyPlayersControllerTest, LiveSessionExceptionHandlerTest, SeatCookieTest}.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/LobbyApiIntegrationTest.java",
+            "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java"
+          ]
         },
         {
           "id": "LS-3",
           "title": "Save attempts in Postgres",
-          "status": "todo",
-          "description": "Flyway migration for player_attempt, augmentation_step, attempt_command, and final_submission. restore(...) factories on PlayerAttempt, AttemptHistory, and CommandReceipts. The JPA adapter for PlayerAttemptRepository loads by round and participant, inserts on the first save, and otherwise updates with WHERE attempt_revision = expected in one adapter-owned transaction (FR-110, FR-111, NFR-015, NFR-016). Testcontainers tests cover a round trip of every history shape, a duplicate command, two saves racing, and two first actions racing."
+          "status": "done",
+          "description": "Player attempts are saved in Postgres and found by round and player (FR-110, FR-111, NFR-015, NFR-016, NFR-017). Done in five steps, each finished and reviewed before the next: LS-3a changes the gameplay gateways to round and player keys and starts an attempt on the first action; LS-3b adds restore(...) factories; LS-3c adds Flyway V4 with the three attempt tables; LS-3d adds the round lookup (RoundProblemGateway from live-session rounds); LS-3e adds the JPA attempt adapter and its Testcontainers tests. The result columns (completion_points, ended_at) come with LS-4, which writes them.",
+          "steps": [
+            {
+              "id": "LS-3a",
+              "title": "Find attempts by round and player, and start one on the first action",
+              "status": "done",
+              "description": "Application layer only, tested with the in-memory fakes. The gateways find an attempt by AttemptKey(roundId, participantId), a record so the two IDs cannot be swapped: LoadPlayerAttemptGateway.findByKey(key), SavePlayerAttemptGateway.saveIfRevisionMatches(key, expectedRevision, attempt), and ActiveRoundGateway.isOpen(roundId, now). New port gameplay/application/gateway/RoundProblemGateway.find(roundId) -> Optional<RoundProblem(network, mode)>. AttemptActionRunner.run(participantId, roundId, action): positive IDs; load the attempt, or start one from the round's problem and mode (an unknown round is not found); round open at the Clock's time, still before the attempt's receipt replay; run the action; then save only when the revision moved (expected revision 0 inserts). The six use cases take roundId instead of attemptId; no domain class changed.",
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{AttemptKey, RoundProblem, RoundProblemGateway, LoadPlayerAttemptGateway, SavePlayerAttemptGateway, ActiveRoundGateway, PlayerAttemptRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, AttemptNotFoundException, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase}.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{AttemptKeyTest, RoundProblemTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunnerTest, SubmitAugmentationUseCaseTest, UndoAugmentationUseCaseTest, RedoAugmentationUseCaseTest, MoveToStepUseCaseTest, RestartAttemptUseCaseTest, SubmitFinalAnswerUseCaseTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{InMemoryPlayerAttemptRepository, InMemoryRoundProblems, FakeActiveRoundGateway, AttemptUseCaseFixtures}.java (test fakes and shared setup)"
+              ],
+              "acceptanceCriteria": [
+                "A player's first Submit or final answer in a round starts an attempt from that round's problem and mode and saves it with expected revision 0.",
+                "With no attempt yet, Undo, Redo, MoveToStep, and Restart are rejected with their existing messages ('Nothing to undo.', 'Nothing to redo.', 'That move is not in your history.' or 'You are already at that move.', 'Nothing to restart.') and nothing is saved; the domain rules already reject them, so the runner has no special case.",
+                "An unknown round answers \"We couldn't find your game.\"; a closed round answers 'This round has ended.', also for a retry of an action saved before the deadline.",
+                "Two players in one round each get only their own attempt; a lost save race, including two first actions racing, is rejected as a stale game ('Your game has changed. Reload to continue.').",
+                "Every GP-5 use-case test passes again with the new keys; FakeActiveRoundGateway, InMemoryPlayerAttemptRepository, and a new InMemoryRoundProblems fake key by round, and the in-memory repository follows the documented save rules (insert from revision 0, conditional update otherwise)."
+              ]
+            },
+            {
+              "id": "LS-3b",
+              "title": "Rebuild an attempt from saved parts",
+              "status": "done",
+              "description": "Domain only. A saved step is SavedStep(id, parent, move), with no snapshot: AttemptHistory.restore(network, steps, head, tail) rebuilds each snapshot as its parent's with the step's edits applied, so the player's values come back exactly and PlayerSnapshot is still made only by initial() and withEdits() (owner, 2026-12-06). The adapter then rebuilds each receipt as CommandReceipt(command, reply), a move reply's snapshot coming from history.snapshotAt(head), and calls PlayerAttempt.restore(network, mode, history, AttemptProgress(revision, status, incorrectFinalSubmissions, finishedAt), receipts). For writing, PlayerAttempt.receipts() lists the accepted actions in order. Damaged saved data is refused with IllegalArgumentException, as every domain constructor does, instead of being loaded.",
+              "acceptanceCriteria": [
+                "An attempt restored from its own parts behaves exactly like the original: the same state (revision, status, count, finish time, head, tail, snapshot, visible history, steps, receipts), the same reply to every earlier action retried, the same refusal of a reused action ID, and the same outcome for the next action.",
+                "Round trips cover Start only, a straight line with a wrong Challenge value kept exactly as typed, undone steps, an abandoned branch, Redo after moving to Start, after Restart, a new line after Restart, one wrong final answer, and a verified finish; saved steps may come in any order, and the next move after a restore gets the next number.",
+                "AttemptHistory.restore refuses step numbers that are not 1..n, a step that does not follow Start or an earlier step, a residual edge outside the problem in a path or an edit, a head or tail that is not a stored step, and a head off the line Start -> tail.",
+                "AttemptProgress refuses a negative revision or count and a finish time on any status but VERIFIED_FINISHED (or VERIFIED_FINISHED without one); CommandReceipt refuses a reply of the wrong kind for its command.",
+                "PlayerAttempt.restore refuses a history of another problem, a receipt after the attempt's revision or two for one revision, a move reply whose head is not a stored step or whose snapshot is not that step's, and two receipts for one action ID.",
+                "start(...) remains the only way to make a new attempt, and restore never corrects a player's value (FR-055, FR-072)."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{SavedStep, CommandReceipt, AttemptProgress, AttemptHistory, CommandReceipts, PlayerAttempt}.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{AttemptHistoryRestoreTest, PlayerAttemptRestoreTest, CommandReceiptTest, AttemptProgressTest, SavedStepTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/RestoredCopy.java (rebuilds an attempt the way the LS-3e adapter will)"
+              ]
+            },
+            {
+              "id": "LS-3c",
+              "title": "Flyway V4: the attempt tables",
+              "status": "done",
+              "description": "V4 creates player_attempts, augmentation_steps, and attempt_commands (plural, like V2 and V3), with BIGINT identity IDs and client_action_id as the only UUID, following 'every fact is stored once' (see decisions). session_rounds and participants gain UNIQUE (session_id, id), so player_attempts' composite keys keep an attempt's round and player in its own game. The database repeats the domain's rules as the last guard: one attempt per player per round, revision >= 1, a finish time exactly for VERIFIED_FINISHED, a parent earlier than its step, a bottleneck of 1 to 9,999, a non-empty path array, resulting_revision = expected_revision + 1, a payload exactly where needed, and a verdict exactly on final answers. Steps and commands are insert-only; deletes of referenced rows are restricted. The round result columns come with LS-4.",
+              "acceptanceCriteria": [
+                "AttemptTablesMigrationTest migrates to V4 with the three tables and their columns, no final_submissions table, re-running migrates nothing, and validation passes; a whole attempt (two steps, their Submits, and a wrong final answer) saves in one transaction.",
+                "The database rejects a second attempt for the same round and player, an attempt whose round or player belongs to another game, and an attempt with revision 0, a negative count, an unknown status, a finish time without VERIFIED_FINISHED or the reverse, a head with a Start tail, or an update time before its creation.",
+                "It rejects a step numbered 0, a parent that is not earlier or not stored, a bottleneck of 0 or 10,000, an empty or non-array path, a non-array edits value, and a repeated step number or action ID in one attempt.",
+                "It rejects an unknown command type, a resulting revision other than expected + 1, a repeated action ID or resulting revision in one attempt, a payload on a command that needs none or a missing or non-object one where needed, final columns on a history action or missing on a final answer, an unknown final status or failed part, and a verified finish with a failed part or a wrong answer without one.",
+                "At commit it rejects an attempt whose head or tail is not a stored step, a step without the command that made it, and a reply head that is not a stored step.",
+                "Deleting a round, a player, an attempt, or a command that saved rows still reference is restricted.",
+                "docs/architecture/max-flow-racer.dbml and entity-relationship-design.md match the V4 SQL."
+              ],
+              "files": [
+                "backend/src/main/resources/db/migration/V4__create_attempt_tables.sql",
+                "docs/architecture/max-flow-racer.dbml",
+                "docs/architecture/entity-relationship-design.md"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/persistence/AttemptTablesMigrationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/persistence/MigrationTestSupport.java (commitTogether, rejectsAtCommit)",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/persistence/ParticipantsMigrationTest.java (pinned to V3)"
+              ]
+            },
+            {
+              "id": "LS-3d",
+              "title": "The round lookup",
+              "status": "done",
+              "description": "livesession/infrastructure/persistence/JpaRoundProblemAdapter implements gameplay's RoundProblemGateway: SessionRoundJpaRepository.findProblemAndMode reads the round's problem ID and its game's mode in one JPQL query, and the graph comes from a new problem port, LoadProblemGraphGateway.findGraph(problemId), which reads any saved problem's graph without the host-only owner check, because players never own the round's problem. The problem module's JpaProblemPersistenceAdapter implements both reads through ProblemRepository (LoadProblemGateway + LoadProblemGraphGateway), and ProblemConfiguration declares the bean as that combined type, so a bean in another module that needs only the graph read finds it even when Spring creates that bean first. LiveSessionConfiguration registers the round lookup. A round whose problem is missing throws IllegalStateException: the foreign key makes that a broken database, not a player error.",
+              "acceptanceCriteria": [
+                "A round gives its problem's graph and its game's mode (Guided and Challenge), even though the host who launched the game does not own the problem; each round of a game gives its own problem; an unknown round gives empty.",
+                "LoadProblemGraphGateway returns any saved problem's graph whoever owns it, and empty for a missing problem; the host-only LoadProblemGateway is unchanged.",
+                "One JpaProblemPersistenceAdapter serves both problem reads, including to a bean created before it; LiveSessionConfiguration wires RoundProblemGateway to JpaRoundProblemAdapter.",
+                "A round whose problem is missing fails with IllegalStateException naming the round and the problem; an unknown round never asks for a graph."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/application/gateway/{LoadProblemGraphGateway, ProblemRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/JpaProblemPersistenceAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/problem/framework/config/ProblemConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaRoundProblemAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/repository/{SessionRoundJpaRepository, RoundProblemRow}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/infrastructure/persistence/JpaProblemPersistenceAdapterTest.java (findGraph)",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/problem/framework/config/ProblemConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaRoundProblemAdapterTest, JpaRoundProblemAdapterUnitTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java (round lookup wiring)"
+              ]
+            },
+            {
+              "id": "LS-3e",
+              "title": "JPA attempt adapter and Testcontainers tests",
+              "status": "done",
+              "description": "gameplay/infrastructure/persistence/JpaPlayerAttemptPersistenceAdapter implements PlayerAttemptRepository in the three V4 tables, with three entities, a row mapper (AttemptRowMapper), and a JSON codec (AttemptJson, a Jackson 3 JsonMapper of its own with fixed shapes and strict reading). A save is one adapter-owned transaction: it first writes the attempt row with one checking statement, INSERT ... SELECT session_id FROM session_rounds ... ON CONFLICT (round_id, participant_id) DO NOTHING from revision 0, or UPDATE ... WHERE attempt_revision = expected otherwise; 0 rows means another save got there first, so it returns false before writing anything else. Then it inserts a command row for each action accepted after the expected revision and a step row for each new Submit. A load reads in one REPEATABLE READ snapshot and rebuilds the attempt through RoundProblemGateway (LS-3d) and the LS-3b restore factories; rows they refuse fail with IllegalStateException naming the attempt. gameplay/framework/config/GameplayConfiguration registers the adapter as PlayerAttemptRepository; LS-5 adds the use cases to it. The LS-3b play shapes moved into the shared test fixture PlayedAttempts, so the restore and database tests check the same attempts.",
+              "acceptanceCriteria": [
+                "Every LS-3b history shape survives save then load unchanged, including a wrong Challenge value kept exactly as typed, whether saved at once or one action at a time as the runner saves (FR-055, FR-072).",
+                "A duplicate command after a reload from the database gets the same reply and adds no second step or command (NFR-012).",
+                "Two saves racing from the same revision: the second waits for the first to commit, then returns false, and the loser leaves no rows (FR-111, NFR-016); a save from an old revision returns false and writes nothing.",
+                "Two first actions racing: exactly one attempt row exists and the other save returns false.",
+                "A wrong final answer is stored as its command with SOLVING and its failed part and raises the count; a correct one stores VERIFIED_FINISHED and the attempt's finish time.",
+                "Loading another player's or another round's attempt returns empty; a damaged row fails to load with IllegalStateException naming the attempt, the round, and the player.",
+                "Saved steps and command receipts are never updated or deleted, abandoned steps included (NFR-017); created_at stays and each save records the server Clock's time.",
+                "A save that commits halfway through a load does not mix two moments: the load sees the attempt as it was when it started, and the next load sees the new action.",
+                "AttemptJson pins the stored JSON text and refuses JSON it never writes; GameplayConfiguration gives each role to a bean created before it; ./mvnw verify passes, including the 0.80 coverage gate."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/{JpaPlayerAttemptPersistenceAdapter, AttemptRowMapper, AttemptJson}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/entity/{PlayerAttemptEntity, AugmentationStepEntity, AttemptCommandEntity, CommandType}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/repository/{PlayerAttemptJpaRepository, AugmentationStepJpaRepository, AttemptCommandJpaRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/{AttemptJsonTest, JpaPlayerAttemptPersistenceAdapterTest, JpaPlayerAttemptPersistenceAdapterUnitTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/PlayedAttempts.java (shapes shared with PlayerAttemptRestoreTest)"
+              ]
+            }
+          ]
         },
         {
           "id": "LS-4",
           "title": "Run a round",
-          "status": "todo",
-          "description": "The host starts a round: COUNTDOWN, then ACTIVE with started_at and deadline_at = start + time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's state and deadline, so a closed round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP; unfinished attempts become TIMEOUT), by the host (ENDED_BY_HOST), or when every admitted racer has finished (FR-043 to FR-045, FR-048). Then the round results with the scoring formula, the host starting the next round, and the final results (FR-046, FR-047)."
+          "status": "done",
+          "description": "The host starts each round: a 5-second COUNTDOWN, then ACTIVE until deadline_at = started_at + the time limit (FR-035, FR-039, FR-042). ActiveRoundGateway answers from the round's times, and every attempt save holds the round row, so an ended round accepts no write (FR-049, FR-112). A round ends at the deadline (TIME_UP: unfinished attempts become TIMEOUT), by the host (HOST: ENDED_BY_HOST), or when every active player has a verified finish (ALL_FINISHED) (FR-043 to FR-045, FR-048); a scheduled job closes overdue rounds even when nobody acts. Ending a round scores it with the agreed formula (FR-077 to FR-082, FR-084), and the host starts the next round; after the last round the game is FINISHED and shows the final results (FR-046, FR-047). Flyway V5 adds the round timing columns, game_sessions.ended_at, and player_attempts.completion_points, with the code that writes them (owner, 2026-12-06; the attempt's ended_at was dropped on 2026-12-15, see decisions). Done in seven steps, each finished and reviewed before the next: LS-4a round timeline (domain), LS-4b scoring and standings (domain), LS-4c Flyway V5, LS-4d persistence and the round door, LS-4e start a round, LS-4f end a round, LS-4g results.",
+          "steps": [
+            {
+              "id": "LS-4a",
+              "title": "Round timeline in the domain",
+              "status": "done",
+              "description": "Domain only. A round is named by its number within its game, not by its database ID (2026-12-07): every LS-4 entry point has the round number or reads the round row itself, so SessionRound needs no ID and launches keep one round type. SessionRound gains a RoundTiming (countdown start, start = countdown start + RoundTiming.COUNTDOWN of 5 s, deadline = start + the time limit) and a RoundEnding (end time and RoundEndReason TIME_UP, HOST, or ALL_FINISHED); SessionRound.pending(...) builds a launched round with neither. stateAt(now), isOpenAt(now), and isOverdueAt(now) read the times, so the stored COUNTDOWN or ACTIVE state may lag until it is saved again. GameSession.refusalToStart(roundNumber, activePlayers) and refusalToEnd(roundNumber) answer with a RoundControlRefusal carrying the host's sentence, like Lobby; startRound(roundNumber, activePlayers, now) moves LOBBY or BETWEEN_ROUNDS to IN_ROUND, and endRound(roundNumber, reason, now) moves IN_ROUND to BETWEEN_ROUNDS, or to FINISHED after the last round; both throw IllegalStateException with that sentence when called while refused. From the deadline on, any end is TIME_UP at the deadline. GameSession checks one way only: rounds start in order (every round before a started one has ended) and a running round exists only while IN_ROUND; an IN_ROUND game whose rounds are all PENDING, as LS-2's tests use, stays valid. Until LS-4d maps the V5 columns, the entity mapper loads rounds with no times, so only PENDING rows load.",
+              "acceptanceCriteria": [
+                "Starting the next round gives COUNTDOWN with countdown start = now, start = now + 5 s, and deadline = start + the time limit; the game becomes IN_ROUND and its other values stay.",
+                "stateAt gives PENDING, COUNTDOWN before the start, ACTIVE from the start (still ACTIVE past the deadline until ended, when isOverdueAt is true), and ENDED; isOpenAt is true from the start up to, not at, the deadline and false once ended.",
+                "Starting is refused with NO_SUCH_ROUND (round 0 or beyond the last), GAME_FINISHED, ROUND_RUNNING, NOT_NEXT_ROUND (out of order or again), and NO_PLAYERS, in that order, each with its own sentence.",
+                "Ending records the reason and the time; from the deadline on, every reason becomes TIME_UP at the deadline, and TIME_UP before the deadline is rejected; the host may end a round during its countdown. Ending the last round makes the game FINISHED, any other BETWEEN_ROUNDS; ending a round that has not started or has ended is refused with ROUND_NOT_STARTED or ROUND_ALREADY_ENDED.",
+                "A round's times match its state (PENDING none, COUNTDOWN or ACTIVE start times only, ENDED both); the deadline is the start plus the time limit; an ending fits its reason (TIME_UP exactly at the deadline, HOST from the countdown start, ALL_FINISHED from the start, both before the deadline).",
+                "A game whose round started before an earlier one ended, with two rounds running, or with a running round outside IN_ROUND is rejected; a three-round game runs start, HOST, start, TIME_UP, start, ALL_FINISHED to FINISHED."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundTiming, RoundEnding, RoundEndReason, RoundControlRefusal, SessionRound, GameSession, NewGameSession}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/GameSessionEntityMapper.java (rounds load with no times until LS-4d)"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundTimingTest, SessionRoundTest, GameSessionTest, GameSessionRoundsTest, LiveSessionDomainFixtures}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/LiveSessionUseCaseFixtures.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/LiveSessionPresentationFixtures.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/GameSessionEntityMapperTest.java"
+              ]
+            },
+            {
+              "id": "LS-4b",
+              "title": "Scoring and standings",
+              "status": "done",
+              "description": "Domain only. RoundScoring.points(timing, finishedAt, incorrectFinals, penaltiesEnabled) = max(0, round(1000 x time left / time limit) - (penalties ? min(50 x incorrect finals, 250) : 0)), counted in microseconds (what PostgreSQL keeps) and rounded half up in whole numbers; a finish must lie between the round's start and its deadline. GameSettings already forbids penalties in Guided Mode, so the game's penaltiesEnabled is passed as is. RoundResults.of(endedRound, penaltiesEnabled, activePlayerIds in join order, AttemptSummary list) gives one PlayerRoundResult per active player: a verified finish is scored; a SOLVING attempt or no attempt closes as TIMEOUT (TIME_UP) or ENDED_BY_HOST (HOST) with 0 points; an attempt already closed for the round's reason stays closed. Lines rank finishers first, then more points, then the earlier server finish. Exact ties (same points and finish, or both without a finish) share a rank, 1, 2, 2, 4, and stay in join order (owner, 2026-12-15); SessionStandings.of adds up the ended rounds' points and ranks equal totals the same way. The statuses reuse gameplay's AttemptStatus (livesession already depends on gameplay, never the other way). LS-4f writes these statuses and points; LS-4g shows them.",
+              "acceptanceCriteria": [
+                "A finish at the start earns 1000 and a finish at the deadline 0; points are rounded half up to a whole number and never fall below 0; a finish outside the round is rejected.",
+                "With penalties on, each incorrect final costs 50, at most 250; with penalties off, and always in Guided Mode, they cost nothing (FR-013, FR-078, FR-079).",
+                "TIMEOUT, ENDED_BY_HOST, and no attempt earn 0 (FR-080); unfinished players close as TIMEOUT when time ran out and ENDED_BY_HOST when the host ended the round.",
+                "Equal points rank by the earlier finish time; players without a finish rank after every finisher, also after a finisher on 0 points; exact ties share a rank (1, 2, 2, 4) in join order.",
+                "Session totals add the points of every ended round (FR-082); equal totals share a rank in join order; before any round ends everyone shares rank 1 on 0.",
+                "Rejected: results of a round that has not ended, an unfinished player in an ALL_FINISHED round, a finish after the round ended, an attempt closed for another reason, a player or round listed twice."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundScoring, AttemptSummary, PlayerRoundResult, RoundResults, PlayerStanding, SessionStandings, SharedRanking}.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundScoringTest, AttemptSummaryTest, PlayerRoundResultTest, RoundResultsTest, SessionStandingsTest, LiveSessionDomainFixtures}.java"
+              ]
+            },
+            {
+              "id": "LS-4c",
+              "title": "Flyway V5: round timing and results",
+              "status": "done",
+              "description": "V5__add_round_timing_and_results.sql. session_rounds gains countdown_started_at, started_at, deadline_at, ended_at, and end_reason, with checks that each state carries exactly its columns (PENDING none, COUNTDOWN and ACTIVE the three start times, ENDED all five), the start after the countdown start, the deadline = start + the time limit, and an ending that fits its reason (TIME_UP at the deadline, HOST from the countdown start, ALL_FINISHED from the start, both before the deadline); the countdown's length is not fixed in SQL. A partial index on deadline_at over COUNTDOWN and ACTIVE rounds serves the deadline job. game_sessions gains ended_at, set exactly when FINISHED and never before launched_at. player_attempts gains completion_points only (no ended_at, owner 2026-12-15): NULL while SOLVING, exactly 0 for TIMEOUT and ENDED_BY_HOST, and NULL or 0 to 1000 for VERIFIED_FINISHED, whose points are written when its round ends. Rows saved before V5 leave the new columns NULL and stay valid. JPA entities are unchanged until LS-4d; ddl-auto=validate accepts the unmapped columns. Each migration test pins its own version, so AttemptTablesMigrationTest now migrates to 4. max-flow-racer.dbml and entity-relationship-design.md follow the SQL.",
+              "acceptanceCriteria": [
+                "A migration test saves a game at V4 (LOBBY and IN_ROUND games, PENDING rounds, a SOLVING and a VERIFIED_FINISHED attempt), migrates to V5 with the new columns and index, keeps those rows unchanged, migrates nothing on a re-run, and validates.",
+                "The database accepts every real round (PENDING; COUNTDOWN and ACTIVE with three times; ENDED as TIME_UP at the deadline, HOST during the countdown or while open, ALL_FINISHED from the start) and rejects a PENDING round with any time, a COUNTDOWN or ACTIVE round missing a start time or with an end time or reason, an ENDED round missing its end time, reason, or start times, an unknown reason, a start not after the countdown start, a deadline other than the start plus the time limit, and an ending that does not fit its reason.",
+                "It rejects a FINISHED game without ended_at, any other game with one, and an end before the launch.",
+                "It rejects a SOLVING attempt with points, a TIMEOUT or ENDED_BY_HOST attempt with points other than exactly 0, and points outside 0 to 1000; a VERIFIED_FINISHED attempt may have no points yet.",
+                "docs/architecture/max-flow-racer.dbml and entity-relationship-design.md match the V5 SQL."
+              ],
+              "files": [
+                "backend/src/main/resources/db/migration/V5__add_round_timing_and_results.sql",
+                "docs/architecture/max-flow-racer.dbml",
+                "docs/architecture/entity-relationship-design.md"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/persistence/{RoundTimingAndResultsMigrationTest, MigrationTestSupport (columns, migrateFurther), AttemptTablesMigrationTest (pinned to V4)}.java",
+                "Set-up SQL writes valid V5 rows: gameplay/infrastructure/persistence/JpaPlayerAttemptPersistenceAdapterTest, livesession/LobbyApiIntegrationTest, livesession/infrastructure/persistence/{JpaGameSessionPersistenceAdapterTest, JpaParticipantPersistenceAdapterTest}"
+              ]
+            },
+            {
+              "id": "LS-4d",
+              "title": "Load and save round timing; the round door",
+              "status": "done",
+              "description": "Building blocks only (owner, 2026-12-17); LS-4e adds the start-round gateway on top. SessionRoundEntity and GameSessionEntity map the V5 columns, with recordProgress methods for the parts that change. GameSessionEntityMapper.toDomain loads each round's RoundTiming and RoundEnding, and writeProgress(game, entity) copies a changed game back into the entity it was loaded from (state, end, each round's state and times), refusing another game or other rounds. GameSession.endedAt() derives the game's end from its last round once FINISHED, which fills game_sessions.ended_at. GameSessionJpaRepository.findLockedByIdAndHostUserId locks the host's game (FOR NO KEY UPDATE) like the join-code lock; its rounds load in a second query of the same transaction, because PostgreSQL cannot lock the nullable side of an outer join. JpaActiveRoundAdapter implements ActiveRoundGateway with the domain's SessionRound.isOpenAt on the loaded round, so the stored COUNTDOWN or ACTIVE state never matters. The round door: gameplay's new RoundDoorGateway port, implemented by JpaRoundDoorAdapter (see decisions); JpaPlayerAttemptPersistenceAdapter goes through it first. Both adapters are registered in LiveSessionConfiguration; GameplayConfiguration hands the door to the attempt adapter.",
+              "acceptanceCriteria": [
+                "A started round, and a whole game ended round by round (HOST, then TIME_UP), survive the locked find, the domain change, writeProgress, and a reload unchanged, with the same round numbers and row IDs; a FINISHED game stores its last round's end as game_sessions.ended_at.",
+                "The locked find makes another locked find of the same game wait and never one of another game; another host or a missing game finds nothing.",
+                "isOpen is true only from the start up to the deadline of a round that has not ended, read from the times even when the stored state is still COUNTDOWN; it is false for a PENDING round, during the countdown, at and after the deadline, after a HOST ending, and for an unknown round.",
+                "A save into an ended round, first or later, throws RoundClosedException and writes nothing; a save racing an ending that locked the round first waits and is refused; an ending waits for a save already inside and then sees it; two players' saves in one round do not wait for each other. The door refuses to run outside a transaction.",
+                "LiveSessionConfiguration wires JpaActiveRoundAdapter and JpaRoundDoorAdapter as the ActiveRoundGateway and RoundDoorGateway beans; GameplayConfiguration still wires the attempt adapter with the door."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/GameSession.java (endedAt)",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{GameSessionEntityMapper, JpaActiveRoundAdapter, JpaRoundDoorAdapter}.java, entity/{GameSessionEntity, SessionRoundEntity}.java, repository/{GameSessionJpaRepository, SessionRoundJpaRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{RoundDoorGateway, SavePlayerAttemptGateway}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/JpaPlayerAttemptPersistenceAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/GameSessionRoundsTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{GameSessionEntityMapperTest, JpaGameSessionPersistenceAdapterTest, JpaActiveRoundAdapterTest, JpaRoundDoorAdapterTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/{JpaPlayerAttemptPersistenceAdapterTest, JpaPlayerAttemptPersistenceAdapterUnitTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/{livesession/framework/config/LiveSessionConfigurationTest, gameplay/framework/config/GameplayConfigurationTest}.java"
+              ]
+            },
+            {
+              "id": "LS-4e",
+              "title": "Start a round",
+              "status": "done",
+              "description": "StartRoundUseCase lets the X-Owner-Id host start the next round at the server time (FR-035, FR-036, FR-039) through StartRoundGateway, which JpaGameSessionPersistenceAdapter implements with the join pattern: lock the host's game (findLockedByIdAndHostUserId), count active players, ask GameSession.refusalToStart, then startRound and writeProgress. Each outcome of StartRoundResult (renamed RoundControlResult in LS-4f) knows its error, like JoinResult. POST /api/sessions/{sessionId}/rounds/{roundNumber}/start (RoundControlController) answers 200 with the game. GameSessionResponse and the player's PlayerLobbyResponse gain serverTime and each round's real state and times; players get RoundProgressResponse without problemId. RemovePlayerUseCase removes through LobbyPlayersGateway.removeFromLobby, which re-checks LOBBY under the same lock. api:sync regenerated the live-sessions client.",
+              "acceptanceCriteria": [
+                "The host starting the next round gets 200 with the session in IN_ROUND, the round in COUNTDOWN, its times, and serverTime.",
+                "Another host's or a missing game, and a round number the game lacks, get 404; a round that is not the next one, a running round, a FINISHED game, and a game without players get 409 with their sentences; a non-positive or non-numeric ID or round number, or a missing host header, gets 400.",
+                "Once the first round starts, joining is refused (FR-037) and removal answers 409, also when the two race: both wait for a start holding the game, and a start waiting behind the removal of the only player finds nobody.",
+                "The host and the players see each round's real state at serverTime and its times; players never see problem IDs (FR-027).",
+                "The OpenAPI contract and the generated frontend client include the new endpoint and fields; api:test and api:check pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/StartRoundUseCase.java, RemovePlayerUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{StartRoundGateway, StartRoundResult (now RoundControlResult), RemoveResult, GameSessionRepository, LobbyPlayersGateway, PlayerSeat}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/error/{RoundControlRefusedException, RoundNotFoundException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaGameSessionPersistenceAdapter, JpaParticipantPersistenceAdapter}.java, repository/ParticipantJpaRepository.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{RoundControlController, LiveSessionController, PlayerSeatController, LiveSessionApi}.java, dto/{GameSessionResponse, SessionRoundResponse, RoundProgressResponse, PlayerLobbyResponse}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java",
+                "frontend/openapi.json, frontend/src/api/generated/ (live-sessions client and models)"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/{StartRoundUseCaseTest, RemovePlayerUseCaseTest, GetPlayerLobbyUseCaseTest, InMemoryGameSessionRepository, InMemoryParticipantRepository}.java, error/LiveSessionExceptionsTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaGameSessionPersistenceAdapterTest, JpaGameSessionPersistenceAdapterUnitTest, JpaParticipantPersistenceAdapterTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{RoundControlControllerTest, LiveSessionControllerTest, PlayerSeatControllerTest, LiveSessionPresentationFixtures}.java, dto/GameSessionResponseTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/{LobbyApiIntegrationTest, LiveSessionApiIntegrationTest}.java, framework/config/LiveSessionConfigurationTest.java"
+              ]
+            },
+            {
+              "id": "LS-4f",
+              "title": "End a round: host, deadline job, everyone finished",
+              "status": "done",
+              "description": "One end-round transaction serves the three ways a round ends: JpaRoundEndingAdapter implements EndRoundGateway (endByHost, endIfOverdue, endIfAllFinished) and RoundTimerGateway (findOverdueRounds, activateStartedRounds). Each end locks the game (findLockedByIdAndHostUserId, or findLockedById for the job and the last finish), then shuts the round's door (SessionRoundJpaRepository.findLockedById, FOR NO KEY UPDATE, which waits for attempt saves holding it FOR SHARE), and only then reads the attempts through gameplay's RoundAttemptsGateway. GameSession.endRound and RoundResults.of decide the ending and the points, and RoundAttemptsGateway.close writes every attempt's status and completion_points in one UPDATE. writeProgress saves the round and the game. Locks are always taken game first, then round. EndRoundByHostUseCase serves POST /api/sessions/{sessionId}/rounds/{roundNumber}/end (RoundControlController, FR-048), answering 200 with the game. CloseDueRoundsUseCase ends overdue rounds as TIME_UP, each in its own transaction (a failing round is logged, and the others still close), then saves ACTIVE for rounds whose countdown is over (FR-043, FR-045). A thin @Scheduled RoundTimerJob calls it every max-flow-racer.round-timer.interval (default 1s), unless max-flow-racer.round-timer.enabled is false. EndRoundIfAllFinishedUseCase(roundId) ends the round as ALL_FINISHED once RoundResults.everyoneFinished holds (FR-044); LS-5 calls it. StartRoundResult was renamed RoundControlResult (Done, Refused, NoSession), so the host's start and end share it. api:sync regenerated the live-sessions client.",
+              "acceptanceCriteria": [
+                "The host ending a running round, also during its countdown, gets 200: unfinished attempts become ENDED_BY_HOST with 0 points, verified finishers keep their status and get their RoundScoring points, players with no attempt get no row, and the game moves to BETWEEN_ROUNDS, or to FINISHED with ended_at after the last round, which frees the join code.",
+                "At the deadline the job ends the round as TIME_UP at the deadline, and unfinished attempts become TIMEOUT with 0 points; an end by the host after the deadline is recorded the same way. After a restart, the first tick closes rounds whose deadline passed while the server was down. The job also saves ACTIVE once a round's countdown is over.",
+                "When every active player has a verified finish, the round ends as ALL_FINISHED; a player still solving or with no attempt keeps it running.",
+                "Ending a round twice, by the host and the job racing or by two replicas, ends it once: the second waits for the game's lock and then changes nothing. An end waits for an attempt save inside the round's door and scores the finish it saved.",
+                "Ending another host's or a missing game, or a round number the game lacks, gets 404; ending a round that has not started or has ended gets 409 with its sentence; a non-positive or non-numeric ID or round number, or a missing host header, gets 400.",
+                "The OpenAPI contract and the generated frontend client include the end endpoint; api:test and api:check pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/RoundResults.java (everyoneFinished)",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{RoundAttemptsGateway, AttemptClosing}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/infrastructure/persistence/JpaRoundAttemptsAdapter.java, repository/PlayerAttemptJpaRepository.java, framework/config/GameplayConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{EndRoundByHostUseCase, CloseDueRoundsUseCase, EndRoundIfAllFinishedUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{EndRoundGateway, RoundTimerGateway, DueRound, RoundControlResult}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaRoundEndingAdapter.java, repository/{GameSessionJpaRepository, SessionRoundJpaRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/RoundControlController.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/{config/LiveSessionConfiguration, config/RoundTimerConfiguration, scheduling/RoundTimerJob}.java",
+                "backend/src/main/resources/application.properties (max-flow-racer.round-timer.*), backend/README.md",
+                "frontend/openapi.json, frontend/src/api/generated/live-sessions/live-sessions.ts"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/RoundResultsTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/AttemptClosingTest.java, infrastructure/persistence/{JpaRoundAttemptsAdapterTest, JpaRoundAttemptsAdapterUnitTest}.java, framework/config/GameplayConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/{EndRoundByHostUseCaseTest, CloseDueRoundsUseCaseTest, EndRoundIfAllFinishedUseCaseTest, InMemoryRoundEndings, InMemoryGameSessionRepository}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaRoundEndingAdapterTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{RoundControlControllerTest, LiveSessionPresentationFixtures}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/{config/LiveSessionConfigurationTest, config/RoundTimerConfigurationTest, scheduling/RoundTimerJobTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/LobbyApiIntegrationTest.java, support/PostgresContainerTest.java"
+              ]
+            },
+            {
+              "id": "LS-4g",
+              "title": "Round results and final results",
+              "status": "done",
+              "description": "Four read-only results endpoints (GameResultsController, tag live-sessions): the host reads GET /api/sessions/{sessionId}/rounds/{roundNumber}/results and GET /api/sessions/{sessionId}/results with the host header, and players read GET /api/seats/me/rounds/{roundNumber}/results and GET /api/seats/me/results with the seat cookie, getting the same full table with myPlayerId marking their line (FR-046, FR-047, FR-082). JpaGameResultsAdapter (LoadEndedRoundsGateway) reads the game with its rounds and, through gameplay's RoundAttemptsGateway, the attempts of each ended round, without locks; AttemptSummaries is shared with JpaRoundEndingAdapter. EndedRounds works the results out with RoundResults.of, the rule that stored the points when the round ended, and GetRoundResultsUseCase and GetGameResultsUseCase (sharing ResultsReaders) add the players from LobbyPlayersGateway and SessionStandings for the totals. PlayerRoundResult now carries incorrectFinalSubmissions. A round's rows: rank, playerId, nickname, avatar, status (FINISHED, TIMEOUT, ENDED_BY_HOST), points, timeTakenMillis from the round opening to the verified finish (null if unfinished), and wrongFinalAnswers. The game's standings: rank, player, totalPoints, and each ended round's points, with endedRounds naming the columns and state telling standings so far from final results. Results of a round that has not ended answer 409 (RoundNotEndedException). api:sync regenerated the live-sessions client and models.",
+              "acceptanceCriteria": [
+                "A round's results list every active player with status, points, time taken, wrong final answers, and rank; equal points go to the earlier finish, exact ties share a rank in join order, and a player with no attempt is listed with the round's closing status, 0 points, and 0 wrong answers.",
+                "The game's results add up every ended round, show each round's points per player, list everyone with 0 before any round has ended, and stay readable after the game is FINISHED; the points equal those stored when each round ended.",
+                "Players get the same table as the host, with myPlayerId marking their own line; the host's view has myPlayerId null.",
+                "Results of a round that has not ended (pending or running) get 409; another host's or a missing game, or a round number the game lacks, gets 404; a player without an active seat cookie gets 401; a non-positive or non-numeric ID or round number, or a missing host header, gets 400.",
+                "No response reveals a player's moves, flow, cut, the problem, or finish timestamps.",
+                "The OpenAPI contract and the generated frontend client include the four results endpoints; api:test and api:check pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{PlayerRoundResult, RoundResults}.java (incorrectFinalSubmissions)",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{GetRoundResultsUseCase, GetGameResultsUseCase, ResultsReaders, RoundResultsView, GameResultsView}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{LoadEndedRoundsGateway, EndedRounds}.java, error/RoundNotEndedException.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaGameResultsAdapter, AttemptSummaries, JpaRoundEndingAdapter}.java, repository/GameSessionJpaRepository.java (findWithRoundsById)",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{GameResultsController, LiveSessionApi}.java, dto/{RoundResultsResponse, RoundResultRowResponse, RoundResultStatus, GameResultsResponse, StandingResponse, RoundPointsResponse}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java",
+                "frontend/openapi.json, frontend/src/api/generated/live-sessions/live-sessions.ts, frontend/src/api/generated/models/"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundResultsTest, PlayerRoundResultTest, SessionStandingsTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/application/{GetRoundResultsUseCaseTest, GetGameResultsUseCaseTest, ResultsViewsTest, ResultsGame, InMemoryEndedRounds}.java, gateway/EndedRoundsTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaGameResultsAdapterTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/presentation/GameResultsControllerTest.java, dto/RoundResultStatusTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/LobbyApiIntegrationTest.java"
+              ]
+            }
+          ]
         },
         {
           "id": "LS-5",
           "title": "Gameplay endpoints",
           "status": "todo",
-          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the current round (NFR-020, NFR-025); domain errors become ProblemDetail responses. Then api:sync."
+          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the current round (NFR-020, NFR-025); domain errors become ProblemDetail responses. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase(roundId) (LS-4f) through a port of its own, since gameplay never depends on live-session, so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gap noted in LS-4d (2026-12-17): AttemptActionRunner checks that the round is open before it looks for an earlier reply, so a player retrying an action after the round ended gets 'This round has ended.' instead of their recorded reply, which entity-relationship-design.md asks for (NFR-012). LS-5 decides where the retry check goes."
         },
         {
           "id": "LS-6",
           "title": "Live updates over WebSocket",
           "status": "todo",
-          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039). The seat cookie authenticates the handshake. A scheduled job closes rounds whose deadline has passed even when no player acts."
+          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039). The seat cookie authenticates the handshake. The deadline job that ends overdue rounds moved to LS-4f (owner, 2026-12-07); LS-6 pushes the changes it and the host's actions make. Live scoreboard (owner, 2026-12-15): after each verified finish, push a 'scoreboard changed' event with the round's ranking and the game totals, so the board animates as players finish. It needs a running-round version of RoundResults (RoundResults.of accepts only an ended round): finishers scored with RoundScoring from their finish, everyone else shown as still racing, and the game totals adding the stored points of ended rounds."
         },
         {
           "id": "LS-7",
           "title": "Reconnect and host recovery",
           "status": "todo",
           "description": "A player's seat cookie restores their seat and last saved move after a disconnect, including during a round (FR-037, FR-102, FR-103, FR-110). A disconnected host gets a 2-minute grace period and up to 5 minutes of recoverable suspension before graceful closure, without resetting an active round or starting another (FR-104 to FR-109); completed results are kept. Large enough to become its own feature if LS-1 to LS-6 run long."
+        }
+      ]
+    },
+    {
+      "id": "WEB-APP",
+      "title": "Frontend pages on the real API",
+      "status": "in_progress",
+      "requirements": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017",
+        "FR-023",
+        "FR-024",
+        "FR-030",
+        "FR-031",
+        "FR-033",
+        "FR-034",
+        "FR-035",
+        "FR-094",
+        "FR-095"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-043",
+        "NFR-044",
+        "NFR-045"
+      ],
+      "description": "Started 2026-12-07, in parallel with LIVE-SESSION. Real host and player pages on the generated API (frontend/src/api/generated/), built from the Stitch mockups in docs/design/UI/ (prompts in docs/design/stitch-prompts.md) and the Cobalt & Slate tokens. Pages whose backend is missing keep fixture data and say they are simulated. Routes: /host/games (My games, WEB-1), /host/games/new (WEB-2), /host/games/:gameId/edit (WEB-3), /host/sessions/:sessionId (host lobby, WEB-4), /join (WEB-5, later /), /lobby (player lobby, WEB-6); the fixture-backed playground stays at / until WEB-5 and then moves to /playground. The backend session runs api:sync; this feature only uses the generated hooks.",
+      "decisions": [
+        "Server data goes through TanStack Query and the generated orval hooks only: no hand-written fetch for an existing endpoint, and no Redux. After a mutation, invalidate with the generated query key (for example getListGameConfigurationsQueryKey()); the cache is written by hand only for WebSocket pushes (LS-6).",
+        "Forms use React Hook Form with Zod (zodResolver). Each form has its own FormValues type, separate from the API request type, and two pure, unit-tested functions: toRequest(values) and fromResponse(response).",
+        "Zod checks structure; the backend decides. The schema mirrors the backend rules so mistakes show before sending (title not blank, 1 to 3 rounds, whole minutes of 1 or more, penalties off in Guided Mode), but the server's answer wins: a 400's errors[].field (for example rounds[1].timeLimitMinutes, prefixed configuration. on PUT) is mapped onto the matching field with setError, and a 409 becomes a form-level message.",
+        "Local UI state (open dialogs, the game chosen for deletion) stays in useState or useReducer in the component that owns it. A dialog that sends a request is mounted only while open, so each opening starts with a fresh request state.",
+        "Loading and motion (owner, 2026-12-07: the game should feel fun while staying easy to read): every loading state is a skeleton shaped like the content it replaces, with a screen-reader status line, so nothing jumps when data arrives. Animations come from tw-animate-css (motion, the Framer Motion package, is added only when a page needs list reordering or layout animation, such as the leaderboard); each one is off under prefers-reduced-motion (motion-reduce:animate-none). Host pages stay calm: short fades and rises of 150 to 300 ms, cards staggered by 60 ms, no movement on hover. Player pages get the playful moments, each tied to an event: a pop when the player joins, avatars bouncing into the lobby, the 3-2-1 countdown, a short neutral 'Move saved' pulse, and a celebration only after a verified finish and on the podium. Motion never plays while numbers are being read or typed, never moves graph values, and in Challenge Mode never differs between right and wrong moves, so it cannot reveal correctness (FR-075). The projector lobby has no endless motion except players arriving.",
+        "Every page sets its own title as '<page> · MaxFlow Racer' with a React 19 <title> element in the page component, which React moves into <head> (WCAG 2.4.2: unique titles, updated on SPA navigation). Animations are opted into with Tailwind's motion-safe: variant, so under reduced motion they never run and the element simply shows in its final state; decorative animations play once and stop rather than loop beside text (WCAG 2.2.2).",
+        "Owner identity (owner, 2026-12-07): apiFetch adds X-Owner-Id from VITE_DEV_OWNER_ID (empty or unset means 1) unless the caller already set it, because orval omits header parameters. It is not authentication; HOST-AUTH deletes it.",
+        "Routes (owner, 2026-12-07): host pages live under /host inside HostLayout; the playground stays at / for now, so the existing Playwright journeys keep working.",
+        "Before LS-6, lobby pages poll with refetchInterval (about 3 s), marked as temporary; LS-6 replaces polling with WebSocket pushes into the Query cache.",
+        "Code layout: each page in src/features/<feature>/, shared frames in src/components/layout/, shadcn components added with npx shadcn add, Tailwind classes only (no new CSS files). Theme values without a Tailwind name are used as bg-(--warning-surface) and similar.",
+        "shadcn's alert-dialog overlay uses the --overlay token with no backdrop blur, following the design brief (no glassmorphism).",
+        "Tests: Vitest, Testing Library and MSW per test (server.use), rendered through renderWithProviders in src/test/render.tsx (a fresh QueryClient without retries and a MemoryRouter); useTestApiOrigin points apiFetch at an absolute test origin because Node's fetch needs absolute URLs. Playwright journeys for these pages use page.route fixtures and are labelled fixture-backed."
+      ],
+      "openQuestions": [
+        "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
+        "Duplicate stays hidden until GC-DUP is built.",
+        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
+        "The playground's final route once the join screen takes /."
+      ],
+      "userStories": [],
+      "tasks": [
+        {
+          "id": "WEB-1",
+          "title": "App shell, owner header, and My games",
+          "status": "done",
+          "description": "Routes with HostLayout and a not-found page; apiFetch sends X-Owner-Id; /host/games lists the host's saved games as cards (rounds and time limits, mode, difficulty, penalties, last edit) with card-shaped loading skeletons, error and empty states, and a short staggered entrance, and deletes a game after a confirmation dialog (FR-015). Create, Edit and Launch buttons arrive with their pages, so no button leads to a missing page.",
+          "acceptanceCriteria": [
+            "Every API request carries X-Owner-Id: VITE_DEV_OWNER_ID, or 1 when unset or empty; a header the caller set is kept.",
+            "/host redirects to /host/games inside HostLayout, whose My games link is marked as the current page; / still shows the playground.",
+            "An unknown address shows the not-found page in plain words, with no error code: a decorative route-off icon (hidden from screen readers) that pops in once, the heading 'Page not found', 'We couldn’t find a page at <address>. Check the address for a typo.', a 'Go to My games' link, and 'Go back' only when the visit has an earlier page; the tab title is 'Page not found · MaxFlow Racer'. My games' title is 'My games · MaxFlow Racer'.",
+            "My games shows one card per saved game, most recently edited first, with the title, the optional description, '3 rounds · 8, 10, 12 min', 'Guided Mode' or 'Challenge Mode', the difficulty word with a signal icon, 'Penalties on' only when enabled, and 'Edited 2 Dec 2026'.",
+            "While the list loads, three card-shaped skeletons and the status 'Loading your games…' show; when it arrives, the cards fade and rise in 60 ms apart, and appear at once when the device asks for reduced motion (the animation is opted into with motion-safe:).",
+            "No games shows 'No games yet' with 'Create a game, then launch it to get a game PIN for your class.'; a failed load shows an alert with 'Try again', which loads the list again.",
+            "More actions, then Delete, asks 'Delete \"<title>\"? Its rounds are deleted too. Games already running from it keep going.'; 'Delete game' sends DELETE /api/game-configurations/{id}, closes the dialog and refreshes the list; Cancel sends nothing; a 404 counts as already deleted; any other failure keeps the dialog open with 'The game couldn't be deleted. Try again.'"
+          ],
+          "files": [
+            "frontend/src/api/http.ts (owner header), frontend/src/vite-env.d.ts, frontend/.env.local.example, frontend/README.md",
+            "frontend/src/App.tsx, frontend/src/components/layout/{HostLayout, NotFoundPage}.tsx",
+            "frontend/src/features/host-games/{MyGamesPage, GameCard, GameCardSkeleton, DeleteGameDialog}.tsx, format.ts",
+            "frontend/src/components/ui/{alert-dialog, badge, card, dropdown-menu, skeleton}.tsx (shadcn), frontend/eslint.config.js (badgeVariants export)"
+          ],
+          "tests": [
+            "frontend/src/api/http.test.ts",
+            "frontend/src/features/host-games/{format.test.ts, MyGamesPage.test.tsx}",
+            "frontend/src/App.test.tsx",
+            "frontend/src/test/render.tsx (helper)"
+          ]
+        },
+        {
+          "id": "WEB-2",
+          "title": "New game editor",
+          "status": "todo",
+          "description": "/host/games/new: details, rules and 1 to 3 rounds with React Hook Form and Zod; each round gets a problem from POST /api/problem-previews with a thumbnail, Regenerate replaces only that round (FR-024), Save is disabled until every round has a problem (FR-017), and server field errors land on their fields (FR-007 to FR-014). Adds 'Create game' to My games and a fixture-backed Playwright journey."
+        },
+        {
+          "id": "WEB-3",
+          "title": "Edit an existing game",
+          "status": "todo",
+          "description": "/host/games/:gameId/edit: loads the configuration and each round's saved graph (GET /api/problems/{id}), keeps unchanged rounds as EXISTING problems, regenerates every round after a confirmed difficulty change, opens the Preview dialog (FR-023), and shows the 409 'changed somewhere else' message. Adds 'Edit' to My games."
+        },
+        {
+          "id": "WEB-4",
+          "title": "Launch and host lobby",
+          "status": "todo",
+          "description": "'Launch' on My games starts a session (POST /api/sessions) and opens /host/sessions/:sessionId on the projector layout: game PIN, players with polling until LS-6, remove with confirmation, and 'Start round 1' once LS-4 adds starting (FR-016, FR-030, FR-034, FR-035, FR-094, FR-095)."
+        },
+        {
+          "id": "WEB-5",
+          "title": "Join with game PIN and nickname",
+          "status": "todo",
+          "description": "PIN step (GET /api/join-codes/{joinCode}) then nickname step (POST /api/seats), with the backend's player-facing error sentences under their fields (FR-001 to FR-003, FR-031). Takes over /; the playground moves to /playground."
+        },
+        {
+          "id": "WEB-6",
+          "title": "Player lobby and avatar",
+          "status": "todo",
+          "description": "/lobby shows the player's own card and the others (GET /api/seats/me, polling until LS-6) and the avatar sheet (PUT /api/seats/me/avatar) (FR-033). The countdown waits for LS-4 and LS-6."
+        },
+        {
+          "id": "WEB-7",
+          "title": "Gameplay on the real API",
+          "status": "todo",
+          "description": "Moves the playground's move editor, history and final answer onto the LS-5 endpoints. Host live round and results pages follow LS-4 and LS-6."
         }
       ]
     },

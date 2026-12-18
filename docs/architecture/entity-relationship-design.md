@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables and V2 the two session tables; the remaining identity, participant, and attempt model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, and V5 the round timing and round points; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -17,7 +17,26 @@ V1 enforces row checks, unique ordering/directed connections, at most one source
 - Deleting the source configuration sets `source_configuration_id` to NULL and keeps the session and its rounds. Deleting a problem used by a session round, or a session that has rounds, is restricted (FR-108).
 - `host_user_id` holds the temporary `X-Owner-Id` until HOST-AUTH adds its foreign key.
 
-Round timing (`started_at`, `deadline_at`, `ended_at`, `end_reason`) and the session's `ended_at` come with LS-4; host disconnect, grace, and suspension columns with LS-7. The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
+Round timing and the session's `ended_at` came with V5 (below); host disconnect, grace, and suspension columns with LS-7. The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
+
+[V3](../../backend/src/main/resources/db/migration/V3__create_participants_table.sql) (LIVE-SESSION LS-2) implements `participants`, the racer seats; the overview and DBML below keep the singular `participant` name. Settled here:
+
+- A nickname is 1 to 15 characters with no spaces around it (`char_length` counts an emoji as one character, like Java's code points). A partial unique index on `(session_id, lower(nickname))` among rows with no `removed_at` makes it unique per session, ignoring case; removing a player frees it.
+- `avatar` is one of 8 shapes: `CIRCLE`, `SQUARE`, `TRIANGLE`, `DIAMOND`, `PENTAGON`, `HEXAGON`, `STAR`, `CROSS`.
+- `seat_token_digest` is the unique SHA-256 hex digest of the `mfr_seat` cookie's token; the token itself is never stored (NFR-020, NFR-025).
+- `removed_at` marks a seat the host removed; it is never earlier than `joined_at`. Deleting a session that has seats is restricted.
+
+A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, `reconnect_expires_at` with LS-7, and the `(session_id, id)` key for attempts with LS-3.
+
+[V5](../../backend/src/main/resources/db/migration/V5__add_round_timing_and_results.sql) (LIVE-SESSION LS-4c) adds round timing, the game's end, and round points. Settled here:
+
+- `session_rounds` gains `countdown_started_at`, `started_at`, `deadline_at`, `ended_at`, and `end_reason` (`TIME_UP`, `HOST`, `ALL_FINISHED`). A `PENDING` round has none of them, a `COUNTDOWN` or `ACTIVE` round the three start times only, and an `ENDED` round all five. The start comes after the countdown start, and the deadline is the start plus the frozen time limit; the countdown's length is not fixed in SQL, so saved rounds keep their own times. A `TIME_UP` round ends at its deadline; `HOST` ends it from the countdown on and `ALL_FINISHED` from the start on, both before the deadline (FR-039, FR-042 to FR-045, FR-048).
+- A partial index on `deadline_at` over running rounds (`COUNTDOWN`, `ACTIVE`) serves the deadline job (LS-4f).
+- `game_sessions.ended_at` is set exactly when the game is `FINISHED`, never before its launch (FR-047).
+- `player_attempts.completion_points` is written when the round ends: `NULL` while `SOLVING`, exactly 0 for `TIMEOUT` and `ENDED_BY_HOST` (FR-080), and 0 to 1000 for a verified finish, which has none until its round ends (owner, 2026-12-15). A live scoreboard works a finisher's points out from the round's times and the attempt's finish, which never change afterwards, so the stored points equal what it showed.
+- An attempt has no end time of its own: it closes when its round ends, and the round's `ended_at` is that one fact (owner, 2026-12-15).
+
+Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored attempts) leave every new column `NULL` and stay valid. Checks that span rows, such as "an `IN_ROUND` game has exactly one running round" or "a `FINISHED` game has ended every round", stay in `GameSession` and the locked adapters, without triggers.
 
 ## Relationship overview
 
@@ -33,12 +52,11 @@ erDiagram
     game_configurations |o--o{ game_session : launched_from
     game_session ||--|{ session_round : freezes
     graph_problems ||--o{ session_round : frozen_problem
-    game_session ||--o{ participant : admits
+    game_session ||--o{ participant : seats
     session_round ||--o{ player_attempt : has
     participant ||--o{ player_attempt : solves
     player_attempt ||--o{ augmentation_step : records
     player_attempt ||--o{ attempt_command : deduplicates
-    player_attempt ||--o{ final_submission : evaluates
     augmentation_step |o--o{ augmentation_step : precedes
 ```
 
@@ -52,11 +70,10 @@ This overview shows domain relationships. The DBML also includes containment key
 | Saved games | `game_configurations`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
 | Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
 | Live play | `game_session`, `session_round` | Frozen settings and problem selections alongside authoritative lifecycle timestamps. |
-| Racer seats | `participant` | Session-local nickname/avatar, optional account link, removal, and private reconnect credential digest. |
-| Solving and round results | `player_attempt` | One racer's active branch, revision, incorrect-final count, status, completion time, and awarded points per round. |
-| Submitted history | `augmentation_step` | Immutable ordered path, entered bottleneck, residual changes, and exact player-entered graph snapshot. |
-| Command receipts | `attempt_command` | Durable idempotency for augmentations, Undo, restart, and final submissions. |
-| Final answers | `final_submission` | Immutable evaluated final answers tied to the revision and branch that were checked. |
+| Racer seats | `participant` | Session-local nickname (unique among active seats, ignoring case) and avatar, optional account link, removal (which frees the nickname and stops the seat cookie), and the private seat token digest. At most 25 active seats per session for now. |
+| Solving and round results | `player_attempt` | One racer's position (head and tail), revision, incorrect-final count, status, finish time, and completion points (V5, written when the round ends) per round. |
+| Submitted history | `augmentation_step` | Immutable path, entered bottleneck, and edited residual edges exactly as typed. No snapshot is stored: loading rebuilds each from its parent with the step's edits. |
+| Command receipts | `attempt_command` | One row per accepted action (augmentations, Undo, Redo, move to a step, restart, final answers) with its reply, for idempotent retries. A final answer is a row here. |
 
 ## Saved configurations and frozen sessions
 
@@ -92,7 +109,7 @@ The snapshot stores the complete player-entered capacities, including zero-capac
 
 `player_attempt` is unique on `(round_id, participant_id)`. Composite foreign keys ensure its round and participant belong to the same session.
 
-Steps are addressed by `(attempt_id, step_number)`. `head_step_number` marks where the player is now and `tail_step_number` the furthest step on the visible line Start → … → tail (null = Start). Steps after the head are undone and can be redone; a new move becomes both head and tail, so undone steps leave the line for good. Each step records its parent step number and creation revision. Composite foreign keys require the head, the tail, and every parent to belong to the same attempt.
+Steps are addressed by `(attempt_id, step_number)`. `head_step_number` marks where the player is now and `tail_step_number` the furthest step on the visible line Start → … → tail (null = Start). Steps after the head are undone and can be redone; a new move becomes both head and tail, so undone steps leave the line for good. Each step records its parent step number, which is earlier than its own, and the action ID of the command that made it. Composite foreign keys require the head, the tail, and every parent to belong to the same attempt; the keys between the three attempt tables are checked at commit, because one save writes the attempt, its new command, and its new step together.
 
 ```text
 A -> B -> C       head=C, tail=C, revision=3
@@ -104,23 +121,23 @@ Stored history also retains C.
 
 Undo changes the head and increments the attempt revision. It restores the preceding stored snapshot exactly; a null head restores the initial residual state derived from the immutable original graph. It never deletes steps or reduces incorrect-final counts (FR-063, FR-071 through FR-074, NFR-016 through NFR-018).
 
-The proposed restart representation retains the same logical attempt row, moves its head and tail to the initial state (clearing Redo), and advances its revision while preserving final-submission history and penalties. Restart eligibility and detailed lifecycle transitions still need refinement; this representation does not define those rules.
+The proposed restart representation retains the same logical attempt row, moves its head and tail to the initial state (clearing Redo), and advances its revision while preserving the command history and penalties. Restart eligibility and detailed lifecycle transitions still need refinement; this representation does not define those rules.
 
 ## Idempotency, timing, and scoring
 
-`attempt_command` is necessary in this proposal because an idempotency key on an augmentation alone cannot deduplicate Undo or final submissions. It has its own `bigint` ID and is unique on `(attempt_id, client_action_id)`. A request digest distinguishes an identical retry from reuse of the same action ID with a different payload (FR-111, NFR-012).
+`attempt_command` is necessary in this proposal because an idempotency key on an augmentation alone cannot deduplicate Undo or final submissions. It has its own `bigint` ID and is unique on `(attempt_id, client_action_id)` and on `(attempt_id, resulting_revision)`, which is always `expected_revision + 1`. A retry is recognised by comparing the whole command with the saved one (FR-111, NFR-012), so each fact of the command is stored once: Undo, Redo, and restart need only the action ID and expected revision; a Submit's move is its `augmentation_step` row (its expected head is that step's parent); only a move to a step and a final answer keep a `command_payload`. The reply is `resulting_revision` plus `reply_head_step_number` (history actions) or `final_status` and `failed_part` (final answers).
 
-For an accepted command, the receipt, any new step/final answer, and attempt revision/head/result updates commit in one transaction. Conditional revision checks and round-state/deadline coordination prevent stale writes and submissions racing round closure. Acknowledgment follows commit. Rejected Guided moves leave the attempt state unchanged. The domain records receipts only for accepted commands, so a rejected command retried with the same action ID is evaluated again and still changes nothing. Duplicate detection must return an already-recorded result even if the original command has since finished the attempt or the round has ended.
+For an accepted command, the receipt, any new step, and the attempt's revision, head, and result updates commit in one transaction. Conditional revision checks and round-state/deadline coordination prevent stale writes and submissions racing round closure. Acknowledgment follows commit. Rejected Guided moves leave the attempt state unchanged. The domain records receipts only for accepted commands, so a rejected command retried with the same action ID is evaluated again and still changes nothing. Duplicate detection must return an already-recorded result even if the original command has since finished the attempt or the round has ended.
 
-Final submissions identify both `submitted_revision` and `head_step_number`, so later Undo or restart cannot change which solution was evaluated. Each stores the entered flow, the source-side node keys, and the cut edge IDs (FR-060), plus `failed_part`, the first failing part (moves, flow, or cut; null when correct), which is the only feedback the player receives. An incorrect evaluated final increments `incorrect_final_submissions` once in the same transaction. Counts remain independent of active history; the enabled deduction is `min(count * 50, 250)` points (FR-078, FR-083). The completion-point formula and tie-breaking remain unresolved (FR-077, FR-084).
+A final answer's command row keeps its expected revision and, in `command_payload`, the expected head, the entered flow, the source-side node keys, and the cut edge IDs (FR-060), so later Undo or restart cannot change which solution was evaluated. Its `failed_part`, the first failing part (moves, flow, or cut; null when correct), is the only feedback the player receives. An incorrect evaluated final increments `incorrect_final_submissions` once in the same transaction. Counts remain independent of active history; the enabled deduction is `min(count * 50, 250)` points (FR-078, FR-083). A verified finish earns `max(0, round(1000 * time left / time limit) - deduction)`; within a round, more points rank first, equal points go to the earlier server finish, and exact ties share a rank (FR-077, FR-084, LS-4b, owner 2026-12-15).
 
-`player_attempt` holds the round result, including `VERIFIED_FINISHED`, `TIMEOUT` (the timer ran out), or `ENDED_BY_HOST` (the host ended the round by hand while the player was still solving; formerly `DNF`). Timeout receives zero completion points; other non-completion scoring and interruption classifications need explicit rules. A separate result table is unnecessary initially. Session totals derive from awarded points across round attempts, rather than maintaining a second authoritative leaderboard (FR-045, FR-048, FR-080 through FR-082).
+`player_attempt` holds the round result, including `VERIFIED_FINISHED`, `TIMEOUT` (the timer ran out), or `ENDED_BY_HOST` (the host ended the round by hand while the player was still solving; formerly `DNF`). `TIMEOUT`, `ENDED_BY_HOST`, and no attempt at all receive zero completion points. Ending a round writes every attempt's `completion_points` and closing status in one transaction. A separate result table is unnecessary. Session totals derive from awarded points across round attempts, rather than maintaining a second authoritative leaderboard (FR-045, FR-048, FR-080 through FR-082).
 
 Round start, deadline, and actual end timestamps are server-owned. Persisted host disconnect/grace/suspension timestamps support recovery without resetting an active round. These fields support FR-042 through FR-049 and FR-104 through FR-112; they do not settle the lifecycle state machine or the transaction/locking protocol.
 
 ## Access and transient state
 
-- Store the private reconnection credential's digest on the racer seat. An account ID, nickname, seat ID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
+- Store the private seat token's digest (`seat_token_digest`) on the racer seat. An account ID, nickname, seat ID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
 - The host's registered identity anchors presenter authorization and recovery. The authentication mechanism and credential lifecycle still need design.
 - Do not expose private reference maximum-flow values, future round graphs, other racers' snapshots, or internal validation details through entity serialization. Challenge draft receipts must contain no correctness hints (FR-027, FR-075, FR-091).
 - Socket connections, viewer subscriptions/counts, generic activity, and unsubmitted path/residual edits are ephemeral. They do not need authoritative database tables for the current requirements. Durable snapshots remain the recovery boundary (FR-087 through FR-093, FR-110).
@@ -131,7 +148,7 @@ Round start, deadline, and actual end timestamps are server-owned. Persisted hos
 DBML expresses primary/unique keys, foreign keys, and selected checks. It does not by itself enforce all domain rules. Before implementation, migrations and transactional services must additionally ensure:
 
 - Exactly one source and sink, complete graph suitability, immutable validated graphs, and frozen session settings/problem references.
-- Atomic saving of complete configurations and selected validated problems; valid launch configuration, session capacity, admission cutoff, host exclusion from racing, and ownership checks.
+- Atomic saving of complete configurations and selected validated problems; valid launch configuration, session capacity, the join cutoff, host exclusion from racing, and ownership checks.
 - Monotonic attempt revisions; parent steps older than their child; head/parent matching the accepted command; and acyclic active history.
 - JSON document shape, node/edge membership, complete snapshots, and mode-appropriate validation.
 - Atomic agreement between receipts, resulting revisions, final-answer history, counters, finish timestamps, and awarded points.
@@ -142,11 +159,10 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- Authentication method, account credential schema, and reconnect credential issue/rotation/expiry policy.
-- Round end reasons, host recovery transitions, and restart permissions. Session and round states are settled by V2.
-- Completion-point formula, tie-breaking, and interruption/non-completion scoring.
+- Authentication method, account credential schema, and the seat cookie's expiry and rotation (LS-7). Issuing the seat token at join is settled by V3.
+- Host recovery transitions and restart permissions. Session and round states are settled by V2, round end reasons and timing by V5.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
-- Nickname uniqueness and whether one registered account may hold multiple racer seats in a session.
+- Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.
 - Retention, deletion/anonymization, and historical results visibility. The join-code format and reuse are settled by V2.
 
 These remain design questions, not newly approved requirements or a duplicated implementation backlog.

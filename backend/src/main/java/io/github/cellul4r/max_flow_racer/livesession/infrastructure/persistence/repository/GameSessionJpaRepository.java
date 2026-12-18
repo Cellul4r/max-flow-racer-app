@@ -4,8 +4,10 @@ import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import jakarta.persistence.LockModeType;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 
 /** Spring Data access to live sessions and their rounds. Callers own the surrounding transaction. */
@@ -17,4 +19,42 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
     /** Empty for both missing sessions and sessions hosted by someone else. Rounds come in the same query. */
     @EntityGraph(attributePaths = "rounds")
     Optional<GameSessionEntity> findByIdAndHostUserId(long id, long hostUserId);
+
+    /** The session with its rounds in the same query, whoever hosts it. A plain read, without a lock. */
+    @EntityGraph(attributePaths = "rounds")
+    Optional<GameSessionEntity> findWithRoundsById(long id);
+
+    /** The session in any state other than {@code state} that holds the code. A plain read, without a lock. */
+    Optional<GameSessionEntity> findByJoinCodeAndStateNot(String joinCode, SessionState state);
+
+    /**
+     * The same session, with its row locked until the transaction ends
+     * (PostgreSQL: {@code SELECT ... FOR NO KEY UPDATE}). Another transaction
+     * locking or updating this session waits, so joins of one game take turns
+     * and a join never overlaps the game starting; joins of different games
+     * never wait for each other. Inserting a seat that references the session
+     * is not blocked by it.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<GameSessionEntity> findLockedByJoinCodeAndStateNot(String joinCode, SessionState state);
+
+    /**
+     * The host's session with its row locked until the transaction ends
+     * (PostgreSQL: {@code SELECT ... FOR NO KEY UPDATE}), so the host's
+     * actions on one game, and joins and removals, take turns; other games
+     * never wait. Empty for both missing sessions and sessions hosted by
+     * someone else. The rounds load in a second query of the same
+     * transaction: PostgreSQL cannot lock the nullable side of the outer join
+     * that fetching them together would need.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<GameSessionEntity> findLockedByIdAndHostUserId(long id, long hostUserId);
+
+    /**
+     * The session with its row locked like {@link #findLockedByIdAndHostUserId},
+     * whoever hosts it: the deadline job and the last finish end rounds for
+     * the game, not for a host.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<GameSessionEntity> findLockedById(long id);
 }

@@ -8,7 +8,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.MoveValidati
  * Submits one augmentation (GAMEPLAY-CORE US1), checked by the round's mode:
  * Guided Mode saves only an exactly right move and explains a wrong one;
  * Challenge Mode saves any well-formed move as typed, with no hint (FR-075).
- * The presentation adapter supplies the participant ID.
+ * The presentation adapter supplies the participant and round IDs.
  */
 public final class SubmitAugmentationUseCase {
     private final AttemptActionRunner actions;
@@ -22,8 +22,8 @@ public final class SubmitAugmentationUseCase {
         this.validations = validations;
     }
 
-    public AttemptReply execute(long participantId, long attemptId, SubmitAugmentation command) {
-        return actions.run(participantId, attemptId,
+    public AttemptReply execute(long participantId, long roundId, SubmitAugmentation command) {
+        return actions.run(participantId, roundId,
                 (attempt, now) -> attempt.submit(command, validations.forMode(attempt.mode())));
     }
 }

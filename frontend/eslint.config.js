@@ -25,11 +25,12 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/components/ui/button.tsx'],
+    // shadcn components export their variant helpers next to the component.
+    files: ['src/components/ui/button.tsx', 'src/components/ui/badge.tsx'],
     rules: {
       'react-refresh/only-export-components': ['error', {
         allowConstantExport: true,
-        allowExportNames: ['buttonVariants'],
+        allowExportNames: ['buttonVariants', 'badgeVariants'],
       }],
     },
   },

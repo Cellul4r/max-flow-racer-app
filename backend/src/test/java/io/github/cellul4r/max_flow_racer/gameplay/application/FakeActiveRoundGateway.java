@@ -6,22 +6,25 @@ import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 
-/** Test stand-in for the round port: open until {@link #close()}, and it remembers when it was asked. */
+/** Test stand-in for the round port: open until {@link #close()}, and it remembers which round was asked about and when. */
 final class FakeActiveRoundGateway implements ActiveRoundGateway {
-    private final List<Instant> askedAt = new ArrayList<>();
+    record Question(long roundId, Instant now) {
+    }
+
+    private final List<Question> asked = new ArrayList<>();
     private boolean open = true;
 
     void close() {
         open = false;
     }
 
-    List<Instant> askedAt() {
-        return List.copyOf(askedAt);
+    List<Question> asked() {
+        return List.copyOf(asked);
     }
 
     @Override
-    public boolean isOpen(long attemptId, Instant now) {
-        askedAt.add(now);
+    public boolean isOpen(long roundId, Instant now) {
+        asked.add(new Question(roundId, now));
         return open;
     }
 }

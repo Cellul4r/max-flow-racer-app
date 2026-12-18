@@ -2,10 +2,13 @@ package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.AttemptCommand;
@@ -32,11 +35,15 @@ import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
  * {@link FinalAnswerChecker} and the server time to {@link #submitFinalAnswer},
  * rather than stored, so the attempt stays plain state plus rules and the use
  * case decides which collaborators fit the round.
+ *
+ * <p>{@link #start} makes a new attempt at the original residual graph;
+ * {@link #restore} rebuilds a saved one, and {@link #receipts} and
+ * {@link #allSteps} give out what must be saved.
  */
 public final class PlayerAttempt {
     private final FlowNetwork network;
     private final GameMode mode;
-    private final CommandReceipts receipts = new CommandReceipts();
+    private final CommandReceipts receipts;
     private AttemptHistory history;
     private long revision;
     private AttemptStatus status = AttemptStatus.SOLVING;
@@ -47,6 +54,19 @@ public final class PlayerAttempt {
         this.network = network;
         this.mode = mode;
         this.history = AttemptHistory.start(network);
+        this.receipts = new CommandReceipts();
+    }
+
+    private PlayerAttempt(FlowNetwork network, GameMode mode, AttemptHistory history, AttemptProgress progress,
+            CommandReceipts receipts) {
+        this.network = network;
+        this.mode = mode;
+        this.history = history;
+        this.revision = progress.revision();
+        this.status = progress.status();
+        this.incorrectFinalSubmissions = progress.incorrectFinalSubmissions();
+        this.finishedAt = progress.finishedAt();
+        this.receipts = receipts;
     }
 
     public static PlayerAttempt start(FlowNetwork network, GameMode mode) {
@@ -54,6 +74,58 @@ public final class PlayerAttempt {
             throw new IllegalArgumentException("Network and mode must not be null");
         }
         return new PlayerAttempt(network, mode);
+    }
+
+    /**
+     * Rebuilds a saved attempt from its history ({@link AttemptHistory#restore}),
+     * its counters, and the receipts of its accepted actions, so it behaves
+     * exactly like the attempt that was saved: the same position, the same
+     * reply to a retried action, and the same result for the next one. Saved
+     * data that does not fit together is refused rather than loaded: a history
+     * of another problem, a receipt after the attempt's revision or two for one
+     * revision, a move reply whose head is not a stored step or whose snapshot
+     * is not that step's, and two receipts for one action ID.
+     */
+    public static PlayerAttempt restore(FlowNetwork network, GameMode mode, AttemptHistory history,
+            AttemptProgress progress, List<CommandReceipt> receipts) {
+        if (network == null || mode == null || history == null || progress == null || receipts == null) {
+            throw new IllegalArgumentException("Network, mode, history, progress, and receipts must not be null");
+        }
+        if (!history.snapshotAt(Optional.empty()).equals(PlayerSnapshot.initial(network))) {
+            throw new IllegalArgumentException("Saved history belongs to another problem");
+        }
+        requireReceiptsFit(receipts, history, progress.revision());
+        return new PlayerAttempt(network, mode, history, progress, CommandReceipts.restore(receipts));
+    }
+
+    private static void requireReceiptsFit(List<CommandReceipt> receipts, AttemptHistory history, long revision) {
+        Set<StepId> storedSteps = history.allSteps().stream().map(AugmentationStep::id).collect(Collectors.toSet());
+        Set<Long> revisions = new HashSet<>();
+        for (CommandReceipt receipt : receipts) {
+            long at = receipt.reply().revision();
+            if (at > revision) {
+                throw new IllegalArgumentException(
+                        "Saved receipt for revision " + at + " is after the attempt's revision " + revision);
+            }
+            if (!revisions.add(at)) {
+                throw new IllegalArgumentException("Saved receipts repeat revision " + at);
+            }
+            if (receipt.reply() instanceof AttemptReply reply) {
+                requireReplyFits(reply, history, storedSteps);
+            }
+        }
+    }
+
+    /** A move reply shows the player's position then: a stored step (or Start) and that step's snapshot. */
+    private static void requireReplyFits(AttemptReply reply, AttemptHistory history, Set<StepId> storedSteps) {
+        if (reply.head().filter(head -> !storedSteps.contains(head)).isPresent()) {
+            throw new IllegalArgumentException("Saved reply at revision " + reply.revision() + " points to step "
+                    + reply.head().get().value() + ", which is not stored");
+        }
+        if (!reply.snapshot().equals(history.snapshotAt(reply.head()))) {
+            throw new IllegalArgumentException(
+                    "Saved reply at revision " + reply.revision() + " has a snapshot that is not its step's");
+        }
     }
 
     public AttemptReply submit(SubmitAugmentation command, MoveValidation validation) {
@@ -198,5 +270,10 @@ public final class PlayerAttempt {
 
     public Collection<AugmentationStep> allSteps() {
         return history.allSteps();
+    }
+
+    /** Every accepted action with its reply, in the order accepted, so they can be saved; read-only. */
+    public List<CommandReceipt> receipts() {
+        return receipts.all();
     }
 }

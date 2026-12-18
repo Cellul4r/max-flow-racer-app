@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.gameplay.application;
 
 import java.io.Serial;
 
-/** An attempt that is missing or belongs to another participant; both look the same to the caller. */
+/** The player's game could not be found: no attempt was saved and no such round exists. */
 public final class AttemptNotFoundException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 1L;
