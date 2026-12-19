@@ -1,6 +1,6 @@
 # Browser tests
 
-Run `npm run test:e2e -- --workers=2` from `frontend/`.
+Run `npm run test:e2e` from `frontend/`. It uses one worker (`workers: 1` in `playwright.config.ts`) so Chromium and Firefox never run side by side; pass `--workers=2` only on a machine with room for both.
 Playwright starts Vite and runs the Chromium and Firefox projects.
 
 `playground.spec.ts` covers:

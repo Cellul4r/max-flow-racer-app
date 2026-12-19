@@ -27,22 +27,51 @@ describe('routes', () => {
   })
 
   describe('an unknown address', () => {
-    it('explains what happened, names the address, and links to My games', async () => {
+    it('explains what happened and names the address, with no error code', async () => {
       renderWithProviders(<App />, { route: '/hots/games' })
 
       const main = screen.getByRole('main')
       expect(within(main).getByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument()
-      expect(main).toHaveTextContent('We couldn’t find a page at /hots/games. Check the address for a typo.')
+      expect(within(main).getByText('/hots/games')).toBeInTheDocument()
+      expect(main).toHaveTextContent('There’s no page at this address. Check it for a typo.')
       expect(main).not.toHaveTextContent('404')
-      expect(screen.getByRole('link', { name: 'Go to My games' })).toHaveAttribute('href', '/host/games')
       await waitFor(() => expect(document.title).toBe('Page not found · MaxFlow Racer'))
     })
 
-    it('hides the decorative icon from screen readers', () => {
+    it('sends a player, who has no account, to the start page, and still offers hosts My games', () => {
+      renderWithProviders(<App />, { route: '/lobyy' })
+
+      const main = screen.getByRole('main')
+      expect(within(main).getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '/')
+      expect(main).toHaveTextContent('Hosting a game? Go to My games')
+      expect(within(main).getByRole('link', { name: 'Go to My games' })).toHaveAttribute('href', '/host/games')
+      expect(screen.getByRole('link', { name: 'MaxFlow Racer' })).toHaveAttribute('href', '/')
+    })
+
+    it('sends a host who mistyped an address under /host/ straight to My games', () => {
+      renderWithProviders(<App />, { route: '/host/gmaes' })
+
+      const main = screen.getByRole('main')
+      expect(within(main).getByRole('link', { name: 'Go to My games' })).toHaveAttribute('href', '/host/games')
+      expect(within(main).queryByRole('link', { name: 'Go to the start page' })).not.toBeInTheDocument()
+      expect(main).not.toHaveTextContent('Hosting a game?')
+      expect(screen.getByRole('link', { name: 'MaxFlow Racer' })).toHaveAttribute('href', '/host/games')
+    })
+
+    it('reads the heading before the address, and hides the drawing\'s nodes and edges from screen readers', () => {
       const { container } = renderWithProviders(<App />, { route: '/no-such-page' })
 
-      const icon = container.querySelector('svg')
-      expect(icon).toHaveAttribute('aria-hidden', 'true')
+      const main = screen.getByRole('main')
+      const heading = within(main).getByRole('heading', { level: 1 })
+      const address = within(main).getByText('/no-such-page')
+      expect(heading.compareDocumentPosition(address) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // S, T, the edges and their arrowheads are drawing only; the address is the one thing read out.
+      for (const svg of container.querySelectorAll('svg')) {
+        expect(svg.closest('[aria-hidden="true"]')).not.toBeNull()
+      }
+      for (const node of ['S', 'T', '0']) {
+        expect(within(main).getByText(node).closest('[aria-hidden="true"]')).not.toBeNull()
+      }
     })
 
     it('offers to go back only when there is a page to go back to', async () => {

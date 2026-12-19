@@ -1483,7 +1483,7 @@
           "acceptanceCriteria": [
             "Every API request carries X-Owner-Id: VITE_DEV_OWNER_ID, or 1 when unset or empty; a header the caller set is kept.",
             "/host redirects to /host/games inside HostLayout, whose My games link is marked as the current page; / still shows the playground.",
-            "An unknown address shows the not-found page in plain words, with no error code: a decorative route-off icon (hidden from screen readers) that pops in once, the heading 'Page not found', 'We couldn’t find a page at <address>. Check the address for a typo.', a 'Go to My games' link, and 'Go back' only when the visit has an earlier page; the tab title is 'Page not found · MaxFlow Racer'. My games' title is 'My games · MaxFlow Racer'.",
+            "An unknown address shows the not-found page in plain words, with no error code (redesigned 2026-12-19): a wordmark bar, the centered heading 'Page not found', then a drawing in the playground's graph style where S reaches a node holding the address but its only edge onward to T has capacity 0 (S, T and the edges are hidden from screen readers; the address is read out), 'There’s no page at this address. Check it for a typo.', a way on, and 'Go back' only when the visit has an earlier page. The way on depends on the address, because players have no account (owner, 2026-12-19): under /host/ it is 'Go to My games'; anywhere else it is 'Go to the start page' (to /) with 'Hosting a game? Go to My games' below it, and the wordmark links to the same place as the main button. The drawing is vertical below 640px so a long address never scrolls sideways; on load its reached edge grows out of S with a transform, its arrowhead settles in, and the zero edge fades in, all motion-safe only. The tab title is 'Page not found · MaxFlow Racer'. My games' title is 'My games · MaxFlow Racer'.",
             "My games shows one card per saved game, most recently edited first, with the title, the optional description, '3 rounds · 8, 10, 12 min', 'Guided Mode' or 'Challenge Mode', the difficulty word with a signal icon, 'Penalties on' only when enabled, and 'Edited 2 Dec 2026'.",
             "While the list loads, three card-shaped skeletons and the status 'Loading your games…' show; when it arrives, the cards fade and rise in 60 ms apart, and appear at once when the device asks for reduced motion (the animation is opted into with motion-safe:).",
             "No games shows 'No games yet' with 'Create a game, then launch it to get a game PIN for your class.'; a failed load shows an alert with 'Try again', which loads the list again.",
@@ -1491,7 +1491,7 @@
           ],
           "files": [
             "frontend/src/api/http.ts (owner header), frontend/src/vite-env.d.ts, frontend/.env.local.example, frontend/README.md",
-            "frontend/src/App.tsx, frontend/src/components/layout/{HostLayout, NotFoundPage}.tsx",
+            "frontend/src/App.tsx, frontend/src/components/layout/{HostLayout, NotFoundPage}.tsx, frontend/src/index.css (draw-edge keyframes)",
             "frontend/src/features/host-games/{MyGamesPage, GameCard, GameCardSkeleton, DeleteGameDialog}.tsx, format.ts",
             "frontend/src/components/ui/{alert-dialog, badge, card, dropdown-menu, skeleton}.tsx (shadcn), frontend/eslint.config.js (badgeVariants export)"
           ],
@@ -1499,6 +1499,7 @@
             "frontend/src/api/http.test.ts",
             "frontend/src/features/host-games/{format.test.ts, MyGamesPage.test.tsx}",
             "frontend/src/App.test.tsx",
+            "frontend/e2e/not-found.spec.ts (layout at 320 to 1440px, light/dark contrast, reduced motion; no backend), frontend/e2e/theme-helpers.ts (shared with theme.spec.ts)",
             "frontend/src/test/render.tsx (helper)"
           ]
         },
@@ -1524,7 +1525,7 @@
           "id": "WEB-5",
           "title": "Join with game PIN and nickname",
           "status": "todo",
-          "description": "PIN step (GET /api/join-codes/{joinCode}) then nickname step (POST /api/seats), with the backend's player-facing error sentences under their fields (FR-001 to FR-003, FR-031). Takes over /; the playground moves to /playground."
+          "description": "PIN step (GET /api/join-codes/{joinCode}) then nickname step (POST /api/seats), with the backend's player-facing error sentences under their fields (FR-001 to FR-003, FR-031). Takes over /; the playground moves to /playground. The not-found page's 'Go to the start page' button becomes 'Join a game' once / is the join screen."
         },
         {
           "id": "WEB-6",

@@ -95,6 +95,6 @@ MSW runs only in tests, rejects unhandled requests, resets handlers between case
 
 Playwright discovers `e2e/*.spec.ts` separately and starts Vite at `http://127.0.0.1:4173`. The current journeys check 320px, 390px, 768px, and 1440px widths. Touch/mobile input is emulated in Chromium; Firefox covers responsive desktop contexts. These checks do not claim validation on physical phones. Use independent browser contexts for future host/player journeys. It retains traces on failure; test artifacts are ignored. API generation fixtures are temporary and removed after verification.
 
-For CI, run `npm ci`, `npm run lint`, `npm run build`, `npm run test:run`, `npm run api:test`, and `npm run api:check` with Java/Maven and a reachable Postgres (configured through `.env.dev`) available. Run `npm run test:e2e -- --workers=2` after installing the browser binaries. No deployment workflow is introduced here.
+For CI, run `npm ci`, `npm run lint`, `npm run build`, `npm run test:run`, `npm run api:test`, and `npm run api:check` with Java/Maven and a reachable Postgres (configured through `.env.dev`) available. Run `npm run test:e2e` after installing the browser binaries; it runs one worker at a time (`workers: 1` in `playwright.config.ts`). No deployment workflow is introduced here.
 
 See [functional requirements](../docs/requirements/functional-requirements.md) and [non-functional requirements](../docs/requirements/non-functional-requirements.md) for the behavioral baseline.
