@@ -1341,8 +1341,28 @@
             {
               "id": "LS-5d",
               "title": "Seat and round lookup",
-              "status": "todo",
-              "description": "A gameplay port turns the mfr_seat cookie and a round number into the participant and round IDs the use cases take; live-session implements it with the active seat (by token digest) and a (session, round number) -> round ID query. No seat answers 401 'You're not in this game. Enter the game PIN to join.', an unknown round 404 (NFR-020, NFR-025)."
+              "status": "done",
+              "description": "FindPlayerRoundUseCase.execute(seatToken, roundNumber) turns the mfr_seat cookie and the round number in the URL into the player's own AttemptKey, so the action use cases keep taking IDs and a client never names a participant (NFR-020, NFR-025). The owner chose on 2026-12-19 to make it a separate use case that the LS-5f controller calls first on every endpoint, rather than resolving the seat inside each action use case. It asks gameplay's PlayerRoundGateway, which live-session implements with JpaPlayerRoundAdapter: findActivePlayer digests the token as joining stored it and finds the seat only while the player has not been removed (a malformed token finds no one); findRoundOfPlayer finds the round by number in that player's own game (SessionRoundJpaRepository.findIdOfPlayersRound). The seat is checked first: no active seat is NotInGameException ('You're not in this game. Enter the game PIN to join.', 401 in LS-5f), then a round number below 1 is InvalidAttemptRequestException (400), then a round the game lacks is UnknownRoundException ('This game has no round with that number.', 404).",
+              "acceptanceCriteria": [
+                "An active seat's token and a round number of its game give AttemptKey(round ID, participant ID).",
+                "No cookie, or an unknown, malformed, or removed seat, gives NotInGameException and looks up no round; this comes before the round number check.",
+                "A round number below 1 gives 'Round number must be positive'; a number the player's game does not have gives UnknownRoundException.",
+                "Against PostgreSQL, a round is found only in the player's own game, never another game's round with the same number."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/PlayerRoundGateway.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{FindPlayerRoundUseCase, NotInGameException, UnknownRoundException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaPlayerRoundAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/repository/SessionRoundJpaRepository.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{FindPlayerRoundUseCaseTest, InMemoryPlayerRounds}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaPlayerRoundAdapterTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java"
+              ]
             },
             {
               "id": "LS-5e",

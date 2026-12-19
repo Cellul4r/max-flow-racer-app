@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.AttemptActionRunner;
+import io.github.cellul4r.max_flow_racer.gameplay.application.FindPlayerRoundUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.MoveToStepUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.RedoAugmentationUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.RestartAttemptUseCase;
@@ -20,6 +21,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.UndoAugmentationUs
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.LoadPlayerAttemptGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
@@ -37,8 +39,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
 
 /**
  * Wiring only: the Spring Data repositories and live-session's round lookup,
- * round door, open-round check, and all-finished check are stand-ins because
- * no database runs here. Real persistence is covered by JpaPlayerAttemptPersistenceAdapterTest.
+ * round door, open-round check, all-finished check, and seat lookup are
+ * stand-ins because no database runs here. Real persistence is covered by JpaPlayerAttemptPersistenceAdapterTest.
  */
 class GameplayConfigurationTest {
 
@@ -57,7 +59,8 @@ class GameplayConfigurationTest {
                 .withBean(RoundProblemGateway.class, () -> mock(RoundProblemGateway.class))
                 .withBean(RoundDoorGateway.class, () -> mock(RoundDoorGateway.class))
                 .withBean(ActiveRoundGateway.class, () -> mock(ActiveRoundGateway.class))
-                .withBean(AllFinishedGateway.class, () -> mock(AllFinishedGateway.class));
+                .withBean(AllFinishedGateway.class, () -> mock(AllFinishedGateway.class))
+                .withBean(PlayerRoundGateway.class, () -> mock(PlayerRoundGateway.class));
     }
 
     @Test
@@ -65,6 +68,14 @@ class GameplayConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             USE_CASES.forEach(useCase -> assertThat(context).hasSingleBean(useCase));
+        });
+    }
+
+    @Test
+    void registersTheSeatAndRoundLookup() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(FindPlayerRoundUseCase.class);
         });
     }
 

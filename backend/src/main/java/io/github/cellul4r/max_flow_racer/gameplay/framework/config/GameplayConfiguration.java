@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.AttemptActionRunner;
+import io.github.cellul4r.max_flow_racer.gameplay.application.FindPlayerRoundUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.MoveToStepUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.RedoAugmentationUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.RestartAttemptUseCase;
@@ -17,6 +18,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.UndoAugmentationUs
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
@@ -34,9 +36,10 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
 /**
  * Picks the real class behind each gameplay port, builds the move rules once,
  * and hands them with the shared runner to the six player-action use cases.
- * The round lookup, the round door, the open-round check, and the
- * all-finished check come from live-session's configuration, so gameplay never depends on live-session;
- * live-session's end-round transaction uses the round's attempts from here.
+ * The round lookup, the round door, the open-round check, the all-finished
+ * check, and the seat lookup come from live-session's configuration, so
+ * gameplay never depends on live-session; live-session's end-round
+ * transaction uses the round's attempts from here.
  */
 @Configuration
 public class GameplayConfiguration {
@@ -83,6 +86,12 @@ public class GameplayConfiguration {
     @Bean
     FinalAnswerChecker finalAnswerChecker(GuidedMoveValidation exactMoves) {
         return new FinalAnswerChecker(exactMoves);
+    }
+
+    /** The seat cookie and round number become the player's own attempt key, before any action. */
+    @Bean
+    FindPlayerRoundUseCase findPlayerRoundUseCase(PlayerRoundGateway players) {
+        return new FindPlayerRoundUseCase(players);
     }
 
     /** The steps every player action shares; one repository serves both the load and the save role. */

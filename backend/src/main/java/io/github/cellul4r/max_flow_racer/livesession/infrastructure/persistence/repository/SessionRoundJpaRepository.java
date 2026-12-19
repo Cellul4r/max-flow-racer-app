@@ -56,6 +56,14 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
             """)
     Optional<DueRound> findPlaceById(long roundId);
 
+    /** The ID of round {@code roundNumber} in the participant's game; empty when that game has no such round. */
+    @Query("""
+            SELECT r.id
+            FROM SessionRoundEntity r, ParticipantEntity p
+            WHERE p.id = :participantId AND r.session.id = p.sessionId AND r.roundNumber = :roundNumber
+            """)
+    Optional<Long> findIdOfPlayersRound(long participantId, int roundNumber);
+
     /** Running rounds past their deadline, the earliest first; V5's partial index on running deadlines serves it. */
     @Query("""
             SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound(

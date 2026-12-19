@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
@@ -47,6 +48,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaPlayerRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundEndingAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
@@ -207,5 +209,11 @@ public class LiveSessionConfiguration {
     @Bean
     AllFinishedGateway allFinishedGateway(EndRoundIfAllFinishedUseCase endRound) {
         return endRound::execute;
+    }
+
+    /** Gameplay's seat and round lookup: the player behind a seat cookie, and a round of their own game. */
+    @Bean
+    PlayerRoundGateway playerRoundGateway(ParticipantJpaRepository participants, SessionRoundJpaRepository rounds) {
+        return new JpaPlayerRoundAdapter(participants, rounds);
     }
 }

@@ -11,6 +11,7 @@ import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
@@ -49,6 +50,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaParticipantPersistenceAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaPlayerRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundEndingAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundProblemAdapter;
@@ -141,13 +143,17 @@ class LiveSessionConfigurationTest {
         });
     }
 
-    /** Gameplay asks whether a round is open, and saves through its door, from live-session's rounds. */
+    /**
+     * Gameplay asks whether a round is open, saves through its door, and finds
+     * a seat's player and rounds, from live-session's tables.
+     */
     @Test
     void wiresTheJpaRoundClockAndDoorForGameplay() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(ActiveRoundGateway.class)).isInstanceOf(JpaActiveRoundAdapter.class);
             assertThat(context.getBean(RoundDoorGateway.class)).isInstanceOf(JpaRoundDoorAdapter.class);
+            assertThat(context.getBean(PlayerRoundGateway.class)).isInstanceOf(JpaPlayerRoundAdapter.class);
         });
     }
 
