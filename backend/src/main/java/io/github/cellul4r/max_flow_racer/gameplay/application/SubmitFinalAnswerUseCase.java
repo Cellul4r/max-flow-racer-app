@@ -22,7 +22,7 @@ public final class SubmitFinalAnswerUseCase {
     }
 
     public FinalAnswerReply execute(long participantId, long roundId, SubmitFinalAnswer command) {
-        return actions.run(participantId, roundId,
+        return actions.run(participantId, roundId, command,
                 (attempt, now) -> attempt.submitFinalAnswer(command, checker, now));
     }
 }

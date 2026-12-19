@@ -1275,7 +1275,7 @@
           "id": "LS-5",
           "title": "Gameplay endpoints",
           "status": "in_progress",
-          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the round named in the URL (NFR-020, NFR-025); gameplay errors become ApiErrorResponse bodies like every other module's. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase(roundId) (LS-4f) through a port of its own, since gameplay never depends on live-session, so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gap noted in LS-4d (2026-12-17): AttemptActionRunner checks that the round is open before it looks for an earlier reply, so a player retrying an action after the round ended gets 'This round has ended.' instead of their recorded reply, which entity-relationship-design.md asks for (NFR-012). LS-5 decides where the retry check goes. The owner chose on 2026-12-18 to put the round number in the URL, to add a read endpoint for the player's attempt, and to keep the endpoints in the gameplay module under a new gameplay tag (see decisions). Done in seven steps, each finished and reviewed before the next: LS-5a gameplay beans, LS-5b retries after the round ends, LS-5c everyone finished ends the round, LS-5d seat and round lookup, LS-5e read the player's attempt, LS-5f HTTP endpoints and errors, LS-5g full-context test, api:sync, and docs.",
+          "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the round named in the URL (NFR-020, NFR-025); gameplay errors become ApiErrorResponse bodies like every other module's. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase(roundId) (LS-4f) through a port of its own, since gameplay never depends on live-session, so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gap noted in LS-4d (2026-12-17), closed in LS-5b: AttemptActionRunner checked that the round is open before it looked for an earlier reply, so a player retrying an action after the round ended got 'This round has ended.' instead of their recorded reply, which entity-relationship-design.md asks for (NFR-012). The owner chose on 2026-12-18 to put the round number in the URL, to add a read endpoint for the player's attempt, and to keep the endpoints in the gameplay module under a new gameplay tag (see decisions). Done in seven steps, each finished and reviewed before the next: LS-5a gameplay beans, LS-5b retries after the round ends, LS-5c everyone finished ends the round, LS-5d seat and round lookup, LS-5e read the player's attempt, LS-5f HTTP endpoints and errors, LS-5g full-context test, api:sync, and docs.",
           "steps": [
             {
               "id": "LS-5a",
@@ -1297,8 +1297,22 @@
             {
               "id": "LS-5b",
               "title": "Retries after the round ends",
-              "status": "todo",
-              "description": "AttemptActionRunner looks for the action's recorded reply before it checks that the round is open, so a player retrying an action after the round ended gets their recorded reply instead of 'This round has ended.' (NFR-012, entity-relationship-design.md). A new action after the end is still refused with 'This round has ended.'"
+              "status": "done",
+              "description": "AttemptActionRunner.run takes the action's command, and once the round is closed it lets the action through only when the attempt has already accepted that exact command (PlayerAttempt.hasAccepted, backed by CommandReceipts.accepted: same client action ID and an equal command). The attempt then replays its saved reply first, before its own status and revision checks, so the revision does not move, nothing is saved, and the round door is never reached; this works after the attempt was closed as TIMEOUT or ENDED_BY_HOST or finished. Every other action after the end, including a reused action ID with a different command, is refused with 'This round has ended.' (FR-049, FR-112); while the round is open a reused ID still gets 'Something went wrong. Reload to continue.' The alternative of checking the round only after an action changed something was rejected, because a closed attempt would then answer 'This attempt is finished.' and Guided Mode could explain a wrong move after the deadline.",
+              "acceptanceCriteria": [
+                "A retry of an accepted move after the round closed gets the same reply, with the stored revision unchanged and no second save.",
+                "A finished player's retried winning answer after the round closed gets the same VERIFIED_FINISHED verdict and saves nothing.",
+                "After the round closed, a new action, a player's first action, and a reused action ID with a different command are refused with 'This round has ended.', the action never runs, and nothing is saved.",
+                "hasAccepted is true only for an accepted command: false for a new one, for a rejected one (no receipt), and for a known ID with a different command, which does not throw."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{CommandReceipts, PlayerAttempt}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase}.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/{CommandReceiptsTest, PlayerAttemptTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/AttemptActionRunnerTest.java"
+              ]
             },
             {
               "id": "LS-5c",

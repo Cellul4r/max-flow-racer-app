@@ -242,6 +242,20 @@ class PlayerAttemptTest {
         assertEquals(1, attempt.revision());
     }
 
+    @Test
+    void recognisesOnlyAnActionItAccepted() {
+        UndoAugmentation rejectedUndo = new UndoAugmentation(newId(), 0);
+        assertThrows(HistoryActionRejectedException.class, () -> attempt.undo(rejectedUndo));
+        SubmitAugmentation accepted = new SubmitAugmentation(newId(), 0, Optional.empty(), A);
+        attempt.submit(accepted, challenge);
+
+        assertTrue(attempt.hasAccepted(accepted));
+        assertFalse(attempt.hasAccepted(rejectedUndo), "a rejected action keeps no receipt");
+        assertFalse(attempt.hasAccepted(new UndoAugmentation(newId(), 1)), "a new action is not a retry");
+        assertFalse(attempt.hasAccepted(new SubmitAugmentation(accepted.clientActionId(), 0, Optional.empty(), B)),
+                "the same action ID with a different command is not a retry");
+    }
+
     // ---- validation per mode ----
 
     @Test

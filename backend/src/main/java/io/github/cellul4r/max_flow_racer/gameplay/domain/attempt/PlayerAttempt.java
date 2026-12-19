@@ -231,6 +231,15 @@ public final class PlayerAttempt {
         }
     }
 
+    /**
+     * True when this exact action was already accepted, so sending it again
+     * only gets its earlier reply and changes nothing. Lets a retry through
+     * after the round has ended (NFR-012).
+     */
+    public boolean hasAccepted(AttemptCommand command) {
+        return receipts.accepted(command);
+    }
+
     public long revision() {
         return revision;
     }

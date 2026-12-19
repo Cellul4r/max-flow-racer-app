@@ -23,7 +23,7 @@ public final class SubmitAugmentationUseCase {
     }
 
     public AttemptReply execute(long participantId, long roundId, SubmitAugmentation command) {
-        return actions.run(participantId, roundId,
+        return actions.run(participantId, roundId, command,
                 (attempt, now) -> attempt.submit(command, validations.forMode(attempt.mode())));
     }
 }

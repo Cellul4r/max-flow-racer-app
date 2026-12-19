@@ -13,12 +13,15 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.SavePlayer
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptResult;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StaleAttemptException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.AttemptCommand;
 
 /**
  * The steps every player action shares, so each use case supplies only its own
  * action: find the player's attempt in the round, or start one from the
  * round's graph and mode on their first action; check that the round is still
- * open at the server time; apply the action; and save the attempt only if the
+ * open at the server time, unless the action is a retry of one the attempt
+ * already accepted, which gets its earlier reply even after the round has
+ * ended (NFR-012); apply the action; and save the attempt only if the
  * action changed it. The save is conditional on the revision the attempt was
  * loaded at (0 for a new attempt, which inserts it), so a request that lost a
  * race, including another first action, is rejected instead of overwriting the
@@ -49,19 +52,21 @@ public final class AttemptActionRunner {
     /**
      * Runs {@code action} on the participant's attempt in the round. The
      * action receives the attempt and the server time, and calls one of the
-     * attempt's methods, whose own guards and rules decide what changes.
+     * attempt's methods with {@code command}, whose own guards and rules
+     * decide what changes. The runner reads the command only to recognise a
+     * retry once the round has closed.
      */
-    public <R extends AttemptResult> R run(long participantId, long roundId,
+    public <R extends AttemptResult> R run(long participantId, long roundId, AttemptCommand command,
             BiFunction<PlayerAttempt, Instant, R> action) {
-        if (action == null) {
-            throw new IllegalArgumentException("Action must not be null");
+        if (command == null || action == null) {
+            throw new IllegalArgumentException("Command and action must not be null");
         }
         requirePositive(participantId, "Participant ID");
         requirePositive(roundId, "Round ID");
         AttemptKey key = new AttemptKey(roundId, participantId);
         PlayerAttempt attempt = loadOrStart(key);
         Instant now = clock.instant();
-        if (!rounds.isOpen(roundId, now)) {
+        if (!rounds.isOpen(roundId, now) && !attempt.hasAccepted(command)) {
             throw new RoundClosedException();
         }
         long loadedRevision = attempt.revision();

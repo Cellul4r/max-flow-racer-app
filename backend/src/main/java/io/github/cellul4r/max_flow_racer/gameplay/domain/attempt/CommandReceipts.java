@@ -47,6 +47,15 @@ final class CommandReceipts {
         return Optional.of(receipt.reply());
     }
 
+    /** True when this exact command was accepted; a known ID with a different command is not. */
+    boolean accepted(AttemptCommand command) {
+        if (command == null) {
+            throw new IllegalArgumentException("Command must not be null");
+        }
+        CommandReceipt receipt = receipts.get(command.clientActionId());
+        return receipt != null && receipt.command().equals(command);
+    }
+
     /** Every receipt, in the order the actions were accepted; read-only. */
     List<CommandReceipt> all() {
         return List.copyOf(receipts.values());

@@ -21,15 +21,20 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.FakeActiveRoundGat
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.FinalAnswerReply;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StaleAttemptException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 
 /**
  * The steps every player action shares: find the player's attempt in the
- * round, check that the round is open, apply the action, and save only a
+ * round, check that the round is open (a retry of an accepted action gets its
+ * saved reply even after it closed), apply the action, and save only a
  * change, from the revision it was loaded at.
  */
 class AttemptActionRunnerTest {
@@ -44,6 +49,13 @@ class AttemptActionRunnerTest {
     private final AttemptActionRunner runner =
             new AttemptActionRunner(attempts, attempts, roundProblems, rounds, clock);
 
+    /**
+     * A command the attempt has never accepted. The runner reads the command
+     * only to let a retry through once the round has closed, so tests about
+     * anything else pass this one.
+     */
+    private static final UndoAugmentation NEW_ACTION = new UndoAugmentation(newId(), 0);
+
     /** Reads the attempt without changing it. */
     private static final BiFunction<PlayerAttempt, Instant, AttemptReply> LOOK =
             (attempt, now) -> new AttemptReply(attempt.revision(), attempt.head(), attempt.currentSnapshot());
@@ -54,7 +66,7 @@ class AttemptActionRunnerTest {
 
     @Test
     void savesAChangedAttemptFromTheRevisionItWasLoadedAt() {
-        AttemptReply reply = runner.run(PARTICIPANT, ROUND, (attempt, now) -> submit(attempt));
+        AttemptReply reply = runner.run(PARTICIPANT, ROUND, NEW_ACTION, (attempt, now) -> submit(attempt));
 
         assertEquals(1, reply.revision());
         assertEquals(1, attempts.storedRevision(KEY));
@@ -65,7 +77,7 @@ class AttemptActionRunnerTest {
     void startsAnAttemptFromTheRoundsProblemAndModeOnThePlayersFirstAction() {
         var firstKey = new AttemptKey(OTHER_ROUND, PARTICIPANT);
 
-        AttemptReply reply = runner.run(PARTICIPANT, OTHER_ROUND, (attempt, now) -> {
+        AttemptReply reply = runner.run(PARTICIPANT, OTHER_ROUND, NEW_ACTION, (attempt, now) -> {
             assertEquals(GameMode.GUIDED, attempt.mode(), "the round's mode, not another round's");
             assertEquals(0, attempt.revision());
             return attempt.submit(new SubmitAugmentation(newId(), 0, attempt.head(), solution().get(0)),
@@ -82,7 +94,7 @@ class AttemptActionRunnerTest {
     void usesTheSavedAttemptWithoutLookingUpTheRoundsProblem() {
         PlayerAttempt saved = attempts.stored(KEY).orElseThrow();
 
-        runner.run(PARTICIPANT, ROUND, (attempt, now) -> {
+        runner.run(PARTICIPANT, ROUND, NEW_ACTION, (attempt, now) -> {
             assertSame(saved, attempt);
             return LOOK.apply(attempt, now);
         });
@@ -95,7 +107,7 @@ class AttemptActionRunnerTest {
         long unknownRound = 999;
 
         var exception = assertThrows(AttemptNotFoundException.class,
-                () -> runner.run(PARTICIPANT, unknownRound, (attempt, now) -> submit(attempt)));
+                () -> runner.run(PARTICIPANT, unknownRound, NEW_ACTION, (attempt, now) -> submit(attempt)));
 
         assertEquals("We couldn't find your game.", exception.getMessage());
         assertEquals(List.of(), rounds.asked(), "an unknown round is not checked for being open");
@@ -104,7 +116,7 @@ class AttemptActionRunnerTest {
 
     @Test
     void doesNotSaveAnUnchangedAttempt() {
-        AttemptReply reply = runner.run(PARTICIPANT, ROUND, LOOK);
+        AttemptReply reply = runner.run(PARTICIPANT, ROUND, NEW_ACTION, LOOK);
 
         assertEquals(0, reply.revision());
         assertEquals(0, attempts.saves());
@@ -115,7 +127,7 @@ class AttemptActionRunnerTest {
         attempts.simulateConcurrentSave(KEY);
 
         var exception = assertThrows(StaleAttemptException.class,
-                () -> runner.run(PARTICIPANT, ROUND, (attempt, now) -> submit(attempt)));
+                () -> runner.run(PARTICIPANT, ROUND, NEW_ACTION, (attempt, now) -> submit(attempt)));
 
         assertEquals("Your game has changed. Reload to continue.", exception.getMessage());
         assertEquals(1, attempts.storedRevision(KEY), "the other request's save is kept");
@@ -127,7 +139,7 @@ class AttemptActionRunnerTest {
         PlayerAttempt winner = PlayerAttempt.start(network(), GameMode.CHALLENGE);
         submit(winner);
 
-        var exception = assertThrows(StaleAttemptException.class, () -> runner.run(OTHER_PARTICIPANT, ROUND,
+        var exception = assertThrows(StaleAttemptException.class, () -> runner.run(OTHER_PARTICIPANT, ROUND, NEW_ACTION,
                 (attempt, now) -> {
                     // The other request inserts this player's attempt between our load and our save.
                     attempts.add(OTHER_KEY, winner);
@@ -144,7 +156,7 @@ class AttemptActionRunnerTest {
     void asksAboutTheRoundAndGivesTheActionTheServerTime() {
         List<Instant> actionTimes = new ArrayList<>();
 
-        runner.run(PARTICIPANT, ROUND, (attempt, now) -> {
+        runner.run(PARTICIPANT, ROUND, NEW_ACTION, (attempt, now) -> {
             actionTimes.add(now);
             return LOOK.apply(attempt, now);
         });
@@ -158,7 +170,7 @@ class AttemptActionRunnerTest {
         rounds.close();
         List<Instant> actionTimes = new ArrayList<>();
 
-        var exception = assertThrows(RoundClosedException.class, () -> runner.run(PARTICIPANT, ROUND,
+        var exception = assertThrows(RoundClosedException.class, () -> runner.run(PARTICIPANT, ROUND, NEW_ACTION,
                 (attempt, now) -> {
                     actionTimes.add(now);
                     return submit(attempt);
@@ -171,11 +183,57 @@ class AttemptActionRunnerTest {
     }
 
     @Test
+    void aRetryAfterTheRoundClosedGetsItsSavedReply() {
+        SubmitAugmentation command = new SubmitAugmentation(newId(), 0, Optional.empty(), C);
+        AttemptReply first = runner.run(PARTICIPANT, ROUND, command, (attempt, now) -> submitting(attempt, command));
+        rounds.close();
+
+        AttemptReply retried = runner.run(PARTICIPANT, ROUND, command,
+                (attempt, now) -> submitting(attempt, command));
+
+        assertEquals(first, retried);
+        assertEquals(1, attempts.storedRevision(KEY));
+        assertEquals(1, attempts.saves(), "the retry saves nothing");
+    }
+
+    @Test
+    void aFinishedPlayersRetriedFinalAnswerAfterTheRoundClosedGetsItsVerdict() {
+        PlayerAttempt solved = played(GameMode.GUIDED, solution().toArray(AugmentationMove[]::new));
+        attempts.add(KEY, solved);
+        SubmitFinalAnswer winning = new SubmitFinalAnswer(newId(), solved.revision(), solved.head(), RIGHT);
+        FinalAnswerReply first = runner.run(PARTICIPANT, ROUND, winning,
+                (attempt, now) -> attempt.submitFinalAnswer(winning, CHECKER, now));
+        rounds.close();
+
+        FinalAnswerReply retried = runner.run(PARTICIPANT, ROUND, winning,
+                (attempt, now) -> attempt.submitFinalAnswer(winning, CHECKER, now));
+
+        assertEquals(first, retried);
+        assertEquals(AttemptStatus.VERIFIED_FINISHED, retried.status());
+        assertEquals(1, attempts.saves(), "the retry saves nothing");
+    }
+
+    @Test
+    void reusingAnActionIdAfterTheRoundClosedIsRefusedAsClosed() {
+        SubmitAugmentation command = new SubmitAugmentation(newId(), 0, Optional.empty(), C);
+        runner.run(PARTICIPANT, ROUND, command, (attempt, now) -> submitting(attempt, command));
+        rounds.close();
+        UndoAugmentation sameId = new UndoAugmentation(command.clientActionId(), 1);
+
+        var exception = assertThrows(RoundClosedException.class, () -> runner.run(PARTICIPANT, ROUND, sameId,
+                (attempt, now) -> attempt.undo(sameId)));
+
+        assertEquals("This round has ended.", exception.getMessage());
+        assertEquals(1, attempts.storedRevision(KEY));
+        assertEquals(1, attempts.saves());
+    }
+
+    @Test
     void rejectsAFirstActionOnceTheRoundIsClosed() {
         rounds.close();
 
         assertThrows(RoundClosedException.class,
-                () -> runner.run(OTHER_PARTICIPANT, ROUND, (attempt, now) -> submit(attempt)));
+                () -> runner.run(OTHER_PARTICIPANT, ROUND, NEW_ACTION, (attempt, now) -> submit(attempt)));
 
         assertEquals(Optional.empty(), attempts.stored(OTHER_KEY), "no attempt is started");
         assertEquals(0, attempts.saves());
@@ -186,7 +244,7 @@ class AttemptActionRunnerTest {
         PlayerAttempt other = PlayerAttempt.start(network(), GameMode.CHALLENGE);
         attempts.add(OTHER_KEY, other);
 
-        runner.run(OTHER_PARTICIPANT, ROUND, (attempt, now) -> {
+        runner.run(OTHER_PARTICIPANT, ROUND, NEW_ACTION, (attempt, now) -> {
             assertSame(other, attempt);
             return submit(attempt);
         });
@@ -199,9 +257,9 @@ class AttemptActionRunnerTest {
     @ValueSource(longs = { 0, -1, Long.MIN_VALUE })
     void rejectsNonPositiveIdsBeforeLookingAnythingUp(long invalidId) {
         var badParticipant = assertThrows(InvalidAttemptRequestException.class,
-                () -> runner.run(invalidId, ROUND, LOOK));
+                () -> runner.run(invalidId, ROUND, NEW_ACTION, LOOK));
         var badRound = assertThrows(InvalidAttemptRequestException.class,
-                () -> runner.run(PARTICIPANT, invalidId, LOOK));
+                () -> runner.run(PARTICIPANT, invalidId, NEW_ACTION, LOOK));
 
         assertEquals("Participant ID must be positive", badParticipant.getMessage());
         assertEquals("Round ID must be positive", badRound.getMessage());
@@ -211,7 +269,7 @@ class AttemptActionRunnerTest {
 
     @Test
     void anActionThatIsRejectedSavesNothing() {
-        var exception = assertThrows(HistoryActionRejectedException.class, () -> runner.run(PARTICIPANT, ROUND,
+        var exception = assertThrows(HistoryActionRejectedException.class, () -> runner.run(PARTICIPANT, ROUND, NEW_ACTION,
                 (attempt, now) -> attempt.undo(new UndoAugmentation(newId(), 0))));
 
         assertEquals("Nothing to undo.", exception.getMessage());
@@ -231,7 +289,12 @@ class AttemptActionRunnerTest {
                 () -> new AttemptActionRunner(attempts, attempts, roundProblems, null, clock));
         assertThrows(IllegalArgumentException.class,
                 () -> new AttemptActionRunner(attempts, attempts, roundProblems, rounds, null));
-        assertThrows(IllegalArgumentException.class, () -> runner.<AttemptReply>run(PARTICIPANT, ROUND, null));
+        assertThrows(IllegalArgumentException.class, () -> runner.<AttemptReply>run(PARTICIPANT, ROUND, NEW_ACTION, null));
+        assertThrows(IllegalArgumentException.class, () -> runner.run(PARTICIPANT, ROUND, null, LOOK));
+    }
+
+    private static AttemptReply submitting(PlayerAttempt attempt, SubmitAugmentation command) {
+        return attempt.submit(command, VALIDATIONS.forMode(attempt.mode()));
     }
 
     private static AttemptReply submit(PlayerAttempt attempt) {
