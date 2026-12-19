@@ -12,6 +12,7 @@ import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.AttemptActionRunner;
 import io.github.cellul4r.max_flow_racer.gameplay.application.FindPlayerRoundUseCase;
+import io.github.cellul4r.max_flow_racer.gameplay.application.GetPlayerAttemptUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.MoveToStepUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.RedoAugmentationUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.RestartAttemptUseCase;
@@ -76,6 +77,14 @@ class GameplayConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(FindPlayerRoundUseCase.class);
+        });
+    }
+
+    @Test
+    void registersTheReadOfThePlayersAttempt() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(GetPlayerAttemptUseCase.class);
         });
     }
 

@@ -68,6 +68,14 @@ public record SessionRound(int roundNumber, long problemId, int timeLimitMinutes
         return isRunning() && timing.get().isOpenAt(now);
     }
 
+    /**
+     * True from the start on, once the countdown is over, whether or not the
+     * round has ended since; a player may see the round's graph only from then.
+     */
+    public boolean hasStartedAt(Instant now) {
+        return isStarted() && !timing.get().isCountingDownAt(now);
+    }
+
     /** True when the deadline has passed but the round has not been ended yet (FR-043). */
     public boolean isOverdueAt(Instant now) {
         return isRunning() && timing.get().isOverAt(now);

@@ -2,6 +2,8 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import java.util.stream.Stream;
@@ -114,6 +116,45 @@ class JpaActiveRoundAdapterTest {
     @Test
     void anUnknownRoundIsNotOpen() {
         assertFalse(adapter.isOpen(Long.MAX_VALUE, Instant.parse("2026-12-07T10:02:00Z")));
+    }
+
+    @ParameterizedTest(name = "{0} at {2}: {3}")
+    @MethodSource
+    void aRoundHasStartedOnceItsCountdownIsOver(String state, String columns, String now, boolean started) {
+        long round = round(state, columns);
+
+        assertEquals(started, adapter.hasStarted(round, Instant.parse(now)));
+    }
+
+    static Stream<Arguments> aRoundHasStartedOnceItsCountdownIsOver() {
+        String started = "countdown_started_at, started_at, deadline_at";
+        return Stream.of(
+                Arguments.of("PENDING", "", "2026-12-07T10:02:00Z", false),
+                Arguments.of("COUNTDOWN", started, "2026-12-07T10:00:04Z", false),
+                Arguments.of("COUNTDOWN", started, "2026-12-07T10:00:05Z", true),
+                Arguments.of("ACTIVE", started, "2026-12-07T10:07:00Z", true));
+    }
+
+    @Test
+    void aRoundThatEndedHasStillStarted() {
+        long round = jdbc.queryForObject("""
+                INSERT INTO session_rounds (session_id, round_number, problem_id, time_limit_minutes, state,
+                                            countdown_started_at, started_at, deadline_at, ended_at, end_reason)
+                VALUES (?, 1, ?, 5, 'ENDED', %s, '2026-12-07T10:03:00Z', 'HOST') RETURNING id
+                """.formatted(TIMES), Long.class, game, problem);
+
+        assertTrue(adapter.hasStarted(round, Instant.parse("2026-12-07T10:03:30Z")));
+    }
+
+    @Test
+    void anUnknownRoundHasNotStarted() {
+        assertFalse(adapter.hasStarted(Long.MAX_VALUE, Instant.parse("2026-12-07T10:02:00Z")));
+    }
+
+    @Test
+    void rejectsAMissingTime() {
+        assertThrows(IllegalArgumentException.class, () -> adapter.isOpen(1, null));
+        assertThrows(IllegalArgumentException.class, () -> adapter.hasStarted(1, null));
     }
 
     private long round(String state, String columns) {

@@ -152,6 +152,18 @@ class SessionRoundTest {
     }
 
     @Test
+    void hasStartedOnlyOnceTheCountdownIsOver() {
+        SessionRound started = pending().start(WHISTLE);
+
+        assertFalse(pending().hasStartedAt(GO));
+        assertFalse(started.hasStartedAt(GO.minus(ONE_NANO)));
+        assertTrue(started.hasStartedAt(GO));
+        assertTrue(started.hasStartedAt(STOP.plusSeconds(60)));
+        assertTrue(started.end(RoundEndReason.HOST, GO.plusSeconds(30)).hasStartedAt(GO.plusSeconds(60)));
+        assertTrue(started.end(RoundEndReason.ALL_FINISHED, GO.plusSeconds(30)).hasStartedAt(GO.plusSeconds(60)));
+    }
+
+    @Test
     void isOverdueWhenRunningAtOrPastTheDeadline() {
         SessionRound started = pending().start(WHISTLE);
 

@@ -849,6 +849,7 @@
         "The deadline job polls (owner, 2026-12-18, LS-4f): RoundTimerJob ticks with a fixed delay of max-flow-racer.round-timer.interval (default 1s) and can be switched off with max-flow-racer.round-timer.enabled (the full-context tests switch it off and call CloseDueRoundsUseCase themselves). Deadlines are enforced on every player action, so the interval only sets how soon results appear. Polling the V5 partial index of running deadlines costs under a millisecond, survives restarts, and is safe on several replicas because ending locks the round; it would keep awake a database tier that pauses when idle (Azure Postgres Flexible Server does not pause). LS-6 may add precise one-shot timers at each deadline, keeping this poll as the safety net. The bulk COUNTDOWN -> ACTIVE update mirrors RoundTiming's rule; decisions still read the times.",
         "Results views (owner, 2026-12-18, LS-4g): players see the same full results table as the host, with their own line marked (Wayground style; a class game has at most 25 players). The game's results show each ended round's points and the total per player. A player with no attempt in a round is listed like an unfinished player, with the round's closing status (TIMEOUT or ENDED_BY_HOST), 0 points, and 0 wrong answers (as agreed 2026-12-03), and is in the totals. Each round's lines show the number of wrong final answers, which explains a Challenge Mode penalty and reveals nothing about the answer. Game results before any round has ended answer 200 with everyone on 0; state tells standings so far from final results.",
         "Results are worked out, not read back (owner, 2026-12-18, LS-4g): the results pages compute each ended round's points with RoundResults.of from the closed attempts, the same pure rule that stored completion_points when the round ended; the inputs never change after the round's door is shut, and JpaGameResultsAdapterTest checks the two agree. If the scoring rule ever changes, results must read the stored points instead, or games scored under the old rule would show different points.",
+        "Reading the player's attempt (owner, 2026-12-19, LS-5e): GET /api/seats/me/rounds/{roundNumber}/attempt is refused until the round's countdown is over, so no player sees the graph early; once started it keeps working after the round ends, so a reload shows the final position.",
         "Player gameplay API (owner, 2026-12-18, LS-5): the round number is in the URL (/api/seats/me/rounds/{roundNumber}/attempt/...), like the results and the host's start, so a delayed request from round 1 can never act on round 2's attempt. LS-5 also adds GET /api/seats/me/rounds/{roundNumber}/attempt, so a stale reply's 'Reload to continue' and a page refresh have something to reload. The endpoints live in the gameplay module under a new OpenAPI tag, gameplay (generated folder frontend/src/api/generated/gameplay); gameplay reaches the seat and round lookup and the everyone-finished check through ports that live-session implements, as with RoundProblemGateway and RoundDoorGateway."
       ],
       "openQuestions": [
@@ -1367,14 +1368,33 @@
             {
               "id": "LS-5e",
               "title": "Read the player's attempt",
-              "status": "todo",
-              "description": "GetPlayerAttemptUseCase returns the player's attempt in a round: revision, status, mode, head, snapshot, visible history, and wrong-answer count, so 'Reload to continue' and a page refresh have something to reload. Before the player's first action it returns the round's starting state and stores nothing."
+              "status": "done",
+              "description": "GetPlayerAttemptUseCase.execute(participantId, roundId) returns a PlayerAttemptView of the player's attempt in a round: revision, status, mode, head, exact snapshot (wrong Challenge values included, FR-071), visible move list, and wrong-answer count (FR-083), so 'Reload to continue' and a page refresh have something to reload (NFR-009, FR-103). It carries no correctness information (FR-075). Before the player's first action it returns the round's starting state and stores nothing; the use case has no save gateway. The owner chose on 2026-12-19 that the read refuses until the round has started, so nobody sees the graph before the host starts the round or during the countdown: it asks gameplay's ActiveRoundGateway.hasStarted (JpaActiveRoundAdapter, SessionRound.hasStartedAt: the countdown is over, ended or not), and a round that has not started is RoundNotStartedException ('This round hasn't started yet.', 409 in LS-5f), checked before anything is loaded. Once started, the read keeps working after the round ends, so a reload shows the final position. An unknown round with no saved attempt is AttemptNotFoundException.",
+              "acceptanceCriteria": [
+                "Before the player's first action the view is revision 0, SOLVING, the round's mode, no head, the initial snapshot, an empty move list, and 0 wrong answers, and nothing is stored.",
+                "A saved attempt is shown exactly: the revision, head, and snapshot of its last reply, the move list with the current and undone moves, wrong Challenge values as typed, and a finished attempt's status and wrong-answer count.",
+                "Before the countdown is over the read is refused with 'This round hasn't started yet.' and neither the attempt nor the round's graph is read; after the round ends it still works.",
+                "Against PostgreSQL, a pending or counting-down round has not started, a running or ended round has, and an unknown round has not."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{GetPlayerAttemptUseCase, PlayerAttemptView, RoundNotStartedException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/ActiveRoundGateway.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/SessionRound.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaActiveRoundAdapter.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{GetPlayerAttemptUseCaseTest, PlayerAttemptViewTest, FakeActiveRoundGateway}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/domain/SessionRoundTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaActiveRoundAdapterTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfigurationTest.java"
+              ]
             },
             {
               "id": "LS-5f",
               "title": "HTTP endpoints and errors",
               "status": "todo",
-              "description": "GameplayController under the new OpenAPI tag gameplay: POST /api/seats/me/rounds/{roundNumber}/attempt/{moves, undo, redo, move-to-step, restart, final-answer} and GET /api/seats/me/rounds/{roundNumber}/attempt, with request and response DTOs and the seat cookie hidden from the contract. GameplayExceptionHandler maps every gameplay error to ApiErrorResponse (400, 401, 404, 409), so none answers 500. OpenApiContractTest accepts the gameplay tag. Slice tests per endpoint."
+              "description": "GameplayController under the new OpenAPI tag gameplay: POST /api/seats/me/rounds/{roundNumber}/attempt/{moves, undo, redo, move-to-step, restart, final-answer} and GET /api/seats/me/rounds/{roundNumber}/attempt, with request and response DTOs and the seat cookie hidden from the contract. GameplayExceptionHandler maps every gameplay error to ApiErrorResponse (400, 401, 404, 409; the GET's RoundNotStartedException is 409), so none answers 500. OpenApiContractTest accepts the gameplay tag. Slice tests per endpoint."
             },
             {
               "id": "LS-5g",
