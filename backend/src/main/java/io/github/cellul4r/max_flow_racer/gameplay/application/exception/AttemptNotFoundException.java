@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.gameplay.application;
+package io.github.cellul4r.max_flow_racer.gameplay.application.exception;
 
 import java.io.Serial;
 

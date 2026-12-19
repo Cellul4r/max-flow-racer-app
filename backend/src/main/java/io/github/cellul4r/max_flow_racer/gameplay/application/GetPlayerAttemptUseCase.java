@@ -2,6 +2,9 @@ package io.github.cellul4r.max_flow_racer.gameplay.application;
 
 import java.time.Clock;
 
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.AttemptNotFoundException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.InvalidAttemptRequestException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundNotStartedException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.LoadPlayerAttemptGateway;

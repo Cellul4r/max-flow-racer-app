@@ -2,6 +2,9 @@ package io.github.cellul4r.max_flow_racer.gameplay.application;
 
 import java.util.Optional;
 
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.InvalidAttemptRequestException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.NotInGameException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.UnknownRoundException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 

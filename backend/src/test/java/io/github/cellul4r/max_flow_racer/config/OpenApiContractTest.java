@@ -321,7 +321,7 @@ class OpenApiContractTest extends PostgresContainerTest {
     void groupsEveryOperationUnderItsModuleTag() throws Exception {
         String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Set<String> modules = Set.of("problems", "game-configurations", "live-sessions");
+        Set<String> modules = Set.of("problems", "game-configurations", "live-sessions", "gameplay");
         Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(docs, "$.paths");
         List<String> untagged = new ArrayList<>();
 
@@ -339,6 +339,71 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath("$.paths['/api/sessions/{sessionId}/players'].get.tags[0]").value("live-sessions"))
                 .andExpect(jsonPath("$.paths['/api/game-configurations'].get.tags[0]").value("game-configurations"))
                 .andExpect(jsonPath("$.paths['/api/problem-previews'].post.tags[0]").value("problems"))
-                .andExpect(jsonPath("$.paths['/api/problems/{id}'].get.tags[0]").value("problems"));
+                .andExpect(jsonPath("$.paths['/api/problems/{id}'].get.tags[0]").value("problems"))
+                .andExpect(jsonPath("$.paths['/api/seats/me/rounds/{roundNumber}/attempt'].get.tags[0]")
+                        .value("gameplay"));
+    }
+
+    /**
+     * The player's attempt in a round: the read and the six actions, under
+     * the gameplay tag. Like the lobby, the seat cookie is never a documented
+     * parameter, and no schema names the participant.
+     */
+    @Test
+    void documentsThePlayersAttemptWithoutExposingTheSeatCookie() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String attempt = "$.paths['/api/seats/me/rounds/{roundNumber}/attempt']";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "#/components/schemas/";
+        record Operation(String path, String id, String request, String response) {
+        }
+        List<Operation> operations = List.of(
+                new Operation(attempt + ".get", "getMyAttempt", null, "PlayerAttemptResponse"),
+                new Operation(attempt.replace("attempt']", "attempt/moves']") + ".post", "submitMyMove",
+                        "SubmitMoveRequest", "AttemptReplyResponse"),
+                new Operation(attempt.replace("attempt']", "attempt/undo']") + ".post", "undoMyMove",
+                        "HistoryActionRequest", "AttemptReplyResponse"),
+                new Operation(attempt.replace("attempt']", "attempt/redo']") + ".post", "redoMyMove",
+                        "HistoryActionRequest", "AttemptReplyResponse"),
+                new Operation(attempt.replace("attempt']", "attempt/move-to-step']") + ".post",
+                        "moveMyAttemptToStep", "MoveToStepRequest", "AttemptReplyResponse"),
+                new Operation(attempt.replace("attempt']", "attempt/restart']") + ".post", "restartMyAttempt",
+                        "HistoryActionRequest", "AttemptReplyResponse"),
+                new Operation(attempt.replace("attempt']", "attempt/final-answer']") + ".post",
+                        "submitMyFinalAnswer", "FinalAnswerRequest", "FinalAnswerReplyResponse"));
+
+        for (Operation operation : operations) {
+            String path = operation.path();
+            assertEquals(operation.id(), JsonPath.read(docs, path + ".operationId"));
+            assertEquals(List.of("gameplay"), JsonPath.read(docs, path + ".tags"));
+            assertEquals(schemas + operation.response(), JsonPath.read(docs, path + ".responses['200']" + json));
+            if (operation.request() != null) {
+                assertEquals(schemas + operation.request(), JsonPath.read(docs, path + ".requestBody" + json));
+            }
+            for (String code : List.of("400", "401", "404", "409", "500")) {
+                assertEquals(schemas + "ApiErrorResponse", JsonPath.read(docs, path + ".responses['" + code + "']"
+                        + json), path + " " + code);
+            }
+            assertEquals(List.of("roundNumber"), JsonPath.read(docs, path + ".parameters[*].name"));
+        }
+        assertEquals(List.of(), JsonPath.read(docs, "$.paths..parameters[?(@.in == 'cookie')]"));
+
+        String components = "$.components.schemas.";
+        assertEquals(schemas + "Graph", JsonPath.read(docs, components + "PlayerAttemptResponse.properties.graph['$ref']"));
+        assertEquals(Set.of("revision", "status", "mode", "graph", "snapshot", "history",
+                "incorrectFinalSubmissions"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, components + "PlayerAttemptResponse.required")));
+        Map<String, Object> properties = JsonPath.read(docs, components + "PlayerAttemptResponse.properties");
+        for (String hidden : new String[] {"participantId", "roundId", "seatToken"}) {
+            assertEquals(false, properties.containsKey(hidden), "PlayerAttemptResponse must not expose " + hidden);
+        }
+        assertEquals(Set.of("clientActionId", "expectedRevision", "move"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, components + "SubmitMoveRequest.required")));
+        assertEquals("uuid", JsonPath.read(docs, components + "HistoryActionRequest.properties.clientActionId.format"));
+        assertEquals(List.of("FORWARD", "BACKWARD"),
+                JsonPath.read(docs, components + "ResidualEdgeRequest.properties.direction.enum"));
+        assertEquals(List.of("MOVES", "FLOW", "CUT"),
+                JsonPath.read(docs, components + "FinalAnswerReplyResponse.properties.failure.enum"));
     }
 }

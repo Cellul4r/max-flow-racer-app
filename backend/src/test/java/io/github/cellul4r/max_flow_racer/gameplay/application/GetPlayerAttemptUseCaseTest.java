@@ -15,6 +15,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.FakeActiveRoundGateway.Question;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.AttemptNotFoundException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.InvalidAttemptRequestException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundNotStartedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryEntry;
@@ -42,8 +45,8 @@ class GetPlayerAttemptUseCaseTest {
     void beforeTheFirstActionShowsTheRoundsStartingStateAndStoresNothing() {
         PlayerAttemptView view = useCase.execute(PARTICIPANT, ROUND);
 
-        assertEquals(new PlayerAttemptView(0, AttemptStatus.SOLVING, GameMode.CHALLENGE, Optional.empty(),
-                PlayerSnapshot.initial(network()), List.of(), 0), view);
+        assertEquals(new PlayerAttemptView(0, AttemptStatus.SOLVING, GameMode.CHALLENGE, network(),
+                Optional.empty(), PlayerSnapshot.initial(network()), List.of(), 0), view);
         assertEquals(Optional.empty(), attempts.stored(KEY), "reading starts nothing in storage");
         assertEquals(0, attempts.saves());
     }
@@ -62,6 +65,7 @@ class GetPlayerAttemptUseCaseTest {
                 new HistoryEntry(1, new StepId(1), A, true, false),
                 new HistoryEntry(2, new StepId(2), B, false, true)), view.history(),
                 "the undone move stays visible so it can be redone");
+        assertEquals(network(), view.network(), "the graph the browser draws");
         assertEquals(0, roundProblems.lookups(), "a saved attempt needs no fresh start");
         assertEquals(0, attempts.saves());
     }

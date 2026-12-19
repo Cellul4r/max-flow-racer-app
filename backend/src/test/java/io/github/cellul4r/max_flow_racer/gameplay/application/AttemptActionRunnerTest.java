@@ -18,6 +18,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.FakeActiveRoundGateway.Question;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.AttemptNotFoundException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.InvalidAttemptRequestException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundClosedException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;

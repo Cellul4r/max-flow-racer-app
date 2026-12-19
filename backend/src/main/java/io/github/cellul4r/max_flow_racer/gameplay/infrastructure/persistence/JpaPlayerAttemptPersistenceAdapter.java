@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import io.github.cellul4r.max_flow_racer.gameplay.application.RoundClosedException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundClosedException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;

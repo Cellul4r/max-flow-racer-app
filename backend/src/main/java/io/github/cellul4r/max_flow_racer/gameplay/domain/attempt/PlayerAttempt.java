@@ -257,6 +257,11 @@ public final class PlayerAttempt {
         return finishedAt;
     }
 
+    /** The round's graph this attempt is played on. */
+    public FlowNetwork network() {
+        return network;
+    }
+
     public GameMode mode() {
         return mode;
     }

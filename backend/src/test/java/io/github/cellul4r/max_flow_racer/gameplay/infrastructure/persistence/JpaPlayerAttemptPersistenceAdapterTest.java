@@ -58,7 +58,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
-import io.github.cellul4r.max_flow_racer.gameplay.application.RoundClosedException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundClosedException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;

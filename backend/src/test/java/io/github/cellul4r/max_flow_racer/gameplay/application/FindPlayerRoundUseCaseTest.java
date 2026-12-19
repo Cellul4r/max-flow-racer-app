@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.InvalidAttemptRequestException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.NotInGameException;
+import io.github.cellul4r.max_flow_racer.gameplay.application.exception.UnknownRoundException;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 
 /**

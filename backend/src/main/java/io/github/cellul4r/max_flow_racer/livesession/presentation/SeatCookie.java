@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation;
 import org.springframework.http.ResponseCookie;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.shared.presentation.PlayerSeatCookie;
 
 /**
  * The player's seat cookie: the only place that knows its name and flags.
@@ -20,8 +21,8 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
  * </ul>
  */
 final class SeatCookie {
-    static final String NAME = "mfr_seat";
-    static final String DESCRIPTION = "Uses the player's seat cookie, which the browser sends by itself.";
+    static final String NAME = PlayerSeatCookie.NAME;
+    static final String DESCRIPTION = PlayerSeatCookie.DESCRIPTION;
 
     private SeatCookie() {
     }

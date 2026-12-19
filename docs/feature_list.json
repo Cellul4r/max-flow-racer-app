@@ -751,7 +751,8 @@
           ],
           "files": [
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{LoadPlayerAttemptGateway, SavePlayerAttemptGateway, PlayerAttemptRepository, ActiveRoundGateway}.java",
-            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase, AttemptNotFoundException, RoundClosedException, InvalidAttemptRequestException}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/exception/{AttemptNotFoundException, RoundClosedException, InvalidAttemptRequestException}.java",
             "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/validation/MoveValidations.java"
           ],
           "tests": [
@@ -849,6 +850,7 @@
         "The deadline job polls (owner, 2026-12-18, LS-4f): RoundTimerJob ticks with a fixed delay of max-flow-racer.round-timer.interval (default 1s) and can be switched off with max-flow-racer.round-timer.enabled (the full-context tests switch it off and call CloseDueRoundsUseCase themselves). Deadlines are enforced on every player action, so the interval only sets how soon results appear. Polling the V5 partial index of running deadlines costs under a millisecond, survives restarts, and is safe on several replicas because ending locks the round; it would keep awake a database tier that pauses when idle (Azure Postgres Flexible Server does not pause). LS-6 may add precise one-shot timers at each deadline, keeping this poll as the safety net. The bulk COUNTDOWN -> ACTIVE update mirrors RoundTiming's rule; decisions still read the times.",
         "Results views (owner, 2026-12-18, LS-4g): players see the same full results table as the host, with their own line marked (Wayground style; a class game has at most 25 players). The game's results show each ended round's points and the total per player. A player with no attempt in a round is listed like an unfinished player, with the round's closing status (TIMEOUT or ENDED_BY_HOST), 0 points, and 0 wrong answers (as agreed 2026-12-03), and is in the totals. Each round's lines show the number of wrong final answers, which explains a Challenge Mode penalty and reveals nothing about the answer. Game results before any round has ended answer 200 with everyone on 0; state tells standings so far from final results.",
         "Results are worked out, not read back (owner, 2026-12-18, LS-4g): the results pages compute each ended round's points with RoundResults.of from the closed attempts, the same pure rule that stored completion_points when the round ended; the inputs never change after the round's door is shut, and JpaGameResultsAdapterTest checks the two agree. If the scoring rule ever changes, results must read the stored points instead, or games scored under the old rule would show different points.",
+        "The round's graph for players (owner, 2026-12-19, LS-5f): GET /api/seats/me/rounds/{roundNumber}/attempt also returns the round's graph, in the same shape as problem previews, since no other player endpoint sends it and the GET is closed until the round starts.",
         "Reading the player's attempt (owner, 2026-12-19, LS-5e): GET /api/seats/me/rounds/{roundNumber}/attempt is refused until the round's countdown is over, so no player sees the graph early; once started it keeps working after the round ends, so a reload shows the final position.",
         "Player gameplay API (owner, 2026-12-18, LS-5): the round number is in the URL (/api/seats/me/rounds/{roundNumber}/attempt/...), like the results and the host's start, so a delayed request from round 1 can never act on round 2's attempt. LS-5 also adds GET /api/seats/me/rounds/{roundNumber}/attempt, so a stale reply's 'Reload to continue' and a page refresh have something to reload. The endpoints live in the gameplay module under a new OpenAPI tag, gameplay (generated folder frontend/src/api/generated/gameplay); gameplay reaches the seat and round lookup and the everyone-finished check through ports that live-session implements, as with RoundProblemGateway and RoundDoorGateway."
       ],
@@ -960,7 +962,8 @@
               "description": "Application layer only, tested with the in-memory fakes. The gateways find an attempt by AttemptKey(roundId, participantId), a record so the two IDs cannot be swapped: LoadPlayerAttemptGateway.findByKey(key), SavePlayerAttemptGateway.saveIfRevisionMatches(key, expectedRevision, attempt), and ActiveRoundGateway.isOpen(roundId, now). New port gameplay/application/gateway/RoundProblemGateway.find(roundId) -> Optional<RoundProblem(network, mode)>. AttemptActionRunner.run(participantId, roundId, action): positive IDs; load the attempt, or start one from the round's problem and mode (an unknown round is not found); round open at the Clock's time, still before the attempt's receipt replay; run the action; then save only when the revision moved (expected revision 0 inserts). The six use cases take roundId instead of attemptId; no domain class changed.",
               "files": [
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{AttemptKey, RoundProblem, RoundProblemGateway, LoadPlayerAttemptGateway, SavePlayerAttemptGateway, ActiveRoundGateway, PlayerAttemptRepository}.java",
-                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, AttemptNotFoundException, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase}.java"
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{AttemptActionRunner, SubmitAugmentationUseCase, UndoAugmentationUseCase, RedoAugmentationUseCase, MoveToStepUseCase, RestartAttemptUseCase, SubmitFinalAnswerUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/exception/AttemptNotFoundException.java"
               ],
               "tests": [
                 "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/{AttemptKeyTest, RoundProblemTest}.java",
@@ -1352,7 +1355,8 @@
               ],
               "files": [
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/PlayerRoundGateway.java",
-                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{FindPlayerRoundUseCase, NotInGameException, UnknownRoundException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/FindPlayerRoundUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/exception/{NotInGameException, UnknownRoundException}.java",
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java",
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaPlayerRoundAdapter.java",
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/repository/SessionRoundJpaRepository.java",
@@ -1377,7 +1381,8 @@
                 "Against PostgreSQL, a pending or counting-down round has not started, a running or ended round has, and an unknown round has not."
               ],
               "files": [
-                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{GetPlayerAttemptUseCase, PlayerAttemptView, RoundNotStartedException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{GetPlayerAttemptUseCase, PlayerAttemptView}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/exception/RoundNotStartedException.java",
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/ActiveRoundGateway.java",
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java",
                 "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/SessionRound.java",
@@ -1393,8 +1398,28 @@
             {
               "id": "LS-5f",
               "title": "HTTP endpoints and errors",
-              "status": "todo",
-              "description": "GameplayController under the new OpenAPI tag gameplay: POST /api/seats/me/rounds/{roundNumber}/attempt/{moves, undo, redo, move-to-step, restart, final-answer} and GET /api/seats/me/rounds/{roundNumber}/attempt, with request and response DTOs and the seat cookie hidden from the contract. GameplayExceptionHandler maps every gameplay error to ApiErrorResponse (400, 401, 404, 409; the GET's RoundNotStartedException is 409), so none answers 500. OpenApiContractTest accepts the gameplay tag. Slice tests per endpoint."
+              "status": "done",
+              "description": "GameplayController under the new OpenAPI tag gameplay: GET /api/seats/me/rounds/{roundNumber}/attempt (getMyAttempt) and POST .../attempt/{moves, undo, redo, move-to-step, restart, final-answer} (submitMyMove, undoMyMove, redoMyMove, moveMyAttemptToStep, restartMyAttempt, submitMyFinalAnswer). Every endpoint first calls FindPlayerRoundUseCase with the mfr_seat cookie (hidden from the contract; its name now lives in shared/presentation/PlayerSeatCookie, so gameplay never imports live-session) and the round number, then the action use case, and answers 200 with the reply. Request records in gameplay/presentation/dto are checked with @Valid and Jakarta constraints (ids positive, revision not negative, the action ID a UUID, a null head or target meaning Start), so no domain constructor sees a value it would refuse with a 500; move and answer ranges stay with the move rules, which answer with a sentence. The owner chose on 2026-12-19 that the GET also returns the round's graph (PlayerAttemptView carries the network, serialized with problem's Graph shape), since no other player endpoint sends it and the GET is closed until the round starts. A wrong final answer is a 200 whose body names the failing part and its sentence. GameplayExceptionHandler maps every gameplay error to ApiErrorResponse: 400 invalid request, move, or final answer, and a wrong Guided move with a field naming the editor step (move.path, move.bottleneck, move.edits); 401 no seat; 404 no such round or nothing to play; 409 stale, reused action ID, finished attempt, rejected history action, round closed, round not started. OpenApiContractTest accepts the gameplay tag and checks the seven operations.",
+              "acceptanceCriteria": [
+                "Each endpoint finds the player's round from the seat cookie before running the action, and sends the action exactly the command its body describes.",
+                "The GET returns the round's graph, the player's snapshot in the problem's order, the move list, mode, status, head, revision, and wrong-answer count.",
+                "Missing or malformed fields answer 400 with the field named, before anything is looked up; a bad direction lists FORWARD and BACKWARD.",
+                "Every gameplay error answers its status (400, 401, 404, 409) with its own sentence, never 500; a wrong Guided move names the editor step to fix.",
+                "The contract documents the seven operations under the gameplay tag with ApiErrorResponse errors, no cookie parameter, and no participant in any schema."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/presentation/{GameplayController, GameplayExceptionHandler, GameplayApi}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/presentation/dto/*.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/shared/presentation/PlayerSeatCookie.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/SeatCookie.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/PlayerAttemptView.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/domain/attempt/PlayerAttempt.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/presentation/GameplayControllerTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/config/OpenApiContractTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{GetPlayerAttemptUseCaseTest, PlayerAttemptViewTest}.java"
+              ]
             },
             {
               "id": "LS-5g",
