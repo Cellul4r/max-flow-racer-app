@@ -1278,7 +1278,7 @@
         {
           "id": "LS-5",
           "title": "Gameplay endpoints",
-          "status": "in_progress",
+          "status": "done",
           "description": "gameplay/framework/config/GameplayConfiguration registers MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test. HTTP endpoints for submit, Undo, Redo, move-to-step, restart, and final answer, authorized by the seat cookie for the player's own attempt in the round named in the URL (NFR-020, NFR-025); gameplay errors become ApiErrorResponse bodies like every other module's. Then api:sync. After a verified final answer, the final-answer endpoint calls EndRoundIfAllFinishedUseCase(roundId) (LS-4f) through a port of its own, since gameplay never depends on live-session, so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gap noted in LS-4d (2026-12-17), closed in LS-5b: AttemptActionRunner checked that the round is open before it looked for an earlier reply, so a player retrying an action after the round ended got 'This round has ended.' instead of their recorded reply, which entity-relationship-design.md asks for (NFR-012). The owner chose on 2026-12-18 to put the round number in the URL, to add a read endpoint for the player's attempt, and to keep the endpoints in the gameplay module under a new gameplay tag (see decisions). Done in seven steps, each finished and reviewed before the next: LS-5a gameplay beans, LS-5b retries after the round ends, LS-5c everyone finished ends the round, LS-5d seat and round lookup, LS-5e read the player's attempt, LS-5f HTTP endpoints and errors, LS-5g full-context test, api:sync, and docs.",
           "steps": [
             {
@@ -1424,8 +1424,26 @@
             {
               "id": "LS-5g",
               "title": "Full-context test, api:sync, and docs",
-              "status": "todo",
-              "description": "A full-context test joins players, starts a round, plays to a verified finish, sees the round end as ALL_FINISHED, and retries an action after the end to get its recorded reply. Then api:sync generates frontend/src/api/generated/gameplay, and AGENTS.md, CLAUDE.md's backend layout, and this file describe the endpoints."
+              "status": "done",
+                "description": "GameplayApiIntegrationTest plays a round for real (HTTP, every use case, the JPA adapters, Postgres): players join a Guided game with the PIN, the host starts the round, the countdown is skipped by moving the round's times back with SQL, and each player reads the graph from GET .../attempt and plays the moves the problem generator's own solver (ReferenceFlowAnalyzer) picks, with each move's residual values worked out from the last reply, so Guided Mode checks every move. The owner chose on 2026-12-19 to play in Guided Mode and to cover a removed player and wrong round access. Removal is allowed only in the lobby (FR-034), so the removed player leaves before the round starts. Then api:sync generated frontend/src/api/generated/gameplay, and AGENTS.md, CLAUDE.md's backend layout, and frontend/README.md describe the endpoints, the ports, and the gameplay tag.",
+                "acceptanceCriteria": [
+                  "Two players play every move over HTTP; a wrong Guided bottleneck answers 400 on move.bottleneck and saves nothing; Undo and Redo move the head and raise the revision; a wrong final answer is a 200 FLOW verdict, the right one VERIFIED_FINISHED.",
+                  "The round keeps running while one player is still solving, and ends by itself as ALL_FINISHED once both have finished; a player removed in the lobby gets 401 and does not hold the round open.",
+                  "After the round ends, a retried winning answer gets a byte-identical verdict, a new action gets 409 'This round has ended.', the attempt can still be read, and the round results show both players FINISHED with the wrong-answer count.",
+                  "Without a cookie the attempt is 401; round 0 is 400; a round the game lacks is 404; before the start and during the countdown the graph is 409 'This round hasn't started yet.'; after it, the read shows the graph with S and T and stores nothing.",
+                  "api:sync, api:test, and api:check pass with the new gameplay folder; the frontend lints, builds, and its tests pass."
+                ],
+                "files": [
+                  "frontend/openapi.json",
+                  "frontend/src/api/generated/{index.ts, gameplay/gameplay.ts, models/*}",
+                  "AGENTS.md",
+                  "CLAUDE.md",
+                  "frontend/README.md"
+                ],
+                "tests": [
+                  "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/GameplayApiIntegrationTest.java",
+                  "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/LobbyApiIntegrationTest.java"
+                ]
             }
           ]
         },

@@ -84,7 +84,7 @@ Run `npm run api:sync` after changing an API. Commit `openapi.json`, `src/api/ge
 
 `src/api/http.ts` is the handwritten fetch adapter. It preserves request options and AbortSignals, supports empty responses, and throws `ApiError` with status/body for non-successful HTTP responses. It does not automatically retry commands. Authentication behavior can be added here when the relevant story defines it. Generated types provide compile-time checking; they do not automatically validate runtime payloads.
 
-The generated modules are `problems`, `game-configurations`, and `live-sessions`. Operations that use the player's seat cookie do not take it as a parameter: the browser sends it by itself.
+The generated modules are `problems`, `game-configurations`, `live-sessions`, and `gameplay`. Operations that use the player's seat cookie do not take it as a parameter: the browser sends it by itself.
 
 Export requires free localhost ports 18080 (HTTP) and 19001 (JMX), plus `.env.dev` and the dev Postgres running (`docker compose --env-file .env.dev up -d` from the repository root), because the backend always starts with a database. `api:check` does not rewrite the saved frontend contract or generated files. Both export and check write Maven build output, and Maven is stopped after export, including a cleanup attempt on failure. `api:generate` needs neither Java nor a running backend.
 

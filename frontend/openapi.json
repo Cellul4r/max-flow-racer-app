@@ -18,6 +18,30 @@
         ],
         "type": "object"
       },
+      "AttemptReplyResponse": {
+        "properties": {
+          "head": {
+            "description": "The current step; null at Start",
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "snapshot": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualCapacityResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "snapshot"
+        ],
+        "type": "object"
+      },
       "ChangeAvatarRequest": {
         "properties": {
           "avatar": {
@@ -97,6 +121,90 @@
         "required": [
           "field",
           "message"
+        ],
+        "type": "object"
+      },
+      "FinalAnswerReplyResponse": {
+        "properties": {
+          "failure": {
+            "description": "The first part that failed; null when the answer is right",
+            "enum": [
+              "MOVES",
+              "FLOW",
+              "CUT"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "description": "What failed, for the player; null when the answer is right",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "SOLVING",
+              "VERIFIED_FINISHED",
+              "TIMEOUT",
+              "ENDED_BY_HOST"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "status"
+        ],
+        "type": "object"
+      },
+      "FinalAnswerRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "cutEdges": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "expectedHead": {
+            "description": "The step the answer is for; null when no move was made",
+            "exclusiveMinimum": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "flow": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceSide": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "clientActionId",
+          "cutEdges",
+          "expectedRevision",
+          "flow",
+          "sourceSide"
         ],
         "type": "object"
       },
@@ -407,6 +515,53 @@
         ],
         "type": "object"
       },
+      "HistoryActionRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientActionId",
+          "expectedRevision"
+        ],
+        "type": "object"
+      },
+      "HistoryEntryResponse": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "move": {
+            "$ref": "#/components/schemas/MoveResponse"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "step": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "undone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "move",
+          "number",
+          "step",
+          "undone"
+        ],
+        "type": "object"
+      },
       "JoinSessionRequest": {
         "properties": {
           "joinCode": {
@@ -470,6 +625,82 @@
         ],
         "type": "object"
       },
+      "MoveRequest": {
+        "properties": {
+          "bottleneck": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualEditRequest"
+            },
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualEdgeRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bottleneck",
+          "edits",
+          "path"
+        ],
+        "type": "object"
+      },
+      "MoveResponse": {
+        "properties": {
+          "bottleneck": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualCapacityResponse"
+            },
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualEdgeResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bottleneck",
+          "edits",
+          "path"
+        ],
+        "type": "object"
+      },
+      "MoveToStepRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "target": {
+            "description": "The step to continue from; null for Start",
+            "exclusiveMinimum": 0,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientActionId",
+          "expectedRevision"
+        ],
+        "type": "object"
+      },
       "Node": {
         "properties": {
           "id": {
@@ -483,6 +714,64 @@
         "required": [
           "id",
           "label"
+        ],
+        "type": "object"
+      },
+      "PlayerAttemptResponse": {
+        "properties": {
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "head": {
+            "description": "The current step; null at Start",
+            "format": "int32",
+            "type": "integer"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntryResponse"
+            },
+            "type": "array"
+          },
+          "incorrectFinalSubmissions": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "GUIDED",
+              "CHALLENGE"
+            ],
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "snapshot": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualCapacityResponse"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "SOLVING",
+              "VERIFIED_FINISHED",
+              "TIMEOUT",
+              "ENDED_BY_HOST"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "graph",
+          "history",
+          "incorrectFinalSubmissions",
+          "mode",
+          "revision",
+          "snapshot",
+          "status"
         ],
         "type": "object"
       },
@@ -624,6 +913,98 @@
         "required": [
           "type"
         ]
+      },
+      "ResidualCapacityResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "direction",
+          "edge"
+        ],
+        "type": "object"
+      },
+      "ResidualEdgeRequest": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "edge"
+        ],
+        "type": "object"
+      },
+      "ResidualEdgeResponse": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "edge"
+        ],
+        "type": "object"
+      },
+      "ResidualEditRequest": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "direction",
+          "edge"
+        ],
+        "type": "object"
       },
       "Round": {
         "properties": {
@@ -976,6 +1357,34 @@
           "rank",
           "rounds",
           "totalPoints"
+        ],
+        "type": "object"
+      },
+      "SubmitMoveRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedHead": {
+            "description": "The step the move follows; null when it is made from Start",
+            "exclusiveMinimum": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "move": {
+            "$ref": "#/components/schemas/MoveRequest"
+          }
+        },
+        "required": [
+          "clientActionId",
+          "expectedRevision",
+          "move"
         ],
         "type": "object"
       },
@@ -1762,6 +2171,640 @@
         ]
       }
     },
+    "/api/seats/me/rounds/{roundNumber}/attempt": {
+      "get": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. The round's graph and the player's exact position on it, for a page load or 'Reload to continue'. Before the player's first action it is the round's starting position.",
+        "operationId": "getMyAttempt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAttemptResponse"
+                }
+              }
+            },
+            "description": "The graph and the player's position"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round number is not positive"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not started yet"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/final-answer": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply. A wrong answer is still accepted and counted: its verdict names the first part that failed.",
+        "operationId": "submitMyFinalAnswer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalAnswerReplyResponse"
+                }
+              }
+            },
+            "description": "The verdict: finished, or the first part that failed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field, or a flow, node, or edge outside the problem"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/move-to-step": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "moveMyAttemptToStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveToStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The player continues from the chosen step"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Already at that step or it is not in the move list, the round is not open, the attempt is finished, or the position changed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/moves": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "submitMyMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The move is saved; the player's new position"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field, a move that is not well formed, or in Guided Mode a wrong move (its field names the step to fix)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round is not open, the attempt is finished, or the position changed since the client saw it: reload"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/redo": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "redoMyMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The next undone move is made again"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nothing to redo, the round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/restart": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply. Challenge Mode only.",
+        "operationId": "restartMyAttempt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The player starts again from the original graph"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nothing to restart or not Challenge Mode, the round is not open, the attempt is finished, or the position changed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/undo": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "undoMyMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The last move is undone and can be redone"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nothing to undo, the round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
     "/api/seats/me/rounds/{roundNumber}/results": {
       "get": {
         "description": "Every player of the game, best first, with their status, points, time taken, and wrong final answers. A player who never acted is listed like any unfinished player. Uses the player's seat cookie, which the browser sends by itself.",
@@ -2507,6 +3550,10 @@
     }
   ],
   "tags": [
+    {
+      "description": "Gameplay: the player's moves, history, and final answer in a round",
+      "name": "gameplay"
+    },
     {
       "description": "Live sessions: launching, joining, the lobby, rounds, and results",
       "name": "live-sessions"

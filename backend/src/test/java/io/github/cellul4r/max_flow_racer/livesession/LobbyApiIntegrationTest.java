@@ -47,7 +47,8 @@ import jakarta.servlet.http.Cookie;
  * are carried by hand, as a browser would. The host starts and ends rounds
  * through the API. The deadline job is switched off here, so a test runs one
  * tick itself after moving a round's times into the past with SQL. Attempts
- * are inserted with SQL until the gameplay endpoints arrive (LS-5).
+ * are inserted with SQL, so their finish times, and the points scored from
+ * them, are exact; {@code GameplayApiIntegrationTest} plays them over HTTP.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
