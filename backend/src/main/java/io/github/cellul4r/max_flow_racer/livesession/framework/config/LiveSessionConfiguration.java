@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
@@ -200,5 +201,11 @@ public class LiveSessionConfiguration {
     @Bean
     RoundDoorGateway roundDoorGateway(SessionRoundJpaRepository rounds) {
         return new JpaRoundDoorAdapter(rounds);
+    }
+
+    /** Gameplay's "a player just finished": ends the round as ALL_FINISHED once everyone has (FR-044). */
+    @Bean
+    AllFinishedGateway allFinishedGateway(EndRoundIfAllFinishedUseCase endRound) {
+        return endRound::execute;
     }
 }

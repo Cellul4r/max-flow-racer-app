@@ -18,6 +18,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitAugmentation
 import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitFinalAnswerUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.UndoAugmentationUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.LoadPlayerAttemptGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
@@ -36,8 +37,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
 
 /**
  * Wiring only: the Spring Data repositories and live-session's round lookup,
- * round door, and open-round check are stand-ins because no database runs
- * here. Real persistence is covered by JpaPlayerAttemptPersistenceAdapterTest.
+ * round door, open-round check, and all-finished check are stand-ins because
+ * no database runs here. Real persistence is covered by JpaPlayerAttemptPersistenceAdapterTest.
  */
 class GameplayConfigurationTest {
 
@@ -55,7 +56,8 @@ class GameplayConfigurationTest {
                 .withBean(AttemptCommandJpaRepository.class, () -> mock(AttemptCommandJpaRepository.class))
                 .withBean(RoundProblemGateway.class, () -> mock(RoundProblemGateway.class))
                 .withBean(RoundDoorGateway.class, () -> mock(RoundDoorGateway.class))
-                .withBean(ActiveRoundGateway.class, () -> mock(ActiveRoundGateway.class));
+                .withBean(ActiveRoundGateway.class, () -> mock(ActiveRoundGateway.class))
+                .withBean(AllFinishedGateway.class, () -> mock(AllFinishedGateway.class));
     }
 
     @Test

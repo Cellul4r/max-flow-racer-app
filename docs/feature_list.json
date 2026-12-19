@@ -1317,8 +1317,26 @@
             {
               "id": "LS-5c",
               "title": "Everyone finished ends the round",
-              "status": "todo",
-              "description": "After a verified final answer (also a retried one), SubmitFinalAnswerUseCase calls a gameplay port that live-session implements with EndRoundIfAllFinishedUseCase (LS-4f), so the round ends as ALL_FINISHED once every active player has finished (FR-044). Gameplay never depends on live-session."
+              "status": "done",
+              "description": "Gameplay owns a one-method port, AllFinishedGateway.endRoundIfAllFinished(roundId), which live-session supplies as a bean that calls EndRoundIfAllFinishedUseCase (LS-4f), so gameplay never depends on live-session. SubmitFinalAnswerUseCase calls it after the runner returns a VERIFIED_FINISHED reply: the finish was saved and committed in its own transaction, and the end-round transaction then locks the game and the round and ends it as ALL_FINISHED only when every active player has finished (FR-044); two last finishes at once end the round once. A retried winning answer asks again, which is harmless for an ended round. Wrong, malformed, stale, and refused answers never ask. If the check fails, the error reaches the player and is not hidden (owner, 2026-12-19): the finish is already saved, and the retry with the same action ID replays the verdict (LS-5b) and asks again.",
+              "acceptanceCriteria": [
+                "A correct final answer asks once for its round, after its save.",
+                "A wrong, malformed, or stale answer does not ask.",
+                "A retried winning answer saves nothing and asks again.",
+                "A failing check reaches the player while the finish stays saved as VERIFIED_FINISHED; the retry gets the same verdict and asks again.",
+                "The full application context gives SubmitFinalAnswerUseCase live-session's check, which reaches JpaRoundEndingAdapter.endIfAllFinished."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/gateway/AllFinishedGateway.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/SubmitFinalAnswerUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfiguration.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/application/{SubmitFinalAnswerUseCaseTest, RecordingAllFinishedGateway}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameplay/framework/config/GameplayConfigurationTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfigurationTest.java"
+              ]
             },
             {
               "id": "LS-5d",

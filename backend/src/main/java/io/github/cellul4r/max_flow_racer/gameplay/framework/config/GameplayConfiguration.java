@@ -15,6 +15,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitAugmentation
 import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitFinalAnswerUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.UndoAugmentationUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
@@ -33,8 +34,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
 /**
  * Picks the real class behind each gameplay port, builds the move rules once,
  * and hands them with the shared runner to the six player-action use cases.
- * The round lookup, the round door, and the open-round check come from
- * live-session's configuration, so gameplay never depends on live-session;
+ * The round lookup, the round door, the open-round check, and the
+ * all-finished check come from live-session's configuration, so gameplay never depends on live-session;
  * live-session's end-round transaction uses the round's attempts from here.
  */
 @Configuration
@@ -117,7 +118,8 @@ public class GameplayConfiguration {
     }
 
     @Bean
-    SubmitFinalAnswerUseCase submitFinalAnswerUseCase(AttemptActionRunner actions, FinalAnswerChecker checker) {
-        return new SubmitFinalAnswerUseCase(actions, checker);
+    SubmitFinalAnswerUseCase submitFinalAnswerUseCase(AttemptActionRunner actions, FinalAnswerChecker checker,
+            AllFinishedGateway allFinished) {
+        return new SubmitFinalAnswerUseCase(actions, checker, allFinished);
     }
 }

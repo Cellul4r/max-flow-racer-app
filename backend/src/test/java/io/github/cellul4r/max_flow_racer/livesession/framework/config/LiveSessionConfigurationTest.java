@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.framework.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -9,6 +10,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
@@ -146,6 +148,18 @@ class LiveSessionConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(ActiveRoundGateway.class)).isInstanceOf(JpaActiveRoundAdapter.class);
             assertThat(context.getBean(RoundDoorGateway.class)).isInstanceOf(JpaRoundDoorAdapter.class);
+        });
+    }
+
+    /** Gameplay's "a player just finished" reaches the real end-round path, which first finds the round's place. */
+    @Test
+    void givesGameplayTheAllFinishedCheck() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+
+            context.getBean(AllFinishedGateway.class).endRoundIfAllFinished(5);
+
+            verify(context.getBean(SessionRoundJpaRepository.class)).findPlaceById(5L);
         });
     }
 
