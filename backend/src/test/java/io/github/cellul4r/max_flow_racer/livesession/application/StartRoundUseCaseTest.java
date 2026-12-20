@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -31,8 +32,9 @@ class StartRoundUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
-    private final StartRoundUseCase useCase = new StartRoundUseCase(sessions, clock());
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), new RecordingLiveUpdates());
+    private final RecordingLiveUpdates live = new RecordingLiveUpdates();
+    private final StartRoundUseCase useCase = new StartRoundUseCase(sessions, clock(), live);
     private final GameSession game = launch(sessions, PIN);
 
     /** Round 1 runs for 5 minutes after its 5-second countdown, both counted from the clock's time. */
@@ -48,6 +50,25 @@ class StartRoundUseCaseTest {
                 started.rounds().get(0).timing());
         assertEquals(RoundState.PENDING, started.rounds().get(1).state());
         assertEquals(Optional.of(started), sessions.byId(game.id()));
+    }
+
+    /** LS-6c: everyone counts down to the same start, so the round and its times are announced. */
+    @Test
+    void theCountdownIsAnnouncedWithTheRoundsTimes() {
+        join.execute(PIN, "Alex", Optional.empty());
+
+        GameSession started = useCase.execute(HOST, game.id(), 1);
+
+        assertEquals(List.of(new RecordingLiveUpdates.CountdownStarted(game.id(), started.rounds().get(0))),
+                live.announced());
+    }
+
+    @Test
+    void aRefusedStartIsNotAnnounced() {
+        assertThrows(RoundControlRefusedException.class, () -> useCase.execute(HOST, game.id(), 1));
+        assertThrows(GameSessionNotFoundException.class, () -> useCase.execute(OTHER_HOST, game.id(), 1));
+
+        assertEquals(List.of(), live.announced());
     }
 
     @Test
@@ -112,8 +133,9 @@ class StartRoundUseCaseTest {
 
     @Test
     void rejectsMissingDependencies() {
-        assertThrows(IllegalArgumentException.class, () -> new StartRoundUseCase(null, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new StartRoundUseCase(sessions, null));
+        assertThrows(IllegalArgumentException.class, () -> new StartRoundUseCase(null, clock(), live));
+        assertThrows(IllegalArgumentException.class, () -> new StartRoundUseCase(sessions, null, live));
+        assertThrows(IllegalArgumentException.class, () -> new StartRoundUseCase(sessions, clock(), null));
     }
 
     /** The start is refused with the reason's sentence, and the stored game is unchanged. */

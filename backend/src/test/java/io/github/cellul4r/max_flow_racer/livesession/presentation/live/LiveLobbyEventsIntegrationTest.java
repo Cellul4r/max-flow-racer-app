@@ -1,0 +1,113 @@
+package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
+
+import static io.github.cellul4r.max_flow_racer.support.LiveTestClient.awaitEvent;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.concurrent.BlockingQueue;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.jayway.jsonpath.JsonPath;
+
+import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
+import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
+import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;
+import io.github.cellul4r.max_flow_racer.support.LiveTestClient;
+import io.github.cellul4r.max_flow_racer.support.LiveTestClient.Connection;
+import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+
+/**
+ * LS-6b against the real server: the lobby hears players join, change their
+ * avatar, and get removed (FR-033, FR-034, FR-094), and a removed player's
+ * own connection is told and then closed.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
+
+    @LocalServerPort
+    private int port;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private SimpMessagingTemplate broker;
+
+    private LiveTestClient live;
+    private LiveGameSteps steps;
+
+    @BeforeEach
+    void setUp() {
+        live = new LiveTestClient(port, broker);
+        steps = new LiveGameSteps(mvc, jdbc);
+    }
+
+    @Test
+    void theHostHearsAPlayerJoinAndChangeTheirAvatar() throws Exception {
+        Game game = steps.launch(1);
+        Connection host = live.asHost(game.host());
+        BlockingQueue<String> lobby = host.listen(LiveTopics.game(game.id()));
+        Instant before = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+
+        Seat bo = steps.join(game, "Bo");
+
+        String joined = awaitEvent(lobby, "PLAYER_JOINED");
+        assertEquals(game.id(), number(joined, "$.gameId"));
+        assertEquals(bo.playerId(), number(joined, "$.data.playerId"));
+        assertEquals("Bo", JsonPath.read(joined, "$.data.nickname"));
+        assertFalse(Instant.parse(JsonPath.read(joined, "$.serverTime")).isBefore(before));
+
+        steps.changeAvatar(bo, "HEXAGON").andExpect(status().isOk());
+
+        String changed = awaitEvent(lobby, "AVATAR_CHANGED");
+        assertEquals(bo.playerId(), number(changed, "$.data.playerId"));
+        assertEquals("HEXAGON", JsonPath.read(changed, "$.data.avatar"));
+        host.disconnect();
+    }
+
+    @Test
+    void aRemovalIsHeardByEveryoneAndTheRemovedPlayerIsDisconnected() throws Exception {
+        Game game = steps.launch(1);
+        Seat alex = steps.join(game, "Alex");
+        Seat cy = steps.join(game, "Cy");
+        Connection host = live.asHost(game.host());
+        BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
+        Connection alexTab = live.asPlayer(alex.cookie());
+        BlockingQueue<String> alexHears = alexTab.listen(LiveTopics.game(game.id()));
+        Connection cyTab = live.asPlayer(cy.cookie());
+        cyTab.listen(LiveTopics.game(game.id()));
+
+        steps.remove(game, cy).andExpect(status().isNoContent());
+
+        assertEquals(cy.playerId(), number(awaitEvent(hostHears, "PLAYER_REMOVED"), "$.data.playerId"));
+        assertEquals(cy.playerId(), number(awaitEvent(alexHears, "PLAYER_REMOVED"), "$.data.playerId"));
+        assertEquals("You were removed from this game.", cyTab.nextError());
+        cyTab.awaitClosed();
+        host.disconnect();
+        alexTab.disconnect();
+    }
+
+    private static long number(String event, String path) {
+        Number value = JsonPath.read(event, path);
+        return value.longValue();
+    }
+}

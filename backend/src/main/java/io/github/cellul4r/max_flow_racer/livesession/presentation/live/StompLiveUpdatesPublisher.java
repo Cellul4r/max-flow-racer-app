@@ -1,0 +1,122 @@
+package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.messaging.MessageHandler;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.SimpMessageSendingOperations;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.MessageBuilder;
+
+import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundProgressResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
+
+/**
+ * Sends the use cases' announcements over STOMP (LS-6): each becomes one
+ * {@link LiveEvent} on the game's topic, whose data is the same JSON the
+ * HTTP reads give, so browsers handle both alike. A failed send is logged
+ * and never thrown: the command already succeeded, and browsers catch up
+ * with the HTTP reads.
+ *
+ * <p>A removed player is told first, on each of their open connections, with
+ * an ERROR frame, after which Spring closes the connection. The frame is
+ * written on the caller's thread, before the removal is broadcast: sent
+ * through the broker's threads instead, it could race the broadcast to the
+ * same connection and be dropped by the close. The close itself always
+ * happens; if the frame were ever lost, the browser's reconnect is refused
+ * with "You're not in this game."
+ */
+public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
+    static final String REMOVED = "You were removed from this game.";
+    private static final Logger LOG = LoggerFactory.getLogger(StompLiveUpdatesPublisher.class);
+
+    private final SimpMessageSendingOperations broker;
+    private final MessageHandler toBrowsers;
+    private final LiveConnections connections;
+    private final Clock clock;
+
+    /**
+     * @param toBrowsers Spring's handler that writes a frame to one connection,
+     *                   called directly so the frame is written at once
+     */
+    public StompLiveUpdatesPublisher(SimpMessageSendingOperations broker, MessageHandler toBrowsers,
+            LiveConnections connections, Clock clock) {
+        if (broker == null || toBrowsers == null || connections == null || clock == null) {
+            throw new IllegalArgumentException("Live update dependencies must not be null");
+        }
+        this.broker = broker;
+        this.toBrowsers = toBrowsers;
+        this.connections = connections;
+        this.clock = clock;
+    }
+
+    @Override
+    public void playerJoined(Participant player) {
+        toGame(player.sessionId(), LiveEventType.PLAYER_JOINED, LobbyPlayerResponse.from(player));
+    }
+
+    @Override
+    public void avatarChanged(Participant player) {
+        toGame(player.sessionId(), LiveEventType.AVATAR_CHANGED, LobbyPlayerResponse.from(player));
+    }
+
+    @Override
+    public void playerRemoved(long sessionId, long participantId) {
+        connections.of(participantId).forEach(this::closeAsRemoved);
+        toGame(sessionId, LiveEventType.PLAYER_REMOVED, new RemovedPlayer(participantId));
+    }
+
+    @Override
+    public void countdownStarted(long sessionId, SessionRound round) {
+        toGame(sessionId, LiveEventType.COUNTDOWN_STARTED, RoundProgressResponse.from(round, clock.instant()));
+    }
+
+    /** Everyone on the topic gets the same results, so no player's line is marked as theirs. */
+    @Override
+    public void roundEnded(GameSession game, SessionRound round, RoundResults results, List<Participant> players) {
+        var view = new RoundResultsView(game, round, results, players, Optional.empty());
+        toGame(game.id(), LiveEventType.ROUND_ENDED, RoundResultsResponse.from(view));
+    }
+
+    @Override
+    public void gameFinished(GameSession game, List<RoundResults> rounds, SessionStandings standings,
+            List<Participant> players) {
+        var view = new GameResultsView(game, players, rounds, standings, Optional.empty());
+        toGame(game.id(), LiveEventType.GAME_FINISHED, GameResultsResponse.from(view));
+    }
+
+    private void toGame(long sessionId, LiveEventType type, Object data) {
+        try {
+            broker.convertAndSend(LiveTopics.game(sessionId), new LiveEvent<>(type, sessionId, clock.instant(), data));
+        } catch (MessagingException failed) {
+            LOG.warn("Live event {} for game {} was not sent", type, sessionId, failed);
+        }
+    }
+
+    private void closeAsRemoved(String connectionId) {
+        StompHeaderAccessor error = StompHeaderAccessor.create(StompCommand.ERROR);
+        error.setMessage(REMOVED);
+        error.setSessionId(connectionId);
+        error.setLeaveMutable(true);
+        try {
+            toBrowsers.handleMessage(MessageBuilder.createMessage(new byte[0], error.getMessageHeaders()));
+        } catch (MessagingException failed) {
+            LOG.warn("Removed player's live connection {} was not told", connectionId, failed);
+        }
+    }
+}

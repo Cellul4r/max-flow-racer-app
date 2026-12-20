@@ -11,7 +11,7 @@ import java.util.List;
 public interface RoundTimerGateway {
 
     /** Rounds still running whose deadline is at or before {@code now}, the earliest deadline first. */
-    List<DueRound> findOverdueRounds(Instant now);
+    List<RoundPlace> findOverdueRounds(Instant now);
 
     /**
      * Saves ACTIVE for every round still stored as COUNTDOWN whose start is at

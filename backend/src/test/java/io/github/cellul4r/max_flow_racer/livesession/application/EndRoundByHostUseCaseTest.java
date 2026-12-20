@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -41,8 +42,11 @@ class EndRoundByHostUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), new RecordingLiveUpdates());
     private final InMemoryRoundEndings endings = new InMemoryRoundEndings(sessions);
+    private final RecordingLiveUpdates live = new RecordingLiveUpdates();
+    private final RoundEndAnnouncer announcer = new RoundEndAnnouncer(new InMemoryEndedRounds(sessions), participants,
+            live);
     private final GameSession game = launch(sessions, PIN);
     private boolean joined;
 
@@ -58,6 +62,46 @@ class EndRoundByHostUseCaseTest {
                 ended.rounds().get(0).ending());
         assertEquals(RoundState.PENDING, ended.rounds().get(1).state());
         assertEquals(Optional.of(ended), sessions.byId(game.id()));
+    }
+
+    /** LS-6c: everyone hears the round end, with its results. */
+    @Test
+    void theEndedRoundIsAnnouncedWithItsResults() {
+        startRound(1, NOW);
+
+        endAt(GO.plusSeconds(60), 1);
+
+        RoundResultsView results = onlyRoundEnded();
+        assertEquals(1, results.round().roundNumber());
+        assertEquals(Optional.of(new RoundEnding(GO.plusSeconds(60), RoundEndReason.HOST)), results.round().ending());
+        assertEquals(1, results.results().rows().size());
+        assertEquals(Optional.empty(), results.me());
+    }
+
+    @Test
+    void endingTheLastRoundAlsoAnnouncesTheFinalResults() {
+        startRound(1, NOW);
+        endAt(GO.plusSeconds(60), 1);
+        startRound(2, GO.plusSeconds(120));
+
+        endAt(GO.plusSeconds(180), 2);
+
+        List<Object> announced = live.announced();
+        assertEquals(3, announced.size());
+        assertEquals(2, ((RecordingLiveUpdates.RoundEnded) announced.get(1)).results().round().roundNumber());
+        GameResultsView last = ((RecordingLiveUpdates.GameFinished) announced.get(2)).results();
+        assertEquals(SessionState.FINISHED, last.game().state());
+        assertEquals(2, last.rounds().size());
+    }
+
+    @Test
+    void aRefusedEndIsNotAnnounced() {
+        startRound(1, NOW);
+
+        assertThrows(GameSessionNotFoundException.class, () -> useCaseAt(GO).execute(OTHER_HOST, game.id(), 1));
+        assertThrows(RoundControlRefusedException.class, () -> useCaseAt(GO).execute(HOST, game.id(), 2));
+
+        assertEquals(List.of(), live.announced());
     }
 
     @Test
@@ -136,8 +180,9 @@ class EndRoundByHostUseCaseTest {
 
     @Test
     void rejectsMissingDependencies() {
-        assertThrows(IllegalArgumentException.class, () -> new EndRoundByHostUseCase(null, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new EndRoundByHostUseCase(endings, null));
+        assertThrows(IllegalArgumentException.class, () -> new EndRoundByHostUseCase(null, clock(), announcer));
+        assertThrows(IllegalArgumentException.class, () -> new EndRoundByHostUseCase(endings, null, announcer));
+        assertThrows(IllegalArgumentException.class, () -> new EndRoundByHostUseCase(endings, clock(), null));
     }
 
     /** Someone joins, then the host starts the round at {@code at}. */
@@ -146,7 +191,7 @@ class EndRoundByHostUseCaseTest {
             join.execute(PIN, "Alex", Optional.empty());
             joined = true;
         }
-        new StartRoundUseCase(sessions, Clock.fixed(at, ZoneOffset.UTC)).execute(HOST, game.id(), roundNumber);
+        new StartRoundUseCase(sessions, Clock.fixed(at, ZoneOffset.UTC), new RecordingLiveUpdates()).execute(HOST, game.id(), roundNumber);
     }
 
     private GameSession endAt(Instant at, int roundNumber) {
@@ -154,7 +199,12 @@ class EndRoundByHostUseCaseTest {
     }
 
     private EndRoundByHostUseCase useCaseAt(Instant at) {
-        return new EndRoundByHostUseCase(endings, Clock.fixed(at, ZoneOffset.UTC));
+        return new EndRoundByHostUseCase(endings, Clock.fixed(at, ZoneOffset.UTC), announcer);
+    }
+
+    private RoundResultsView onlyRoundEnded() {
+        assertEquals(1, live.announced().size());
+        return ((RecordingLiveUpdates.RoundEnded) live.announced().getFirst()).results();
     }
 
     /** The end is refused with the reason's sentence, and the stored game is unchanged. */

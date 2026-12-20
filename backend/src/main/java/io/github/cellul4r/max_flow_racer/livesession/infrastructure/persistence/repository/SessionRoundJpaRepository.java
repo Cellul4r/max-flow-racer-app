@@ -11,7 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.SessionRoundEntity;
 
 /** Spring Data access to a game's rounds. Callers own the surrounding transaction. */
@@ -49,12 +49,12 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
      * afterwards is current.
      */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
             WHERE r.id = :roundId
             """)
-    Optional<DueRound> findPlaceById(long roundId);
+    Optional<RoundPlace> findPlaceById(long roundId);
 
     /** The ID of round {@code roundNumber} in the participant's game; empty when that game has no such round. */
     @Query("""
@@ -66,7 +66,7 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
 
     /** Running rounds past their deadline, the earliest first; V5's partial index on running deadlines serves it. */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
             WHERE r.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.COUNTDOWN,
@@ -74,7 +74,7 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
               AND r.deadlineAt <= :now
             ORDER BY r.deadlineAt, r.id
             """)
-    List<DueRound> findOverdue(Instant now);
+    List<RoundPlace> findOverdue(Instant now);
 
     /**
      * Saves ACTIVE for every round stored as COUNTDOWN whose start has come,

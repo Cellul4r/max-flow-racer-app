@@ -36,8 +36,9 @@ class JoinSessionUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final ScriptedSeatTokenGenerator tokens = new ScriptedSeatTokenGenerator();
+    private final RecordingLiveUpdates live = new RecordingLiveUpdates();
     private final JoinSessionUseCase useCase = new JoinSessionUseCase(participants, participants, tokens,
-            new ScriptedAvatarPicker(Avatar.HEXAGON, Avatar.CIRCLE), clock());
+            new ScriptedAvatarPicker(Avatar.HEXAGON, Avatar.CIRCLE), clock(), live);
     private final GameSession game = launch(sessions, PIN);
 
     @Test
@@ -51,6 +52,31 @@ class JoinSessionUseCaseTest {
         assertEquals(List.of(expected), participants.findActiveBySession(game.id()));
         // only the digest of the new token finds the seat
         assertEquals(expected, participants.findActiveSeat(token(1).digest()).orElseThrow().participant());
+    }
+
+    @Test
+    void aNewPlayerIsAnnouncedToTheLobby() {
+        JoinedSeat joined = useCase.execute(PIN, "Alex", Optional.empty());
+
+        assertEquals(List.of(new RecordingLiveUpdates.PlayerJoined(joined.participant())), live.announced());
+    }
+
+    @Test
+    void aBrowserGettingItsSeatBackIsNotAnnouncedAgain() {
+        useCase.execute(PIN, "Alex", Optional.empty());
+
+        useCase.execute(PIN, "Alex", cookie(1));
+
+        assertEquals(1, live.announced().size());
+    }
+
+    @Test
+    void aRefusedJoinIsNotAnnounced() {
+        useCase.execute(PIN, "Alex", Optional.empty());
+
+        assertThrows(JoinRefusedException.class, () -> useCase.execute(PIN, "alex", Optional.empty()));
+
+        assertEquals(1, live.announced().size());
     }
 
     @Test
@@ -190,14 +216,16 @@ class JoinSessionUseCaseTest {
     void rejectsMissingDependencies() {
         var avatars = new ScriptedAvatarPicker();
         assertThrows(IllegalArgumentException.class,
-                () -> new JoinSessionUseCase(null, participants, tokens, avatars, clock()));
+                () -> new JoinSessionUseCase(null, participants, tokens, avatars, clock(), live));
         assertThrows(IllegalArgumentException.class,
-                () -> new JoinSessionUseCase(participants, null, tokens, avatars, clock()));
+                () -> new JoinSessionUseCase(participants, null, tokens, avatars, clock(), live));
         assertThrows(IllegalArgumentException.class,
-                () -> new JoinSessionUseCase(participants, participants, null, avatars, clock()));
+                () -> new JoinSessionUseCase(participants, participants, null, avatars, clock(), live));
         assertThrows(IllegalArgumentException.class,
-                () -> new JoinSessionUseCase(participants, participants, tokens, null, clock()));
+                () -> new JoinSessionUseCase(participants, participants, tokens, null, clock(), live));
         assertThrows(IllegalArgumentException.class,
-                () -> new JoinSessionUseCase(participants, participants, tokens, avatars, null));
+                () -> new JoinSessionUseCase(participants, participants, tokens, avatars, null, live));
+        assertThrows(IllegalArgumentException.class,
+                () -> new JoinSessionUseCase(participants, participants, tokens, avatars, clock(), null));
     }
 }

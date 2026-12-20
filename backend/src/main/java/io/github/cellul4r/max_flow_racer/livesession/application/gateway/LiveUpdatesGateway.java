@@ -1,0 +1,49 @@
+package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
+
+import java.util.List;
+
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+
+/**
+ * Announces what just happened in a game to everyone listening live (LS-6).
+ * Use cases call it after their gateway has returned, so the change is
+ * already committed and an announcement never reports something that rolled
+ * back. Announcements are notifications, not the record: a browser that
+ * misses one reads the state again over HTTP. Implementations therefore log
+ * a failed send and never throw, because the command has already succeeded.
+ */
+public interface LiveUpdatesGateway {
+
+    /** A new player took a seat in the lobby (FR-033). */
+    void playerJoined(Participant player);
+
+    /** A player in the lobby chose another avatar. */
+    void avatarChanged(Participant player);
+
+    /** The host removed a player from the lobby (FR-034); that player is told too. */
+    void playerRemoved(long sessionId, long participantId);
+
+    /**
+     * The host started a round's countdown (FR-038, FR-039). The round carries
+     * its countdown, start, and deadline times, so every browser counts down
+     * to the same instant by itself.
+     */
+    void countdownStarted(long sessionId, SessionRound round);
+
+    /**
+     * A round ended, by the host, its deadline, or everyone finishing; with
+     * its ranked results and the game's players for their names and avatars.
+     */
+    void roundEnded(GameSession game, SessionRound round, RoundResults results, List<Participant> players);
+
+    /**
+     * The last round ended, so the game is over; with each round's results and
+     * the ranked totals, the final results (FR-047).
+     */
+    void gameFinished(GameSession game, List<RoundResults> rounds, SessionStandings standings,
+            List<Participant> players);
+}

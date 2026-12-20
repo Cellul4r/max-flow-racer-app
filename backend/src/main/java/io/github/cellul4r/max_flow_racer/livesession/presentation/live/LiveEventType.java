@@ -1,0 +1,17 @@
+package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
+
+/** What a live event says happened (LS-6); its {@code type} in the JSON envelope. */
+public enum LiveEventType {
+    /** A new player took a seat; data is their lobby line. */
+    PLAYER_JOINED,
+    /** A player chose another avatar; data is their lobby line. */
+    AVATAR_CHANGED,
+    /** The host removed a player; data names them. */
+    PLAYER_REMOVED,
+    /** The host started a round; data is the round with its countdown, start, and deadline times. */
+    COUNTDOWN_STARTED,
+    /** A round ended; data is its results, with how it ended. */
+    ROUND_ENDED,
+    /** The last round ended; data is the game's final results. */
+    GAME_FINISHED
+}

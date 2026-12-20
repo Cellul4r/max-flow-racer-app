@@ -26,7 +26,7 @@ final class ResultsGame {
     final InMemoryEndedRounds endedRounds = new InMemoryEndedRounds(sessions);
     final GameSession game = launch(sessions, PIN);
     private final JoinSessionUseCase joining = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), LiveSessionUseCaseFixtures.clock());
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), LiveSessionUseCaseFixtures.clock(), new RecordingLiveUpdates());
     /** Their seat cookies are {@code cookie(1)}, {@code cookie(2)}, and {@code cookie(3)}. */
     final Participant ana = join("Ana");
     final Participant ben = join("Ben");

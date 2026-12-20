@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -30,8 +31,11 @@ class CloseDueRoundsUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), new RecordingLiveUpdates());
     private final InMemoryRoundEndings endings = new InMemoryRoundEndings(sessions);
+    private final RecordingLiveUpdates live = new RecordingLiveUpdates();
+    private final RoundEndAnnouncer announcer = new RoundEndAnnouncer(new InMemoryEndedRounds(sessions), participants,
+            live);
 
     @Test
     void endsEveryRoundPastItsDeadlineAsTimeUpAtTheDeadline() {
@@ -89,6 +93,31 @@ class CloseDueRoundsUseCaseTest {
         assertTimeUp(fine.id(), NOW.plusSeconds(305));
     }
 
+    /** LS-6c: each round the job ends is announced as TIME_UP; one it could not end is not. */
+    @Test
+    void eachRoundTheJobEndsIsAnnounced() {
+        GameSession broken = runningGame("111111", NOW);
+        GameSession fine = runningGame("222222", NOW);
+        endings.failToEnd(broken.id(), 1);
+
+        tickAt(NOW.plusSeconds(400));
+
+        assertEquals(1, live.announced().size());
+        RoundResultsView results = ((RecordingLiveUpdates.RoundEnded) live.announced().getFirst()).results();
+        assertEquals(fine.id(), results.game().id());
+        assertEquals(Optional.of(new RoundEnding(NOW.plusSeconds(305), RoundEndReason.TIME_UP)),
+                results.round().ending());
+    }
+
+    @Test
+    void aTickWithNothingDueAnnouncesNothing() {
+        runningGame("111111", NOW);
+
+        tickAt(NOW.plusSeconds(20));
+
+        assertEquals(List.of(), live.announced());
+    }
+
     @Test
     void aTickWithNothingDueChangesNothing() {
         GameSession game = runningGame("111111", NOW);
@@ -102,20 +131,25 @@ class CloseDueRoundsUseCaseTest {
 
     @Test
     void rejectsMissingDependencies() {
-        assertThrows(IllegalArgumentException.class, () -> new CloseDueRoundsUseCase(null, endings, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new CloseDueRoundsUseCase(endings, null, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new CloseDueRoundsUseCase(endings, endings, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CloseDueRoundsUseCase(null, endings, clock(), announcer));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CloseDueRoundsUseCase(endings, null, clock(), announcer));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CloseDueRoundsUseCase(endings, endings, null, announcer));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CloseDueRoundsUseCase(endings, endings, clock(), null));
     }
 
     /** A game with one player whose round 1 the host starts at {@code at}. */
     private GameSession runningGame(String pin, Instant at) {
         GameSession game = launch(sessions, pin);
         join.execute(pin, "Alex", Optional.empty());
-        return new StartRoundUseCase(sessions, Clock.fixed(at, ZoneOffset.UTC)).execute(HOST, game.id(), 1);
+        return new StartRoundUseCase(sessions, Clock.fixed(at, ZoneOffset.UTC), new RecordingLiveUpdates()).execute(HOST, game.id(), 1);
     }
 
     private ClosedRounds tickAt(Instant at) {
-        return new CloseDueRoundsUseCase(endings, endings, Clock.fixed(at, ZoneOffset.UTC)).execute();
+        return new CloseDueRoundsUseCase(endings, endings, Clock.fixed(at, ZoneOffset.UTC), announcer).execute();
     }
 
     private GameSession stored(long id) {

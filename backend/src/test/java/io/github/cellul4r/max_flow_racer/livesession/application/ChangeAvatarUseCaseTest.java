@@ -23,9 +23,10 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 class ChangeAvatarUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
+    private final RecordingLiveUpdates live = new RecordingLiveUpdates();
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(Avatar.STAR), clock());
-    private final ChangeAvatarUseCase useCase = new ChangeAvatarUseCase(participants);
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(Avatar.STAR), clock(), live);
+    private final ChangeAvatarUseCase useCase = new ChangeAvatarUseCase(participants, live);
     private final GameSession game = launch(sessions, PIN);
     private final Participant alex = join.execute(PIN, "Alex", Optional.empty()).participant();
 
@@ -36,6 +37,24 @@ class ChangeAvatarUseCaseTest {
         assertEquals(alex.withAvatar(Avatar.HEXAGON), changed);
         // the stored seat changed too
         assertEquals(changed, participants.findActiveBySession(game.id()).getFirst());
+    }
+
+    @Test
+    void theNewAvatarIsAnnouncedToTheLobby() {
+        Participant changed = useCase.execute(cookie(1), Avatar.HEXAGON);
+
+        assertEquals(new RecordingLiveUpdates.AvatarChanged(changed), live.announced().getLast());
+    }
+
+    @Test
+    void aRefusedChangeIsNotAnnounced() {
+        int joinedOnly = live.announced().size();
+        sessions.changeState(game.id(), SessionState.IN_ROUND);
+
+        assertThrows(NotInLobbyException.class, () -> useCase.execute(cookie(1), Avatar.HEXAGON));
+        assertThrows(SeatNotFoundException.class, () -> useCase.execute(Optional.empty(), Avatar.HEXAGON));
+
+        assertEquals(joinedOnly, live.announced().size());
     }
 
     @Test
@@ -71,6 +90,7 @@ class ChangeAvatarUseCaseTest {
 
     @Test
     void rejectsAMissingGateway() {
-        assertThrows(IllegalArgumentException.class, () -> new ChangeAvatarUseCase(null));
+        assertThrows(IllegalArgumentException.class, () -> new ChangeAvatarUseCase(null, live));
+        assertThrows(IllegalArgumentException.class, () -> new ChangeAvatarUseCase(participants, null));
     }
 }

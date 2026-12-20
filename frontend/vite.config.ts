@@ -11,6 +11,7 @@ export default defineConfig({
   server: {
     // Development only: the browser talks to one origin and Vite forwards /api to the backend,
     // so the player's seat cookie (Path=/api, SameSite=Strict) is kept and sent without CORS.
-    proxy: { '/api': 'http://localhost:8080' },
+    // ws: true also forwards the live-update WebSocket at /api/live (LS-6).
+    proxy: { '/api': { target: 'http://localhost:8080', ws: true } },
   },
 })

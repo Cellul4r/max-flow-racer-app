@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 
 import java.time.Instant;
+import java.util.Optional;
 
 /**
  * The three ways a round ends, all through one end-round transaction (FR-043
@@ -24,8 +25,10 @@ public interface EndRoundGateway {
 
     /**
      * Ends the round as ALL_FINISHED when every active player has a verified
-     * finish; false when someone has not, or the round is not running. Found
-     * by the round's database ID, which is what gameplay knows.
+     * finish, and tells which round of which game it was, so the end can be
+     * announced (LS-6c); empty when someone has not finished, or the round is
+     * not running. Found by the round's database ID, which is what gameplay
+     * knows.
      */
-    boolean endIfAllFinished(long roundId, Instant now);
+    Optional<RoundPlace> endIfAllFinished(long roundId, Instant now);
 }

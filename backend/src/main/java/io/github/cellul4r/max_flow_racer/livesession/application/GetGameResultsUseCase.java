@@ -30,7 +30,8 @@ public final class GetGameResultsUseCase {
         return standingsOf(readers.forPlayer(seatToken));
     }
 
-    private static GameResultsView standingsOf(ResultsReaders.Reading reading) {
+    /** The game's results from a reading; also announced when the game finishes ({@link RoundEndAnnouncer}). */
+    static GameResultsView standingsOf(ResultsReaders.Reading reading) {
         List<Long> playerIds = reading.playerIds();
         List<RoundResults> rounds = reading.filed().allResults(playerIds);
         return new GameResultsView(reading.filed().game(), reading.players(), rounds,

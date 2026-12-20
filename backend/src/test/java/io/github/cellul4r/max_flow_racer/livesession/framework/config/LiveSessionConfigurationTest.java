@@ -15,6 +15,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoun
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
@@ -24,15 +25,18 @@ import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsU
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
@@ -73,7 +77,8 @@ class LiveSessionConfigurationTest {
             .withBean(SessionRoundJpaRepository.class, () -> mock(SessionRoundJpaRepository.class))
             .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
             .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
-            .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class));
+            .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class))
+            .withBean(LiveUpdatesGateway.class, () -> mock(LiveUpdatesGateway.class));
 
     @Test
     void wiresOneJpaAdapterForAllThreeSessionGateways() {
@@ -132,6 +137,21 @@ class LiveSessionConfigurationTest {
             assertThat(context).hasSingleBean(ListLobbyPlayersUseCase.class);
             assertThat(context).hasSingleBean(RemovePlayerUseCase.class);
         });
+    }
+
+    /** LS-6a: the live connection's guard asks these two. */
+    @Test
+    void registersTheLiveAccessUseCases() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(IdentifyLiveViewerUseCase.class);
+            assertThat(context).hasSingleBean(AllowLiveSubscriptionUseCase.class);
+        });
+    }
+
+    /** LS-6c: the three ways a round ends share one announcer. */
+    @Test
+    void registersOneRoundEndAnnouncer() {
+        runner.run(context -> assertThat(context).hasSingleBean(RoundEndAnnouncer.class));
     }
 
     /** Gameplay's round lookup is answered from live-session's rounds. */
@@ -210,6 +230,7 @@ class LiveSessionConfigurationTest {
                 .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
                 .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
                 .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class))
+                .withBean(LiveUpdatesGateway.class, () -> mock(LiveUpdatesGateway.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(EndsRounds.class).rounds())

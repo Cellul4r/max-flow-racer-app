@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -36,8 +37,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
@@ -220,11 +221,11 @@ class JpaRoundEndingAdapterTest {
         start(ended, 1, WHISTLE.minusSeconds(3_600));
         done(adapter.endByHost(ended, HOST, 1, WHISTLE.minusSeconds(3_500)));
 
-        assertEquals(List.of(new DueRound(longAgo, 1), new DueRound(game, 1)),
+        assertEquals(List.of(new RoundPlace(longAgo, 1), new RoundPlace(game, 1)),
                 adapter.findOverdueRounds(DEADLINE.plusSeconds(1)));
-        assertEquals(List.of(new DueRound(longAgo, 1), new DueRound(game, 1)), adapter.findOverdueRounds(DEADLINE),
+        assertEquals(List.of(new RoundPlace(longAgo, 1), new RoundPlace(game, 1)), adapter.findOverdueRounds(DEADLINE),
                 "the deadline itself is already too late");
-        assertEquals(List.of(new DueRound(longAgo, 1)), adapter.findOverdueRounds(DEADLINE.minusMillis(1)));
+        assertEquals(List.of(new RoundPlace(longAgo, 1)), adapter.findOverdueRounds(DEADLINE.minusMillis(1)));
     }
 
     @Test
@@ -266,10 +267,12 @@ class JpaRoundEndingAdapterTest {
         attempt(round1, alex, "VERIFIED_FINISHED", 0, GO.plusSeconds(60));
         attempt(round1, sam, "VERIFIED_FINISHED", 0, GO.plusSeconds(90));
 
-        assertFalse(adapter.endIfAllFinished(round1, GO.plusSeconds(100)), "Kim has no attempt yet");
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1, GO.plusSeconds(100)),
+                "Kim has no attempt yet");
 
         attempt(round1, kim, "SOLVING", 0, null);
-        assertFalse(adapter.endIfAllFinished(round1, GO.plusSeconds(100)), "Kim is still solving");
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1, GO.plusSeconds(100)),
+                "Kim is still solving");
         assertEquals("COUNTDOWN null null", round(game, 1));
         assertEquals("VERIFIED_FINISHED null", attempt(round1, alex));
     }
@@ -280,8 +283,8 @@ class JpaRoundEndingAdapterTest {
         attempt(round1, sam, "VERIFIED_FINISHED", 2, GO.plusSeconds(90));
         attempt(round1, kim, "VERIFIED_FINISHED", 0, GO.plusSeconds(150));
 
-        assertTrue(adapter.endIfAllFinished(round1, GO.plusSeconds(151)));
-        assertFalse(adapter.endIfAllFinished(round1, GO.plusSeconds(152)), "already ended");
+        assertEquals(Optional.of(new RoundPlace(game, 1)), adapter.endIfAllFinished(round1, GO.plusSeconds(151)));
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1, GO.plusSeconds(152)), "already ended");
 
         assertEquals("ENDED ALL_FINISHED " + GO.plusSeconds(151), round(game, 1));
         assertEquals("VERIFIED_FINISHED 800", attempt(round1, alex));
@@ -291,8 +294,8 @@ class JpaRoundEndingAdapterTest {
 
     @Test
     void aRoundThatDoesNotExistOrHasNotStartedIsNotFinished() {
-        assertFalse(adapter.endIfAllFinished(round1 + 100, GO));
-        assertFalse(adapter.endIfAllFinished(roundId(game, 2), GO));
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1 + 100, GO));
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(roundId(game, 2), GO));
     }
 
     /** The host's click comes first; the job then finds the round ended and changes nothing. */

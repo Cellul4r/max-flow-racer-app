@@ -24,7 +24,7 @@ class GetPlayerLobbyUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), new RecordingLiveUpdates());
     private final GetPlayerLobbyUseCase useCase = new GetPlayerLobbyUseCase(participants, participants);
     private final GameSession game = launch(sessions, PIN);
 

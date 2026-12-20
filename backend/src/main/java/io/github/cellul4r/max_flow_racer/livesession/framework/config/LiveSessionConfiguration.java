@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoun
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
@@ -22,15 +23,18 @@ import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsU
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
@@ -88,6 +92,16 @@ public class LiveSessionConfiguration {
         return new GetGameSessionUseCase(sessions);
     }
 
+    @Bean
+    IdentifyLiveViewerUseCase identifyLiveViewerUseCase(PlayerSeatGateway seats) {
+        return new IdentifyLiveViewerUseCase(seats);
+    }
+
+    @Bean
+    AllowLiveSubscriptionUseCase allowLiveSubscriptionUseCase(LoadGameSessionGateway sessions) {
+        return new AllowLiveSubscriptionUseCase(sessions);
+    }
+
     /** One adapter serves all three seat gateways. */
     @Bean
     ParticipantRepository participantRepository(ParticipantJpaRepository participants,
@@ -113,8 +127,8 @@ public class LiveSessionConfiguration {
 
     @Bean
     JoinSessionUseCase joinSessionUseCase(JoinLobbyGateway lobbies, PlayerSeatGateway seats,
-            SeatTokenGenerator tokens, AvatarPicker avatars, Clock clock) {
-        return new JoinSessionUseCase(lobbies, seats, tokens, avatars, clock);
+            SeatTokenGenerator tokens, AvatarPicker avatars, Clock clock, LiveUpdatesGateway live) {
+        return new JoinSessionUseCase(lobbies, seats, tokens, avatars, clock, live);
     }
 
     @Bean
@@ -123,8 +137,8 @@ public class LiveSessionConfiguration {
     }
 
     @Bean
-    ChangeAvatarUseCase changeAvatarUseCase(PlayerSeatGateway seats) {
-        return new ChangeAvatarUseCase(seats);
+    ChangeAvatarUseCase changeAvatarUseCase(PlayerSeatGateway seats, LiveUpdatesGateway live) {
+        return new ChangeAvatarUseCase(seats, live);
     }
 
     @Bean
@@ -133,13 +147,13 @@ public class LiveSessionConfiguration {
     }
 
     @Bean
-    RemovePlayerUseCase removePlayerUseCase(LobbyPlayersGateway players, Clock clock) {
-        return new RemovePlayerUseCase(players, clock);
+    RemovePlayerUseCase removePlayerUseCase(LobbyPlayersGateway players, Clock clock, LiveUpdatesGateway live) {
+        return new RemovePlayerUseCase(players, clock, live);
     }
 
     @Bean
-    StartRoundUseCase startRoundUseCase(StartRoundGateway rounds, Clock clock) {
-        return new StartRoundUseCase(rounds, clock);
+    StartRoundUseCase startRoundUseCase(StartRoundGateway rounds, Clock clock, LiveUpdatesGateway live) {
+        return new StartRoundUseCase(rounds, clock, live);
     }
 
     /**
@@ -153,19 +167,29 @@ public class LiveSessionConfiguration {
         return new JpaRoundEndingAdapter(sessions, rounds, participants, attempts);
     }
 
+    /** LS-6c: the one way all three round ends are announced. */
     @Bean
-    EndRoundByHostUseCase endRoundByHostUseCase(EndRoundGateway rounds, Clock clock) {
-        return new EndRoundByHostUseCase(rounds, clock);
+    RoundEndAnnouncer roundEndAnnouncer(LoadEndedRoundsGateway endedRounds, LobbyPlayersGateway players,
+            LiveUpdatesGateway live) {
+        return new RoundEndAnnouncer(endedRounds, players, live);
     }
 
     @Bean
-    EndRoundIfAllFinishedUseCase endRoundIfAllFinishedUseCase(EndRoundGateway rounds, Clock clock) {
-        return new EndRoundIfAllFinishedUseCase(rounds, clock);
+    EndRoundByHostUseCase endRoundByHostUseCase(EndRoundGateway rounds, Clock clock,
+            RoundEndAnnouncer announcer) {
+        return new EndRoundByHostUseCase(rounds, clock, announcer);
     }
 
     @Bean
-    CloseDueRoundsUseCase closeDueRoundsUseCase(RoundTimerGateway timer, EndRoundGateway rounds, Clock clock) {
-        return new CloseDueRoundsUseCase(timer, rounds, clock);
+    EndRoundIfAllFinishedUseCase endRoundIfAllFinishedUseCase(EndRoundGateway rounds, Clock clock,
+            RoundEndAnnouncer announcer) {
+        return new EndRoundIfAllFinishedUseCase(rounds, clock, announcer);
+    }
+
+    @Bean
+    CloseDueRoundsUseCase closeDueRoundsUseCase(RoundTimerGateway timer, EndRoundGateway rounds, Clock clock,
+            RoundEndAnnouncer announcer) {
+        return new CloseDueRoundsUseCase(timer, rounds, clock, announcer);
     }
 
     /** Reads a game's ended rounds and their attempts, through gameplay's port, for the results pages. */

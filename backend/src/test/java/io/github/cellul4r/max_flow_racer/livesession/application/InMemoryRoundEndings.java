@@ -10,9 +10,9 @@ import java.util.Optional;
 import java.util.Set;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
@@ -27,9 +27,9 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
  */
 final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
     private final InMemoryGameSessionRepository sessions;
-    private final Map<Long, DueRound> roundsById = new HashMap<>();
+    private final Map<Long, RoundPlace> roundsById = new HashMap<>();
     private final Set<Long> finishedByEveryone = new HashSet<>();
-    private final Set<DueRound> failing = new HashSet<>();
+    private final Set<RoundPlace> failing = new HashSet<>();
 
     InMemoryRoundEndings(InMemoryGameSessionRepository sessions) {
         this.sessions = sessions;
@@ -37,7 +37,7 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
 
     /** Gives a round the database ID gameplay would know it by. */
     void identify(long roundId, long sessionId, int roundNumber) {
-        roundsById.put(roundId, new DueRound(sessionId, roundNumber));
+        roundsById.put(roundId, new RoundPlace(sessionId, roundNumber));
     }
 
     /** Every active player of the round has a verified finish. */
@@ -47,7 +47,7 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
 
     /** Ending this round fails, standing in for a database error. */
     void failToEnd(long sessionId, int roundNumber) {
-        failing.add(new DueRound(sessionId, roundNumber));
+        failing.add(new RoundPlace(sessionId, roundNumber));
     }
 
     @Override
@@ -63,7 +63,7 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
 
     @Override
     public boolean endIfOverdue(long sessionId, int roundNumber, Instant now) {
-        if (failing.contains(new DueRound(sessionId, roundNumber))) {
+        if (failing.contains(new RoundPlace(sessionId, roundNumber))) {
             throw new IllegalStateException("The database is down");
         }
         GameSession game = sessions.byId(sessionId).orElseThrow();
@@ -75,25 +75,25 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
     }
 
     @Override
-    public boolean endIfAllFinished(long roundId, Instant now) {
-        DueRound round = roundsById.get(roundId);
+    public Optional<RoundPlace> endIfAllFinished(long roundId, Instant now) {
+        RoundPlace round = roundsById.get(roundId);
         if (round == null || !finishedByEveryone.contains(roundId)) {
-            return false;
+            return Optional.empty();
         }
         GameSession game = sessions.byId(round.sessionId()).orElseThrow();
         if (!game.rounds().get(round.roundNumber() - 1).isRunning()) {
-            return false;
+            return Optional.empty();
         }
         end(game, round.roundNumber(), RoundEndReason.ALL_FINISHED, now);
-        return true;
+        return Optional.of(round);
     }
 
     @Override
-    public List<DueRound> findOverdueRounds(Instant now) {
+    public List<RoundPlace> findOverdueRounds(Instant now) {
         return sessions.saved().stream()
                 .flatMap(game -> game.rounds().stream()
                         .filter(round -> round.isOverdueAt(now))
-                        .map(round -> new Overdue(new DueRound(game.id(), round.roundNumber()),
+                        .map(round -> new Overdue(new RoundPlace(game.id(), round.roundNumber()),
                                 round.timing().orElseThrow().deadlineAt())))
                 .sorted(Comparator.comparing(Overdue::deadline))
                 .map(Overdue::round)
@@ -129,6 +129,6 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
                 round.timing(), round.ending());
     }
 
-    private record Overdue(DueRound round, Instant deadline) {
+    private record Overdue(RoundPlace round, Instant deadline) {
     }
 }

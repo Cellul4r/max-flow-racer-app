@@ -1,0 +1,132 @@
+package io.github.cellul4r.max_flow_racer.support;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.jayway.jsonpath.JsonPath;
+
+import jakarta.servlet.http.Cookie;
+
+/**
+ * The HTTP steps of a game for the live-update tests (LS-6): a host launches,
+ * players join, the host starts and ends rounds. Each game gets a host of its
+ * own, so test classes never see each other's games.
+ */
+public final class LiveGameSteps {
+    private static final String OWNER_HEADER = "X-Owner-Id";
+    private static final String SEAT_COOKIE = "mfr_seat";
+    private static final AtomicLong HOSTS = new AtomicLong(970_000);
+
+    private final MockMvc mvc;
+    private final JdbcTemplate jdbc;
+
+    public LiveGameSteps(MockMvc mvc, JdbcTemplate jdbc) {
+        this.mvc = mvc;
+        this.jdbc = jdbc;
+    }
+
+    public record Game(long host, long id, String pin) {
+    }
+
+    public record Seat(long playerId, String cookie) {
+    }
+
+    /** A Guided game of {@code rounds} 5-minute rounds, launched by a new host. */
+    public Game launch(int rounds) throws Exception {
+        long host = HOSTS.incrementAndGet();
+        String roundsJson = IntStream.rangeClosed(1, rounds)
+                .mapToObj(n -> """
+                        { "roundNumber": %d, "timeLimitMinutes": 5, "problem":
+                          { "type": "PREVIEW", "requestedSeed": "%d", "generatorVersion": "dag-v1" } }"""
+                        .formatted(n, 30 + n))
+                .collect(Collectors.joining(", "));
+        MvcResult configuration = mvc.perform(post("/api/game-configurations").header(OWNER_HEADER, host)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "title": "Live race", "description": null, "difficulty": "EASY",
+                                  "mode": "GUIDED", "penaltiesEnabled": false, "spectatingEnabled": false,
+                                  "rounds": [ %s ] }
+                                """.formatted(roundsJson)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"configurationId\": %d }".formatted(longAt(configuration, "$.id"))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return new Game(host, longAt(session, "$.id"), JsonPath.read(body(session), "$.joinCode"));
+    }
+
+    public Seat join(Game game, String nickname) throws Exception {
+        MvcResult joined = mvc.perform(post("/api/seats").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"joinCode\": \"%s\", \"nickname\": \"%s\"}".formatted(game.pin(), nickname)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String header = joined.getResponse().getHeader("Set-Cookie");
+        String cookie = header.substring((SEAT_COOKIE + "=").length(), header.indexOf(';'));
+        return new Seat(longAt(joined, "$.playerId"), cookie);
+    }
+
+    public ResultActions changeAvatar(Seat seat, String avatar) throws Exception {
+        return mvc.perform(put("/api/seats/me/avatar").cookie(new Cookie(SEAT_COOKIE, seat.cookie()))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"avatar\": \"%s\"}".formatted(avatar)));
+    }
+
+    public ResultActions remove(Game game, Seat seat) throws Exception {
+        return mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.id(), seat.playerId()))
+                .header(OWNER_HEADER, game.host()));
+    }
+
+    public ResultActions startRound(Game game, int roundNumber) throws Exception {
+        return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.id(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
+    }
+
+    public ResultActions endRound(Game game, int roundNumber) throws Exception {
+        return mvc.perform(post("/api/sessions/%d/rounds/%d/end".formatted(game.id(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
+    }
+
+    /** As if the round had started 6 minutes ago, so its 5 minutes are up. */
+    public void moveRoundIntoThePast(Game game, int roundNumber) {
+        jdbc.update("""
+                UPDATE session_rounds
+                SET countdown_started_at = countdown_started_at - INTERVAL '6 minutes',
+                    started_at = started_at - INTERVAL '6 minutes',
+                    deadline_at = deadline_at - INTERVAL '6 minutes'
+                WHERE session_id = ? AND round_number = ?
+                """, game.id(), roundNumber);
+    }
+
+    /**
+     * As if the game had been launched 10 minutes ago, before a round moved
+     * {@link #moveRoundIntoThePast into the past}: a game that ends at that
+     * round's deadline must still end after its launch.
+     */
+    public void moveLaunchIntoThePast(Game game) {
+        jdbc.update("UPDATE game_sessions SET launched_at = launched_at - INTERVAL '10 minutes' WHERE id = ?",
+                game.id());
+    }
+
+    public static String body(MvcResult result) throws Exception {
+        return result.getResponse().getContentAsString();
+    }
+
+    private static long longAt(MvcResult result, String path) throws Exception {
+        Number value = JsonPath.read(body(result), path);
+        return value.longValue();
+    }
+}

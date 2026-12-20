@@ -33,7 +33,8 @@ public final class GetRoundResultsUseCase {
         return resultsOf(readers.forPlayer(seatToken), roundNumber);
     }
 
-    private static RoundResultsView resultsOf(ResultsReaders.Reading reading, int roundNumber) {
+    /** The ended round's results from a reading; also announced when the round ends ({@link RoundEndAnnouncer}). */
+    static RoundResultsView resultsOf(ResultsReaders.Reading reading, int roundNumber) {
         SessionRound round = reading.filed().game().rounds().stream()
                 .filter(candidate -> candidate.roundNumber() == roundNumber)
                 .findFirst()

@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-18",
+  "updated": "2026-12-20",
   "features": [
     {
       "id": "GC-API",
@@ -547,7 +547,7 @@
         "The completion-point formula and tie-break (FR-077, FR-084) were settled in LIVE-SESSION on 2026-12-03."
       ],
       "openQuestions": [
-        "Spectator updates (FR-087 to FR-093) come with LIVE-SESSION."
+        "Spectator updates (FR-085 to FR-093) moved to their own feature, SPECTATE (owner, 2026-12-19)."
       ],
       "userStories": [
         {
@@ -852,12 +852,19 @@
         "Results are worked out, not read back (owner, 2026-12-18, LS-4g): the results pages compute each ended round's points with RoundResults.of from the closed attempts, the same pure rule that stored completion_points when the round ended; the inputs never change after the round's door is shut, and JpaGameResultsAdapterTest checks the two agree. If the scoring rule ever changes, results must read the stored points instead, or games scored under the old rule would show different points.",
         "The round's graph for players (owner, 2026-12-19, LS-5f): GET /api/seats/me/rounds/{roundNumber}/attempt also returns the round's graph, in the same shape as problem previews, since no other player endpoint sends it and the GET is closed until the round starts.",
         "Reading the player's attempt (owner, 2026-12-19, LS-5e): GET /api/seats/me/rounds/{roundNumber}/attempt is refused until the round's countdown is over, so no player sees the graph early; once started it keeps working after the round ends, so a reload shows the final position.",
-        "Player gameplay API (owner, 2026-12-18, LS-5): the round number is in the URL (/api/seats/me/rounds/{roundNumber}/attempt/...), like the results and the host's start, so a delayed request from round 1 can never act on round 2's attempt. LS-5 also adds GET /api/seats/me/rounds/{roundNumber}/attempt, so a stale reply's 'Reload to continue' and a page refresh have something to reload. The endpoints live in the gameplay module under a new OpenAPI tag, gameplay (generated folder frontend/src/api/generated/gameplay); gameplay reaches the seat and round lookup and the everyone-finished check through ports that live-session implements, as with RoundProblemGateway and RoundDoorGateway."
+        "Player gameplay API (owner, 2026-12-18, LS-5): the round number is in the URL (/api/seats/me/rounds/{roundNumber}/attempt/...), like the results and the host's start, so a delayed request from round 1 can never act on round 2's attempt. LS-5 also adds GET /api/seats/me/rounds/{roundNumber}/attempt, so a stale reply's 'Reload to continue' and a page refresh have something to reload. The endpoints live in the gameplay module under a new OpenAPI tag, gameplay (generated folder frontend/src/api/generated/gameplay); gameplay reaches the seat and round lookup and the everyone-finished check through ports that live-session implements, as with RoundProblemGateway and RoundDoorGateway.",
+        "Live updates use STOMP over Spring WebSocket (2026-12-19, LS-6; the leaning in the earlier open question, assumed when the owner chose the CONNECT header below): one endpoint, /api/live, under /api so the seat cookie (Path=/api) rides on the handshake; Spring's simple broker; per-game topics /topic/games/{id} and /topic/games/{id}/host, and /user/queue/seat for a player's own messages. In LS-6 only the server speaks: moves stay on HTTP and SEND frames are refused; SPECTATE adds browser-to-server messages later.",
+        "Live events carry their data (owner, 2026-12-19, LS-6): 'Bo joined' comes with Bo's nickname and avatar, not a 'lobby changed, refetch' nudge, so screens update without a request storm and the running scoreboard needs no new endpoint. Every event is {type, gameId, serverTime, data}, and data reuses the HTTP response DTOs where one fits. Events are notifications, not the record: a browser that missed one reads the state again with the HTTP GETs.",
+        "The host's identity on the WebSocket (owner, 2026-12-19, LS-6): until HOST-AUTH, the host sends the temporary X-Owner-Id as a header of STOMP's CONNECT frame, because browsers cannot add headers to the WebSocket handshake; HOST-AUTH replaces it with the login cookie, which rides on the handshake like the seat cookie.",
+        "Announcing after the commit (2026-12-19, LS-6): use cases call a LiveUpdatesGateway port after their gateway returns; adapters own the transactions, so the change is already committed and no @TransactionalEventListener is needed. A failed send is logged and never fails the command, which has already succeeded.",
+        "Which round ended (2026-12-19, LS-6c): DueRound is renamed RoundPlace(sessionId, roundNumber), since it now names any round, and EndRoundGateway.endIfAllFinished returns Optional<RoundPlace> instead of a boolean, so the ALL_FINISHED end can be announced; EndRoundIfAllFinishedUseCase still answers gameplay with a boolean.",
+        "One announcer for every round end (2026-12-19, LS-6c): RoundEndAnnouncer reads the results with the same code as the host's results pages, so an announcement and a later page read always agree, and adds GAME_FINISHED after the last round. The LiveUpdatesGateway port takes the domain values (game, round, RoundResults, SessionStandings, players), not the use cases' views, because gateways never import the use-case package (GatewayDependenciesTest); the STOMP publisher builds the views with no myPlayerId, since everyone on the topic gets the same results and each player finds their own row by their playerId.",
+        "Telling a removed player (2026-12-19, LS-6b): the ERROR frame is written on the removing request's thread, through Spring's subProtocolWebSocketHandler, before PLAYER_REMOVED is broadcast; sent through the broker's threads it raced the broadcast and was dropped by the close.",
+        "Schedulers and test settings (2026-12-19, LS-6a): the heartbeats use Spring's messageBrokerTaskScheduler, which @Scheduled jobs such as the deadline job then also run on. Tests turn the deadline job off in application-test.properties instead of PostgresContainerTest, so a single test class can turn it on."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
         "Seat cookie lifetime and rotation: how long reconnect_expires_at lasts after the session ends (LS-7).",
-        "WebSocket protocol for LS-6. Leaning to STOMP over Spring WebSocket: its topics fit the lobby, round, and leaderboard broadcasts. The seat cookie, and the host session cookie after HOST-AUTH, ride on the handshake automatically.",
         "When an abandoned session that never left LOBBY is closed, so its join code is freed (LS-4 or LS-7)."
       ],
       "userStories": [],
@@ -1450,8 +1457,99 @@
         {
           "id": "LS-6",
           "title": "Live updates over WebSocket",
-          "status": "todo",
-          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039). The seat cookie authenticates the handshake. The deadline job that ends overdue rounds moved to LS-4f (owner, 2026-12-07); LS-6 pushes the changes it and the host's actions make. Live scoreboard (owner, 2026-12-15): after each verified finish, push a 'scoreboard changed' event with the round's ranking and the game totals, so the board animates as players finish. It needs a running-round version of RoundResults (RoundResults.of accepts only an ended round): finishers scored with RoundScoring from their finish, everyone else shown as still racing, and the game totals adding the stored points of ended rounds."
+          "status": "in_progress",
+          "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039) Spectating and player-activity animations (FR-085 to FR-093) are not part of LS-6: they are the separate SPECTATE feature (owner, 2026-12-19). The seat cookie authenticates the handshake. The deadline job that ends overdue rounds moved to LS-4f (owner, 2026-12-07); LS-6 pushes the changes it and the host's actions make. Live scoreboard (owner, 2026-12-15): after each verified finish, push a 'scoreboard changed' event with the round's ranking and the game totals, so the board animates as players finish. It needs a running-round version of RoundResults (RoundResults.of accepts only an ended round): finishers scored with RoundScoring from their finish, everyone else shown as still racing, and the game totals adding the stored points of ended rounds. Design (owner, 2026-12-19; see decisions): STOMP over Spring WebSocket at /api/live with Spring's simple broker; only the server speaks in LS-6 (moves stay on HTTP, SEND frames are refused); players are identified on CONNECT by the seat cookie from the handshake, the host by the temporary X-Owner-Id CONNECT header; SUBSCRIBE is checked per topic: /topic/games/{id} for that game's active players and host, /topic/games/{id}/host for the host only; a removed player is told by an ERROR frame on their own connection, which then closes. Every event is {type, gameId, serverTime, data} and carries its data, reusing the HTTP response DTOs where one fits. Use cases announce through a LiveUpdatesGateway port after their gateway returns (the change is committed), and a failed send is logged, never thrown. Heartbeats every 10 s each way; Spring's same-origin check stays on; one backend instance. The event contract is written in docs/api/live-events.md, since OpenAPI does not cover WebSocket. The browser STOMP client comes with the WEB-APP lobby and round screens; LS-6 is proven with WebSocketStompClient in full-context tests. Done in six steps, each planned, finished, and reviewed before the next: LS-6a connect and listen, LS-6b lobby events, LS-6c round events, LS-6d live scoreboard, LS-6e connection status, LS-6f full-context game and docs.",
+          "steps": [
+            {
+              "id": "LS-6a",
+              "title": "Connect and listen",
+              "status": "done",
+              "description": "The STOMP endpoint /api/live (no SockJS), Spring's simple broker on /topic, 10-second heartbeats each way on the broker's messageBrokerTaskScheduler, and Spring's default same-origin check. The handshake copies the mfr_seat cookie into the WebSocket session (LiveHandshakeInterceptor); a ChannelInterceptor (LiveAccessInterceptor) asks two application use cases: on CONNECT, IdentifyLiveViewerUseCase names the viewer, a host by the X-Owner-Id CONNECT header first, else a player by their active seat; on SUBSCRIBE, AllowLiveSubscriptionUseCase lets a game's players and host on /topic/games/{id} and only its host on /topic/games/{id}/host (LiveTopics parses both). SEND frames and every refusal throw, so Spring answers with an ERROR frame, whose text LiveErrorHandler takes from the refusal, and closes the connection. Vite's dev proxy forwards /api with ws: true.",
+              "acceptanceCriteria": [
+                "A seated player connects and hears their game's topic; the host hears both of their game's topics.",
+                "CONNECT is refused with \"You're not in this game. Enter the game PIN to join.\" without a cookie or header, with an unknown cookie, with a removed seat, and with an owner header that is not a number.",
+                "SUBSCRIBE is refused with \"You can't listen to that game.\" for a player on the host topic, a player on another game, another host, and an unknown destination; SEND is refused with \"Live updates only go from the server to you.\"; each refusal closes the connection.",
+                "A handshake from another site's Origin is refused.",
+                "The deadline job still runs, now on the broker's task scheduler."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{LiveViewer, LiveChannel, IdentifyLiveViewerUseCase, AllowLiveSubscriptionUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/{LiveTopics, LivePrincipal, LiveAccessRefusedException, LiveHandshakeInterceptor, LiveAccessInterceptor, LiveErrorHandler}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/{LiveUpdatesConfiguration, LiveSessionConfiguration}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/LiveSessionApi.java (public, for OWNER_HEADER)",
+                "backend/src/test/resources/application-test.properties",
+                "frontend/vite.config.ts"
+              ],
+              "tests": [
+                "IdentifyLiveViewerUseCaseTest, AllowLiveSubscriptionUseCaseTest, LiveTopicsTest, LiveErrorHandlerTest",
+                "LiveAccessIntegrationTest (full context, WebSocketStompClient on a random port)",
+                "RoundTimerWithLiveUpdatesIntegrationTest (the deadline job on the broker's scheduler)",
+                "support/LiveTestClient, support/LiveGameSteps"
+              ]
+            },
+            {
+              "id": "LS-6b",
+              "title": "Lobby events",
+              "status": "done",
+              "description": "The LiveUpdatesGateway port (application/gateway), called after the use case's gateway returns, and its STOMP adapter StompLiveUpdatesPublisher, which logs a failed send and never throws. JoinSessionUseCase announces PLAYER_JOINED for a new seat only (not a rejoin with the same cookie), ChangeAvatarUseCase AVATAR_CHANGED, both with the player's LobbyPlayerResponse, and RemovePlayerUseCase PLAYER_REMOVED with {playerId} (FR-033, FR-034, FR-094). Every event is a LiveEvent {type, gameId, serverTime, data} on /topic/games/{id}. The removed player is told on each of their open connections, found in LiveConnections (fed by Spring's connect and disconnect events), by an ERROR frame \"You were removed from this game.\", after which Spring closes the connection; there is no /user/queue/seat.",
+              "acceptanceCriteria": [
+                "The host hears PLAYER_JOINED with the game, the player's ID and nickname, and the server time, then AVATAR_CHANGED with the new avatar.",
+                "On a removal, the host and the other players hear PLAYER_REMOVED, and the removed player gets the ERROR frame and is disconnected.",
+                "A refused join, avatar change, or removal, and a rejoin with the same cookie, announce nothing; a failed send is logged and the command still succeeds."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/LiveUpdatesGateway.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{JoinSessionUseCase, ChangeAvatarUseCase, RemovePlayerUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/{LiveEvent, LiveEventType, RemovedPlayer, LiveConnections, StompLiveUpdatesPublisher}.java"
+              ],
+              "tests": [
+                "RecordingLiveUpdates (fake); JoinSessionUseCaseTest, ChangeAvatarUseCaseTest, RemovePlayerUseCaseTest",
+                "LiveConnectionsTest, StompLiveUpdatesPublisherTest, LiveSessionConfigurationTest",
+                "LiveLobbyEventsIntegrationTest (full context)"
+              ]
+            },
+            {
+              "id": "LS-6c",
+              "title": "Round events",
+              "status": "done",
+              "description": "StartRoundUseCase announces COUNTDOWN_STARTED with the round's RoundProgressResponse, so every browser counts down to the same instant (FR-038, FR-039); there are no per-second ticks, since browsers switch to started at startedAt as the server decides by times (SessionRound.stateAt). The three ways a round ends, EndRoundByHostUseCase, CloseDueRoundsUseCase for each round it ended, and EndRoundIfAllFinishedUseCase, share one RoundEndAnnouncer, which reads the round's results the way the host's results page does (GetRoundResultsUseCase.resultsOf, GetGameResultsUseCase.standingsOf) and announces ROUND_ENDED with the RoundResultsResponse, then GAME_FINISHED with the GameResultsResponse after the last round (FR-043, FR-047, FR-048). The results carry no myPlayerId, since everyone gets the same event. A failed read or send is logged and never fails the end. To know which round ended as ALL_FINISHED, EndRoundGateway.endIfAllFinished returns Optional<RoundPlace> (DueRound renamed RoundPlace); the use case still answers gameplay with a boolean.",
+              "acceptanceCriteria": [
+                "The host and the players hear the same COUNTDOWN_STARTED, whose countdown, start, and deadline times equal the start command's reply.",
+                "The host's end is heard as ROUND_ENDED with HOST and the round's rows; the deadline job's end of the last round as ROUND_ENDED with TIME_UP, then GAME_FINISHED with the FINISHED state, the ended rounds, and the standings.",
+                "Each use case announces once per round it actually ended and nothing when the command is refused or nothing ended; a round the job could not close is not announced; the announced results equal what the host's results pages read."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{LiveUpdatesGateway, EndRoundGateway, RoundPlace (was DueRound), RoundTimerGateway}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{RoundEndAnnouncer, StartRoundUseCase, EndRoundByHostUseCase, CloseDueRoundsUseCase, EndRoundIfAllFinishedUseCase, GetRoundResultsUseCase, GetGameResultsUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaRoundEndingAdapter, repository/SessionRoundJpaRepository}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/{LiveEventType, StompLiveUpdatesPublisher}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/LiveSessionConfiguration.java"
+              ],
+              "tests": [
+                "RoundEndAnnouncerTest; StartRoundUseCaseTest, EndRoundByHostUseCaseTest, CloseDueRoundsUseCaseTest, EndRoundIfAllFinishedUseCaseTest",
+                "JpaRoundEndingAdapterTest, InMemoryRoundEndings, StompLiveUpdatesPublisherTest, LiveSessionConfigurationTest",
+                "LiveRoundEventsIntegrationTest (full context; the TIME_UP case runs one deadline-job tick by hand)"
+              ]
+            },
+            {
+              "id": "LS-6d",
+              "title": "Live scoreboard",
+              "status": "todo",
+              "description": "A running-round version of RoundResults: finishers scored with RoundScoring from their finish, everyone else shown as still racing with 0 points, and game totals that add the stored points of ended rounds. SCOREBOARD_CHANGED after each verified finish (FR-081). Gameplay's AllFinishedGateway.endRoundIfAllFinished becomes PlayerFinishedGateway.playerFinished(roundId), because live-session's side now announces the scoreboard and then ends the round if everyone has finished; gameplay still never depends on live-session. A retried finish re-sends the same scoreboard, which is harmless."
+            },
+            {
+              "id": "LS-6e",
+              "title": "Connection status for the host",
+              "status": "todo",
+              "description": "An in-memory register of connected seats per game, fed by Spring's session connect and disconnect events (one backend instance). PLAYER_CONNECTION {playerId, connected} on the host topic, and the host's player list (LobbyPlayerResponse) gains connected, so a reloaded host page is right (FR-095, FR-097). Then api:sync."
+            },
+            {
+              "id": "LS-6f",
+              "title": "Full-context game, contract doc, and docs",
+              "status": "todo",
+              "description": "A full-context STOMP test with a host and two players through a whole game: joins, countdown, scoreboard, round end, and game end. docs/api/live-events.md describes the endpoint, the topics, the envelope, and every event; AGENTS.md, CLAUDE.md's backend layout, and docs/architecture/system-architecture.md describe the live updates."
+            }
+          ]
         },
         {
           "id": "LS-7",
@@ -1605,6 +1703,37 @@
         "Idle timeout and absolute session lifetime, and whether a host's open WebSocket is closed when their session expires or they log out.",
         "Credential storage and account schema.",
         "What happens to development rows whose owner_user_id has no matching user."
+      ],
+      "userStories": [],
+      "tasks": []
+    },
+    {
+      "id": "SPECTATE",
+      "title": "Spectating and player activity",
+      "status": "todo",
+      "requirements": [
+        "FR-085",
+        "FR-086",
+        "FR-087",
+        "FR-088",
+        "FR-089",
+        "FR-090",
+        "FR-091",
+        "FR-092",
+        "FR-093"
+      ],
+      "relatedNonFunctionalRequirements": [
+        "NFR-005",
+        "NFR-007"
+      ],
+      "description": "Split out of LIVE-SESSION's LS-6 (owner, 2026-12-19) and planned after HOST-AUTH, before WEB-SECURITY. A player who has finished the round may watch another player solve live, when the host enabled spectating in the game's settings (FR-014, FR-085, FR-086): a snapshot of the watched graph when watching begins, then ordered updates, with a fresh snapshot after an Undo or a replaced move (FR-087, FR-088, FR-093). The watched player sees a viewer count (FR-089); spectators can't act for them (FR-090); watching stops when the round ends, the target leaves, or the session ends (FR-092). Other racers see only generic activity animations, never graph details (FR-091). Unlike LS-6, where the server announces what it has saved, the watched player's browser sends its unsaved path picks over the WebSocket, so this feature adds browser-to-server messages, permission checks per message, and throttled fan-out (NFR-005, NFR-007). Depends on LS-6's WebSocket connection and rooms.",
+      "decisions": [
+        "Separate feature (owner, 2026-12-19): LS-6 keeps the save-then-announce events (lobby, connection status, countdown, round state, live scoreboard, host counts); spectating and activity animations come after it, on the same WebSocket."
+      ],
+      "openQuestions": [
+        "Whether spectators see the watched player's unsubmitted node-by-node picks (FR-087 as written) or only their saved moves, and how often picks are sent.",
+        "What the activity animation shows and how often it is sent to up to 100 racers without revealing answers (FR-091, NFR-005).",
+        "Whether a spectator can switch between players, and whether the watched player can see who is watching or only the count."
       ],
       "userStories": [],
       "tasks": []

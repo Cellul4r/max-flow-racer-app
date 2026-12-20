@@ -28,9 +28,10 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 class RemovePlayerUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
+    private final RecordingLiveUpdates live = new RecordingLiveUpdates();
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
-            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock());
-    private final RemovePlayerUseCase useCase = new RemovePlayerUseCase(participants, clock());
+            new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), live);
+    private final RemovePlayerUseCase useCase = new RemovePlayerUseCase(participants, clock(), live);
     private final GameSession game = launch(sessions, PIN);
     private final Participant alex = join.execute(PIN, "Alex", Optional.empty()).participant();
 
@@ -41,6 +42,24 @@ class RemovePlayerUseCaseTest {
         assertEquals(List.of(), participants.findActiveBySession(game.id()));
         assertEquals(Optional.of(NOW), participants.removedAt(alex.id()));
         assertEquals(Optional.empty(), participants.findActiveSeat(token(1).digest()));
+    }
+
+    @Test
+    void theRemovalIsAnnounced() {
+        useCase.execute(HOST, game.id(), alex.id());
+
+        assertEquals(new RecordingLiveUpdates.PlayerRemoved(game.id(), alex.id()), live.announced().getLast());
+    }
+
+    @Test
+    void aRefusedRemovalIsNotAnnounced() {
+        int joinedOnly = live.announced().size();
+
+        assertThrows(GameSessionNotFoundException.class, () -> useCase.execute(OTHER_HOST, game.id(), alex.id()));
+        sessions.changeState(game.id(), SessionState.IN_ROUND);
+        assertThrows(NotInLobbyException.class, () -> useCase.execute(HOST, game.id(), alex.id()));
+
+        assertEquals(joinedOnly, live.announced().size());
     }
 
     @Test
@@ -99,7 +118,8 @@ class RemovePlayerUseCaseTest {
 
     @Test
     void rejectsMissingDependencies() {
-        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(null, clock()));
-        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(participants, null));
+        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(null, clock(), live));
+        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(participants, null, live));
+        assertThrows(IllegalArgumentException.class, () -> new RemovePlayerUseCase(participants, clock(), null));
     }
 }
