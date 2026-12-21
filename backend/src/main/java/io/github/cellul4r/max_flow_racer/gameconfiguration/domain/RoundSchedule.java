@@ -12,10 +12,11 @@ import java.util.List;
 public record RoundSchedule<R extends ScheduledRound>(List<R> rounds) {
 
     public static final int MAX_ROUNDS = 3;
+    public static final int MAX_TIME_LIMIT_MINUTES = 120;
 
     public RoundSchedule {
         if (rounds == null || rounds.isEmpty() || rounds.size() > MAX_ROUNDS) {
-            throw new InvalidGameConfigurationException("Configuration must contain between 1 and 3 rounds");
+            throw InvalidGameConfigurationException.inField("rounds", "A game has 1 to 3 rounds.");
         }
         for (int index = 0; index < rounds.size(); index++) {
             R round = rounds.get(index);
@@ -25,8 +26,9 @@ public record RoundSchedule<R extends ScheduledRound>(List<R> rounds) {
             if (round.roundNumber() != index + 1) {
                 throw new InvalidGameConfigurationException("Rounds must be numbered consecutively from 1");
             }
-            if (round.timeLimitMinutes() <= 0) {
-                throw new InvalidGameConfigurationException("Round time limits must be positive whole minutes");
+            if (round.timeLimitMinutes() < 1 || round.timeLimitMinutes() > MAX_TIME_LIMIT_MINUTES) {
+                throw InvalidGameConfigurationException.inField("rounds[" + index + "].timeLimitMinutes",
+                        "Enter a whole number of minutes from 1 to 120.");
             }
         }
         rounds = List.copyOf(rounds);

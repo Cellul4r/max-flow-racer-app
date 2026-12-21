@@ -273,16 +273,18 @@ class GameConfigurationControllerTest {
                         new RoundInput(2, 8, new ExistingProblem(77)))), command.getValue());
     }
 
+    /** A rule the host broke names its field, so the editor can show the sentence under that input. */
     @Test
-    void createReportsBusinessRulesRejectedByTheUseCaseAs400() throws Exception {
-        when(create.execute(anyLong(), any())).thenThrow(new InvalidGameConfigurationException(
-                "Existing problems must belong to this configuration and retain its difficulty"));
+    void createReportsBusinessRulesRejectedByTheUseCaseAs400UnderTheirField() throws Exception {
+        when(create.execute(anyLong(), any())).thenThrow(InvalidGameConfigurationException.inField(
+                "rounds[1].problem", "This round needs a new problem. Regenerate it."));
 
         postCreate(validBody())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(
-                        "Existing problems must belong to this configuration and retain its difficulty"));
+                .andExpect(jsonPath("$.message").value("This round needs a new problem. Regenerate it."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("rounds[1].problem"))
+                .andExpect(jsonPath("$.errors[0].message").value("This round needs a new problem. Regenerate it."));
     }
 
     @Test
@@ -431,16 +433,18 @@ class GameConfigurationControllerTest {
                 .andExpect(jsonPath("$.message").value("Game configuration not found"));
     }
 
+    /** An update's body nests the configuration, so its field paths start with configuration. like bean validation's. */
     @Test
-    void updateReportsBusinessRulesRejectedByTheUseCaseAs400() throws Exception {
-        when(update.execute(anyLong(), anyLong(), anyLong(), any())).thenThrow(new InvalidGameConfigurationException(
-                "Existing problems must belong to this configuration and retain its difficulty"));
+    void updateReportsBusinessRulesRejectedByTheUseCaseAs400UnderTheirFieldInTheConfiguration() throws Exception {
+        when(update.execute(anyLong(), anyLong(), anyLong(), any())).thenThrow(
+                InvalidGameConfigurationException.inField("title", "Enter a title."));
 
         putUpdate(42, validUpdateBody())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(
-                        "Existing problems must belong to this configuration and retain its difficulty"));
+                .andExpect(jsonPath("$.message").value("Enter a title."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("configuration.title"))
+                .andExpect(jsonPath("$.errors[0].message").value("Enter a title."));
     }
 
     @Test

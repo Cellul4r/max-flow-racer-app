@@ -78,11 +78,23 @@ Hosts' reusable game configurations are served at `/api/game-configurations` (FR
 
 - **Ownership:** a configuration that is missing or belongs to another owner returns 404 in both cases, so ownership is not revealed. Responses never include the owner ID.
 - **Problem selection:** each round's `problem` names its kind in `type`. `{ "type": "PREVIEW", "requestedSeed": "<signed 64-bit integer as a string>", "generatorVersion": "dag-v1" }` regenerates the previewed graph on the server and saves it. `{ "type": "EXISTING", "problemId": n }` keeps a problem that this configuration already uses, and is accepted only on update and only at the same difficulty. Regenerating one round (FR-024) is an update that keeps the other rounds as `EXISTING`. A missing or unknown `type` returns a field error such as `rounds[0].problem.type`.
+- **Rule errors name their field:** a rule the host can break answers 400 with `errors[0]` naming the field and a sentence written for the host. It is the same sentence the game editor's form shows, so the frontend puts it under that input. On update the path starts with `configuration.`, like bean validation's paths. Mistakes only a program makes (rounds not numbered from 1, bad IDs, a negative revision) keep a developer `message` and no `errors`.
+
+  | Rule | Field | Message |
+  | --- | --- | --- |
+  | Blank title (FR-008) | `title` | Enter a title. |
+  | Title over 100 characters (FR-008) | `title` | Keep the title to 100 characters or fewer. |
+  | Description over 500 characters (FR-008) | `description` | Keep the description to 500 characters or fewer. |
+  | Not 1 to 3 rounds (FR-009) | `rounds` | A game has 1 to 3 rounds. |
+  | Time limit outside 1 to 120 (FR-010) | `rounds[i].timeLimitMinutes` | Enter a whole number of minutes from 1 to 120. |
+  | Penalties in Guided Mode (FR-013) | `penaltiesEnabled` | Penalties are only available in Challenge Mode. |
+  | Another generator version, or an `EXISTING` problem that isn't allowed | `rounds[i].problem` | This round needs a new problem. Regenerate it. |
+
 - **Optimistic concurrency:** `expectedRevision` must equal the stored revision. Otherwise the update returns 409 and changes nothing; reload, then retry. Delete takes no revision.
 - **Deletion** removes the configuration and its rounds; generated problems are kept because they are immutable.
 - **Timestamps** have microsecond precision, matching PostgreSQL `timestamptz`, so a create or update response reports the same `createdAt`/`updatedAt` as later reads.
 
-`GameConfigurationControllerTest` covers HTTP behaviour with mocked use cases. `GameConfigurationApiIntegrationTest` runs the whole application against a disposable Postgres container through MockMvc: create and read back, update and a stale retry, another owner's requests, deletion, and rejected creations that save nothing.
+`GameConfigurationControllerTest` covers HTTP behaviour with mocked use cases. `GameConfigurationApiIntegrationTest` runs the whole application against a disposable Postgres container through MockMvc: create and read back, update and a stale retry, another owner's requests, deletion, rejected creations that save nothing, and rule errors under their fields on create and update.
 
 ## Round deadline job
 

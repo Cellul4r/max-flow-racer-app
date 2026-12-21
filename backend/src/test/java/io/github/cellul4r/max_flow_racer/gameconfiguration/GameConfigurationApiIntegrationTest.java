@@ -24,6 +24,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -158,18 +159,49 @@ class GameConfigurationApiIntegrationTest extends PostgresContainerTest {
     void rejectedCreationsSaveNothing() throws Exception {
         long owner = newOwner();
 
-        mvc.perform(post(URL).header(OWNER_HEADER, owner).contentType(MediaType.APPLICATION_JSON)
-                        .content(configuration("Old generator", preview(1, "1").replace("dag-v1", "dag-v0"))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Unsupported problem generator version"));
-        mvc.perform(post(URL).header(OWNER_HEADER, owner).contentType(MediaType.APPLICATION_JSON)
-                        .content(configuration("Borrowed problem", existing(1, 1))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(endsWith("retain its difficulty")));
+        // Each rule the host can break comes back under its field, in the editor's own words.
+        expectFieldError(post(URL), owner, configuration("Old generator", preview(1, "1").replace("dag-v1", "dag-v0")),
+                "rounds[0].problem", "This round needs a new problem. Regenerate it.");
+        expectFieldError(post(URL), owner, configuration("Borrowed problem", existing(1, 1)),
+                "rounds[0].problem", "This round needs a new problem. Regenerate it.");
+        expectFieldError(post(URL), owner, configuration("   ", preview(1, "1")), "title", "Enter a title.");
+        expectFieldError(post(URL), owner,
+                configuration("No time", preview(1, "1"), preview(2, "2").replace("\"timeLimitMinutes\": 5", "\"timeLimitMinutes\": 0")),
+                "rounds[1].timeLimitMinutes", "Enter a whole number of minutes from 1 to 120.");
+        expectFieldError(post(URL), owner,
+                configuration("Guided penalties", preview(1, "1")).replace("\"CHALLENGE\"", "\"GUIDED\""),
+                "penaltiesEnabled", "Penalties are only available in Challenge Mode.");
 
         mvc.perform(get(URL).header(OWNER_HEADER, owner))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
+    }
+
+    /** An update's rule errors sit under configuration., where its body keeps the settings. */
+    @Test
+    void rejectedUpdatesNameTheFieldInsideTheConfigurationAndChangeNothing() throws Exception {
+        long owner = newOwner();
+        long id = longAt(create(owner, "Draft"), "$.id");
+        String update = """
+                { "expectedRevision": 0, "configuration": %s }
+                """.formatted(configuration(" ", preview(1, "1")));
+
+        expectFieldError(put(URL + "/" + id), owner, update, "configuration.title", "Enter a title.");
+
+        mvc.perform(get(URL + "/" + id).header(OWNER_HEADER, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(0))
+                .andExpect(jsonPath("$.title").value("Draft"));
+    }
+
+    private void expectFieldError(MockHttpServletRequestBuilder request, long owner, String body, String field,
+            String message) throws Exception {
+        mvc.perform(request.header(OWNER_HEADER, owner).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(message))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value(field))
+                .andExpect(jsonPath("$.errors[0].message").value(message));
     }
 
     private static long newOwner() {

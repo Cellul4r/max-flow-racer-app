@@ -54,7 +54,7 @@ class GameConfigurationTest {
         input.ownerId = Long.MAX_VALUE;
         input.revision = Long.MAX_VALUE;
         input.updatedAt = CREATED.plusSeconds(1);
-        input.rounds = List.of(new RoundConfiguration(Long.MAX_VALUE, 1, Long.MAX_VALUE, Integer.MAX_VALUE));
+        input.rounds = List.of(new RoundConfiguration(Long.MAX_VALUE, 1, Long.MAX_VALUE, RoundSchedule.MAX_TIME_LIMIT_MINUTES));
 
         var configuration = input.build();
 
