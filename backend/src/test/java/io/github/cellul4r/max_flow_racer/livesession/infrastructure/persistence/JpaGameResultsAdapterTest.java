@@ -29,6 +29,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRounds;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
@@ -161,6 +162,32 @@ class JpaGameResultsAdapterTest {
                     "Player " + line.participantId() + "'s points");
         }
         assertTrue(results.rows().get(0).points() > 0);
+    }
+
+    /** LS-6d: the live board reads the round asked for even while it runs, with the ended rounds for the totals. */
+    @Test
+    void theScoreboardReadsARunningRoundsAttemptsAndTheEndedRounds() {
+        start(1);
+        attempt(1, alex, "VERIFIED_FINISHED", 0, GO.plusSeconds(60));
+        endings.endByHost(game, HOST, 1, GO.plusSeconds(120));
+        start(2);
+        attempt(2, kim, "VERIFIED_FINISHED", 1, GO.plusSeconds(30));
+        attempt(2, sam, "SOLVING", 0, null);
+
+        ScoreboardSource source = adapter.findScoreboard(game, 2).orElseThrow();
+
+        assertEquals(Set.of(1), source.filed().attemptsByRound().keySet());
+        assertEquals(Set.of(
+                new AttemptSummary(kim, AttemptStatus.VERIFIED_FINISHED, 1, Optional.of(GO.plusSeconds(30))),
+                new AttemptSummary(sam, AttemptStatus.SOLVING, 0, Optional.empty())),
+                Set.copyOf(source.roundAttempts()));
+    }
+
+    @Test
+    void aRoundNotStartedOrMissingHasNoAttemptsAndAMissingGameIsEmpty() {
+        assertEquals(List.of(), adapter.findScoreboard(game, 1).orElseThrow().roundAttempts());
+        assertEquals(List.of(), adapter.findScoreboard(game, 7).orElseThrow().roundAttempts());
+        assertEquals(Optional.empty(), adapter.findScoreboard(game + 100, 1));
     }
 
     private long player(String nickname, int seat) {

@@ -5,6 +5,7 @@ import java.util.List;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
 
@@ -46,4 +47,11 @@ public interface LiveUpdatesGateway {
      */
     void gameFinished(GameSession game, List<RoundResults> rounds, SessionStandings standings,
             List<Participant> players);
+
+    /**
+     * A player finished, so the round's live board changed (FR-081, LS-6d):
+     * the round's ranking so far and the game's totals with it. Only the host
+     * hears it; players see the ranking when the round ends (owner, 2026-12-20).
+     */
+    void scoreboardChanged(GameSession game, RoundScoreboard scoreboard, List<Participant> players);
 }

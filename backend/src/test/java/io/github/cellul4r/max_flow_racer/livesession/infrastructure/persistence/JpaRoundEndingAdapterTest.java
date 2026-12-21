@@ -292,6 +292,14 @@ class JpaRoundEndingAdapterTest {
         assertEquals("VERIFIED_FINISHED 500", attempt(round1, kim));
     }
 
+    /** LS-6d: gameplay knows a round by its database ID; the scoreboard needs its game and number. */
+    @Test
+    void findsARoundsPlaceByItsId() {
+        assertEquals(Optional.of(new RoundPlace(game, 1)), adapter.findPlace(round1));
+        assertEquals(Optional.of(new RoundPlace(game, 2)), adapter.findPlace(roundId(game, 2)));
+        assertEquals(Optional.empty(), adapter.findPlace(round1 + 100));
+    }
+
     @Test
     void aRoundThatDoesNotExistOrHasNotStartedIsNotFinished() {
         assertEquals(Optional.empty(), adapter.endIfAllFinished(round1 + 100, GO));

@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
-import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
@@ -23,12 +23,15 @@ import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsU
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetScoreboardUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.PlayerFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
+import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
@@ -37,9 +40,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLob
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
@@ -192,11 +197,34 @@ public class LiveSessionConfiguration {
         return new CloseDueRoundsUseCase(timer, rounds, clock, announcer);
     }
 
-    /** Reads a game's ended rounds and their attempts, through gameplay's port, for the results pages. */
+    /**
+     * Reads a game's ended rounds and their attempts, through gameplay's port,
+     * for the results pages, and a round's live board (LS-6d). Declared as the
+     * class, so both roles find the one adapter.
+     */
     @Bean
-    LoadEndedRoundsGateway loadEndedRoundsGateway(GameSessionJpaRepository sessions,
-            RoundAttemptsGateway attempts) {
+    JpaGameResultsAdapter gameResultsAdapter(GameSessionJpaRepository sessions, RoundAttemptsGateway attempts) {
         return new JpaGameResultsAdapter(sessions, attempts);
+    }
+
+    /** LS-6d: the host's live board, read on a page load. */
+    @Bean
+    GetScoreboardUseCase getScoreboardUseCase(LoadScoreboardGateway scoreboards, LobbyPlayersGateway players) {
+        return new GetScoreboardUseCase(scoreboards, players);
+    }
+
+    /** LS-6d: the host's live board, announced after each finish. */
+    @Bean
+    ScoreboardAnnouncer scoreboardAnnouncer(LoadScoreboardGateway scoreboards, LobbyPlayersGateway players,
+            LiveUpdatesGateway live) {
+        return new ScoreboardAnnouncer(scoreboards, players, live);
+    }
+
+    /** LS-6d: the board first, then the end of the round if everyone has finished. */
+    @Bean
+    PlayerFinishedUseCase playerFinishedUseCase(RoundPlaceGateway places, ScoreboardAnnouncer scoreboard,
+            EndRoundIfAllFinishedUseCase endRound) {
+        return new PlayerFinishedUseCase(places, scoreboard, endRound);
     }
 
     @Bean
@@ -229,10 +257,13 @@ public class LiveSessionConfiguration {
         return new JpaRoundDoorAdapter(rounds);
     }
 
-    /** Gameplay's "a player just finished": ends the round as ALL_FINISHED once everyone has (FR-044). */
+    /**
+     * Gameplay's "a player just finished": the host's live board (LS-6d),
+     * then the end of the round as ALL_FINISHED once everyone has (FR-044).
+     */
     @Bean
-    AllFinishedGateway allFinishedGateway(EndRoundIfAllFinishedUseCase endRound) {
-        return endRound::execute;
+    PlayerFinishedGateway playerFinishedGateway(PlayerFinishedUseCase finished) {
+        return finished::execute;
     }
 
     /** Gameplay's seat and round lookup: the player behind a seat cookie, and a round of their own game. */

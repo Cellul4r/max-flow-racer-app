@@ -74,6 +74,7 @@ export * from './roundResultRowResponseAvatar';
 export * from './roundResultRowResponseStatus';
 export * from './roundResultsResponse';
 export * from './roundResultsResponseEndReason';
+export * from './scoreboardResponse';
 export * from './seatResponse';
 export * from './seatResponseAvatar';
 export * from './sessionRoundResponse';

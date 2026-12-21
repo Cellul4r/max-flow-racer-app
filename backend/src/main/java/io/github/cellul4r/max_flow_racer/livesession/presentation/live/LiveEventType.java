@@ -13,5 +13,7 @@ public enum LiveEventType {
     /** A round ended; data is its results, with how it ended. */
     ROUND_ENDED,
     /** The last round ended; data is the game's final results. */
-    GAME_FINISHED
+    GAME_FINISHED,
+    /** A player finished, so the round's live board changed; host only; data is the board (LS-6d). */
+    SCOREBOARD_CHANGED
 }

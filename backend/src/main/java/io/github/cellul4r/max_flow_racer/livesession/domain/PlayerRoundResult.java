@@ -6,7 +6,8 @@ import java.util.Optional;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 
 /**
- * One player's line in a round's results: how their attempt closed, the
+ * One player's line in a round's results, or on a running round's live board
+ * (LS-6d), where SOLVING means still racing: how their attempt closed, the
  * points it earned, when they finished, how many wrong final answers they
  * gave (FR-083; 0 without an attempt), and their rank. Players with the same
  * points and the same finish share a rank (owner, 2026-12-15).
@@ -20,9 +21,6 @@ public record PlayerRoundResult(long participantId, AttemptStatus status, int po
         }
         if (status == null || finishedAt == null) {
             throw new IllegalArgumentException("Status and finish time must not be null");
-        }
-        if (status == AttemptStatus.SOLVING) {
-            throw new IllegalArgumentException("An ended round has no attempt still solving");
         }
         if (finishedAt.isPresent() != (status == AttemptStatus.VERIFIED_FINISHED)) {
             throw new IllegalArgumentException("Only a verified finish has a finish time, and it must have one");

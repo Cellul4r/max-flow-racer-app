@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRounds;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
@@ -23,7 +25,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  *
  * <p>Not component-scanned: {@code LiveSessionConfiguration} registers it.
  */
-public class JpaGameResultsAdapter implements LoadEndedRoundsGateway {
+public class JpaGameResultsAdapter implements LoadEndedRoundsGateway, LoadScoreboardGateway {
 
     private final GameSessionJpaRepository sessions;
     private final RoundAttemptsGateway attempts;
@@ -40,6 +42,21 @@ public class JpaGameResultsAdapter implements LoadEndedRoundsGateway {
     @Transactional(readOnly = true)
     public Optional<EndedRounds> findEndedRounds(long sessionId) {
         return sessions.findWithRoundsById(sessionId).map(this::withEndedRoundsAttempts);
+    }
+
+    /**
+     * The ended rounds for the totals, and the asked round's attempts even
+     * while it runs (LS-6d); none for a round not started or not in the game.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ScoreboardSource> findScoreboard(long sessionId, int roundNumber) {
+        return sessions.findWithRoundsById(sessionId).map(game -> new ScoreboardSource(withEndedRoundsAttempts(game),
+                game.getRounds().stream()
+                        .filter(round -> round.getRoundNumber() == roundNumber && round.getStartedAt() != null)
+                        .findFirst()
+                        .map(round -> AttemptSummaries.inRound(attempts, round.getId()))
+                        .orElse(List.of())));
     }
 
     private EndedRounds withEndedRoundsAttempts(GameSessionEntity game) {

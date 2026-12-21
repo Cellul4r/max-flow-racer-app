@@ -36,18 +36,21 @@ import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
 import io.github.cellul4r.max_flow_racer.livesession.application.LiveViewer;
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundProgressResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ScoreboardResponse;
 
 /** LS-6b: each announcement becomes one event on the game's topic, in one envelope. */
 class StompLiveUpdatesPublisherTest {
@@ -142,6 +145,22 @@ class StompLiveUpdatesPublisherTest {
         GameResultsView view = new GameResultsView(finished, List.of(ALEX), rounds, standings, Optional.empty());
         verify(broker).convertAndSend("/topic/games/3",
                 new LiveEvent<>(LiveEventType.GAME_FINISHED, 3, NOW, GameResultsResponse.from(view)));
+    }
+
+    /** LS-6d: only the host hears the live board; players see the ranking when the round ends. */
+    @Test
+    void aChangedBoardGoesToTheHostOnly() {
+        SessionRound round = startedSession(3).rounds().getFirst();
+        RoundResults board = RoundResults.running(round, false, List.of(7L), List.of());
+        RoundScoreboard scoreboard = new RoundScoreboard(round, board, List.of(board),
+                SessionStandings.of(List.of(7L), List.of(board)));
+
+        publisher.scoreboardChanged(startedSession(3), scoreboard, List.of(ALEX));
+
+        ScoreboardResponse expected = ScoreboardResponse.from(
+                new ScoreboardView(startedSession(3), scoreboard, List.of(ALEX)));
+        verify(broker).convertAndSend("/topic/games/3/host",
+                new LiveEvent<>(LiveEventType.SCOREBOARD_CHANGED, 3, NOW, expected));
     }
 
     @Test

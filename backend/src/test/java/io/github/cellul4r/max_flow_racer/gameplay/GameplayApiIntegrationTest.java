@@ -1,5 +1,9 @@
 package io.github.cellul4r.max_flow_racer.gameplay;
 
+import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.answerBody;
+import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.attemptPath;
+import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.moveJson;
+import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.networkOf;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -10,16 +14,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Queue;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
@@ -39,16 +36,14 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.jayway.jsonpath.JsonPath;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAnalysis;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAugmentation;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceFlowAnalyzer;
-import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
-import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
-import io.github.cellul4r.max_flow_racer.problem.domain.graph.NodeId;
-import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualDirection;
-import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+import io.github.cellul4r.max_flow_racer.support.ReferencePlayer;
+import io.github.cellul4r.max_flow_racer.support.ReferencePlayer.Position;
+import io.github.cellul4r.max_flow_racer.support.ReferencePlayer.Solved;
+
 import jakarta.servlet.http.Cookie;
 
 /**
@@ -213,152 +208,29 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
 
     // --- playing like a browser ---
 
-    /** One residual edge as the API names it. */
-    private record Residual(long edge, ResidualDirection direction) {
-        static Residual of(ResidualEdgeId id) {
-            return new Residual(id.edgeId().value(), id.direction());
-        }
-    }
-
-    /** Where the player stands: what the next action sends, and the graph they see. */
-    private record Position(long revision, Integer head, Map<Residual, Integer> snapshot) {
-        static Position of(String json) {
-            List<Map<String, Object>> entries = JsonPath.read(json, "$.snapshot");
-            Map<Residual, Integer> snapshot = new HashMap<>();
-            for (Map<String, Object> entry : entries) {
-                snapshot.put(new Residual(((Number) entry.get("edge")).longValue(),
-                        ResidualDirection.valueOf((String) entry.get("direction"))),
-                        ((Number) entry.get("capacity")).intValue());
-            }
-            return new Position(longAt(json, "$.revision"), JsonPath.read(json, "$.head"), snapshot);
-        }
-    }
-
-    /** Every move played: the maximum flow, a minimum cut, and where the player ended up. */
-    private record Solved(int maxFlow, Set<Long> sourceSide, Set<Long> cutEdges, Position position, int moves) {
-    }
-
-    /** Reads the graph, then plays each of the reference solver's augmentations as a move. */
-    private Solved playEveryMove(Cookie player, int roundNumber) throws Exception {
-        String start = body(attempt(player, roundNumber).andExpect(status().isOk()));
-        FlowNetwork network = networkOf(start);
-        ReferenceAnalysis analysis = new ReferenceFlowAnalyzer().analyze(network);
-        Position position = Position.of(start);
-        for (ReferenceAugmentation step : analysis.augmentations()) {
-            position = Position.of(body(move(player, roundNumber, position,
-                    moveJson(step, step.bottleneck(), position.snapshot())).andExpect(status().isOk())));
-        }
-        Set<Long> sourceSide = reachableFromSource(network, position.snapshot());
-        Set<Long> cutEdges = network.edges().stream()
-                .filter(edge -> sourceSide.contains(edge.from().value()) && !sourceSide.contains(edge.to().value()))
-                .map(edge -> edge.id().value())
-                .collect(Collectors.toCollection(TreeSet::new));
-        return new Solved(Math.toIntExact(analysis.maxFlow()), sourceSide, cutEdges, position,
-                analysis.augmentationCount());
-    }
-
-    /**
-     * The move a player types for {@code step}: its path, the bottleneck, and
-     * for each edge on the path its capacity less the step's bottleneck, with
-     * its opposite edge raised by the same amount.
-     */
-    private static String moveJson(ReferenceAugmentation step, int bottleneck, Map<Residual, Integer> snapshot) {
-        List<String> path = new ArrayList<>();
-        List<String> edits = new ArrayList<>();
-        for (ResidualEdgeId id : step.path()) {
-            Residual along = Residual.of(id);
-            Residual opposite = Residual.of(id.opposite());
-            path.add("{\"edge\": %d, \"direction\": \"%s\"}".formatted(along.edge(), along.direction()));
-            edits.add(edit(along, snapshot.get(along) - step.bottleneck()));
-            edits.add(edit(opposite, snapshot.get(opposite) + step.bottleneck()));
-        }
-        return "{\"path\": [%s], \"bottleneck\": %d, \"edits\": [%s]}"
-                .formatted(String.join(", ", path), bottleneck, String.join(", ", edits));
-    }
-
-    private static String edit(Residual residual, int capacity) {
-        return "{\"edge\": %d, \"direction\": \"%s\", \"capacity\": %d}"
-                .formatted(residual.edge(), residual.direction(), capacity);
-    }
-
-    /** The nodes a residual edge with capacity left still reaches from the source: a minimum cut's source side. */
-    private static Set<Long> reachableFromSource(FlowNetwork network, Map<Residual, Integer> snapshot) {
-        Map<Long, List<Long>> next = new HashMap<>();
-        for (Edge edge : network.edges()) {
-            long id = edge.id().value();
-            long from = edge.from().value();
-            long to = edge.to().value();
-            if (snapshot.get(new Residual(id, ResidualDirection.FORWARD)) > 0) {
-                next.computeIfAbsent(from, node -> new ArrayList<>()).add(to);
-            }
-            if (snapshot.get(new Residual(id, ResidualDirection.BACKWARD)) > 0) {
-                next.computeIfAbsent(to, node -> new ArrayList<>()).add(from);
-            }
-        }
-        Set<Long> reached = new HashSet<>(Set.of(network.source().value()));
-        Queue<Long> queue = new ArrayDeque<>(reached);
-        while (!queue.isEmpty()) {
-            for (long node : next.getOrDefault(queue.remove(), List.of())) {
-                if (reached.add(node)) {
-                    queue.add(node);
-                }
-            }
-        }
-        return new TreeSet<>(reached);
-    }
-
-    /** The graph the attempt read returned, as the solver takes it. */
-    private static FlowNetwork networkOf(String json) {
-        List<Map<String, Object>> nodes = JsonPath.read(json, "$.graph.nodes");
-        List<Map<String, Object>> edges = JsonPath.read(json, "$.graph.edges");
-        return new FlowNetwork(
-                nodes.stream().map(node -> new NodeId(number(node.get("id")))).toList(),
-                edges.stream().map(edge -> new Edge(new EdgeId(number(edge.get("id"))),
-                        new NodeId(number(edge.get("from"))), new NodeId(number(edge.get("to"))),
-                        Math.toIntExact(number(edge.get("capacity"))))).toList(),
-                new NodeId(longAt(json, "$.graph.source")),
-                new NodeId(longAt(json, "$.graph.sink")));
-    }
-
-    /** A final answer for the position, with a fresh action ID; resend the same text to retry it. */
-    private static String answerBody(Position at, int flow, Solved solved) {
-        return """
-                {"clientActionId": "%s", "expectedRevision": %d, "expectedHead": %s,
-                 "flow": %d, "sourceSide": %s, "cutEdges": %s}
-                """.formatted(UUID.randomUUID(), at.revision(), at.head(), flow, solved.sourceSide(),
-                solved.cutEdges());
-    }
-
-    // --- requests ---
-
-    private static String attemptPath(int roundNumber) {
-        return "/api/seats/me/rounds/%d/attempt".formatted(roundNumber);
-    }
-
     private ResultActions attempt(Cookie player, int roundNumber) throws Exception {
-        return mvc.perform(get(attemptPath(roundNumber)).cookie(player));
+        return solver().attempt(player, roundNumber);
     }
 
     private ResultActions move(Cookie player, int roundNumber, Position from, String move) throws Exception {
-        return send(player, roundNumber, "/moves", """
-                {"clientActionId": "%s", "expectedRevision": %d, "expectedHead": %s, "move": %s}
-                """.formatted(UUID.randomUUID(), from.revision(), from.head(), move));
+        return solver().move(player, roundNumber, from, move);
     }
 
-    /** Undo, Redo, or Restart, with a fresh action ID. */
     private ResultActions historyAction(Cookie player, int roundNumber, String action, long revision)
             throws Exception {
-        return send(player, roundNumber, "/" + action, "{\"clientActionId\": \"%s\", \"expectedRevision\": %d}"
-                .formatted(UUID.randomUUID(), revision));
+        return solver().historyAction(player, roundNumber, action, revision);
     }
 
     private ResultActions finalAnswer(Cookie player, int roundNumber, String body) throws Exception {
-        return send(player, roundNumber, "/final-answer", body);
+        return solver().finalAnswer(player, roundNumber, body);
     }
 
-    private ResultActions send(Cookie player, int roundNumber, String action, String body) throws Exception {
-        return mvc.perform(post(attemptPath(roundNumber) + action).cookie(player)
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+    private Solved playEveryMove(Cookie player, int roundNumber) throws Exception {
+        return solver().playEveryMove(player, roundNumber);
+    }
+
+    private ReferencePlayer solver() {
+        return new ReferencePlayer(mvc);
     }
 
     private ResultActions lobby(Cookie player) throws Exception {

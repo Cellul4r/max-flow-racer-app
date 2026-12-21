@@ -34,6 +34,7 @@ import type {
   LobbyPlayerResponse,
   PlayerLobbyResponse,
   RoundResultsResponse,
+  ScoreboardResponse,
   SeatResponse
 } from '../models';
 
@@ -1220,6 +1221,111 @@ export function useGetRoundResults<TData = Awaited<ReturnType<typeof getRoundRes
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetRoundResultsQueryOptions(sessionId,roundNumber,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetScoreboardUrl = (sessionId: number,
+    roundNumber: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/rounds/${roundNumber}/scoreboard`
+}
+
+/**
+ * The host's live board of a started round, the same as the SCOREBOARD_CHANGED event, for a page reload: finishers scored and ranked, players still solving as RACING, and the game's totals counting this round's points. An ended round's board is its results.
+ */
+export const getScoreboard = async (sessionId: number,
+    roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<ScoreboardResponse> => {
+
+  return apiFetch<ScoreboardResponse>(getGetScoreboardUrl(sessionId,roundNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetScoreboardQueryKey = (sessionId: number,
+    roundNumber: number,) => {
+    return [
+    `/api/sessions/${sessionId}/rounds/${roundNumber}/scoreboard`
+    ] as const;
+    }
+
+
+export const getGetScoreboardQueryOptions = <TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetScoreboardQueryKey(sessionId,roundNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getScoreboard>>> = ({ signal }) => getScoreboard(sessionId,roundNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sessionId !== null && sessionId !== undefined && roundNumber !== null && roundNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetScoreboardQueryResult = NonNullable<Awaited<ReturnType<typeof getScoreboard>>>
+export type GetScoreboardQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getScoreboard>>,
+          TError,
+          Awaited<ReturnType<typeof getScoreboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getScoreboard>>,
+          TError,
+          Awaited<ReturnType<typeof getScoreboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetScoreboardQueryOptions(sessionId,roundNumber,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

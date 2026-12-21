@@ -3,14 +3,14 @@ package io.github.cellul4r.max_flow_racer.gameplay.application;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerFinishedGateway;
 
 /**
  * Test stand-in for live-session's "end the round if everyone has finished".
  * It remembers each round asked about and how many attempt saves had happened
  * by then, so a test can show the question comes after the finish was saved.
  */
-final class RecordingAllFinishedGateway implements AllFinishedGateway {
+final class RecordingPlayerFinishedGateway implements PlayerFinishedGateway {
     record Call(long roundId, int savesBefore) {
     }
 
@@ -18,7 +18,7 @@ final class RecordingAllFinishedGateway implements AllFinishedGateway {
     private final List<Call> calls = new ArrayList<>();
     private RuntimeException nextFailure;
 
-    RecordingAllFinishedGateway(InMemoryPlayerAttemptRepository attempts) {
+    RecordingPlayerFinishedGateway(InMemoryPlayerAttemptRepository attempts) {
         this.attempts = attempts;
     }
 
@@ -32,7 +32,7 @@ final class RecordingAllFinishedGateway implements AllFinishedGateway {
     }
 
     @Override
-    public void endRoundIfAllFinished(long roundId) {
+    public void playerFinished(long roundId) {
         calls.add(new Call(roundId, attempts.saves()));
         if (nextFailure != null) {
             RuntimeException failure = nextFailure;

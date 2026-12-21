@@ -860,7 +860,9 @@
         "Which round ended (2026-12-19, LS-6c): DueRound is renamed RoundPlace(sessionId, roundNumber), since it now names any round, and EndRoundGateway.endIfAllFinished returns Optional<RoundPlace> instead of a boolean, so the ALL_FINISHED end can be announced; EndRoundIfAllFinishedUseCase still answers gameplay with a boolean.",
         "One announcer for every round end (2026-12-19, LS-6c): RoundEndAnnouncer reads the results with the same code as the host's results pages, so an announcement and a later page read always agree, and adds GAME_FINISHED after the last round. The LiveUpdatesGateway port takes the domain values (game, round, RoundResults, SessionStandings, players), not the use cases' views, because gateways never import the use-case package (GatewayDependenciesTest); the STOMP publisher builds the views with no myPlayerId, since everyone on the topic gets the same results and each player finds their own row by their playerId.",
         "Telling a removed player (2026-12-19, LS-6b): the ERROR frame is written on the removing request's thread, through Spring's subProtocolWebSocketHandler, before PLAYER_REMOVED is broadcast; sent through the broker's threads it raced the broadcast and was dropped by the close.",
-        "Schedulers and test settings (2026-12-19, LS-6a): the heartbeats use Spring's messageBrokerTaskScheduler, which @Scheduled jobs such as the deadline job then also run on. Tests turn the deadline job off in application-test.properties instead of PostgresContainerTest, so a single test class can turn it on."
+        "Schedulers and test settings (2026-12-19, LS-6a): the heartbeats use Spring's messageBrokerTaskScheduler, which @Scheduled jobs such as the deadline job then also run on. Tests turn the deadline job off in application-test.properties instead of PostgresContainerTest, so a single test class can turn it on.",
+        "Live scoreboard audience and reload (owner, 2026-12-20, LS-6d): SCOREBOARD_CHANGED goes to the host topic only, so the projected board moves as players finish while players see the ranking when the round ends (as on Kahoot); GET /api/sessions/{id}/rounds/{n}/scoreboard gives a reloaded host page the same board at once.",
+        "A racing line (2026-12-20, LS-6d): a running board's unfinished players are PlayerRoundResult lines with status SOLVING and 0 points, shown as RACING in RoundResultStatus; RoundResults.of still closes every unfinished attempt, so ended rounds' results never contain RACING. The board's parts travel as one domain RoundScoreboard (round, board, counted rounds, totals), so the LiveUpdatesGateway port stays on domain values."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
@@ -1534,8 +1536,28 @@
             {
               "id": "LS-6d",
               "title": "Live scoreboard",
-              "status": "todo",
-              "description": "A running-round version of RoundResults: finishers scored with RoundScoring from their finish, everyone else shown as still racing with 0 points, and game totals that add the stored points of ended rounds. SCOREBOARD_CHANGED after each verified finish (FR-081). Gameplay's AllFinishedGateway.endRoundIfAllFinished becomes PlayerFinishedGateway.playerFinished(roundId), because live-session's side now announces the scoreboard and then ends the round if everyone has finished; gameplay still never depends on live-session. A retried finish re-sends the same scoreboard, which is harmless."
+              "status": "done",
+              "description": "RoundResults.running scores a running round's finishers with RoundScoring, exactly as the round's end will, and shows everyone else as SOLVING (RACING in the JSON) with 0 points, sharing the last rank; the game totals reuse SessionStandings.of with the running board counted (FR-081). Gameplay's AllFinishedGateway.endRoundIfAllFinished became PlayerFinishedGateway.playerFinished(roundId); live-session's PlayerFinishedUseCase finds the round's place, has ScoreboardAnnouncer send SCOREBOARD_CHANGED to the host topic only, then calls EndRoundIfAllFinishedUseCase, so the last finish is heard as the board, then ROUND_ENDED. GET /api/sessions/{id}/rounds/{n}/scoreboard (GetScoreboardUseCase, the host's X-Owner-Id) returns the same ScoreboardResponse for a reloaded page: 409 before the round starts, and an ended round's board is its results. A retried finish re-sends the same board, which is harmless; gameplay still never depends on live-session.",
+              "acceptanceCriteria": [
+                "After each verified finish the host hears SCOREBOARD_CHANGED with the round's rows (finishers FINISHED with their points, the rest RACING) and the game's standings; a player listening on the game topic never hears it.",
+                "A reloaded host page reads the same board from GET .../scoreboard; a round not started answers 409 'This round hasn't started yet.', another host's game 404, a bad round number 400.",
+                "The last finish is heard as SCOREBOARD_CHANGED, then ROUND_ENDED with ALL_FINISHED; a finisher's live points equal the points the round's end stores.",
+                "api:sync adds getScoreboard and ScoreboardResponse to the live-sessions client and RACING to the row status; api:test and api:check pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{RoundResults (running), PlayerRoundResult, RoundScoreboard}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{GetScoreboardUseCase, ScoreboardAnnouncer, PlayerFinishedUseCase, ScoreboardView, error/RoundNotStartedException}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{LoadScoreboardGateway, ScoreboardSource, RoundPlaceGateway, LiveUpdatesGateway}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaGameResultsAdapter, JpaRoundEndingAdapter}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{GameResultsController, dto/ScoreboardResponse, dto/RoundResultStatus, dto/GameResultsResponse, live/LiveEventType, live/StompLiveUpdatesPublisher}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameplay/application/{gateway/PlayerFinishedGateway (was AllFinishedGateway), SubmitFinalAnswerUseCase}.java",
+                "frontend/openapi.json, frontend/src/api/generated/{live-sessions/live-sessions.ts, models/*}"
+              ],
+              "tests": [
+                "RoundResultsTest, PlayerRoundResultTest, GetScoreboardUseCaseTest, ScoreboardAnnouncerTest, PlayerFinishedUseCaseTest",
+                "JpaGameResultsAdapterTest, JpaRoundEndingAdapterTest, RoundResultStatusTest, ScoreboardResponseTest, StompLiveUpdatesPublisherTest, GameResultsControllerTest, LiveSessionConfigurationTest",
+                "LiveScoreboardIntegrationTest (full context; two players finish with support/ReferencePlayer, also used by GameplayApiIntegrationTest)"
+              ]
             },
             {
               "id": "LS-6e",

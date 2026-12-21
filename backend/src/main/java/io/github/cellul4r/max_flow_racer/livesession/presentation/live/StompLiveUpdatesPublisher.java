@@ -15,16 +15,19 @@ import org.springframework.messaging.support.MessageBuilder;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundProgressResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ScoreboardResponse;
 
 /**
  * Sends the use cases' announcements over STOMP (LS-6): each becomes one
@@ -100,9 +103,20 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
         toGame(game.id(), LiveEventType.GAME_FINISHED, GameResultsResponse.from(view));
     }
 
+    /** Only the host hears the live board (owner, 2026-12-20). */
+    @Override
+    public void scoreboardChanged(GameSession game, RoundScoreboard scoreboard, List<Participant> players) {
+        var board = ScoreboardResponse.from(new ScoreboardView(game, scoreboard, players));
+        send(LiveTopics.host(game.id()), game.id(), LiveEventType.SCOREBOARD_CHANGED, board);
+    }
+
     private void toGame(long sessionId, LiveEventType type, Object data) {
+        send(LiveTopics.game(sessionId), sessionId, type, data);
+    }
+
+    private void send(String topic, long sessionId, LiveEventType type, Object data) {
         try {
-            broker.convertAndSend(LiveTopics.game(sessionId), new LiveEvent<>(type, sessionId, clock.instant(), data));
+            broker.convertAndSend(topic, new LiveEvent<>(type, sessionId, clock.instant(), data));
         } catch (MessagingException failed) {
             LOG.warn("Live event {} for game {} was not sent", type, sessionId, failed);
         }

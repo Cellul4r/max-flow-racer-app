@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
-import io.github.cellul4r.max_flow_racer.gameplay.application.RecordingAllFinishedGateway.Call;
+import io.github.cellul4r.max_flow_racer.gameplay.application.RecordingPlayerFinishedGateway.Call;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptNotSolvingException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.FinalAnswerReply;
@@ -37,8 +37,8 @@ import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 class SubmitFinalAnswerUseCaseTest {
     private final InMemoryPlayerAttemptRepository attempts = new InMemoryPlayerAttemptRepository();
     private final AttemptActionRunner actions = runner(attempts);
-    private final RecordingAllFinishedGateway allFinished = new RecordingAllFinishedGateway(attempts);
-    private final SubmitFinalAnswerUseCase useCase = new SubmitFinalAnswerUseCase(actions, CHECKER, allFinished);
+    private final RecordingPlayerFinishedGateway playerFinished = new RecordingPlayerFinishedGateway(attempts);
+    private final SubmitFinalAnswerUseCase useCase = new SubmitFinalAnswerUseCase(actions, CHECKER, playerFinished);
 
     @Test
     void aCorrectAnswerFinishesTheAttemptAtTheServerTimeAndIsSaved() {
@@ -58,7 +58,7 @@ class SubmitFinalAnswerUseCaseTest {
 
         useCase.execute(PARTICIPANT, ROUND, answer(attempt, RIGHT));
 
-        assertEquals(List.of(new Call(ROUND, 1)), allFinished.calls(), "asked once, after the one save");
+        assertEquals(List.of(new Call(ROUND, 1)), playerFinished.calls(), "asked once, after the one save");
     }
 
     @Test
@@ -68,7 +68,7 @@ class SubmitFinalAnswerUseCaseTest {
         useCase.execute(PARTICIPANT, ROUND, answer(attempt, WRONG_FLOW));
 
         assertEquals(1, attempt.incorrectFinalSubmissions());
-        assertEquals(List.of(), allFinished.calls());
+        assertEquals(List.of(), playerFinished.calls());
     }
 
     @Test
@@ -79,7 +79,7 @@ class SubmitFinalAnswerUseCaseTest {
         useCase.execute(PARTICIPANT, ROUND, winning);
         useCase.execute(PARTICIPANT, ROUND, winning);
 
-        assertEquals(List.of(new Call(ROUND, 1), new Call(ROUND, 1)), allFinished.calls(),
+        assertEquals(List.of(new Call(ROUND, 1), new Call(ROUND, 1)), playerFinished.calls(),
                 "the retry saves nothing but asks again");
     }
 
@@ -88,7 +88,7 @@ class SubmitFinalAnswerUseCaseTest {
         PlayerAttempt attempt = store(solved(GameMode.GUIDED));
         SubmitFinalAnswer winning = answer(attempt, RIGHT);
         IllegalStateException databaseDown = new IllegalStateException("database unavailable");
-        allFinished.failNextCall(databaseDown);
+        playerFinished.failNextCall(databaseDown);
 
         var failure = assertThrows(IllegalStateException.class, () -> useCase.execute(PARTICIPANT, ROUND, winning));
         FinalAnswerReply retried = useCase.execute(PARTICIPANT, ROUND, winning);
@@ -97,7 +97,7 @@ class SubmitFinalAnswerUseCaseTest {
         assertEquals(AttemptStatus.VERIFIED_FINISHED, attempts.stored(KEY).orElseThrow().status(),
                 "the finish was saved before the check failed");
         assertEquals(new FinalAnswerReply(4, AttemptStatus.VERIFIED_FINISHED, Optional.empty()), retried);
-        assertEquals(List.of(new Call(ROUND, 1), new Call(ROUND, 1)), allFinished.calls());
+        assertEquals(List.of(new Call(ROUND, 1), new Call(ROUND, 1)), playerFinished.calls());
     }
 
     @Test
@@ -126,7 +126,7 @@ class SubmitFinalAnswerUseCaseTest {
     @Test
     void aWrongAnswerAsThePlayersFirstActionStartsTheAttemptAndIsCounted() {
         var firstAction = new SubmitFinalAnswerUseCase(runner(attempts, roundIn(GameMode.CHALLENGE)), CHECKER,
-                allFinished);
+                playerFinished);
 
         FinalAnswerReply reply = firstAction.execute(PARTICIPANT, ROUND,
                 new SubmitFinalAnswer(newId(), 0, Optional.empty(), RIGHT));
@@ -202,8 +202,8 @@ class SubmitFinalAnswerUseCaseTest {
 
     @Test
     void rejectsMissingDependencies() {
-        assertThrows(IllegalArgumentException.class, () -> new SubmitFinalAnswerUseCase(null, CHECKER, allFinished));
-        assertThrows(IllegalArgumentException.class, () -> new SubmitFinalAnswerUseCase(actions, null, allFinished));
+        assertThrows(IllegalArgumentException.class, () -> new SubmitFinalAnswerUseCase(null, CHECKER, playerFinished));
+        assertThrows(IllegalArgumentException.class, () -> new SubmitFinalAnswerUseCase(actions, null, playerFinished));
         assertThrows(IllegalArgumentException.class, () -> new SubmitFinalAnswerUseCase(actions, CHECKER, null));
     }
 
@@ -226,6 +226,6 @@ class SubmitFinalAnswerUseCaseTest {
         assertEquals(0, attempt.incorrectFinalSubmissions(), "a rejected answer is not counted");
         assertEquals(3, attempts.storedRevision(KEY));
         assertEquals(0, attempts.saves());
-        assertEquals(List.of(), allFinished.calls(), "a rejected answer does not ask");
+        assertEquals(List.of(), playerFinished.calls(), "a rejected answer does not ask");
     }
 }

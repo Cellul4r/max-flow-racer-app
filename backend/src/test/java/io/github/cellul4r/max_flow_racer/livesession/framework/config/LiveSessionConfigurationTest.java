@@ -10,7 +10,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.GameConfigurationRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
-import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
@@ -25,12 +25,15 @@ import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsU
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GetScoreboardUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.PlayerFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
+import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
@@ -39,9 +42,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLob
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
@@ -148,6 +153,19 @@ class LiveSessionConfigurationTest {
         });
     }
 
+    /** LS-6d: the live board, read on a page load and announced after each finish, from one results adapter. */
+    @Test
+    void registersTheLiveScoreboard() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(GetScoreboardUseCase.class);
+            assertThat(context).hasSingleBean(ScoreboardAnnouncer.class);
+            assertThat(context).hasSingleBean(PlayerFinishedUseCase.class);
+            assertThat(context.getBean(LoadScoreboardGateway.class))
+                    .isSameAs(context.getBean(LoadEndedRoundsGateway.class));
+            assertThat(context.getBean(RoundPlaceGateway.class)).isInstanceOf(JpaRoundEndingAdapter.class);
+        });
+    }
+
     /** LS-6c: the three ways a round ends share one announcer. */
     @Test
     void registersOneRoundEndAnnouncer() {
@@ -177,13 +195,13 @@ class LiveSessionConfigurationTest {
         });
     }
 
-    /** Gameplay's "a player just finished" reaches the real end-round path, which first finds the round's place. */
+    /** Gameplay's "a player just finished" reaches the board and end-round path, which first finds the round's place. */
     @Test
-    void givesGameplayTheAllFinishedCheck() {
+    void givesGameplayWhatFollowsAFinish() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
 
-            context.getBean(AllFinishedGateway.class).endRoundIfAllFinished(5);
+            context.getBean(PlayerFinishedGateway.class).playerFinished(5);
 
             verify(context.getBean(SessionRoundJpaRepository.class)).findPlaceById(5L);
         });

@@ -36,10 +36,18 @@ class PlayerRoundResultTest {
                 () -> new PlayerRoundResult(7, AttemptStatus.TIMEOUT, 0, Optional.of(WHISTLE), 0, 2));
     }
 
+    /** LS-6d: on a running round's live board, a player still racing has no points and no finish yet. */
+    @Test
+    void aPlayerStillRacingHasNoPointsAndNoFinishTime() {
+        assertFalse(new PlayerRoundResult(7, AttemptStatus.SOLVING, 0, Optional.empty(), 1, 3).finished());
+        assertThrows(IllegalArgumentException.class,
+                () -> new PlayerRoundResult(7, AttemptStatus.SOLVING, 10, Optional.empty(), 0, 3));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PlayerRoundResult(7, AttemptStatus.SOLVING, 0, Optional.of(WHISTLE), 0, 3));
+    }
+
     @Test
     void badValuesAreRejected() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new PlayerRoundResult(7, AttemptStatus.SOLVING, 0, Optional.empty(), 0, 1));
         assertThrows(IllegalArgumentException.class,
                 () -> new PlayerRoundResult(0, AttemptStatus.TIMEOUT, 0, Optional.empty(), 0, 1));
         assertThrows(IllegalArgumentException.class,

@@ -1151,7 +1151,8 @@
             "enum": [
               "FINISHED",
               "TIMEOUT",
-              "ENDED_BY_HOST"
+              "ENDED_BY_HOST",
+              "RACING"
             ],
             "type": "string"
           },
@@ -1219,6 +1220,37 @@
           "rows",
           "sessionId",
           "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
+      "ScoreboardResponse": {
+        "properties": {
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RoundResultRowResponse"
+            },
+            "type": "array"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "standings": {
+            "items": {
+              "$ref": "#/components/schemas/StandingResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roundNumber",
+          "rows",
+          "sessionId",
+          "standings"
         ],
         "type": "object"
       },
@@ -3435,6 +3467,97 @@
               }
             },
             "description": "The round has not ended"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/scoreboard": {
+      "get": {
+        "description": "The host's live board of a started round, the same as the SCOREBOARD_CHANGED event, for a page reload: finishers scored and ranked, players still solving as RACING, and the game's totals counting this round's points. An ended round's board is its results.",
+        "operationId": "getScoreboard",
+        "parameters": [
+          {
+            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
+            "in": "header",
+            "name": "X-Owner-Id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreboardResponse"
+                }
+              }
+            },
+            "description": "The round's live board"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Missing or invalid host ID, session ID, or round number"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else, or the game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not started"
           },
           "500": {
             "content": {

@@ -1,7 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
@@ -16,8 +15,9 @@ class RoundResultStatusTest {
         assertEquals(RoundResultStatus.ENDED_BY_HOST, RoundResultStatus.from(AttemptStatus.ENDED_BY_HOST));
     }
 
+    /** LS-6d: on a running round's live board, a player still solving is racing. */
     @Test
-    void anAttemptStillSolvingHasNoResult() {
-        assertThrows(IllegalArgumentException.class, () -> RoundResultStatus.from(AttemptStatus.SOLVING));
+    void anAttemptStillSolvingIsRacing() {
+        assertEquals(RoundResultStatus.RACING, RoundResultStatus.from(AttemptStatus.SOLVING));
     }
 }

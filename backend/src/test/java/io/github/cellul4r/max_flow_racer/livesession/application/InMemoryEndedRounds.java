@@ -8,6 +8,8 @@ import java.util.stream.Collectors;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRounds;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
@@ -17,7 +19,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
  * Like the JPA adapter, only ended rounds are handed out, and a round without
  * given attempts has none.
  */
-final class InMemoryEndedRounds implements LoadEndedRoundsGateway {
+final class InMemoryEndedRounds implements LoadEndedRoundsGateway, LoadScoreboardGateway {
     private final InMemoryGameSessionRepository sessions;
     private final Map<Integer, List<AttemptSummary>> attempts = new HashMap<>();
 
@@ -32,6 +34,13 @@ final class InMemoryEndedRounds implements LoadEndedRoundsGateway {
     @Override
     public Optional<EndedRounds> findEndedRounds(long sessionId) {
         return sessions.byId(sessionId).map(this::withAttempts);
+    }
+
+    /** The round's stored attempts, even while it runs; none for a round that has none. */
+    @Override
+    public Optional<ScoreboardSource> findScoreboard(long sessionId, int roundNumber) {
+        return findEndedRounds(sessionId)
+                .map(filed -> new ScoreboardSource(filed, attempts.getOrDefault(roundNumber, List.of())));
     }
 
     private EndedRounds withAttempts(GameSession game) {

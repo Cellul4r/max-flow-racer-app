@@ -55,6 +55,29 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
     }
 
     /**
+     * The live board of a running round (FR-081, LS-6d): finishers scored now
+     * with the same rule the round's end will use, so their points never
+     * change; everyone else, still solving or yet to act, is SOLVING with 0
+     * points and shares the last rank in join order.
+     *
+     * @param activePlayerIds the game's active players in join order; attempts of anyone else are left out
+     */
+    public static RoundResults running(SessionRound runningRound, boolean penaltiesEnabled,
+            List<Long> activePlayerIds, List<AttemptSummary> attempts) {
+        if (runningRound == null || !runningRound.isRunning()) {
+            throw new IllegalArgumentException("Only a running round has a live board");
+        }
+        requireEachPlayerOnce(requireNonNull(activePlayerIds));
+        Map<Long, AttemptSummary> attemptByPlayer = byPlayer(requireNonNull(attempts));
+        Instant deadline = runningRound.timing().orElseThrow().deadlineAt();
+        List<UnrankedLine> lines = activePlayerIds.stream()
+                .map(player -> liveLineFor(player, attemptByPlayer.get(player), runningRound, deadline,
+                        penaltiesEnabled))
+                .toList();
+        return new RoundResults(runningRound.roundNumber(), ranked(lines));
+    }
+
+    /**
      * True when the round can end as ALL_FINISHED (FR-044): there is at least
      * one active player, and every one of them has a verified finish. A
      * player still solving or with no attempt yet keeps the round running,
@@ -111,7 +134,7 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
     private static UnrankedLine lineFor(long player, AttemptSummary attempt, SessionRound round, RoundEnding ending,
             boolean penaltiesEnabled) {
         if (attempt != null && attempt.status() == AttemptStatus.VERIFIED_FINISHED) {
-            return scored(attempt, round, ending, penaltiesEnabled);
+            return scored(attempt, round, ending.endedAt(), penaltiesEnabled);
         }
         AttemptStatus closedAs = closingStatus(ending.reason());
         if (attempt != null && attempt.status() != AttemptStatus.SOLVING && attempt.status() != closedAs) {
@@ -122,10 +145,26 @@ public record RoundResults(int roundNumber, List<PlayerRoundResult> rows) {
         return new UnrankedLine(player, closedAs, 0, Optional.empty(), incorrectFinals);
     }
 
-    private static UnrankedLine scored(AttemptSummary attempt, SessionRound round, RoundEnding ending,
+    /** A running round's line: a finisher is scored; anyone else is still racing. */
+    private static UnrankedLine liveLineFor(long player, AttemptSummary attempt, SessionRound round,
+            Instant deadline, boolean penaltiesEnabled) {
+        if (attempt == null) {
+            return new UnrankedLine(player, AttemptStatus.SOLVING, 0, Optional.empty(), 0);
+        }
+        return switch (attempt.status()) {
+            case VERIFIED_FINISHED -> scored(attempt, round, deadline, penaltiesEnabled);
+            case SOLVING -> new UnrankedLine(player, AttemptStatus.SOLVING, 0, Optional.empty(),
+                    attempt.incorrectFinalSubmissions());
+            default -> throw new IllegalArgumentException("Player " + player + "'s attempt was closed as "
+                    + attempt.status() + " in a round still running");
+        };
+    }
+
+    /** @param latest when the finish must have happened by: the round's end, or its deadline while it runs */
+    private static UnrankedLine scored(AttemptSummary attempt, SessionRound round, Instant latest,
             boolean penaltiesEnabled) {
         Instant finishedAt = attempt.finishedAt().orElseThrow();
-        if (finishedAt.isAfter(ending.endedAt())) {
+        if (finishedAt.isAfter(latest)) {
             throw new IllegalArgumentException("Player " + attempt.participantId() + " finished after the round ended");
         }
         int points = RoundScoring.points(round.timing().orElseThrow(), finishedAt,

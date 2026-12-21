@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
@@ -25,7 +26,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
  * kept here: a test says which rounds everyone has finished. Closing the
  * attempts, the locks, and the round door are covered by the JPA adapter tests.
  */
-final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
+final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway, RoundPlaceGateway {
     private final InMemoryGameSessionRepository sessions;
     private final Map<Long, RoundPlace> roundsById = new HashMap<>();
     private final Set<Long> finishedByEveryone = new HashSet<>();
@@ -48,6 +49,11 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway {
     /** Ending this round fails, standing in for a database error. */
     void failToEnd(long sessionId, int roundNumber) {
         failing.add(new RoundPlace(sessionId, roundNumber));
+    }
+
+    @Override
+    public Optional<RoundPlace> findPlace(long roundId) {
+        return Optional.ofNullable(roundsById.get(roundId));
     }
 
     @Override

@@ -12,6 +12,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttem
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
@@ -50,7 +51,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * the single {@code EndRoundGateway} and {@code RoundTimerGateway} bean, like
  * every adapter in this project.
  */
-public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway {
+public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway, RoundPlaceGateway {
 
     private final GameSessionJpaRepository sessions;
     private final SessionRoundJpaRepository rounds;
@@ -66,6 +67,12 @@ public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway
         this.rounds = rounds;
         this.participants = participants;
         this.attempts = attempts;
+    }
+
+    /** A plain read; the place of a round never changes. */
+    @Override
+    public Optional<RoundPlace> findPlace(long roundId) {
+        return rounds.findPlaceById(roundId);
     }
 
     @Override

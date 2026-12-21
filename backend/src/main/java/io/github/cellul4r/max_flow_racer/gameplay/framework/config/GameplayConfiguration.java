@@ -17,7 +17,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitAugmentation
 import io.github.cellul4r.max_flow_racer.gameplay.application.SubmitFinalAnswerUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.UndoAugmentationUseCase;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
-import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AllFinishedGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerFinishedGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAttemptRepository;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
@@ -136,7 +136,7 @@ public class GameplayConfiguration {
 
     @Bean
     SubmitFinalAnswerUseCase submitFinalAnswerUseCase(AttemptActionRunner actions, FinalAnswerChecker checker,
-            AllFinishedGateway allFinished) {
-        return new SubmitFinalAnswerUseCase(actions, checker, allFinished);
+            PlayerFinishedGateway playerFinished) {
+        return new SubmitFinalAnswerUseCase(actions, checker, playerFinished);
     }
 }

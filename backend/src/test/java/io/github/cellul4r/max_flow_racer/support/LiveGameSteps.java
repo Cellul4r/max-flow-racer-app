@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.support;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,6 +110,22 @@ public final class LiveGameSteps {
                     deadline_at = deadline_at - INTERVAL '6 minutes'
                 WHERE session_id = ? AND round_number = ?
                 """, game.id(), roundNumber);
+    }
+
+    /** As if the host had started the round 6 seconds ago: the countdown is over and the round is open. */
+    public void skipTheCountdown(Game game, int roundNumber) {
+        jdbc.update("""
+                UPDATE session_rounds
+                SET countdown_started_at = countdown_started_at - INTERVAL '6 seconds',
+                    started_at = started_at - INTERVAL '6 seconds',
+                    deadline_at = deadline_at - INTERVAL '6 seconds'
+                WHERE session_id = ? AND round_number = ?
+                """, game.id(), roundNumber);
+    }
+
+    public ResultActions scoreboard(Game game, int roundNumber) throws Exception {
+        return mvc.perform(get("/api/sessions/%d/rounds/%d/scoreboard".formatted(game.id(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
     }
 
     /**

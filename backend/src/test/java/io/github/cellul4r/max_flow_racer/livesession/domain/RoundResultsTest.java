@@ -34,6 +34,8 @@ class RoundResultsTest {
     private static final Instant STOP = GO.plusSeconds(300);
     private static final SessionRound TIME_UP = endedRound(RoundEndReason.TIME_UP, STOP);
     private static final SessionRound HOST = endedRound(RoundEndReason.HOST, GO.plusSeconds(100));
+    /** Round 1, started and not ended: its 5 minutes are still running. */
+    private static final SessionRound RUNNING = lobbyGame(1).startRound(1, 1, WHISTLE).rounds().get(0);
 
     /** Players in join order. */
     private static final long ANA = 11;
@@ -258,6 +260,48 @@ class RoundResultsTest {
         assertThrows(IllegalArgumentException.class, () -> new RoundResults(1, List.of(line, line)));
         assertThrows(IllegalArgumentException.class, () -> new RoundResults(0, List.of(line)));
         assertThrows(IllegalArgumentException.class, () -> new RoundResults(1, null));
+    }
+
+    /** LS-6d: the live board scores finishers now, as the round's end will, and shows the rest racing. */
+    @Test
+    void aRunningRoundScoresItsFinishersAndShowsTheRestRacing() {
+        RoundResults board = RoundResults.running(RUNNING, true, FOUR_PLAYERS,
+                List.of(solving(ANA, 2), finished(BEN, GO.plusSeconds(90), 1), finished(CAT, GO.plusSeconds(60), 0)));
+
+        assertEquals(new RoundResults(1, List.of(
+                won(CAT, 800, GO.plusSeconds(60), 1),
+                won(BEN, 650, GO.plusSeconds(90), 1, 2),
+                closed(ANA, AttemptStatus.SOLVING, 2, 3),
+                closed(DAN, AttemptStatus.SOLVING, 3))), board);
+    }
+
+    @Test
+    void onceEveryoneHasFinishedTheBoardMatchesTheEndedRoundsResults() {
+        List<AttemptSummary> attempts = List.of(finished(ANA, GO.plusSeconds(30), 0),
+                finished(BEN, GO.plusSeconds(90), 2));
+        SessionRound ended = lobbyGame(1).startRound(1, 1, WHISTLE)
+                .endRound(1, RoundEndReason.ALL_FINISHED, GO.plusSeconds(90)).rounds().get(0);
+
+        assertEquals(RoundResults.of(ended, true, List.of(ANA, BEN), attempts),
+                RoundResults.running(RUNNING, true, List.of(ANA, BEN), attempts));
+    }
+
+    @Test
+    void onlyARunningRoundHasALiveBoard() {
+        SessionRound pending = lobbyGame(1).rounds().get(0);
+
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.running(pending, true, FOUR_PLAYERS, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.running(TIME_UP, true, FOUR_PLAYERS, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.running(null, true, FOUR_PLAYERS, List.of()));
+    }
+
+    @Test
+    void aRunningRoundHasNoClosedAttempts() {
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.running(RUNNING, true, FOUR_PLAYERS,
+                List.of(unfinished(ANA, AttemptStatus.TIMEOUT))));
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.running(RUNNING, true, List.of(ANA, ANA),
+                List.of()));
+        assertThrows(IllegalArgumentException.class, () -> RoundResults.running(RUNNING, true, null, List.of()));
     }
 
     private static AttemptSummary finished(long player, Instant at, int incorrectFinals) {

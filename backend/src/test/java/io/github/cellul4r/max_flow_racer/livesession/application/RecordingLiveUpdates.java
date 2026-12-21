@@ -8,6 +8,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpd
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
 
@@ -35,6 +36,9 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     }
 
     record GameFinished(GameResultsView results) {
+    }
+
+    record ScoreboardChanged(ScoreboardView board) {
     }
 
     /** Everything announced so far, oldest first. */
@@ -72,5 +76,10 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     public void gameFinished(GameSession game, List<RoundResults> rounds, SessionStandings standings,
             List<Participant> players) {
         announced.add(new GameFinished(new GameResultsView(game, players, rounds, standings, Optional.empty())));
+    }
+
+    @Override
+    public void scoreboardChanged(GameSession game, RoundScoreboard scoreboard, List<Participant> players) {
+        announced.add(new ScoreboardChanged(new ScoreboardView(game, scoreboard, players)));
     }
 }

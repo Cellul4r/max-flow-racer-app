@@ -8,6 +8,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerStanding;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -32,9 +33,15 @@ public record GameResultsResponse(
         return new GameResultsResponse(view.game().id(), view.game().settings().title(), view.game().state(),
                 view.me().orElse(null),
                 view.rounds().stream().map(RoundResults::roundNumber).toList(),
-                view.standings().rows().stream()
-                        .map(line -> standing(line, players.get(line.participantId()), view.rounds()))
-                        .toList());
+                standings(view.standings(), players, view.rounds()));
+    }
+
+    /** The ranked totals, each with the player's points in every counted round; also the live board's. */
+    static List<StandingResponse> standings(SessionStandings standings, Map<Long, Participant> players,
+            List<RoundResults> rounds) {
+        return standings.rows().stream()
+                .map(line -> standing(line, players.get(line.participantId()), rounds))
+                .toList();
     }
 
     private static StandingResponse standing(PlayerStanding line, Participant player, List<RoundResults> rounds) {

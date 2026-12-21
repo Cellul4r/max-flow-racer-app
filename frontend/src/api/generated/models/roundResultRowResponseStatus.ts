@@ -13,4 +13,5 @@ export const RoundResultRowResponseStatus = {
   FINISHED: 'FINISHED',
   TIMEOUT: 'TIMEOUT',
   ENDED_BY_HOST: 'ENDED_BY_HOST',
+  RACING: 'RACING',
 } as const;
