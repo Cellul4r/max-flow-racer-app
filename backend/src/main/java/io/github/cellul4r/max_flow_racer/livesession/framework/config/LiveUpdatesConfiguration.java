@@ -19,9 +19,11 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveAccessInterceptor;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnections;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnectionListener;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveErrorHandler;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveHandshakeInterceptor;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveTopics;
@@ -73,9 +75,10 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
         registration.interceptors(new LiveAccessInterceptor(identify, allow));
     }
 
+    /** Spring's connect and disconnect events go to the connection tracking (LS-6e). */
     @Bean
-    LiveConnections liveConnections() {
-        return new LiveConnections();
+    LiveConnectionListener liveConnectionListener(TrackPlayerConnectionUseCase track) {
+        return new LiveConnectionListener(track);
     }
 
     /**
@@ -85,7 +88,7 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
      */
     @Bean
     LiveUpdatesGateway liveUpdatesGateway(SimpMessageSendingOperations brokerMessagingTemplate,
-            @Qualifier("subProtocolWebSocketHandler") WebSocketHandler webSocketHandler, LiveConnections connections,
+            @Qualifier("subProtocolWebSocketHandler") WebSocketHandler webSocketHandler, PlayerConnectionsGateway connections,
             Clock clock) {
         if (!(WebSocketHandlerDecorator.unwrap(webSocketHandler) instanceof MessageHandler toBrowsers)) {
             throw new IllegalStateException("Spring's STOMP WebSocket handler cannot write frames to a connection");

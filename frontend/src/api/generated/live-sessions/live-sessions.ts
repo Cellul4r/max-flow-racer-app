@@ -29,9 +29,9 @@ import type {
   ChangeAvatarRequest,
   GameResultsResponse,
   GameSessionResponse,
+  HostLobbyPlayerResponse,
   JoinSessionRequest,
   LaunchSessionRequest,
-  LobbyPlayerResponse,
   PlayerLobbyResponse,
   RoundResultsResponse,
   ScoreboardResponse,
@@ -800,9 +800,9 @@ export const getListLobbyPlayersUrl = (sessionId: number,) => {
   return `/api/sessions/${sessionId}/players`
 }
 
-export const listLobbyPlayers = async (sessionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<LobbyPlayerResponse[]> => {
+export const listLobbyPlayers = async (sessionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<HostLobbyPlayerResponse[]> => {
 
-  return apiFetch<LobbyPlayerResponse[]>(getListLobbyPlayersUrl(sessionId),
+  return apiFetch<HostLobbyPlayerResponse[]>(getListLobbyPlayersUrl(sessionId),
   {
     ...options,
     method: 'GET'

@@ -35,11 +35,13 @@ import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUse
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
@@ -55,6 +57,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaActiveRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
@@ -150,6 +153,16 @@ class LiveSessionConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasSingleBean(IdentifyLiveViewerUseCase.class);
             assertThat(context).hasSingleBean(AllowLiveSubscriptionUseCase.class);
+        });
+    }
+
+    /** LS-6e: one in-memory record of who is connected, kept up to date and read by the host's player list. */
+    @Test
+    void registersTheConnectionTracking() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(PlayerConnectionsGateway.class);
+            assertThat(context.getBean(PlayerConnectionsGateway.class)).isInstanceOf(InMemoryPlayerConnections.class);
+            assertThat(context).hasSingleBean(TrackPlayerConnectionUseCase.class);
         });
     }
 

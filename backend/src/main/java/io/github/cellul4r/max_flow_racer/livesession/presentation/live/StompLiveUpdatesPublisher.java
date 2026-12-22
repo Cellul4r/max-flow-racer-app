@@ -17,6 +17,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
@@ -50,7 +51,7 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
 
     private final SimpMessageSendingOperations broker;
     private final MessageHandler toBrowsers;
-    private final LiveConnections connections;
+    private final PlayerConnectionsGateway connections;
     private final Clock clock;
 
     /**
@@ -58,7 +59,7 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
      *                   called directly so the frame is written at once
      */
     public StompLiveUpdatesPublisher(SimpMessageSendingOperations broker, MessageHandler toBrowsers,
-            LiveConnections connections, Clock clock) {
+            PlayerConnectionsGateway connections, Clock clock) {
         if (broker == null || toBrowsers == null || connections == null || clock == null) {
             throw new IllegalArgumentException("Live update dependencies must not be null");
         }
@@ -80,7 +81,7 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
 
     @Override
     public void playerRemoved(long sessionId, long participantId) {
-        connections.of(participantId).forEach(this::closeAsRemoved);
+        connections.connectionsOf(participantId).forEach(this::closeAsRemoved);
         toGame(sessionId, LiveEventType.PLAYER_REMOVED, new RemovedPlayer(participantId));
     }
 
@@ -108,6 +109,13 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
     public void scoreboardChanged(GameSession game, RoundScoreboard scoreboard, List<Participant> players) {
         var board = ScoreboardResponse.from(new ScoreboardView(game, scoreboard, players));
         send(LiveTopics.host(game.id()), game.id(), LiveEventType.SCOREBOARD_CHANGED, board);
+    }
+
+    /** Only the host hears a player come and go (owner, 2026-12-21). */
+    @Override
+    public void playerConnectionChanged(long sessionId, long participantId, boolean connected) {
+        send(LiveTopics.host(sessionId), sessionId, LiveEventType.PLAYER_CONNECTION,
+                new PlayerConnection(participantId, connected));
     }
 
     private void toGame(long sessionId, LiveEventType type, Object data) {

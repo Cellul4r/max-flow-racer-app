@@ -123,6 +123,11 @@ public final class LiveGameSteps {
                 """, game.id(), roundNumber);
     }
 
+    /** The host's player list, with whether each player is connected (LS-6e). */
+    public ResultActions players(Game game) throws Exception {
+        return mvc.perform(get("/api/sessions/%d/players".formatted(game.id())).header(OWNER_HEADER, game.host()));
+    }
+
     public ResultActions scoreboard(Game game, int roundNumber) throws Exception {
         return mvc.perform(get("/api/sessions/%d/rounds/%d/scoreboard".formatted(game.id(), roundNumber))
                 .header(OWNER_HEADER, game.host()));

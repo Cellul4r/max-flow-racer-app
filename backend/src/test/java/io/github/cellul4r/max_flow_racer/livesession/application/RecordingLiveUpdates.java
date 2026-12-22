@@ -41,6 +41,9 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     record ScoreboardChanged(ScoreboardView board) {
     }
 
+    record PlayerConnectionChanged(long sessionId, long participantId, boolean connected) {
+    }
+
     /** Everything announced so far, oldest first. */
     List<Object> announced() {
         return List.copyOf(announced);
@@ -81,5 +84,10 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     @Override
     public void scoreboardChanged(GameSession game, RoundScoreboard scoreboard, List<Participant> players) {
         announced.add(new ScoreboardChanged(new ScoreboardView(game, scoreboard, players)));
+    }
+
+    @Override
+    public void playerConnectionChanged(long sessionId, long participantId, boolean connected) {
+        announced.add(new PlayerConnectionChanged(sessionId, participantId, connected));
     }
 }

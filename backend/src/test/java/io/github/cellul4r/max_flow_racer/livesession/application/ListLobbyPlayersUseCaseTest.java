@@ -18,14 +18,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 
-/** The host sees the players in their game's lobby, in join order. */
+/** The host sees the players in their game's lobby, in join order, and whether each is connected (LS-6e). */
 class ListLobbyPlayersUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
             new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), new RecordingLiveUpdates());
-    private final ListLobbyPlayersUseCase useCase = new ListLobbyPlayersUseCase(sessions, participants);
+    private final InMemoryPlayerConnections connections = new InMemoryPlayerConnections();
+    private final ListLobbyPlayersUseCase useCase = new ListLobbyPlayersUseCase(sessions, participants, connections);
     private final GameSession game = launch(sessions, PIN);
 
     @Test
@@ -35,7 +37,17 @@ class ListLobbyPlayersUseCaseTest {
         var cara = join.execute(PIN, "Cara", Optional.empty()).participant();
         participants.removeFromLobby(game.id(), HOST, ben.id(), NOW);
 
-        assertEquals(List.of(alex, cara), useCase.execute(HOST, game.id()));
+        assertEquals(List.of(alex, cara), useCase.execute(HOST, game.id()).stream().map(HostLobbyPlayer::player).toList());
+    }
+
+    @Test
+    void eachPlayerSaysWhetherTheyAreConnected() {
+        var alex = join.execute(PIN, "Alex", Optional.empty()).participant();
+        var bo = join.execute(PIN, "Bo", Optional.empty()).participant();
+        connections.opened(alex.id(), "alex-tab");
+
+        assertEquals(List.of(new HostLobbyPlayer(alex, true), new HostLobbyPlayer(bo, false)),
+                useCase.execute(HOST, game.id()));
     }
 
     @Test
@@ -61,7 +73,8 @@ class ListLobbyPlayersUseCaseTest {
 
     @Test
     void rejectsMissingGateways() {
-        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(null, participants));
-        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(sessions, null));
+        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(null, participants, connections));
+        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(sessions, null, connections));
+        assertThrows(IllegalArgumentException.class, () -> new ListLobbyPlayersUseCase(sessions, participants, null));
     }
 }

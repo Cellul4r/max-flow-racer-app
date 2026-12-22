@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.HostLobbyPlayer;
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
@@ -52,16 +53,16 @@ class LobbyPlayersControllerTest {
     private RemovePlayerUseCase remove;
 
     @Test
-    void theHostSeesTheLobbyPlayersInJoinOrder() throws Exception {
+    void theHostSeesTheLobbyPlayersInJoinOrderAndWhoIsConnected() throws Exception {
         when(list.execute(HOST, 9)).thenReturn(List.of(
-                new Participant(3, 9, new Nickname("Alex"), Avatar.STAR, JOINED),
-                new Participant(4, 9, new Nickname("Bo"), Avatar.CROSS, JOINED)));
+                new HostLobbyPlayer(new Participant(3, 9, new Nickname("Alex"), Avatar.STAR, JOINED), true),
+                new HostLobbyPlayer(new Participant(4, 9, new Nickname("Bo"), Avatar.CROSS, JOINED), false)));
 
         mvc.perform(get("/api/sessions/9/players").header(OWNER_HEADER, HOST))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        [{"playerId": 3, "nickname": "Alex", "avatar": "STAR"},
-                         {"playerId": 4, "nickname": "Bo", "avatar": "CROSS"}]
+                        [{"playerId": 3, "nickname": "Alex", "avatar": "STAR", "connected": true},
+                         {"playerId": 4, "nickname": "Bo", "avatar": "CROSS", "connected": false}]
                         """, JsonCompareMode.STRICT));
     }
 

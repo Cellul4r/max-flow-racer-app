@@ -37,6 +37,8 @@ export * from './generateProblemPreviewResponseDifficulty';
 export * from './graph';
 export * from './historyActionRequest';
 export * from './historyEntryResponse';
+export * from './hostLobbyPlayerResponse';
+export * from './hostLobbyPlayerResponseAvatar';
 export * from './joinSessionRequest';
 export * from './launchSessionRequest';
 export * from './lobbyPlayerResponse';

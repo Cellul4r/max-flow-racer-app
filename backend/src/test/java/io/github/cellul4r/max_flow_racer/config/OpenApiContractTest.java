@@ -273,8 +273,12 @@ class OpenApiContractTest extends PostgresContainerTest {
         assertEquals(schemas + "SeatResponse", JsonPath.read(docs, join + ".responses['200']" + json));
         assertEquals(schemas + "PlayerLobbyResponse", JsonPath.read(docs, me + ".responses['200']" + json));
         assertEquals(schemas + "SeatResponse", JsonPath.read(docs, avatar + ".responses['200']" + json));
-        assertEquals(schemas + "LobbyPlayerResponse", JsonPath.read(docs,
+        assertEquals(schemas + "HostLobbyPlayerResponse", JsonPath.read(docs,
                 list + ".responses['200'].content['application/json'].schema.items['$ref']"));
+        // LS-6e: only the host's rows say who is connected; players' rows never do.
+        assertEquals(Set.of("playerId", "nickname", "avatar", "connected"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, "$.components.schemas.HostLobbyPlayerResponse.required")));
+        assertEquals(List.of(), JsonPath.read(docs, "$.components.schemas.LobbyPlayerResponse.properties[?(@.connected)]"));
         assertEquals(schemas + "JoinSessionRequest",
                 JsonPath.read(docs, join + ".requestBody.content['application/json'].schema['$ref']"));
         assertEquals(schemas + "ChangeAvatarRequest",

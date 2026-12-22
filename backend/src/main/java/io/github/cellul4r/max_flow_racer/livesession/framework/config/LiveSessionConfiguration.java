@@ -33,6 +33,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUse
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
@@ -43,6 +44,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGam
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
@@ -53,6 +55,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaActiveRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameSessionPersistenceAdapter;
@@ -107,6 +110,22 @@ public class LiveSessionConfiguration {
         return new AllowLiveSubscriptionUseCase(sessions);
     }
 
+    /**
+     * Who is connected now (LS-6e), kept in memory for the one backend
+     * instance; the STOMP publisher reads it to close a removed player's
+     * connections, and the host's player list to say who is connected.
+     */
+    @Bean
+    PlayerConnectionsGateway playerConnectionsGateway() {
+        return new InMemoryPlayerConnections();
+    }
+
+    @Bean
+    TrackPlayerConnectionUseCase trackPlayerConnectionUseCase(PlayerConnectionsGateway connections,
+            LiveUpdatesGateway live) {
+        return new TrackPlayerConnectionUseCase(connections, live);
+    }
+
     /** One adapter serves all three seat gateways. */
     @Bean
     ParticipantRepository participantRepository(ParticipantJpaRepository participants,
@@ -147,8 +166,9 @@ public class LiveSessionConfiguration {
     }
 
     @Bean
-    ListLobbyPlayersUseCase listLobbyPlayersUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players) {
-        return new ListLobbyPlayersUseCase(sessions, players);
+    ListLobbyPlayersUseCase listLobbyPlayersUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players,
+            PlayerConnectionsGateway connections) {
+        return new ListLobbyPlayersUseCase(sessions, players, connections);
     }
 
     @Bean

@@ -13,7 +13,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -26,15 +25,11 @@ import org.mockito.InOrder;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageHandler;
 import org.springframework.messaging.MessageDeliveryException;
-import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
-import org.springframework.messaging.support.MessageBuilder;
-import org.springframework.web.socket.messaging.SessionConnectedEvent;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
-import io.github.cellul4r.max_flow_racer.livesession.application.LiveViewer;
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
@@ -46,13 +41,14 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundProgressResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ScoreboardResponse;
 
-/** LS-6b: each announcement becomes one event on the game's topic, in one envelope. */
+/** LS-6b: each announcement becomes one event on the game's topic (or the host's), in one envelope. */
 class StompLiveUpdatesPublisherTest {
     private static final Instant NOW = Instant.parse("2026-12-19T10:00:00Z");
     private static final Participant ALEX = new Participant(7, 3, Nickname.of("Alex"), Avatar.STAR,
@@ -60,7 +56,7 @@ class StompLiveUpdatesPublisherTest {
 
     private final SimpMessageSendingOperations broker = mock(SimpMessageSendingOperations.class);
     private final MessageHandler toBrowsers = mock(MessageHandler.class);
-    private final LiveConnections connections = new LiveConnections();
+    private final InMemoryPlayerConnections connections = new InMemoryPlayerConnections();
     private final StompLiveUpdatesPublisher publisher = new StompLiveUpdatesPublisher(broker, toBrowsers,
             connections, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -84,9 +80,9 @@ class StompLiveUpdatesPublisherTest {
 
     @Test
     void aRemovalClosesEachOfThePlayersConnectionsBeforeItGoesToTheGame() {
-        connected("tab-1", new LiveViewer.Player(7, 3));
-        connected("tab-2", new LiveViewer.Player(7, 3));
-        connected("bo", new LiveViewer.Player(8, 3));
+        connections.opened(7, "tab-1");
+        connections.opened(7, "tab-2");
+        connections.opened(8, "bo");
 
         publisher.playerRemoved(3, 7);
 
@@ -163,6 +159,19 @@ class StompLiveUpdatesPublisherTest {
                 new LiveEvent<>(LiveEventType.SCOREBOARD_CHANGED, 3, NOW, expected));
     }
 
+    /** LS-6e: only the host hears a player come and go (owner, 2026-12-21). */
+    @Test
+    void aPlayersConnectionGoesToTheHostOnly() {
+        publisher.playerConnectionChanged(3, 7, true);
+        publisher.playerConnectionChanged(3, 7, false);
+
+        InOrder order = inOrder(broker);
+        order.verify(broker).convertAndSend("/topic/games/3/host",
+                new LiveEvent<>(LiveEventType.PLAYER_CONNECTION, 3, NOW, new PlayerConnection(7, true)));
+        order.verify(broker).convertAndSend("/topic/games/3/host",
+                new LiveEvent<>(LiveEventType.PLAYER_CONNECTION, 3, NOW, new PlayerConnection(7, false)));
+    }
+
     @Test
     void aRemovedPlayerWithNoConnectionNeedsNoClosing() {
         publisher.playerRemoved(3, 7);
@@ -174,7 +183,7 @@ class StompLiveUpdatesPublisherTest {
     void aFailedSendIsLoggedNotThrown() {
         doThrow(new MessageDeliveryException("broker down")).when(broker).convertAndSend(anyString(), any(Object.class));
         doThrow(new MessageDeliveryException("socket gone")).when(toBrowsers).handleMessage(any());
-        connected("tab-1", new LiveViewer.Player(7, 3));
+        connections.opened(7, "tab-1");
 
         publisher.playerJoined(ALEX);
         publisher.playerRemoved(3, 7);
@@ -191,13 +200,5 @@ class StompLiveUpdatesPublisherTest {
                 () -> new StompLiveUpdatesPublisher(broker, toBrowsers, null, clock));
         assertThrows(IllegalArgumentException.class,
                 () -> new StompLiveUpdatesPublisher(broker, toBrowsers, connections, null));
-    }
-
-    private void connected(String sessionId, LiveViewer viewer) {
-        Principal user = new LivePrincipal(viewer);
-        SimpMessageHeaderAccessor headers = SimpMessageHeaderAccessor.create();
-        headers.setSessionId(sessionId);
-        connections.onConnected(new SessionConnectedEvent(this,
-                MessageBuilder.createMessage(new byte[0], headers.getMessageHeaders()), user));
     }
 }

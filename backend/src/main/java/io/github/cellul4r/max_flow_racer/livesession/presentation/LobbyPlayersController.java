@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.HostLobbyPlayerResponse;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -47,9 +47,9 @@ public class LobbyPlayersController {
 
     @Operation(operationId = "listLobbyPlayers")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "The game's active players in join order",
+            @ApiResponse(responseCode = "200", description = "The game's active players in join order, with whether each is connected",
                     content = @Content(mediaType = "application/json",
-                            array = @ArraySchema(schema = @Schema(implementation = LobbyPlayerResponse.class)))),
+                            array = @ArraySchema(schema = @Schema(implementation = HostLobbyPlayerResponse.class)))),
             @ApiResponse(responseCode = "400", description = "Missing or invalid host or session ID",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
@@ -61,11 +61,11 @@ public class LobbyPlayersController {
                             schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @GetMapping(produces = "application/json")
-    public List<LobbyPlayerResponse> listLobbyPlayers(
+    public List<HostLobbyPlayerResponse> listLobbyPlayers(
             @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
             @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @PathVariable long sessionId) {
-        return listUseCase.execute(hostId, sessionId).stream().map(LobbyPlayerResponse::from).toList();
+        return listUseCase.execute(hostId, sessionId).stream().map(HostLobbyPlayerResponse::from).toList();
     }
 
     @Operation(operationId = "removeLobbyPlayer",

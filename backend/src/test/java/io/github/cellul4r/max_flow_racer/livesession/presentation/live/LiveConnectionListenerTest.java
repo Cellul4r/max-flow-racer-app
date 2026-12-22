@@ -1,6 +1,10 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.security.Principal;
 import java.util.Set;
@@ -14,20 +18,31 @@ import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.LiveViewer;
+import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 
-/** LS-6b: which live connections each player has open, so a removed player's can be closed. */
-class LiveConnectionsTest {
+/**
+ * LS-6b, LS-6e: Spring's connect and disconnect events reach the connection
+ * tracking, which keeps each player's open connections and tells the host
+ * when a player comes and goes; hosts' connections are not tracked.
+ */
+class LiveConnectionListenerTest {
     private static final LivePrincipal ALEX = new LivePrincipal(new LiveViewer.Player(7, 3));
     private static final LivePrincipal HOST = new LivePrincipal(new LiveViewer.Host(12));
 
-    private final LiveConnections connections = new LiveConnections();
+    private final InMemoryPlayerConnections connections = new InMemoryPlayerConnections();
+    private final LiveUpdatesGateway live = mock(LiveUpdatesGateway.class);
+    private final LiveConnectionListener listener =
+            new LiveConnectionListener(new TrackPlayerConnectionUseCase(connections, live));
 
     @Test
     void remembersEachConnectionOfAPlayer() {
         connected("tab-1", ALEX);
         connected("tab-2", ALEX);
 
-        assertEquals(Set.of("tab-1", "tab-2"), connections.of(7));
+        assertEquals(Set.of("tab-1", "tab-2"), connections.connectionsOf(7));
+        verify(live).playerConnectionChanged(3, 7, true);
     }
 
     @Test
@@ -37,7 +52,7 @@ class LiveConnectionsTest {
 
         disconnected("tab-1", ALEX);
 
-        assertEquals(Set.of("tab-2"), connections.of(7));
+        assertEquals(Set.of("tab-2"), connections.connectionsOf(7));
     }
 
     @Test
@@ -45,8 +60,9 @@ class LiveConnectionsTest {
         connected("tab-1", ALEX);
         disconnected("tab-1", ALEX);
 
-        assertEquals(Set.of(), connections.of(7));
-        assertEquals(Set.of(), connections.of(99));
+        assertEquals(Set.of(), connections.connectionsOf(7));
+        assertEquals(Set.of(), connections.connectionsOf(99));
+        verify(live).playerConnectionChanged(3, 7, false);
     }
 
     @Test
@@ -56,15 +72,21 @@ class LiveConnectionsTest {
         connected("stranger", () -> "someone");
         disconnected("anonymous", null);
 
-        assertEquals(Set.of(), connections.of(12));
+        assertEquals(Set.of(), connections.connectionsOf(12));
+        verifyNoInteractions(live);
+    }
+
+    @Test
+    void needsTheTracking() {
+        assertThrows(IllegalArgumentException.class, () -> new LiveConnectionListener(null));
     }
 
     private void connected(String sessionId, Principal user) {
-        connections.onConnected(new SessionConnectedEvent(this, frameOf(sessionId), user));
+        listener.onConnected(new SessionConnectedEvent(this, frameOf(sessionId), user));
     }
 
     private void disconnected(String sessionId, Principal user) {
-        connections.onDisconnected(new SessionDisconnectEvent(this, frameOf(sessionId), sessionId,
+        listener.onDisconnected(new SessionDisconnectEvent(this, frameOf(sessionId), sessionId,
                 CloseStatus.NORMAL, user));
     }
 

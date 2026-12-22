@@ -54,4 +54,10 @@ public interface LiveUpdatesGateway {
      * hears it; players see the ranking when the round ends (owner, 2026-12-20).
      */
     void scoreboardChanged(GameSession game, RoundScoreboard scoreboard, List<Participant> players);
+
+    /**
+     * A player's first live connection opened, or their last one closed
+     * (FR-095, LS-6e). Only the host hears it (owner, 2026-12-21).
+     */
+    void playerConnectionChanged(long sessionId, long participantId, boolean connected);
 }

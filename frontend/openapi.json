@@ -562,6 +562,41 @@
         ],
         "type": "object"
       },
+      "HostLobbyPlayerResponse": {
+        "properties": {
+          "avatar": {
+            "enum": [
+              "CIRCLE",
+              "SQUARE",
+              "TRIANGLE",
+              "DIAMOND",
+              "PENTAGON",
+              "HEXAGON",
+              "STAR",
+              "CROSS"
+            ],
+            "type": "string"
+          },
+          "connected": {
+            "description": "Whether the player has a live connection open now",
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "avatar",
+          "connected",
+          "nickname",
+          "playerId"
+        ],
+        "type": "object"
+      },
       "JoinSessionRequest": {
         "properties": {
           "joinCode": {
@@ -3102,13 +3137,13 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/LobbyPlayerResponse"
+                    "$ref": "#/components/schemas/HostLobbyPlayerResponse"
                   },
                   "type": "array"
                 }
               }
             },
-            "description": "The game's active players in join order"
+            "description": "The game's active players in join order, with whether each is connected"
           },
           "400": {
             "content": {

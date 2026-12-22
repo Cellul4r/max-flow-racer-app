@@ -862,7 +862,8 @@
         "Telling a removed player (2026-12-19, LS-6b): the ERROR frame is written on the removing request's thread, through Spring's subProtocolWebSocketHandler, before PLAYER_REMOVED is broadcast; sent through the broker's threads it raced the broadcast and was dropped by the close.",
         "Schedulers and test settings (2026-12-19, LS-6a): the heartbeats use Spring's messageBrokerTaskScheduler, which @Scheduled jobs such as the deadline job then also run on. Tests turn the deadline job off in application-test.properties instead of PostgresContainerTest, so a single test class can turn it on.",
         "Live scoreboard audience and reload (owner, 2026-12-20, LS-6d): SCOREBOARD_CHANGED goes to the host topic only, so the projected board moves as players finish while players see the ranking when the round ends (as on Kahoot); GET /api/sessions/{id}/rounds/{n}/scoreboard gives a reloaded host page the same board at once.",
-        "A racing line (2026-12-20, LS-6d): a running board's unfinished players are PlayerRoundResult lines with status SOLVING and 0 points, shown as RACING in RoundResultStatus; RoundResults.of still closes every unfinished attempt, so ended rounds' results never contain RACING. The board's parts travel as one domain RoundScoreboard (round, board, counted rounds, totals), so the LiveUpdatesGateway port stays on domain values."
+        "A racing line (2026-12-20, LS-6d): a running board's unfinished players are PlayerRoundResult lines with status SOLVING and 0 points, shown as RACING in RoundResultStatus; RoundResults.of still closes every unfinished attempt, so ended rounds' results never contain RACING. The board's parts travel as one domain RoundScoreboard (round, board, counted rounds, totals), so the LiveUpdatesGateway port stays on domain values.",
+        "Connection status (owner, 2026-12-21, LS-6e): only the host sees who is connected (FR-095 names only the host; players' rows and events stay as they were), and a disconnect or reconnect is announced at once, without a server-side grace period; a page reload shows as a short drop, which the host's page may soften. Announcements from different threads may in rare cases arrive out of order on very fast reconnects; the host's player list GET is always right."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode.",
@@ -1562,8 +1563,27 @@
             {
               "id": "LS-6e",
               "title": "Connection status for the host",
-              "status": "todo",
-              "description": "An in-memory register of connected seats per game, fed by Spring's session connect and disconnect events (one backend instance). PLAYER_CONNECTION {playerId, connected} on the host topic, and the host's player list (LobbyPlayerResponse) gains connected, so a reloaded host page is right (FR-095, FR-097). Then api:sync."
+              "status": "done",
+              "description": "Players' live connections are kept in memory (InMemoryPlayerConnections behind PlayerConnectionsGateway, one backend instance), fed by Spring's connect and disconnect events through LiveConnectionListener, which only translates them for TrackPlayerConnectionUseCase. A player's first open connection and their last closed one send PLAYER_CONNECTION {playerId, connected} to the host topic only, so a second tab or one of two tabs closing says nothing; heartbeats close a vanished browser's connection within about 20 s. The host's player list (GET /api/sessions/{id}/players) now answers HostLobbyPlayerResponse with connected, so a reloaded host page is right (FR-095); the players' LobbyPlayerResponse, PLAYER_JOINED and AVATAR_CHANGED are unchanged. FR-097's counts are added up by the host page from this list and the live board. The old LiveConnections (presentation) was split into the listener, the use case, and the in-memory store, so the publisher, which closes a removed player's connections through the same port, and the tracking don't depend on each other.",
+              "acceptanceCriteria": [
+                "When a player's first live connection opens the host hears PLAYER_CONNECTION {playerId, connected: true}; when their last closes, connected: false; a second tab opening or one of two closing is silent.",
+                "GET /api/sessions/{id}/players gives each player's connected, true while any of their connections is open; a player who joined but never connected is false.",
+                "Players never hear PLAYER_CONNECTION and their lobby rows have no connected field; hosts' own connections are not tracked.",
+                "api:sync adds HostLobbyPlayerResponse to the live-sessions client as listLobbyPlayers' row; api:test and api:check pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{TrackPlayerConnectionUseCase, HostLobbyPlayer, ListLobbyPlayersUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{PlayerConnectionsGateway, LiveUpdatesGateway}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/live/InMemoryPlayerConnections.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{LobbyPlayersController, dto/HostLobbyPlayerResponse, live/LiveConnectionListener (was LiveConnections), live/PlayerConnection, live/LiveEventType, live/StompLiveUpdatesPublisher}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/config/{LiveSessionConfiguration, LiveUpdatesConfiguration}.java",
+                "frontend/openapi.json, frontend/src/api/generated/{live-sessions/live-sessions.ts, models/*}"
+              ],
+              "tests": [
+                "TrackPlayerConnectionUseCaseTest, ListLobbyPlayersUseCaseTest, InMemoryPlayerConnectionsTest",
+                "LiveConnectionListenerTest (was LiveConnectionsTest), StompLiveUpdatesPublisherTest, LobbyPlayersControllerTest, LiveSessionConfigurationTest, OpenApiContractTest",
+                "LiveConnectionStatusIntegrationTest (full context; a host, two connected players with a second tab, and one never connected)"
+              ]
             },
             {
               "id": "LS-6f",
