@@ -17,6 +17,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
@@ -242,6 +243,23 @@ class OpenApiContractTest extends PostgresContainerTest {
                         .value(hasItems("roundNumber", "problemId", "timeLimitMinutes", "state")))
                 .andExpect(jsonPath(schemas + ".Round.required")
                         .value(hasItems("roundNumber", "timeLimitMinutes", "problemId")));
+    }
+
+    /** LS-7f: both views say since when the host is away, when the game closes, and why it ended; null until then. */
+    @Test
+    void bothGameViewsDocumentTheHostsAbsenceAndTheEndReasonAsOptional() throws Exception {
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        for (String view : new String[] {"GameSessionResponse", "PlayerLobbyResponse"}) {
+            String schema = "$.components.schemas." + view;
+            result.andExpect(jsonPath(schema + ".properties.hostAwaySince.format").value("date-time"))
+                    .andExpect(jsonPath(schema + ".properties.closesAt.format").value("date-time"))
+                    .andExpect(jsonPath(schema + ".properties.endReason.enum")
+                            .value(contains("COMPLETED", "HOST_LEFT")))
+                    .andExpect(jsonPath(schema + ".required").value(not(hasItem("hostAwaySince"))))
+                    .andExpect(jsonPath(schema + ".required").value(not(hasItem("closesAt"))))
+                    .andExpect(jsonPath(schema + ".required").value(not(hasItem("endReason"))));
+        }
     }
 
     /**

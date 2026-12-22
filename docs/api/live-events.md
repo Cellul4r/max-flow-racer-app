@@ -78,7 +78,7 @@ Notes:
 
 ## Missed events: read the HTTP view
 
-Events are not stored or replayed. A browser that connects late, reloads, or loses its connection reads the current state over HTTP and then listens again. Every event except `HOST_AWAY` and `HOST_BACK` has a GET that gives the same state (whether the host is away joins the HTTP views in LS-7f):
+Events are not stored or replayed. A browser that connects late, reloads, or loses its connection reads the current state over HTTP and then listens again. Every event has a GET that gives the same state:
 
 | Events | Host reads | Player reads |
 | --- | --- | --- |
@@ -87,6 +87,10 @@ Events are not stored or replayed. A browser that connects late, reloads, or los
 | `ROUND_ENDED` | `GET /api/sessions/{id}/rounds/{n}/results` | `GET /api/seats/me/rounds/{n}/results` |
 | `GAME_FINISHED`, `GAME_CLOSED` | `GET /api/sessions/{id}/results` | `GET /api/seats/me/results` |
 | `SCOREBOARD_CHANGED` | `GET /api/sessions/{id}/rounds/{n}/scoreboard` | (host only) |
+| `HOST_AWAY`, `HOST_BACK` | `GET /api/sessions/{id}`: `hostAwaySince`, `closesAt` | `GET /api/seats/me`: `hostAwaySince`, `closesAt` |
+| `GAME_CLOSED`'s reason | `GET /api/sessions/{id}`: `endReason` | `GET /api/seats/me`: `endReason` |
+
+Both views have `null` for `hostAwaySince` and `closesAt` while the host is there and once the game is `FINISHED`, and for `endReason` until then (`COMPLETED` or `HOST_LEFT`). They differ on purpose during the 2-minute grace: the host's view shows the absence from its start, while the player's stays `null` until players are told, so it always matches `HOST_AWAY` (LS-7f). A host page reads its game before it subscribes, so it may see its own absence; it should show that only while its live connection is down.
 
 To avoid missing an event between the GET and the subscription, subscribe first, then fetch. If an event arrives while the fetch is in flight, fetch again or keep the newer state.
 
@@ -96,6 +100,6 @@ A live event is a notification, not an acknowledgment. A command's HTTP response
 
 - **One backend instance.** Spring's simple broker, the players' connection list (`InMemoryPlayerConnections`), and who watches each game's host topic (`InMemoryHostWatchers`) live in the backend's memory. That's enough for the target (NFR-001: up to 50 rooms of 25 racers at once, 1,250 racers): the list holds a few connection IDs per player, under about 1 MB in all, and each event goes only to its own game's topic. Moves over HTTP to Postgres and the open sockets' memory are the larger costs to load-test (NFR-039). A restart clears them, but every connection drops at the same moment, and each browser is counted again when it reconnects.
 - **Scaling out** to several instances needs both to move together: a relay broker (for example RabbitMQ or Redis) so every instance's subscribers hear every event, and the connection list in a shared store behind the same `PlayerConnectionsGateway`. Moving only one of them is not enough.
-- **Reconnecting** is LS-7: the host's presence is tracked (LS-7c), and players are told to wait and abandoned games close (LS-7d). How long a player's seat lasts comes with LS-7e.
+- **Host presence relies on one instance too.** Who watches is lost on a restart, so every unfinished game's host counts as away until they subscribe again; a second instance starting up would mark watching hosts as away.
 - **Spectating** and player-activity animations (FR-085 to FR-093) are the separate SPECTATE feature and are not sent.
 - **Browser client:** the STOMP client in the frontend comes with the lobby and round screens. LS-6 is proven by full-context tests with Spring's `WebSocketStompClient`; `LiveWholeGameIntegrationTest` plays a whole game while a host and two players listen.

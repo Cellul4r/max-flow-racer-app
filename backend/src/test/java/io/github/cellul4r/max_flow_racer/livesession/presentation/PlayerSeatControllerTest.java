@@ -46,6 +46,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinRefus
 import io.github.cellul4r.max_flow_racer.livesession.application.error.SeatNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
@@ -168,10 +169,11 @@ class PlayerSeatControllerTest {
 
     /** Round 1 started 2 seconds before the server time, so it is counting down; no problem IDs (FR-027). */
     @Test
-    void myGameShowsItsRoundsMySeatEveryoneInJoinOrderAndTheServerTime() throws Exception {
+    void myGameShowsItsRoundsMySeatEveryoneInJoinOrderTheAwayHostAndTheServerTime() throws Exception {
         var rounds = LiveSessionPresentationFixtures.startedSession(9).rounds();
         when(lobby.execute(Optional.of(TOKEN)))
-                .thenReturn(new PlayerLobby(new PlayerSeat(ALEX, "Friday race", SessionState.IN_ROUND, rounds),
+                .thenReturn(new PlayerLobby(new PlayerSeat(ALEX, "Friday race", SessionState.IN_ROUND, rounds,
+                        HostAbsence.since(Instant.parse("2026-12-04T09:57:00Z")), Optional.empty()),
                         List.of(ALEX, BO)));
 
         mvc.perform(get("/api/seats/me").cookie(new Cookie("mfr_seat", TOKEN)))
@@ -188,7 +190,8 @@ class PlayerSeatControllerTest {
                                     {"roundNumber": 2, "timeLimitMinutes": 10, "state": "PENDING",
                                      "countdownStartedAt": null, "startedAt": null, "deadlineAt": null,
                                      "endedAt": null, "endReason": null}],
-                         "serverTime": "2026-12-04T10:00:00Z"}
+                         "hostAwaySince": "2026-12-04T09:57:00Z", "closesAt": "2026-12-04T10:04:00Z",
+                         "endReason": null, "serverTime": "2026-12-04T10:00:00Z"}
                         """, JsonCompareMode.STRICT))
                 .andExpect(content().string(not(containsString(TOKEN))))
                 .andExpect(content().string(not(containsString("problemId"))));

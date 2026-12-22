@@ -70,7 +70,7 @@ final class InMemoryParticipantRepository implements ParticipantRepository {
                 .map(seat -> {
                     var session = sessions.byId(seat.participant().sessionId()).orElseThrow();
                     return new PlayerSeat(seat.participant(), session.settings().title(), session.state(),
-                            session.rounds());
+                            session.rounds(), session.hostAbsence(), session.endReason());
                 });
     }
 

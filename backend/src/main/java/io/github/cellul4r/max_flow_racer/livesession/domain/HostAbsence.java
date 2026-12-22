@@ -51,6 +51,25 @@ public record HostAbsence(Optional<Instant> since) {
         return since.map(left -> left.plus(GRACE).plus(SUSPENSION));
     }
 
+    /**
+     * What players know of the absence at this server time: nothing during the
+     * grace, so a host reload goes unnoticed, and all of it afterwards.
+     */
+    public HostAbsence toldToPlayersAt(Instant now) {
+        return switch (stateAt(now)) {
+            case PRESENT, GRACE -> none();
+            case SUSPENDED, CLOSE_DUE -> this;
+        };
+    }
+
+    /** The absence while the game goes on; a finished game waits for nobody, though it keeps what is stored. */
+    public HostAbsence whileOpen(SessionState state) {
+        if (state == null) {
+            throw new IllegalArgumentException("Session state must not be null");
+        }
+        return state == SessionState.FINISHED ? none() : this;
+    }
+
     /** What the absence means at this server time. */
     public HostAbsenceState stateAt(Instant now) {
         if (now == null) {

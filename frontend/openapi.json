@@ -367,6 +367,11 @@
       },
       "GameSessionResponse": {
         "properties": {
+          "closesAt": {
+            "description": "When the game closes at the earliest if the host stays away; a running round ends on its own first. Null when hostAwaySince is.",
+            "format": "date-time",
+            "type": "string"
+          },
           "description": {
             "type": "string"
           },
@@ -376,6 +381,19 @@
               "MEDIUM",
               "HARD"
             ],
+            "type": "string"
+          },
+          "endReason": {
+            "description": "Why the game is FINISHED; null until then.",
+            "enum": [
+              "COMPLETED",
+              "HOST_LEFT"
+            ],
+            "type": "string"
+          },
+          "hostAwaySince": {
+            "description": "Since when the host is away: no live page of theirs watches this game. Null while one does, and once the game is FINISHED.",
+            "format": "date-time",
             "type": "string"
           },
           "id": {
@@ -812,6 +830,24 @@
       },
       "PlayerLobbyResponse": {
         "properties": {
+          "closesAt": {
+            "description": "When the game closes at the earliest if the host stays away; a running round ends on its own first. Null when hostAwaySince is.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "endReason": {
+            "description": "Why the game is FINISHED; null until then.",
+            "enum": [
+              "COMPLETED",
+              "HOST_LEFT"
+            ],
+            "type": "string"
+          },
+          "hostAwaySince": {
+            "description": "Since when players wait for the host; null while the host is there, during the first 2 minutes away, and once the game is FINISHED.",
+            "format": "date-time",
+            "type": "string"
+          },
           "me": {
             "$ref": "#/components/schemas/SeatResponse"
           },

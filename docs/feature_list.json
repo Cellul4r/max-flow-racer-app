@@ -766,7 +766,7 @@
     {
       "id": "LIVE-SESSION",
       "title": "Live sessions, lobby, and rounds",
-      "status": "in_progress",
+      "status": "done",
       "requirements": [
         "FR-016",
         "FR-018",
@@ -825,7 +825,7 @@
         "Snapshots are rebuilt from the moves on load, not read back (owner, 2026-12-06, LS-3b): a saved step is its number, parent, and move, and restore applies each move's edits to its parent's snapshot, which gives the typed values back exactly because withEdits copies them. PlayerSnapshot stays made only by initial() and withEdits(), and an action loads no snapshots. LS-3c therefore stores no snapshot column.",
         "Saved receipts keep the whole command (owner, 2026-12-06): attempt_commands.command_payload stores the command as JSON, and loading turns it back into the same command record, so CommandReceipts still recognises a retry by comparing commands and the domain does not change for persistence. A digest (request_digest) was rejected: it needs the same per-command encoding, moves a storage concern into the domain, and saves nothing measurable at one attempt's few hundred actions. How the command is stored was refined in LS-3c (see the next decisions).",
         "An attempt is created on the player's first action in a round, not when the round starts (owner, 2026-12-03). The gateway loads by round and participant; when no attempt exists the runner starts one from the round's problem and mode and the first save inserts it. If two first actions race, the unique key rejects the second insert and that request gets the stale-attempt reply. Undo, Redo, and MoveToStep with no attempt have nothing to act on. At the round's end, a joined player with no attempt is reported like an unfinished one (TIMEOUT or ENDED_BY_HOST, 0 points).",
-        "Players prove their seat with a secret seat token set at join as the mfr_seat cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, until the browser closes); only its SHA-256 digest is stored (participants.seat_token_digest), and the token never appears in a response body or the OpenAPI contract. A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
+        "Players prove their seat with a secret seat token set at join as the mfr_seat cookie (HttpOnly, Secure, SameSite=Strict, Path=/api, Max-Age 12 hours since LS-7e); only its SHA-256 digest is stored (participants.seat_token_digest), and the token never appears in a response body or the OpenAPI contract. A participant ID alone is never trusted (NFR-020, NFR-025). A cookie, not a custom header, because the browser sends it automatically on the WebSocket handshake, where the WebSocket API cannot add headers, and JavaScript cannot read it. In development a Vite proxy forwards /api from :5173 to :8080 so the browser sees one origin.",
         "States: session LOBBY -> IN_ROUND <-> BETWEEN_ROUNDS -> FINISHED; round PENDING -> COUNTDOWN -> ACTIVE -> ENDED with end reason TIME_UP, HOST, or ALL_FINISHED. A player whose attempt is VERIFIED_FINISHED while the round is still ACTIVE is the one who may later spectate (FR-086) or watch the leaderboard; spectating and the animated leaderboard are future work.",
         "Join codes (owner, 2026-12-03): a 6-digit numeric PIN like Kahoot and Wayground, from 000000 to 999999 (1,000,000 codes), drawn with SecureRandom. A leading 0 is part of the code, so the code is always text, never a number: TEXT in the database, a JSON string in the API, and a text input with inputMode=\"numeric\" (not type=\"number\") in the frontend. A code is unique only among unfinished sessions and is reused once a session is FINISHED; a collision draws again, up to 5 times. Because a 6-digit PIN can be guessed by trying many numbers, joining is open only in LOBBY and the join rate limit (WEB-SECURITY SEC-4) matters.",
         "Scoring (owner, 2026-12-03; FR-077 to FR-082, FR-084): a correct finish earns round(1000 x time left / time limit) minus min(50 x incorrect final submissions, 250), never below 0. Penalties apply only when the session's penalties_enabled is on, which is always off in Guided Mode (FR-013), so in Guided Mode the fastest finisher wins. TIMEOUT, ENDED_BY_HOST, and no attempt earn 0. Ties go to the earlier server finish time. The session total is the sum over rounds.",
@@ -863,12 +863,16 @@
         "Schedulers and test settings (2026-12-19, LS-6a): the heartbeats use Spring's messageBrokerTaskScheduler, which @Scheduled jobs such as the deadline job then also run on. Tests turn the deadline job off in application-test.properties instead of PostgresContainerTest, so a single test class can turn it on.",
         "Live scoreboard audience and reload (owner, 2026-12-20, LS-6d): SCOREBOARD_CHANGED goes to the host topic only, so the projected board moves as players finish while players see the ranking when the round ends (as on Kahoot); GET /api/sessions/{id}/rounds/{n}/scoreboard gives a reloaded host page the same board at once.",
         "A racing line (2026-12-20, LS-6d): a running board's unfinished players are PlayerRoundResult lines with status SOLVING and 0 points, shown as RACING in RoundResultStatus; RoundResults.of still closes every unfinished attempt, so ended rounds' results never contain RACING. The board's parts travel as one domain RoundScoreboard (round, board, counted rounds, totals), so the LiveUpdatesGateway port stays on domain values.",
-        "Connection status (owner, 2026-12-21, LS-6e): only the host sees who is connected (FR-095 names only the host; players' rows and events stay as they were), and a disconnect or reconnect is announced at once, without a server-side grace period; a page reload shows as a short drop, which the host's page may soften. Announcements from different threads may in rare cases arrive out of order on very fast reconnects; the host's player list GET is always right."
+        "Connection status (owner, 2026-12-21, LS-6e): only the host sees who is connected (FR-095 names only the host; players' rows and events stay as they were), and a disconnect or reconnect is announced at once, without a server-side grace period; a page reload shows as a short drop, which the host's page may soften. Announcements from different threads may in rare cases arrive out of order on very fast reconnects; the host's player list GET is always right.",
+        "A game closes gracefully, never mid-round (owner, 2026-12-22, LS-7): when the host has been away for 7 minutes, a running round still ends on its own first, and then the game closes, with its results kept. It is FINISHED with end reason HOST_LEFT (otherwise COMPLETED); there is no CLOSED state. This applies in LOBBY too, so an abandoned lobby frees its PIN after 7 minutes.",
+        "The first 2 minutes of a host's absence are silent for players (owner, 2026-12-22, LS-7), so a host reload goes unnoticed; from then on they are told 'Waiting for the host…' and when the game closes. The host's own view shows the absence from its start.",
+        "What counts as a present host (owner, 2026-12-22, LS-7c): at least one of their connections is subscribed to /topic/games/{id}/host. HTTP calls and other pages don't count. The host is away from the launch until that first subscription, and after a server restart until they subscribe again; the restart rule and the in-memory watchers rely on one backend instance (minReplicas = 1).",
+        "Only since when the host is away is stored (owner, 2026-12-22, LS-7b); the ends of the grace and suspension are worked out from it. end_reason is a column guarded by row CHECKs, and GameSession checks it against the rounds.",
+        "Closing abandoned games is on in dev too (owner, 2026-12-22, LS-7d). For playing only through Swagger, where no page watches the host topic, set max-flow-racer.close-abandoned-games.enabled=false.",
+        "Seat lifetime (owner, 2026-12-22, LS-7e): the cookie lasts 12 hours from joining, and the server accepts a seat while the game is unfinished and for 1 hour after ended_at. Nothing is stored for it and tokens are not rotated. On a shared computer the seat therefore outlives closing the browser until the game ends."
       ],
       "openQuestions": [
-        "Restart permissions: whether a player may restart an attempt in every round and mode.",
-        "Seat cookie lifetime and rotation: how long reconnect_expires_at lasts after the session ends (LS-7).",
-        "When an abandoned session that never left LOBBY is closed, so its join code is freed (LS-4 or LS-7)."
+        "Restart permissions: whether a player may restart an attempt in every round and mode."
       ],
       "userStories": [],
       "tasks": [
@@ -1611,8 +1615,140 @@
         {
           "id": "LS-7",
           "title": "Reconnect and host recovery",
-          "status": "todo",
-          "description": "A player's seat cookie restores their seat and last saved move after a disconnect, including during a round (FR-037, FR-102, FR-103, FR-110). A disconnected host gets a 2-minute grace period and up to 5 minutes of recoverable suspension before graceful closure, without resetting an active round or starting another (FR-104 to FR-109); completed results are kept. Large enough to become its own feature if LS-1 to LS-6 run long."
+          "status": "done",
+          "description": "A player's seat cookie restores their seat and last saved move after a disconnect, including during a round (FR-037, FR-102, FR-103, FR-110). A disconnected host gets a 2-minute grace period and up to 5 minutes of recoverable suspension before graceful closure, without resetting an active round or starting another (FR-104 to FR-109); completed results are kept.",
+          "steps": [
+            {
+              "id": "LS-7a",
+              "title": "The host's absence and closing a game, in the domain",
+              "status": "done",
+              "description": "HostAbsence keeps only since when the host is away and reads GRACE (2 minutes), SUSPENDED (5 more), or CLOSE_DUE from the server time. GameSession gains the absence and a closing time: hostLeft, hostReturned, isDueToCloseAt, and closeForAbsentHost, with the end reason COMPLETED or HOST_LEFT worked out from them.",
+              "acceptanceCriteria": [
+                "The host is in the grace up to but not at 2:00, suspended up to but not at 7:00, and the game is due to close from 7:00 on (FR-106, FR-109).",
+                "Leaving never touches a running round, and leaving again keeps the first time (FR-104); returning clears the absence (FR-105).",
+                "A game closes only when no round is running, keeps the rounds it played, and is FINISHED as HOST_LEFT (FR-107, FR-108); a game that plays its last round is COMPLETED."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/{HostAbsence, HostAbsenceState, GameEndReason, GameSession}.java"
+              ],
+              "tests": [
+                "HostAbsenceTest, GameSessionHostAbsenceTest"
+              ]
+            },
+            {
+              "id": "LS-7b",
+              "title": "Store the absence and the end reason (V6)",
+              "status": "done",
+              "description": "Flyway V6 adds game_sessions.host_disconnected_at and end_reason with row CHECKs, and a partial index for the closing job. The grace and suspension ends are not stored. Whether the reason fits the rounds spans rows, so GameSession refuses a contradicting game when it is loaded.",
+              "acceptanceCriteria": [
+                "end_reason is set exactly when the game is FINISHED; games finished before V6 are COMPLETED.",
+                "A HOST_LEFT game has its host away and ended no earlier than they left; an absence never starts before the launch.",
+                "The ER document and dbml match V6."
+              ],
+              "files": [
+                "backend/src/main/resources/db/migration/V6__add_host_absence_and_game_end_reason.sql",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{GameSessionEntityMapper, entity/GameSessionEntity}.java",
+                "docs/architecture/{entity-relationship-design.md, max-flow-racer.dbml}"
+              ],
+              "tests": [
+                "HostAbsenceMigrationTest, GameSessionEntityMapperTest, JpaGameSessionPersistenceAdapterTest"
+              ]
+            },
+            {
+              "id": "LS-7c",
+              "title": "Know whether the host is there",
+              "status": "done",
+              "description": "LiveConnectionListener passes host-topic subscriptions and closed connections to TrackHostPresenceUseCase, which keeps who watches in memory (InMemoryHostWatchers behind HostWatchersGateway). The last watcher leaving stores the absence; the first one back clears it. MarkHostsAwayAtStartupUseCase marks every unfinished game's host away before a restarted server takes connections. A follow-up fix (0b81f74) counts the host as away from the launch until they first watch.",
+              "acceptanceCriteria": [
+                "Two tabs count as one host: only the last watcher leaving stores the time (FR-104).",
+                "Players hear HOST_BACK only when the absence had passed the 2-minute grace (FR-105, FR-106).",
+                "A launched game whose live page is never opened counts its host as away since the launch; a restart keeps an earlier time.",
+                "A refused subscription changes nothing."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{TrackHostPresenceUseCase, MarkHostsAwayAtStartupUseCase}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{HostPresenceGateway, HostWatchersGateway}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/live/InMemoryHostWatchers.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/startup/HostsAwayAtStartup.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/LiveConnectionListener.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/NewGameSession.java"
+              ],
+              "tests": [
+                "TrackHostPresenceUseCaseTest, MarkHostsAwayAtStartupUseCaseTest, InMemoryHostWatchersTest, HostsAwayAtStartupTest, LiveConnectionListenerTest",
+                "LiveHostPresenceIntegrationTest (full context)"
+              ]
+            },
+            {
+              "id": "LS-7d",
+              "title": "Tell players, and close abandoned games",
+              "status": "done",
+              "description": "Each RoundTimerJob tick also runs CloseAbandonedGamesUseCase: after 2 minutes away it sends HOST_AWAY {hostAwaySince, closesAt} once per absence, and from 7 minutes on it closes a game with no running round, sending GAME_CLOSED with the standings so far (GameClosedAnnouncer). HostPresenceLocks shares 64 in-memory locks by game ID (lock striping), so players never hear 'away' after 'back'; closing and returning lock the game's row.",
+              "acceptanceCriteria": [
+                "HOST_AWAY comes at 2:00, once, and again for a new absence; a host who returns in between is never announced as away.",
+                "A game closes at 7:00 from the lobby or between rounds; a running round ends on its own first, and the game closes on the next tick (FR-109).",
+                "A closed game is FINISHED as HOST_LEFT, keeps its results, frees its PIN, and is not announced as GAME_FINISHED.",
+                "One failing game doesn't stop the others; max-flow-racer.close-abandoned-games.enabled=false switches off the message and the closing.",
+                "api:sync and api:check run no job and mark no host away, so they leave the dev database's games alone."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/{CloseAbandonedGamesUseCase, GameClosedAnnouncer, HostPresenceLocks, RoundEndAnnouncer}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/{AbandonedGamesGateway, AwayHost}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/{scheduling/RoundTimerJob, config/RoundTimerConfiguration, config/LiveUpdatesConfiguration}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/{HostAway, LiveEventType, StompLiveUpdatesPublisher}.java",
+                "backend/src/main/resources/{application, application-openapi}.properties"
+              ],
+              "tests": [
+                "CloseAbandonedGamesUseCaseTest, GameClosedAnnouncerTest, HostPresenceLocksTest, RoundEndAnnouncerTest, RoundTimerJobTest, RoundTimerConfigurationTest, StompLiveUpdatesPublisherTest",
+                "JpaGameSessionPersistenceAdapterTest (a return racing a close)",
+                "LiveAbandonedGameIntegrationTest (full context)"
+              ]
+            },
+            {
+              "id": "LS-7e",
+              "title": "A player's seat survives a disconnect",
+              "status": "done",
+              "description": "The seat cookie gets Max-Age 12 hours. SeatLifetime holds how long a seat works after the game: every lookup by token goes through ParticipantJpaRepository.findWorkingSeat, so HTTP, live connections, and gameplay share the rule. Saved attempts already bring back the exact position.",
+              "acceptanceCriteria": [
+                "A seat works while its game is unfinished, however old, and for less than 1 hour after ended_at; from then on HTTP answers 401 and a live CONNECT is refused.",
+                "A player who drops out mid-round comes back with the same cookie to the same seat and exact snapshot, a wrong Challenge value included; the round goes on for the others (FR-102, FR-103, FR-110).",
+                "A round that ended meanwhile stays ended: a late move gets 409 and changes nothing (FR-112).",
+                "After round 1 starts nobody new gets in, but a seated browser gets its seat back (FR-037)."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/SeatLifetime.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/SeatCookie.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/{JpaParticipantPersistenceAdapter, JpaPlayerRoundAdapter, repository/ParticipantJpaRepository}.java"
+              ],
+              "tests": [
+                "SeatLifetimeTest, SeatCookieTest, JpaParticipantPersistenceAdapterTest, JpaPlayerRoundAdapterTest, LobbyApiIntegrationTest, LiveAccessIntegrationTest",
+                "LivePlayerReconnectIntegrationTest (full context)"
+              ]
+            },
+            {
+              "id": "LS-7f",
+              "title": "The host's absence over HTTP, both stories, and docs",
+              "status": "done",
+              "description": "The host's game view (GET /api/sessions/{id}, and the launch, start, and end answers) and the player's (GET /api/seats/me) gain hostAwaySince, closesAt, and endReason, null when they don't apply, so a page opened late knows what HOST_AWAY and GAME_CLOSED told the others. HostAbsence.toldToPlayersAt keeps the grace silent for players, and whileOpen clears the absence of a finished game.",
+              "acceptanceCriteria": [
+                "The host sees their absence from its start; players see it only from 2 minutes on, with HOST_AWAY's values.",
+                "A FINISHED game has endReason COMPLETED or HOST_LEFT and no hostAwaySince or closesAt.",
+                "A host who drops out mid-round returns to the same game, ends the round, and starts the next one (FR-104, FR-105).",
+                "When the host never returns, the running round ends at its deadline, no round starts by itself, and the game closes with its results kept (FR-107, FR-108).",
+                "api:sync adds only these fields; api:check and api:test pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/HostAbsence.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/PlayerSeat.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/dto/{GameSessionResponse, PlayerLobbyResponse}.java",
+                "frontend/openapi.json, frontend/src/api/generated/models/*",
+                "docs/api/live-events.md, backend/README.md, AGENTS.md, CLAUDE.md"
+              ],
+              "tests": [
+                "HostAbsenceTest, GameSessionResponseTest, PlayerLobbyResponseTest, PlayerSeatControllerTest, JpaParticipantPersistenceAdapterTest, OpenApiContractTest",
+                "LiveHostRecoveryIntegrationTest (full context; the host returns, and the host never does)"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1669,12 +1805,16 @@
         "Game editor behavior (owner, 2026-12-19): a new game starts as Easy, Guided Mode, penalties off, watching on, and one 10-minute round whose problem starts generating when the page opens. In New game a difficulty change regenerates every round at once, with a status line; in Edit game it first asks 'Change difficulty to Medium? Every round gets a new problem.', because the saved problems are lost. Save returns to My games, which says 'Game saved'. Cancel with unsaved changes asks 'Discard this game?'; without changes it just leaves.",
         "Game editor layout (owner, 2026-12-19, refined 2026-12-20): one left-aligned column about 880px wide with a solid sticky footer (no backdrop blur). Details and Rules are plain sections (a heading and a thin divider, py-6 / 24px spacing, no box); the round cards are the only cards. A round card has the graph thumbnail (about 240 × 140) on the left without repeating the difficulty caption; on the right, 'Round 1' and the time limit share one line above one row of buttons: 'Preview' and 'Regenerate' (Secondary outline), and 'Remove round' (Tertiary ghost pushed to the far right, red tint on hover). It stacks on phones. Difficulty and mode are option cards (radio groups) so every choice shows: 'Easy' with '5 nodes, 6 edges' and so on, and each mode with a concise explanation (Challenge mentions optional penalties). The difficulty status line is sr-only until a regeneration starts so no dead gap sits between Difficulty and Mode. The time limit is a number field showing '10 min' with − and + buttons (step 5) that keeps what was typed, so '0' shows its error, framed with border-input on bg-card (--surface-elevated in dark). Switches are plain rows (label and hint on the left, switch on the right, divider only between switches and no extra top border). The penalty switch is hidden in Guided Mode and shown only in Challenge Mode. Button hierarchy follows 4 tiers: Primary solid cobalt ('Save game', 'Create game', 'Change and regenerate'); Secondary outline on bg-card / --surface-elevated with crisp border-input >= 3:1 ('Preview', 'Regenerate', 'Add round', 'Reload', 'Try again', 'Edit', 'Show more', modal 'Close'/'Cancel'/'Keep editing'); Tertiary borderless ghost (editor footer 'Cancel', far-right 'Remove round'); Destructive red ghost trigger ('Delete game', 'Delete' on My games) opening a 44px high-contrast solid destructive confirmation ('Delete game', 'Discard'). Type is Geist only: page title 32px/600, section headings 20px/600, labels 14px/500 in sentence case, hints 14px muted, time limits in tabular numbers. No ALL-CAPS labels, eyebrows, mono numbers or shadows beyond thin borders. The only motion is a short cross-fade from the 'Generating a problem…' skeleton to the drawing, skipped under reduced motion. Copy: hints 'Wait until every round has a problem.', 'Up to 3 rounds'; errors are full sentences shared with the backend: 'Enter a title.', 'Enter a whole number of minutes, 1 or more.', 'Penalties are only available in Challenge Mode.', 'A game has 1 to 3 rounds.', 'This round needs a new problem. Regenerate it.'",
         "Network drawing (owner, 2026-12-19): the API's graphs carry no node positions, so src/components/network/layout.ts places them in columns of two in path order (generated problems are the path S→2→…→T plus forward edges that skip ahead), with S alone first and T alone last. Edges between neighboring columns run among the nodes and bend around any node in their way; edges that skip a column run above or below all the nodes, in nested lanes, so the space between the nodes keeps only short edges. Chosen over one node per column (long and flat) and longest-path layers (which put every generated graph in a single row, with skip edges running through nodes). Edges that partly overlap still cross once on their way between lanes; that is accepted.",
-        "Rule errors name their field (owner, 2026-12-19): the game-configuration API answers a rule the host can break with errors[].field and a host sentence identical to the form's own Zod message, so the form puts it under the right input with setError and a host reads one wording whichever side catches it. Only the server can catch a round's problem going out of date (rounds[i].problem), which the round card shows with 'Regenerate'. Implemented in WEB-2c."
+        "Rule errors name their field (owner, 2026-12-19): the game-configuration API answers a rule the host can break with errors[].field and a host sentence identical to the form's own Zod message, so the form puts it under the right input with setError and a host reads one wording whichever side catches it. Only the server can catch a round's problem going out of date (rounds[i].problem), which the round card shows with 'Regenerate'. Implemented in WEB-2c.",
+        "Reconnecting (owner, 2026-12-22, from planning LS-7): when a live connection drops, the page shows 'Connection lost — reconnecting in 3… 2… 1' and tries again after 1, 2, 4 seconds and so on, up to 10. Once connected it reads the state again over HTTP and shows 'Reconnected'. The host's banner also counts down to closesAt, when the game would close without them.",
+        "The host's absence in the pages (from LS-7f): a player page takes 'Waiting for the host…' from hostAwaySince and closesAt in GET /api/seats/me when it opens, and from HOST_AWAY and HOST_BACK afterwards. The host's own view shows the absence from its start, so their page uses it only while its live connection is down. endReason tells a closed game (HOST_LEFT) from a finished one (COMPLETED).",
+        "A seat stops working 1 hour after its game ends (LS-7e), so a 401 on a player page means 'removed by the host' only if the last known state was not FINISHED."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
         "Duplicate stays hidden until GC-DUP is built.",
-        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain."
+        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
+        "Shared computers: since LS-7e the seat survives closing the browser, so the next person can return as the previous player until that game ends. Decide whether the player pages get a 'Leave game' button, which needs a small endpoint."
       ],
       "userStories": [],
       "tasks": [
@@ -1910,7 +2050,7 @@
           "id": "WEB-4",
           "title": "Launch and host lobby",
           "status": "in_progress",
-          "description": "'Host live' on My games rows, GamePreviewDialog, and the post-create 'Game saved' banner starts a session (POST /api/sessions) and opens /host/sessions/:sessionId outside HostLayout with a Kahoot-style minimal ProjectorHeader (fullscreen toggle, ThemeToggle, Exit): large formatted 6-digit PIN, live STOMP updates over /api/live (@stomp/stompjs, subscribe-then-fetch), player tiles with generalized placeholder avatars (swap-ready for custom Nano Banana art via AVATAR_METADATA[avatar].imageSrc; future backend enum rename note: CIRCLE->SIX_SEVEN_NODE, SQUARE->SIGMA_BOTTLENECK, TRIANGLE->MEWING_SINK, DIAMOND->AURA_SOURCE, PENTAGON->BACKWARD_GREMLIN, HEXAGON->LOCKED_IN_RACER, STAR->TURBO_FLOW_STAR, CROSS->MIN_CUT_GOBLIN), remove with confirmation, and 'Start round 1' (disabled at 0 players) transitioning into a 5-second server-synced countdown and transitional round timer view until WEB-7. The projector bar collapses into a menu below 768px. Exit asks first and says what happens: the host has 7 minutes to come back before the game ends (FR-109, owner 2026-12-22; the server only enforces this once LS-7d closes games whose host stays away), players stay, a running round keeps going, and the next round waits for the host; a finished game exits at once. Header menus open over the page instead of pushing it down. All dialogs share one open/close animation, and lobby animations stop under reduced motion (FR-016, FR-027, FR-030, FR-032 to FR-035, FR-094, FR-095)."
+          "description": "'Host live' on My games rows, GamePreviewDialog, and the post-create 'Game saved' banner starts a session (POST /api/sessions) and opens /host/sessions/:sessionId outside HostLayout with a Kahoot-style minimal ProjectorHeader (fullscreen toggle, ThemeToggle, Exit): large formatted 6-digit PIN, live STOMP updates over /api/live (@stomp/stompjs, subscribe-then-fetch), player tiles with generalized placeholder avatars (swap-ready for custom Nano Banana art via AVATAR_METADATA[avatar].imageSrc; future backend enum rename note: CIRCLE->SIX_SEVEN_NODE, SQUARE->SIGMA_BOTTLENECK, TRIANGLE->MEWING_SINK, DIAMOND->AURA_SOURCE, PENTAGON->BACKWARD_GREMLIN, HEXAGON->LOCKED_IN_RACER, STAR->TURBO_FLOW_STAR, CROSS->MIN_CUT_GOBLIN), remove with confirmation, and 'Start round 1' (disabled at 0 players) transitioning into a 5-second server-synced countdown and transitional round timer view until WEB-7. The projector bar collapses into a menu below 768px. Exit asks first and says what happens: the host has 7 minutes to come back before the game ends (FR-109, owner 2026-12-22; the server closes the game, LS-7d), players stay, a running round keeps going, and the next round waits for the host; a finished game exits at once. Header menus open over the page instead of pushing it down. All dialogs share one open/close animation, and lobby animations stop under reduced motion (FR-016, FR-027, FR-030, FR-032 to FR-035, FR-094, FR-095)."
         },
         {
           "id": "WEB-5",
@@ -1922,7 +2062,7 @@
           "id": "WEB-6",
           "title": "Player lobby and avatar",
           "status": "in_progress",
-          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). HOST_AWAY, HOST_BACK and GAME_CLOSED are tested only with simulated events until LS-7d is finished, and a page opened while the host is away doesn't show it until LS-7f adds it to the HTTP views."
+          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). The server sends HOST_AWAY, HOST_BACK and GAME_CLOSED since LS-7d; the page's tests simulate them. A page opened while the host is away doesn't show it yet: LS-7f added hostAwaySince and closesAt to GET /api/seats/me, which the page still has to read."
         },
         {
           "id": "WEB-7",

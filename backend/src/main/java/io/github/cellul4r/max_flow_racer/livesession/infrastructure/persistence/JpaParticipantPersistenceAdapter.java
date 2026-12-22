@@ -137,7 +137,8 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
         GameSessionEntity session = sessions.findById(seat.getSessionId())
                 .orElseThrow(() -> new IllegalStateException("Seat " + seat.getId() + " has no session"));
         return new PlayerSeat(ParticipantEntityMapper.toDomain(seat), session.getTitle(), session.getState(),
-                session.getRounds().stream().map(GameSessionEntityMapper::toDomain).toList());
+                session.getRounds().stream().map(GameSessionEntityMapper::toDomain).toList(),
+                GameSessionEntityMapper.hostAbsenceOf(session), Optional.ofNullable(session.getEndReason()));
     }
 
     private List<ParticipantEntity> activeSeats(long sessionId) {

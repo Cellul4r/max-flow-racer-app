@@ -137,6 +137,16 @@ public final class LiveGameSteps {
         return mvc.perform(get("/api/sessions/%d/players".formatted(game.id())).header(OWNER_HEADER, game.host()));
     }
 
+    /** The game as its host reads it. */
+    public ResultActions hostView(Game game) throws Exception {
+        return mvc.perform(get("/api/sessions/%d".formatted(game.id())).header(OWNER_HEADER, game.host()));
+    }
+
+    /** The game as this player reads it. */
+    public ResultActions playerView(Seat seat) throws Exception {
+        return mvc.perform(get("/api/seats/me").cookie(new Cookie(SEAT_COOKIE, seat.cookie())));
+    }
+
     public ResultActions scoreboard(Game game, int roundNumber) throws Exception {
         return mvc.perform(get("/api/sessions/%d/rounds/%d/scoreboard".formatted(game.id(), roundNumber))
                 .header(OWNER_HEADER, game.host()));

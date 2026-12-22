@@ -11,6 +11,7 @@ import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
@@ -28,7 +29,7 @@ class GameSessionResponseTest {
 
         assertEquals(new GameSessionResponse(9, "012345", SessionState.LOBBY, 5L, "Friday race",
                 "Two rounds before lunch", Difficulty.MEDIUM, GameMode.CHALLENGE, true, false, LAUNCHED,
-                List.of(pending(1, 41, 5), pending(2, 42, 10)), SERVER_TIME),
+                List.of(pending(1, 41, 5), pending(2, 42, 10)), null, null, null, SERVER_TIME),
                 response);
     }
 
@@ -65,6 +66,32 @@ class GameSessionResponseTest {
 
         assertEquals(new SessionRoundResponse(1, 41, 5, RoundState.ENDED, WHISTLE, GO, DEADLINE, ended,
                 RoundEndReason.HOST), GameSessionResponse.from(game, ended.plusSeconds(1)).rounds().get(0));
+    }
+
+    /** LS-7f: the host sees their absence from its first second; players wait out the grace. */
+    @Test
+    void anAbsentHostSeesSinceWhenAndWhenTheGameCloses() {
+        Instant left = SERVER_TIME.minusSeconds(1);
+
+        var response = GameSessionResponse.from(startedSession(9).hostLeft(left), SERVER_TIME);
+
+        assertEquals(left, response.hostAwaySince());
+        assertEquals(left.plusSeconds(7 * 60), response.closesAt());
+        assertNull(response.endReason());
+    }
+
+    @Test
+    void aFinishedGameSaysWhyItEndedAndWaitsForNobody() {
+        Instant closed = LAUNCHED.plusSeconds(7 * 60);
+        GameSession abandoned = session(9, OptionalLong.of(5)).hostLeft(LAUNCHED).closeForAbsentHost(closed);
+        GameSession played = startedSession(9).endRound(1, RoundEndReason.HOST, SERVER_TIME)
+                .startRound(2, 1, SERVER_TIME).endRound(2, RoundEndReason.HOST, SERVER_TIME);
+
+        var left = GameSessionResponse.from(abandoned, closed);
+        assertEquals(GameEndReason.HOST_LEFT, left.endReason());
+        assertNull(left.hostAwaySince());
+        assertNull(left.closesAt());
+        assertEquals(GameEndReason.COMPLETED, GameSessionResponse.from(played, SERVER_TIME).endReason());
     }
 
     @Test

@@ -88,7 +88,7 @@ class LiveSessionControllerTest {
 
         mvc.perform(get(URL + "/9").header(OWNER_HEADER, HOST))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(13))
+                .andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$.sourceConfigurationId").value(nullValue()));
     }
 
@@ -217,7 +217,7 @@ class LiveSessionControllerTest {
     /** Session 9 from the fixtures: code 012345, source 5, two PENDING rounds. */
     private static void expectSessionNine(ResultActions result) throws Exception {
         result.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(13))
+                .andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.joinCode").value("012345"))
                 .andExpect(content().string(containsString("\"joinCode\":\"012345\"")))
@@ -231,6 +231,9 @@ class LiveSessionControllerTest {
                 .andExpect(jsonPath("$.spectatingEnabled").value(false))
                 .andExpect(jsonPath("$.launchedAt").value("2026-12-04T09:30:00Z"))
                 .andExpect(jsonPath("$.rounds.length()").value(2))
+                .andExpect(jsonPath("$.hostAwaySince").value(nullValue()))
+                .andExpect(jsonPath("$.closesAt").value(nullValue()))
+                .andExpect(jsonPath("$.endReason").value(nullValue()))
                 .andExpect(jsonPath("$.serverTime").value(SERVER_TIME.toString()))
                 .andExpect(jsonPath("$.rounds[0].length()").value(9))
                 .andExpect(jsonPath("$.rounds[0].roundNumber").value(1))

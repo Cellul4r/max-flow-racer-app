@@ -35,7 +35,8 @@ class GetPlayerLobbyUseCaseTest {
 
         PlayerLobby lobby = useCase.execute(cookie(2));
 
-        assertEquals(new PlayerSeat(ben, TITLE, SessionState.LOBBY, game.rounds()), lobby.me());
+        assertEquals(new PlayerSeat(ben, TITLE, SessionState.LOBBY, game.rounds(), game.hostAbsence(),
+                Optional.empty()), lobby.me());
         assertEquals(List.of(alex, ben), lobby.players());
     }
 

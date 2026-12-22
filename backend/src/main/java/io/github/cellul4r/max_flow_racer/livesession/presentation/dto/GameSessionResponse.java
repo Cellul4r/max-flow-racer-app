@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
@@ -16,6 +17,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * racers must not see future graphs (FR-027); the host ID is not exposed.
  * {@code serverTime} is when the server answered: a browser compares it with
  * its own clock, so every screen counts down to the same round times (FR-039).
+ * The host sees their own absence from its start; players only after the
+ * grace ({@link PlayerLobbyResponse}).
  */
 public record GameSessionResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
@@ -31,12 +34,20 @@ public record GameSessionResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean spectatingEnabled,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant launchedAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SessionRoundResponse> rounds,
+        @Schema(description = "Since when the host is away: no live page of theirs watches this game. "
+                + "Null while one does, and once the game is FINISHED.")
+        Instant hostAwaySince,
+        @Schema(description = "When the game closes at the earliest if the host stays away; a running round ends on "
+                + "its own first. Null when hostAwaySince is.")
+        Instant closesAt,
+        @Schema(description = "Why the game is FINISHED; null until then.") GameEndReason endReason,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant serverTime) {
 
     /** The session as it stands at the server time, which decides each round's real state. */
     public static GameSessionResponse from(GameSession session, Instant serverTime) {
         var settings = session.settings();
         var source = session.sourceConfigurationId();
+        var absence = session.hostAbsence().whileOpen(session.state());
         return new GameSessionResponse(
                 session.id(),
                 session.joinCode().value(),
@@ -50,6 +61,9 @@ public record GameSessionResponse(
                 settings.spectatingEnabled(),
                 session.launchedAt(),
                 session.rounds().stream().map(round -> SessionRoundResponse.from(round, serverTime)).toList(),
+                absence.since().orElse(null),
+                absence.closesAt().orElse(null),
+                session.endReason().orElse(null),
                 serverTime);
     }
 }

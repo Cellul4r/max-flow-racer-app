@@ -48,6 +48,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerS
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
@@ -216,7 +217,8 @@ class JpaParticipantPersistenceAdapterTest {
                 new SessionRound(1, problem, 5, RoundState.ENDED, Optional.of(times), Optional.of(ending)),
                 SessionRound.pending(2, problem, 10));
 
-        assertEquals(Optional.of(new PlayerSeat(alex, "Friday race", SessionState.BETWEEN_ROUNDS, rounds)),
+        assertEquals(Optional.of(new PlayerSeat(alex, "Friday race", SessionState.BETWEEN_ROUNDS, rounds,
+                        HostAbsence.none(), Optional.empty())),
                 adapter.findActiveSeat(digest(1)));
         assertEquals(Optional.empty(), adapter.findActiveSeat(digest(2)));
     }
@@ -241,6 +243,20 @@ class JpaParticipantPersistenceAdapterTest {
 
         finish(session, NOW.minus(Duration.ofHours(1)), reason);
         assertEquals(Optional.empty(), adapter.findActiveSeat(digest(1)));
+    }
+
+    /** LS-7f: what a page needs to say "Waiting for the host…", or why the game ended. */
+    @Test
+    void aSeatCarriesItsGamesHostAbsenceAndEndReason() {
+        joined(PIN, seat("Alex", 1));
+        Instant left = NOW.minus(Duration.ofMinutes(3));
+        jdbc.update("UPDATE game_sessions SET host_disconnected_at = ? WHERE id = ?", Timestamp.from(left), session);
+        PlayerSeat waiting = adapter.findActiveSeat(digest(1)).orElseThrow();
+        assertEquals(HostAbsence.since(left), waiting.hostAbsence());
+        assertEquals(Optional.empty(), waiting.endReason());
+
+        finish(session, NOW, GameEndReason.HOST_LEFT);
+        assertEquals(Optional.of(GameEndReason.HOST_LEFT), adapter.findActiveSeat(digest(1)).orElseThrow().endReason());
     }
 
     /** LS-7e: only the game's end starts the hour, never its age. */

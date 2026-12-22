@@ -7,7 +7,6 @@ import java.util.function.BooleanSupplier;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostWatchersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsenceState;
 
 /**
  * Keeps track of whether each game's host is present (LS-7c, FR-104,
@@ -76,7 +75,7 @@ public final class TrackHostPresenceUseCase {
     private void returned(LiveViewer.Host host, long sessionId) {
         Instant now = clock.instant();
         presence.hostReturned(sessionId, host.hostId())
-                .filter(absence -> absence.stateAt(now) != HostAbsenceState.GRACE)
+                .filter(absence -> absence.toldToPlayersAt(now).since().isPresent())
                 .ifPresent(absence -> live.hostBack(sessionId));
     }
 

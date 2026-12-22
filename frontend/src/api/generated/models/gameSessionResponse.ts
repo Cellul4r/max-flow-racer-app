@@ -6,13 +6,20 @@
  * OpenAPI spec version: 0.0.1
  */
 import type { GameSessionResponseDifficulty } from './gameSessionResponseDifficulty';
+import type { GameSessionResponseEndReason } from './gameSessionResponseEndReason';
 import type { GameSessionResponseMode } from './gameSessionResponseMode';
 import type { GameSessionResponseState } from './gameSessionResponseState';
 import type { SessionRoundResponse } from './sessionRoundResponse';
 
 export interface GameSessionResponse {
+  /** When the game closes at the earliest if the host stays away; a running round ends on its own first. Null when hostAwaySince is. */
+  closesAt?: string;
   description?: string;
   difficulty: GameSessionResponseDifficulty;
+  /** Why the game is FINISHED; null until then. */
+  endReason?: GameSessionResponseEndReason;
+  /** Since when the host is away: no live page of theirs watches this game. Null while one does, and once the game is FINISHED. */
+  hostAwaySince?: string;
   id: number;
   /** @pattern ^[0-9]{6}$ */
   joinCode: string;

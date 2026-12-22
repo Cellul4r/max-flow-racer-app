@@ -69,10 +69,35 @@ class HostAbsenceTest {
         assertEquals(HostAbsenceState.GRACE, HostAbsence.since(LEFT).stateAt(LEFT.minusSeconds(1)));
     }
 
+    /** LS-7f: a host reload stays unnoticed; from two minutes on, players know the whole absence. */
+    @Test
+    void playersAreToldOfAnAbsenceOnlyOnceTheGraceHasPassed() {
+        HostAbsence away = HostAbsence.since(LEFT);
+
+        assertEquals(HostAbsence.none(), away.toldToPlayersAt(SUSPENDS.minus(ONE_NANO)));
+        assertEquals(away, away.toldToPlayersAt(SUSPENDS));
+        assertEquals(away, away.toldToPlayersAt(CLOSES.plusSeconds(3600)));
+        assertEquals(HostAbsence.none(), HostAbsence.none().toldToPlayersAt(CLOSES));
+    }
+
+    /** LS-7f: a closed game keeps its stored absence, but nobody waits for the host any more. */
+    @Test
+    void aFinishedGameWaitsForNobody() {
+        HostAbsence away = HostAbsence.since(LEFT);
+
+        assertEquals(HostAbsence.none(), away.whileOpen(SessionState.FINISHED));
+        for (SessionState open : new SessionState[] {SessionState.LOBBY, SessionState.IN_ROUND,
+                SessionState.BETWEEN_ROUNDS}) {
+            assertEquals(away, away.whileOpen(open));
+        }
+    }
+
     @Test
     void refusesMissingTimes() {
         assertThrows(IllegalArgumentException.class, () -> HostAbsence.since(null));
         assertThrows(IllegalArgumentException.class, () -> new HostAbsence(null));
         assertThrows(IllegalArgumentException.class, () -> HostAbsence.none().stateAt(null));
+        assertThrows(IllegalArgumentException.class, () -> HostAbsence.none().toldToPlayersAt(null));
+        assertThrows(IllegalArgumentException.class, () -> HostAbsence.none().whileOpen(null));
     }
 }

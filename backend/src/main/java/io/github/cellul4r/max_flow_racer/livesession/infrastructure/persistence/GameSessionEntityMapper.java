@@ -61,7 +61,7 @@ final class GameSessionEntityMapper {
                 new RoundSchedule<>(rounds), hostAbsenceOf(entity), closedAtOf(entity));
     }
 
-    private static HostAbsence hostAbsenceOf(GameSessionEntity entity) {
+    static HostAbsence hostAbsenceOf(GameSessionEntity entity) {
         Instant left = entity.getHostDisconnectedAt();
         return left == null ? HostAbsence.none() : HostAbsence.since(left);
     }
