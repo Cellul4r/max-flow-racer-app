@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.support;
 
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
@@ -182,5 +183,16 @@ public final class LiveTestClient {
             }
         }
         throw new AssertionError("No event with " + List.of(pieces) + " arrived");
+    }
+
+    /** Every event heard up to and including the first one with {@code type}, in the order heard. */
+    public static List<String> eventsUntil(BlockingQueue<String> heard, String type) throws InterruptedException {
+        List<String> events = new ArrayList<>();
+        String event;
+        do {
+            event = awaitEvent(heard, "\"type\"");
+            events.add(event);
+        } while (!event.contains(type));
+        return events;
     }
 }

@@ -1,0 +1,94 @@
+# Live events
+
+The backend pushes live updates for a running game over STOMP on a WebSocket (LIVE-SESSION LS-6). This document is the contract for those events, since OpenAPI covers only the HTTP API. Commands (joining, starting and ending rounds, moves, final answers) stay on HTTP. Live events only tell browsers that something changed and carry the new state.
+
+## Connecting
+
+| Item | Value |
+| --- | --- |
+| Endpoint | `/api/live` (plain WebSocket, no SockJS). It is under `/api` so the `mfr_seat` cookie (`Path=/api`) is sent with the handshake. In production it is `wss://` (NFR-022). |
+| Origin | Spring's same-origin check is on, so a page on another site cannot connect with a player's cookie. In development, Vite forwards `/api` (including WebSockets) to the backend. |
+| Player | Identified on CONNECT by the seat cookie from the handshake. No CONNECT header is needed. |
+| Host | Identified on CONNECT by the temporary `X-Owner-Id` CONNECT header, until HOST-AUTH. |
+| Heartbeats | Every 10 seconds each way (`heart-beat: 10000,10000`), so idle lobbies stay connected behind Azure's ingress. A browser that stops answering is disconnected after missed heartbeats. |
+| SEND frames | Refused: only the server speaks. |
+
+A refused frame gets an ERROR frame whose `message` header is a player-facing sentence, and then the connection closes:
+
+| When | `message` |
+| --- | --- |
+| CONNECT with no valid seat or host header | `You're not in this game. Enter the game PIN to join.` |
+| SUBSCRIBE to a topic the viewer may not hear | `You can't listen to that game.` |
+| SEND | `Live updates only go from the server to you.` |
+| Anything else that fails | `Live updates stopped. Reload the page to reconnect.` |
+| The host removes a player (on each of that player's connections) | `You were removed from this game.` |
+
+## Topics
+
+| Topic | Who may subscribe | What it carries |
+| --- | --- | --- |
+| `/topic/games/{id}` | The game's host and its active players | Lobby and round events, the same for everyone |
+| `/topic/games/{id}/host` | The game's host only | The live scoreboard and players' connection status |
+
+A host page subscribes to both topics; a player page to the first only.
+
+## The envelope
+
+Every event has the same shape:
+
+```json
+{
+  "type": "ROUND_ENDED",
+  "gameId": 42,
+  "serverTime": "2026-12-22T09:15:30.123Z",
+  "data": { }
+}
+```
+
+- `type` is one of the events below.
+- `gameId` is the session ID in the topic.
+- `serverTime` is when the server sent the event, as an ISO-8601 instant. Browsers use it to correct their clock, as with `serverTime` in the HTTP views.
+- `data` is never null. Where an HTTP response already has the shape, the event reuses that DTO, so a browser handles a pushed value and a fetched one alike. The generated client's types in `frontend/src/api/generated/` describe those DTOs.
+
+## Events
+
+| `type` | Topic | Sent when | `data` |
+| --- | --- | --- | --- |
+| `PLAYER_JOINED` | game | A player takes a seat (FR-033) | `LobbyPlayerResponse` `{playerId, nickname, avatar}` |
+| `AVATAR_CHANGED` | game | A player picks another avatar | `LobbyPlayerResponse` |
+| `PLAYER_REMOVED` | game | The host removes a player. That player first gets the ERROR frame above on each of their connections. | `{playerId}` |
+| `COUNTDOWN_STARTED` | game | The host starts a round's 5-second countdown (FR-038, FR-039) | `RoundProgressResponse` `{roundNumber, timeLimitMinutes, state, countdownStartedAt, startedAt, deadlineAt, endedAt, endReason}` |
+| `ROUND_ENDED` | game | A round ends: by the host (`HOST`), on time (`TIME_UP`), or once everyone has finished (`ALL_FINISHED`) (FR-043, FR-044, FR-048) | `RoundResultsResponse` `{sessionId, roundNumber, timeLimitMinutes, endReason, endedAt, myPlayerId, rows}`, with `myPlayerId` always null |
+| `GAME_FINISHED` | game | The last round ends, right after its `ROUND_ENDED` (FR-047) | `GameResultsResponse` `{sessionId, title, state, myPlayerId, endedRounds, standings}`, with `myPlayerId` always null |
+| `SCOREBOARD_CHANGED` | host | A player's final answer is verified, so the running round's board changes (FR-081) | `ScoreboardResponse` `{sessionId, roundNumber, rows, standings}`. Players still racing are rows with status `RACING` and 0 points. |
+| `PLAYER_CONNECTION` | host | A player's first connection opens (`true`) or their last one closes (`false`) (FR-095) | `{playerId, connected}` |
+
+Notes:
+
+- Results events go to everyone at once, so no row is marked as the reader's: `myPlayerId` is null. A player page finds its own row by its `playerId` from `GET /api/seats/me`.
+- A player with two tabs open counts as connected once. The host hears `connected: false` only when their last tab closes or stops answering. Connections and disconnects are announced at once, with no grace period, so a page reload may briefly show a player as disconnected.
+- A removed player's tabs closing also sends `connected: false` for a player the host has already dropped. The host page ignores players it doesn't list.
+
+## Missed events: read the HTTP view
+
+Events are not stored or replayed. A browser that connects late, reloads, or loses its connection reads the current state over HTTP and then listens again. Every event has a GET that gives the same state:
+
+| Events | Host reads | Player reads |
+| --- | --- | --- |
+| `PLAYER_JOINED`, `AVATAR_CHANGED`, `PLAYER_REMOVED`, `PLAYER_CONNECTION` | `GET /api/sessions/{id}/players` (with `connected`) | `GET /api/seats/me` |
+| `COUNTDOWN_STARTED`, `ROUND_ENDED`'s round state | `GET /api/sessions/{id}` | `GET /api/seats/me` |
+| `ROUND_ENDED` | `GET /api/sessions/{id}/rounds/{n}/results` | `GET /api/seats/me/rounds/{n}/results` |
+| `GAME_FINISHED` | `GET /api/sessions/{id}/results` | `GET /api/seats/me/results` |
+| `SCOREBOARD_CHANGED` | `GET /api/sessions/{id}/rounds/{n}/scoreboard` | (host only) |
+
+To avoid missing an event between the GET and the subscription, subscribe first, then fetch. If an event arrives while the fetch is in flight, fetch again or keep the newer state.
+
+A live event is a notification, not an acknowledgment. A command's HTTP response is what confirms it. Sends that fail on the server are logged and never fail the command.
+
+## Limits
+
+- **One backend instance.** Spring's simple broker and the players' connection list (`InMemoryPlayerConnections`) both live in the backend's memory. That's enough for the classroom sizes targeted (NFR-039: 50 to 100 racers in one room): the list holds a few connection IDs per player. A restart clears both, but every connection drops at the same moment, and each browser is counted again when it reconnects.
+- **Scaling out** to several instances needs both to move together: a relay broker (for example RabbitMQ or Redis) so every instance's subscribers hear every event, and the connection list in a shared store behind the same `PlayerConnectionsGateway`. Moving only one of them is not enough.
+- **Reconnecting** (restoring a player's seat and position after a disconnect, and the host's grace period) is LS-7.
+- **Spectating** and player-activity animations (FR-085 to FR-093) are the separate SPECTATE feature and are not sent.
+- **Browser client:** the STOMP client in the frontend comes with the lobby and round screens. LS-6 is proven by full-context tests with Spring's `WebSocketStompClient`; `LiveWholeGameIntegrationTest` plays a whole game while a host and two players listen.

@@ -32,7 +32,7 @@ flowchart LR
     Database -->|Committed state and query results| Backend
 ```
 
-HTTP carries commands, queries, and recovery snapshots. WebSocket connections deliver live lobby, round, leaderboard, activity, and authorized spectator updates. Production uses HTTPS and WSS (NFR-022). Exact endpoints, message schemas, and WebSocket protocol libraries remain to be designed.
+HTTP carries commands, queries, and recovery snapshots. WebSocket connections deliver live lobby, round, leaderboard, activity, and authorized spectator updates. Production uses HTTPS and WSS (NFR-022). Live updates use STOMP over Spring WebSocket at `/api/live`, with Spring's in-memory simple broker serving one topic per game for everyone in it and one for its host; [live events](../api/live-events.md) describes the endpoint, topics, and events. Spectator updates are not designed yet.
 
 A WebSocket notification communicates state; it does not replace a durable command acknowledgment. A disconnected or slow client must not block the room, and update fan-out must be bounded (NFR-005 and NFR-007).
 
@@ -69,7 +69,7 @@ Unsubmitted selections and edits are ephemeral and have no durability guarantee.
 
 Initially deploy **one Spring Boot application instance** as a Docker container on **Azure Container Apps**, with PostgreSQL providing persistence outside the application process. Maintain infrastructure definitions in Terraform (NFR-033, NFR-034, and NFR-041). Frontend hosting details and the PostgreSQL hosting tier remain to be selected.
 
-One backend instance keeps live connection management and room coordination within one process. It is also a service interruption point: a restart or deployment drops WebSocket connections and loses in-memory timers, connection registries, and ephemeral activity. This architecture does not promise uninterrupted play or zero-downtime deployments.
+One backend instance keeps live connection management and room coordination within one process. It is also a service interruption point: a restart or deployment drops WebSocket connections and loses in-memory timers, the broker's subscriptions, the players' connection list, and ephemeral activity; browsers reconnect, subscribe again, and read the current state over HTTP. This architecture does not promise uninterrupted play or zero-downtime deployments.
 
 Acknowledged moves and completed results must survive expected application recovery (NFR-011 and NFR-015). Persist the authoritative session/round state and deadlines needed to rebuild runtime state. After restart, clients reconnect and fetch snapshots, and the server reconciles elapsed deadlines and ended rounds before accepting further commands. A restart must not reset clocks, reopen ended rounds, or discard acknowledged progress. The detailed recovery procedure and domain transitions remain upcoming design work.
 
@@ -77,7 +77,7 @@ Acknowledged moves and completed results must survive expected application recov
 
 Multiple backend replicas will require explicit cross-instance room coordination, WebSocket update routing, and a way to ensure round deadlines and transitions execute consistently. Database revision checks and idempotency remain necessary across replicas; in-process locks alone cannot provide that protection.
 
-Shared messaging, room ownership, reconnect routing, and reliable publication of committed updates require later design. No broker, distributed cache, partitioning scheme, or multi-instance deployment is selected here.
+Shared messaging, room ownership, reconnect routing, and reliable publication of committed updates require later design. No relay broker, distributed cache, partitioning scheme, or multi-instance deployment is selected here. Two in-memory parts must move together when scaling out: Spring's simple broker (to a relay broker such as RabbitMQ or Redis) and the players' connection list (to a shared store behind `PlayerConnectionsGateway`).
 
 ## Budget and capacity verification
 

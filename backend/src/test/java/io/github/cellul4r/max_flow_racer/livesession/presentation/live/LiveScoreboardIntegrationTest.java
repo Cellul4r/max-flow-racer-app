@@ -1,11 +1,11 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 
 import static io.github.cellul4r.max_flow_racer.support.LiveTestClient.awaitEvent;
+import static io.github.cellul4r.max_flow_racer.support.LiveTestClient.eventsUntil;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
@@ -94,7 +94,7 @@ class LiveScoreboardIntegrationTest extends PostgresContainerTest {
         String second = awaitEvent(hostBoard, "SCOREBOARD_CHANGED");
         assertEquals(List.of("FINISHED", "FINISHED"), JsonPath.read(second, "$.data.rows[*].status"));
         assertEquals("ALL_FINISHED", JsonPath.read(awaitEvent(hostGame, "ROUND_ENDED"), "$.data.endReason"));
-        List<String> heardByAlex = until(alexHears, "ROUND_ENDED");
+        List<String> heardByAlex = eventsUntil(alexHears, "ROUND_ENDED");
         assertFalse(heardByAlex.stream().anyMatch(event -> event.contains("SCOREBOARD_CHANGED")),
                 "players see the ranking when the round ends, not live");
         host.disconnect();
@@ -108,16 +108,5 @@ class LiveScoreboardIntegrationTest extends PostgresContainerTest {
     private static List<Long> ids(String event, String path) {
         List<Number> values = JsonPath.read(event, path);
         return values.stream().map(Number::longValue).toList();
-    }
-
-    /** Every event heard up to and including the first one with {@code type}. */
-    private static List<String> until(BlockingQueue<String> heard, String type) throws InterruptedException {
-        List<String> events = new ArrayList<>();
-        String event;
-        do {
-            event = awaitEvent(heard, "\"type\"");
-            events.add(event);
-        } while (!event.contains(type));
-        return events;
     }
 }

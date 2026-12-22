@@ -133,6 +133,11 @@ public final class LiveGameSteps {
                 .header(OWNER_HEADER, game.host()));
     }
 
+    /** The host's view of the game's results: its ended rounds and standings (LS-4g). */
+    public ResultActions results(Game game) throws Exception {
+        return mvc.perform(get("/api/sessions/%d/results".formatted(game.id())).header(OWNER_HEADER, game.host()));
+    }
+
     /**
      * As if the game had been launched 10 minutes ago, before a round moved
      * {@link #moveRoundIntoThePast into the past}: a game that ends at that

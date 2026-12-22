@@ -1460,7 +1460,7 @@
         {
           "id": "LS-6",
           "title": "Live updates over WebSocket",
-          "status": "in_progress",
+          "status": "done",
           "description": "Lobby joins and removals, session and round state, a synchronized countdown, and round results pushed to every participant (FR-033, FR-038, FR-039) Spectating and player-activity animations (FR-085 to FR-093) are not part of LS-6: they are the separate SPECTATE feature (owner, 2026-12-19). The seat cookie authenticates the handshake. The deadline job that ends overdue rounds moved to LS-4f (owner, 2026-12-07); LS-6 pushes the changes it and the host's actions make. Live scoreboard (owner, 2026-12-15): after each verified finish, push a 'scoreboard changed' event with the round's ranking and the game totals, so the board animates as players finish. It needs a running-round version of RoundResults (RoundResults.of accepts only an ended round): finishers scored with RoundScoring from their finish, everyone else shown as still racing, and the game totals adding the stored points of ended rounds. Design (owner, 2026-12-19; see decisions): STOMP over Spring WebSocket at /api/live with Spring's simple broker; only the server speaks in LS-6 (moves stay on HTTP, SEND frames are refused); players are identified on CONNECT by the seat cookie from the handshake, the host by the temporary X-Owner-Id CONNECT header; SUBSCRIBE is checked per topic: /topic/games/{id} for that game's active players and host, /topic/games/{id}/host for the host only; a removed player is told by an ERROR frame on their own connection, which then closes. Every event is {type, gameId, serverTime, data} and carries its data, reusing the HTTP response DTOs where one fits. Use cases announce through a LiveUpdatesGateway port after their gateway returns (the change is committed), and a failed send is logged, never thrown. Heartbeats every 10 s each way; Spring's same-origin check stays on; one backend instance. The event contract is written in docs/api/live-events.md, since OpenAPI does not cover WebSocket. The browser STOMP client comes with the WEB-APP lobby and round screens; LS-6 is proven with WebSocketStompClient in full-context tests. Done in six steps, each planned, finished, and reviewed before the next: LS-6a connect and listen, LS-6b lobby events, LS-6c round events, LS-6d live scoreboard, LS-6e connection status, LS-6f full-context game and docs.",
           "steps": [
             {
@@ -1588,8 +1588,23 @@
             {
               "id": "LS-6f",
               "title": "Full-context game, contract doc, and docs",
-              "status": "todo",
-              "description": "A full-context STOMP test with a host and two players through a whole game: joins, countdown, scoreboard, round end, and game end. docs/api/live-events.md describes the endpoint, the topics, the envelope, and every event; AGENTS.md, CLAUDE.md's backend layout, and docs/architecture/system-architecture.md describe the live updates."
+              "status": "done",
+              "description": "LiveWholeGameIntegrationTest plays a whole two-round Guided game while a host and two players listen over STOMP: joins and connections, round 1's countdown, live board and ALL_FINISHED end, round 2 ended by the host, and the game's final results. docs/api/live-events.md is the event contract: the endpoint, connecting, refusals, topics, envelope, all eight events with their data, the HTTP read that recovers each, and the limits (one instance; the simple broker and the in-memory connection list move together when scaling out). AGENTS.md, CLAUDE.md's backend layout, and docs/architecture/system-architecture.md describe the live updates.",
+              "acceptanceCriteria": [
+                "In one game, the host hears PLAYER_JOINED and PLAYER_CONNECTION true for both players, everyone hears the same COUNTDOWN_STARTED, the host hears SCOREBOARD_CHANGED after each finish (FINISHED/RACING, then both FINISHED), and everyone hears ROUND_ENDED with ALL_FINISHED.",
+                "The host ends round 2 and everyone hears ROUND_ENDED with HOST, then GAME_FINISHED with endedRounds [1, 2], equal to GET /api/sessions/{id}/results.",
+                "Both players hear exactly COUNTDOWN_STARTED, ROUND_ENDED, COUNTDOWN_STARTED, ROUND_ENDED, GAME_FINISHED, the same events in the same order, and never SCOREBOARD_CHANGED or PLAYER_CONNECTION; when a player leaves, the host hears PLAYER_CONNECTION false.",
+                "Mutation checks: not sending GAME_FINISHED, or sending SCOREBOARD_CHANGED to the game topic, fails the test.",
+                "docs/api/live-events.md matches LiveEvent, LiveTopics, the refusal messages, and the DTOs each event reuses."
+              ],
+              "files": [
+                "docs/api/live-events.md",
+                "AGENTS.md, CLAUDE.md, docs/architecture/system-architecture.md"
+              ],
+              "tests": [
+                "LiveWholeGameIntegrationTest (full context; a host and two players through a two-round game)",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/support/{LiveTestClient (eventsUntil, shared with LiveScoreboardIntegrationTest), LiveGameSteps (results)}.java"
+              ]
             }
           ]
         },
