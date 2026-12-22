@@ -30,13 +30,17 @@ final class GameSessionEntityMapper {
     private GameSessionEntityMapper() {
     }
 
-    /** A new session opens in the lobby, with its join code stored as text so a leading 0 is kept. */
+    /**
+     * A new session opens in the lobby, with its host away until they first
+     * watch it, and its join code stored as text so a leading 0 is kept.
+     */
     static GameSessionEntity toEntity(NewGameSession session) {
         GameSettings settings = session.settings();
         var entity = new GameSessionEntity(session.hostId(), session.sourceConfigurationId(),
                 session.joinCode().value(), settings.title(), settings.description(), settings.difficulty(),
                 settings.mode(), settings.penaltiesEnabled(), settings.spectatingEnabled(), SessionState.LOBBY,
                 session.launchedAt());
+        entity.recordProgress(SessionState.LOBBY, null, null, session.hostAbsence().since().orElse(null));
         for (SessionRound round : session.schedule().rounds()) {
             entity.addRound(round.roundNumber(), round.problemId(), round.timeLimitMinutes(), round.state());
         }

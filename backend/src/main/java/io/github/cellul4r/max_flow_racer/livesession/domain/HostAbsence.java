@@ -5,7 +5,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Since when the host has been away, if they are (FR-104 to FR-109). Only
+ * Since when the host has been away, if they are (FR-104 to FR-109): from the
+ * launch until they first watch the game, and again whenever they leave. Only
  * that moment is stored; the end of the {@link #GRACE} period and of the
  * {@link #SUSPENSION} are worked out from it, so they can never disagree.
  * Like {@link RoundTiming}, what the absence means is read at a server time,

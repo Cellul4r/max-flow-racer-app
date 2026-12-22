@@ -171,7 +171,8 @@ class JpaGameSessionPersistenceAdapterTest {
 
         assertEquals(1, deleted);
         assertEquals(Optional.of(new GameSession(created.id(), created.hostId(), OptionalLong.empty(),
-                created.joinCode(), created.settings(), created.state(), created.launchedAt(), created.schedule())),
+                created.joinCode(), created.settings(), created.state(), created.launchedAt(), created.schedule(),
+                created.hostAbsence(), created.closedAt())),
                 adapter.findByIdAndHostId(created.id(), HOST));
     }
 
@@ -228,7 +229,7 @@ class JpaGameSessionPersistenceAdapterTest {
         Instant roundOneDeadline = WHISTLE.plusSeconds(5 + 300);
         Instant closing = secondDrop.plusSeconds(7 * 60);
 
-        change(created.id(), game -> game.startRound(1, 3, WHISTLE).hostLeft(firstDrop));
+        change(created.id(), game -> game.hostReturned().startRound(1, 3, WHISTLE).hostLeft(firstDrop));
         assertEquals(firstDrop, jdbc.queryForObject("SELECT host_disconnected_at FROM game_sessions WHERE id = ?",
                 Timestamp.class, created.id()).toInstant());
 
@@ -254,6 +255,7 @@ class JpaGameSessionPersistenceAdapterTest {
     void theHostLeavingAndReturningIsStoredAndTheReturnSaysHowLongTheyWereAway() {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
         Instant left = WHISTLE.plusSeconds(30);
+        assertEquals(Optional.of(HostAbsence.since(created.launchedAt())), adapter.hostReturned(created.id(), HOST));
 
         adapter.hostLeft(created.id(), HOST, left);
         adapter.hostLeft(created.id(), HOST, left.plusSeconds(10));
@@ -261,17 +263,18 @@ class JpaGameSessionPersistenceAdapterTest {
                 .hostAbsence());
 
         assertEquals(Optional.of(HostAbsence.since(left)), adapter.hostReturned(created.id(), HOST));
-        assertEquals(created, adapter.findByIdAndHostId(created.id(), HOST).orElseThrow());
+        assertEquals(created.hostReturned(), adapter.findByIdAndHostId(created.id(), HOST).orElseThrow());
         assertEquals(Optional.empty(), adapter.hostReturned(created.id(), HOST), "the host was not away");
     }
 
     @Test
     void anotherHostOrAMissingGameChangesNoPresence() {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+        adapter.hostReturned(created.id(), HOST);
 
         adapter.hostLeft(created.id(), HOST + 1, WHISTLE);
         adapter.hostLeft(created.id() + 100, HOST, WHISTLE);
-        assertEquals(created, adapter.findByIdAndHostId(created.id(), HOST).orElseThrow());
+        assertEquals(created.hostReturned(), adapter.findByIdAndHostId(created.id(), HOST).orElseThrow());
 
         adapter.hostLeft(created.id(), HOST, WHISTLE);
         assertEquals(Optional.empty(), adapter.hostReturned(created.id(), HOST + 1));
@@ -285,6 +288,10 @@ class JpaGameSessionPersistenceAdapterTest {
         GameSession present = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "111111", 1)).orElseThrow();
         GameSession awayEarlier = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "222222", 1)).orElseThrow();
         GameSession finished = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "333333", 1)).orElseThrow();
+        GameSession neverWatched = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "444444", 1)).orElseThrow();
+        adapter.hostReturned(present.id(), HOST);
+        adapter.hostReturned(awayEarlier.id(), HOST);
+        adapter.hostReturned(finished.id(), HOST);
         adapter.hostLeft(awayEarlier.id(), HOST, WHISTLE);
         change(finished.id(), game -> game.startRound(1, 3, WHISTLE));
         GameSession finishedGame = change(finished.id(),
@@ -295,6 +302,7 @@ class JpaGameSessionPersistenceAdapterTest {
 
         assertEquals(HostAbsence.since(startup), hostAbsenceOf(present.id()));
         assertEquals(HostAbsence.since(WHISTLE), hostAbsenceOf(awayEarlier.id()));
+        assertEquals(HostAbsence.since(neverWatched.launchedAt()), hostAbsenceOf(neverWatched.id()));
         assertEquals(finishedGame, adapter.findByIdAndHostId(finished.id(), HOST).orElseThrow());
     }
 

@@ -150,7 +150,7 @@ Table game_session {
   state text [not null, note: 'LOBBY, IN_ROUND, BETWEEN_ROUNDS, or FINISHED (V2). The host starts and ends rounds (LS-4).']
   launched_at timestamptz [not null]
   ended_at timestamptz [note: 'When the last round ended, or when the game closed for its absent host; set exactly when state is FINISHED (V5).']
-  host_disconnected_at timestamptz [note: 'When the host\'s last live connection closed; NULL while the host is present. The 2-minute grace and 5-minute suspension are worked out from it in the domain, not stored (V6).']
+  host_disconnected_at timestamptz [note: 'Since when the host is away: the launch until they first watch the game, then whenever their last watcher leaves; NULL while they watch. The 2-minute grace and 5-minute suspension are worked out from it in the domain, not stored (V6).']
   end_reason text [note: 'COMPLETED (the last round ended) or HOST_LEFT (closed because the host never came back); set exactly when state is FINISHED (V6). Whether it fits the rounds spans rows, so GameSession checks it on load.']
   indexes {
     source_configuration_id

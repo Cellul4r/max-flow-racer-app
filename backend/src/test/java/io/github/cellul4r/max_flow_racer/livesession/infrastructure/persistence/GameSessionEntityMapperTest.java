@@ -162,18 +162,20 @@ class GameSessionEntityMapperTest {
     }
 
     @Test
-    void aNewGameHasItsHostPresentAndNoEndReason() {
+    void aNewGameStoresItsHostAsAwaySinceTheLaunchAndNoEndReason() {
         GameSessionEntity entity = savedEntity(41, 42);
 
-        assertNull(entity.getHostDisconnectedAt());
+        assertEquals(NOW, entity.getHostDisconnectedAt());
+        assertNull(entity.getEndedAt());
         assertNull(entity.getEndReason());
-        assertEquals(HostAbsence.none(), GameSessionEntityMapper.toDomain(entity).hostAbsence());
+        assertEquals(HostAbsence.since(NOW), GameSessionEntityMapper.toDomain(entity).hostAbsence());
     }
 
     @Test
     void writingBackAHostWhoLeftStoresWhenAndLoadsTheSameGame() {
         GameSessionEntity entity = savedEntity(41, 42);
-        GameSession away = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE).hostLeft(HOST_LEFT);
+        GameSession away = GameSessionEntityMapper.toDomain(entity).hostReturned().startRound(1, 3, WHISTLE)
+                .hostLeft(HOST_LEFT);
 
         GameSessionEntityMapper.writeProgress(away, entity);
 
@@ -185,7 +187,7 @@ class GameSessionEntityMapperTest {
     @Test
     void writingBackAHostWhoReturnedClearsTheirAbsence() {
         GameSessionEntity entity = savedEntity(41, 42);
-        GameSession away = GameSessionEntityMapper.toDomain(entity).hostLeft(HOST_LEFT);
+        GameSession away = GameSessionEntityMapper.toDomain(entity).hostReturned().hostLeft(HOST_LEFT);
         GameSessionEntityMapper.writeProgress(away, entity);
 
         GameSessionEntityMapper.writeProgress(away.hostReturned(), entity);
@@ -199,6 +201,7 @@ class GameSessionEntityMapperTest {
         GameSessionEntity entity = savedEntity(41, 42);
         GameSession closed = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE)
                 .endRound(1, RoundEndReason.TIME_UP, DEADLINE)
+                .hostReturned()
                 .hostLeft(HOST_LEFT)
                 .closeForAbsentHost(CLOSED);
 

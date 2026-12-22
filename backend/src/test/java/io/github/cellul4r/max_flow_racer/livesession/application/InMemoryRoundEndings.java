@@ -114,7 +114,8 @@ final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway, 
             if (!rounds.equals(game.rounds())) {
                 activated += (int) rounds.stream().filter(round -> !game.rounds().contains(round)).count();
                 sessions.store(new GameSession(game.id(), game.hostId(), game.sourceConfigurationId(),
-                        game.joinCode(), game.settings(), game.state(), game.launchedAt(), new RoundSchedule<>(rounds)));
+                        game.joinCode(), game.settings(), game.state(), game.launchedAt(), new RoundSchedule<>(rounds),
+                        game.hostAbsence(), game.closedAt()));
             }
         }
         return activated;

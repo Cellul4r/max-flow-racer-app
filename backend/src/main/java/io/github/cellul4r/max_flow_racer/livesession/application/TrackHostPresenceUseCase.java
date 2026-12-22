@@ -12,7 +12,8 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsenceState;
 /**
  * Keeps track of whether each game's host is present (LS-7c, FR-104,
  * FR-105): while one of their connections watches the game's host channel
- * (owner, 2026-12-22). The last watcher leaving records when the host left;
+ * (owner, 2026-12-22). A launched game counts its host as away until they
+ * first watch it. The last watcher leaving records when the host left;
  * the first watcher coming back ends the absence and, if players had been
  * told to wait because the 2-minute grace had passed, tells them the host is
  * back. During the grace players hear nothing, so a host reload goes

@@ -8,6 +8,10 @@ import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSess
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
@@ -22,6 +26,8 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
  * host as away from the startup; their first watch ends it.
  */
 class MarkHostsAwayAtStartupUseCaseTest {
+    private static final Instant STARTUP = NOW.plusSeconds(60);
+
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
 
     @Test
@@ -29,16 +35,21 @@ class MarkHostsAwayAtStartupUseCaseTest {
         GameSession present = launch("111111");
         GameSession awayEarlier = launch("222222");
         GameSession finished = launch("333333");
-        sessions.hostLeft(awayEarlier.id(), HOST, NOW.minusSeconds(30));
+        GameSession neverWatched = launch("444444");
+        sessions.hostReturned(present.id(), HOST);
+        sessions.hostReturned(awayEarlier.id(), HOST);
+        sessions.hostLeft(awayEarlier.id(), HOST, NOW.plusSeconds(30));
         sessions.changeState(finished.id(), SessionState.FINISHED);
         GameSession finishedBefore = sessions.byId(finished.id()).orElseThrow();
 
-        int marked = new MarkHostsAwayAtStartupUseCase(sessions, clock()).execute();
+        int marked = new MarkHostsAwayAtStartupUseCase(sessions, Clock.fixed(STARTUP, ZoneOffset.UTC)).execute();
 
         assertEquals(1, marked);
-        assertEquals(HostAbsence.since(NOW), sessions.byId(present.id()).orElseThrow().hostAbsence());
-        assertEquals(HostAbsence.since(NOW.minusSeconds(30)),
+        assertEquals(HostAbsence.since(STARTUP), sessions.byId(present.id()).orElseThrow().hostAbsence());
+        assertEquals(HostAbsence.since(NOW.plusSeconds(30)),
                 sessions.byId(awayEarlier.id()).orElseThrow().hostAbsence());
+        assertEquals(HostAbsence.since(NOW), sessions.byId(neverWatched.id()).orElseThrow().hostAbsence(),
+                "a restart gives a host who never watched no new 7 minutes");
         assertEquals(finishedBefore, sessions.byId(finished.id()).orElseThrow());
     }
 

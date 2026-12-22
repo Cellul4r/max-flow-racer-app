@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -43,7 +44,16 @@ class NewGameSessionTest {
         NewGameSession session = NewGameSession.launch(configuration(2), CODE, NOW);
 
         assertEquals(new GameSession(7, HOST, OptionalLong.of(CONFIGURATION), CODE, SETTINGS, SessionState.LOBBY,
-                NOW, pendingRounds(2)), session.withId(7));
+                NOW, pendingRounds(2), HostAbsence.since(NOW), Optional.empty()), session.withId(7));
+    }
+
+    /** A host who never opens the game's live page never leaves it either, so the launch starts their absence. */
+    @Test
+    void theHostIsAwayFromTheLaunchUntilTheyFirstWatchTheGame() {
+        NewGameSession session = NewGameSession.launch(configuration(2), CODE, NOW);
+
+        assertEquals(HostAbsence.since(NOW), session.withId(7).hostAbsence());
+        assertEquals(HostAbsence.none(), session.withId(7).hostReturned().hostAbsence());
     }
 
     @Test

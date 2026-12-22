@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.domain;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
@@ -48,11 +49,21 @@ public record NewGameSession(
     }
 
     /**
+     * The host is away from the launch until they first watch the game (owner,
+     * 2026-12-22). Usually that is a moment later, well within the grace. A
+     * host who never opens the game's page would otherwise never leave it
+     * either, and the lobby would keep its join code.
+     */
+    public HostAbsence hostAbsence() {
+        return HostAbsence.since(launchedAt);
+    }
+
+    /**
      * The session as saved under the ID the database gave it. A new session
      * always starts in {@link SessionState#LOBBY}, where players can join.
      */
     public GameSession withId(long id) {
         return new GameSession(id, hostId, OptionalLong.of(sourceConfigurationId), joinCode, settings,
-                SessionState.LOBBY, launchedAt, schedule);
+                SessionState.LOBBY, launchedAt, schedule, hostAbsence(), Optional.empty());
     }
 }

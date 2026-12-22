@@ -6,7 +6,9 @@ import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSess
 import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.OTHER_HOST;
 import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSessionUseCaseFixtures.configuration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -47,6 +49,31 @@ class TrackHostPresenceUseCaseTest {
     }
 
     @Test
+    void theFirstWatchAfterTheLaunchEndsTheLaunchAbsenceWithoutTellingPlayers() {
+        track(NOW.plusSeconds(2)).watching(HOST_VIEWER, game.id(), "tab-1", "sub-0");
+
+        assertEquals(HostAbsence.none(), stored().hostAbsence());
+        assertEquals(List.of(), live.announced());
+    }
+
+    @Test
+    void aFirstWatchAfterTheGraceTellsPlayersTheHostIsBack() {
+        track(NOW.plus(HostAbsence.GRACE)).watching(HOST_VIEWER, game.id(), "tab-1", "sub-0");
+
+        assertEquals(HostAbsence.none(), stored().hostAbsence());
+        assertEquals(List.of(new HostBack(game.id())), live.announced());
+    }
+
+    @Test
+    void aHostWhoNeverWatchesHasTheirGameDueToCloseSevenMinutesAfterTheLaunch() {
+        Instant closes = NOW.plus(Duration.ofMinutes(7));
+
+        assertEquals(HostAbsence.since(NOW), stored().hostAbsence());
+        assertFalse(stored().isDueToCloseAt(closes.minusNanos(1)));
+        assertTrue(stored().isDueToCloseAt(closes));
+    }
+
+    @Test
     void theHostsLastWatcherLeavingRecordsWhenTheyLeft() {
         track(NOW).watching(HOST_VIEWER, game.id(), "tab-1", "sub-0");
 
@@ -81,7 +108,7 @@ class TrackHostPresenceUseCaseTest {
 
     @Test
     void returningDuringTheGraceEndsTheAbsenceWithoutTellingPlayers() {
-        sessions.hostLeft(game.id(), HOST, LEFT);
+        theHostWatchedAndLeft();
 
         track(LEFT.plus(HostAbsence.GRACE).minusNanos(1)).watching(HOST_VIEWER, game.id(), "tab-1", "sub-0");
 
@@ -91,7 +118,7 @@ class TrackHostPresenceUseCaseTest {
 
     @Test
     void returningAfterTheGraceTellsPlayersTheHostIsBack() {
-        sessions.hostLeft(game.id(), HOST, LEFT);
+        theHostWatchedAndLeft();
 
         track(LEFT.plus(HostAbsence.GRACE)).watching(HOST_VIEWER, game.id(), "tab-1", "sub-0");
 
@@ -101,7 +128,7 @@ class TrackHostPresenceUseCaseTest {
 
     @Test
     void returningWhenTheGameIsDueToCloseStillTellsPlayers() {
-        sessions.hostLeft(game.id(), HOST, LEFT);
+        theHostWatchedAndLeft();
 
         track(LEFT.plus(Duration.ofMinutes(30))).watching(HOST_VIEWER, game.id(), "tab-1", "sub-0");
 
@@ -138,11 +165,13 @@ class TrackHostPresenceUseCaseTest {
 
         track(LEFT).disconnected(other, "tab-1");
 
-        assertEquals(HostAbsence.none(), stored().hostAbsence());
+        assertEquals(game, stored());
     }
 
     @Test
     void stoppingASubscriptionItNeverSawChangesNothing() {
+        sessions.hostReturned(game.id(), HOST);
+
         track(LEFT).stoppedWatching(HOST_VIEWER, "tab-1", "sub-0");
         track(LEFT).disconnected(HOST_VIEWER, "tab-1");
 
@@ -164,6 +193,12 @@ class TrackHostPresenceUseCaseTest {
 
     private TrackHostPresenceUseCase track(Instant at) {
         return new TrackHostPresenceUseCase(watchers, sessions, live, Clock.fixed(at, ZoneOffset.UTC));
+    }
+
+    /** The host's absence since the launch has ended, and a new one began at {@link #LEFT}. */
+    private void theHostWatchedAndLeft() {
+        sessions.hostReturned(game.id(), HOST);
+        sessions.hostLeft(game.id(), HOST, LEFT);
     }
 
     private GameSession stored() {

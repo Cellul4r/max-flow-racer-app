@@ -60,10 +60,24 @@ class LiveHostPresenceIntegrationTest extends PostgresContainerTest {
     }
 
     @Test
+    void theHostIsAwayFromTheLaunchUntilTheyFirstWatch() throws Exception {
+        Game game = steps.launch(1);
+        assertEquals(jdbc.queryForObject("SELECT launched_at FROM game_sessions WHERE id = ?", Timestamp.class,
+                game.id()), hostDisconnectedAt(game));
+
+        Connection host = live.asHost(game.host());
+        host.listen(LiveTopics.host(game.id()));
+
+        awaitHostPresent(game);
+        host.disconnect();
+    }
+
+    @Test
     void theHostIsAwayFromTheirLastWatcherLeavingUntilTheyWatchAgain() throws Exception {
         Game game = steps.launch(1);
         Connection firstTab = live.asHost(game.host());
         firstTab.listen(LiveTopics.host(game.id()));
+        awaitHostPresent(game);
         Connection secondTab = live.asHost(game.host());
         secondTab.listen(LiveTopics.host(game.id()));
 

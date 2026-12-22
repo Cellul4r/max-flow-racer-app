@@ -64,7 +64,7 @@ public class GameSessionEntity {
     /** Why the game finished; set exactly when FINISHED (V6). */
     @Enumerated(EnumType.STRING)
     private GameEndReason endReason;
-    /** When the host's last live connection closed; NULL while the host is present (V6). */
+    /** Since when the host is away: the launch, or their last watcher leaving; NULL while they watch (V6). */
     private Instant hostDisconnectedAt;
 
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL)
