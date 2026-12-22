@@ -102,4 +102,25 @@ describe('SiteHeader', () => {
     expect(screen.getByRole('navigation', { name: 'Host' })).toHaveClass('md:flex')
     expect(screen.getByRole('button', { name: 'Open navigation menu' })).toHaveClass('md:hidden')
   })
+
+  it('offers Join game beside the theme button', () => {
+    renderWithProviders(<SiteHeader homeTo="/" />, { route: '/' })
+    expect(screen.getByRole('link', { name: 'Join game' })).toHaveAttribute('href', '/join')
+    expect(screen.queryByRole('button', { name: 'Open navigation menu' })).not.toBeInTheDocument()
+  })
+
+  it('puts Join game beside the other links, also in the menu where they collapse', async () => {
+    renderWithProviders(<SiteHeader homeTo="/host/games" navLabel="Host" navItems={sampleNav} />, { route: '/host/games' })
+    const nav = screen.getByRole('navigation', { name: 'Host' })
+    expect(within(nav).getAllByRole('link').at(-1)).toHaveTextContent('Join game')
+    expect(screen.getAllByRole('link', { name: 'Join game' })).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }))
+    const menu = screen.getByTestId('mobile-nav-menu')
+    expect(within(menu).getByRole('link', { name: 'Join game' })).toHaveAttribute('href', '/join')
+  })
+
+  it('leaves Join game out on the join page itself', () => {
+    renderWithProviders(<SiteHeader homeTo="/" />, { route: '/join?pin=042719' })
+    expect(screen.queryByRole('link', { name: 'Join game' })).not.toBeInTheDocument()
+  })
 })
