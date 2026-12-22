@@ -1650,7 +1650,7 @@
         "NFR-044",
         "NFR-045"
       ],
-      "description": "Started 2026-12-07, in parallel with LIVE-SESSION. Real host and player pages on the generated API (frontend/src/api/generated/), built from the Stitch mockups in docs/design/UI/ (prompts in docs/design/stitch-prompts.md) and the Cobalt & Slate tokens. Pages whose backend is missing keep fixture data and say they are simulated. Routes: /host/games (My games, WEB-1), /host/games/new (WEB-2), /host/games/:gameId/edit (WEB-3), /host/sessions/:sessionId (host lobby, WEB-4), /join (WEB-5, later /), /lobby (player lobby, WEB-6); the fixture-backed playground stays at / until WEB-5 and then moves to /playground. The backend session runs api:sync; this feature only uses the generated hooks.",
+      "description": "Started 2026-12-07, in parallel with LIVE-SESSION. Real host and player pages on the generated API (frontend/src/api/generated/), built from the Stitch mockups in docs/design/UI/ (prompts in docs/design/stitch-prompts.md) and the Cobalt & Slate tokens. Pages whose backend is missing keep fixture data and say they are simulated. Routes: /host/games (My games, WEB-1), /host/games/new (WEB-2), /host/games/:gameId/edit (WEB-3), /host/sessions/:sessionId (host lobby, WEB-4), / (introduction), /join (WEB-5), /lobby (player lobby, WEB-6), /playground (the fixture-backed playground, moved from / with WEB-5). The backend session runs api:sync; this feature only uses the generated hooks.",
       "decisions": [
         "Server data goes through TanStack Query and the generated orval hooks only: no hand-written fetch for an existing endpoint, and no Redux. After a mutation, invalidate with the generated query key (for example getListGameConfigurationsQueryKey()); the cache is written by hand only for WebSocket pushes (LS-6).",
         "Forms use React Hook Form with Zod (zodResolver). Each form has its own FormValues type, separate from the API request type, and two pure, unit-tested functions: toRequest(values) and fromResponse(response).",
@@ -1659,7 +1659,8 @@
         "Loading and motion (owner, 2026-12-07: the game should feel fun while staying easy to read): every loading state is a skeleton shaped like the content it replaces, with a screen-reader status line, so nothing jumps when data arrives. Animations come from tw-animate-css (motion, the Framer Motion package, is added only when a page needs list reordering or layout animation, such as the leaderboard); each one is off under prefers-reduced-motion (motion-reduce:animate-none). Host pages stay calm: short fades and rises of 150 to 300 ms, cards staggered by 60 ms, no movement on hover. Player pages get the playful moments, each tied to an event: a pop when the player joins, avatars bouncing into the lobby, the 3-2-1 countdown, a short neutral 'Move saved' pulse, and a celebration only after a verified finish and on the podium. Motion never plays while numbers are being read or typed, never moves graph values, and in Challenge Mode never differs between right and wrong moves, so it cannot reveal correctness (FR-075). The projector lobby has no endless motion except players arriving.",
         "Every page sets its own title as '<page> · MaxFlow Racer' with a React 19 <title> element in the page component, which React moves into <head> (WCAG 2.4.2: unique titles, updated on SPA navigation). Animations are opted into with Tailwind's motion-safe: variant, so under reduced motion they never run and the element simply shows in its final state; decorative animations play once and stop rather than loop beside text (WCAG 2.2.2).",
         "Owner identity (owner, 2026-12-07): apiFetch adds X-Owner-Id from VITE_DEV_OWNER_ID (empty or unset means 1) unless the caller already set it, because orval omits header parameters. It is not authentication; HOST-AUTH deletes it.",
-        "Routes (owner, 2026-12-07): host pages live under /host inside HostLayout; the playground stays at / for now, so the existing Playwright journeys keep working.",
+        "Routes (owner, 2026-12-07, settled 2026-12-22): host pages live under /host inside HostLayout; / introduces MaxFlow Racer to visitors (a simple page now, a fuller one designed later); players join at /join and wait at /lobby; the playground is at /playground, linked from / as 'Try it yourself'.",
+        "Join link and QR code (owner, 2026-12-22): /join?pin=042719 fills in the PIN and checks it once. The host lobby shows a QR code of that link. It holds only the PIN, so it stays the same when the host page is refreshed and works until the game ends; 'Host live' again makes a new game, PIN and QR code. The address is VITE_PUBLIC_JOIN_URL, or the one the host page was opened at.",
         "Before LS-6, lobby pages poll with refetchInterval (about 3 s), marked as temporary; LS-6 replaces polling with WebSocket pushes into the Query cache.",
         "Code layout: each page in src/features/<feature>/, shared frames in src/components/layout/, shadcn components added with npx shadcn add, Tailwind classes only (no new CSS files). Theme values without a Tailwind name are used as bg-(--warning-surface) and similar.",
         "shadcn's alert-dialog overlay uses the --overlay token with no backdrop blur, following the design brief (no glassmorphism).",
@@ -1673,8 +1674,7 @@
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
         "Duplicate stays hidden until GC-DUP is built.",
-        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
-        "The playground's final route once the join screen takes /."
+        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain."
       ],
       "userStories": [],
       "tasks": [
@@ -1682,7 +1682,7 @@
           "id": "WEB-1",
           "title": "App shell, owner header, and My games",
           "status": "done",
-          "description": "Routes with HostLayout (full-width SiteHeader with the Bottleneck Blast logo, active-route highlight, collapsible menu on narrow/dense navbars, and ThemeToggle; host page content at 880px) and a not-found page; apiFetch sends X-Owner-Id; /host/games lists the host's saved games as clean single-column rows (clickable title to edit, quiet text metadata, direct Preview/Edit/Delete actions, no staggered entrance) with a read-only Preview modal for game settings and round networks (FR-023), client-side Show more pagination (6 per batch), row-shaped loading skeletons, error and empty states, and a delete confirmation dialog (FR-015). Launch arrives with WEB-4.",
+          "description": "Routes with HostLayout (full-width SiteHeader with the logo (public/brand/mark.webp, the owner's artwork of 2026-12-22), active-route highlight, collapsible menu on narrow/dense navbars, and ThemeToggle; host page content at 880px) and a not-found page; apiFetch sends X-Owner-Id; /host/games lists the host's saved games as clean single-column rows (clickable title to edit, quiet text metadata, direct Preview/Edit/Delete actions, no staggered entrance) with a read-only Preview modal for game settings and round networks (FR-023), client-side Show more pagination (6 per batch), row-shaped loading skeletons, error and empty states, and a delete confirmation dialog (FR-015). Launch arrives with WEB-4.",
           "acceptanceCriteria": [
             "Every API request carries X-Owner-Id: VITE_DEV_OWNER_ID, or 1 when unset or empty; a header the caller set is kept.",
             "/host redirects to /host/games inside HostLayout, whose My games link is marked as the current page and whose MaxFlow Racer wordmark links to /host/games, with a ThemeToggle button on the right of the host and not-found navbars ('Switch to dark mode' / 'Switch to light mode', saved in localStorage under mfr-theme with light remaining the default); / still shows the playground.",
@@ -1915,14 +1915,14 @@
         {
           "id": "WEB-5",
           "title": "Join with game PIN and nickname",
-          "status": "todo",
-          "description": "PIN step (GET /api/join-codes/{joinCode}) then nickname step (POST /api/seats), with the backend's player-facing error sentences under their fields (FR-001 to FR-003, FR-031). Takes over /; the playground moves to /playground. The not-found page's 'Go to the start page' button becomes 'Join a game' once / is the join screen."
+          "status": "in_progress",
+          "description": "/join: the PIN step (GET /api/join-codes/{joinCode}), then the nickname step (POST /api/seats), with the backend's player-facing sentences under their fields; a PIN refused after the nickname goes back to the PIN step (FR-001 to FR-003, FR-031). A PIN in the link is checked at once, and the host lobby shows its QR code. A browser that still has a seat in an unfinished game is offered 'Return to game', never sent there by itself. / is a simple introduction page with 'Join a game', 'Host a game' and 'Try it yourself'; the playground moved to /playground. npm run dev:phone serves the site over HTTPS for joining from a phone, because the seat cookie is Secure. Later: a fuller introduction page."
         },
         {
           "id": "WEB-6",
           "title": "Player lobby and avatar",
-          "status": "todo",
-          "description": "/lobby shows the player's own card and the others (GET /api/seats/me, polling until LS-6) and the avatar sheet (PUT /api/seats/me/avatar) (FR-033). The countdown waits for LS-4 and LS-6."
+          "status": "in_progress",
+          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). HOST_AWAY, HOST_BACK and GAME_CLOSED are tested only with simulated events until LS-7d is finished, and a page opened while the host is away doesn't show it until LS-7f adds it to the HTTP views."
         },
         {
           "id": "WEB-7",
