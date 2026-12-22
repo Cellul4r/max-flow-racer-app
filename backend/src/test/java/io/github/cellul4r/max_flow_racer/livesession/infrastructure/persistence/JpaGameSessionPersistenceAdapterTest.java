@@ -41,6 +41,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.repository.GameConfigurationJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
@@ -250,6 +251,54 @@ class JpaGameSessionPersistenceAdapterTest {
     }
 
     @Test
+    void theHostLeavingAndReturningIsStoredAndTheReturnSaysHowLongTheyWereAway() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+        Instant left = WHISTLE.plusSeconds(30);
+
+        adapter.hostLeft(created.id(), HOST, left);
+        adapter.hostLeft(created.id(), HOST, left.plusSeconds(10));
+        assertEquals(HostAbsence.since(left), adapter.findByIdAndHostId(created.id(), HOST).orElseThrow()
+                .hostAbsence());
+
+        assertEquals(Optional.of(HostAbsence.since(left)), adapter.hostReturned(created.id(), HOST));
+        assertEquals(created, adapter.findByIdAndHostId(created.id(), HOST).orElseThrow());
+        assertEquals(Optional.empty(), adapter.hostReturned(created.id(), HOST), "the host was not away");
+    }
+
+    @Test
+    void anotherHostOrAMissingGameChangesNoPresence() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+
+        adapter.hostLeft(created.id(), HOST + 1, WHISTLE);
+        adapter.hostLeft(created.id() + 100, HOST, WHISTLE);
+        assertEquals(created, adapter.findByIdAndHostId(created.id(), HOST).orElseThrow());
+
+        adapter.hostLeft(created.id(), HOST, WHISTLE);
+        assertEquals(Optional.empty(), adapter.hostReturned(created.id(), HOST + 1));
+        assertEquals(Optional.empty(), adapter.hostReturned(created.id() + 100, HOST));
+        assertEquals(HostAbsence.since(WHISTLE), adapter.findByIdAndHostId(created.id(), HOST).orElseThrow()
+                .hostAbsence());
+    }
+
+    @Test
+    void atStartupEveryUnfinishedGameWithItsHostPresentCountsTheHostAsAway() {
+        GameSession present = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "111111", 1)).orElseThrow();
+        GameSession awayEarlier = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "222222", 1)).orElseThrow();
+        GameSession finished = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "333333", 1)).orElseThrow();
+        adapter.hostLeft(awayEarlier.id(), HOST, WHISTLE);
+        change(finished.id(), game -> game.startRound(1, 3, WHISTLE));
+        GameSession finishedGame = change(finished.id(),
+                game -> game.endRound(1, RoundEndReason.HOST, WHISTLE.plusSeconds(65)));
+        Instant startup = WHISTLE.plusSeconds(600);
+
+        assertEquals(1, adapter.markHostsAwayAt(startup));
+
+        assertEquals(HostAbsence.since(startup), hostAbsenceOf(present.id()));
+        assertEquals(HostAbsence.since(WHISTLE), hostAbsenceOf(awayEarlier.id()));
+        assertEquals(finishedGame, adapter.findByIdAndHostId(finished.id(), HOST).orElseThrow());
+    }
+
+    @Test
     void aGameThatPlaysItsLastRoundIsStoredAsCompleted() {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
 
@@ -396,6 +445,10 @@ class JpaGameSessionPersistenceAdapterTest {
      * Locks the host's game, lets the domain change it, and writes it back in
      * one transaction, as LS-4e and LS-4f will; returns the changed game.
      */
+    private HostAbsence hostAbsenceOf(long sessionId) {
+        return adapter.findByIdAndHostId(sessionId, HOST).orElseThrow().hostAbsence();
+    }
+
     private GameSession change(long sessionId, UnaryOperator<GameSession> step) {
         return new TransactionTemplate(transactionManager).execute(status -> {
             GameSessionEntity entity = sessions.findLockedByIdAndHostUserId(sessionId, HOST).orElseThrow();

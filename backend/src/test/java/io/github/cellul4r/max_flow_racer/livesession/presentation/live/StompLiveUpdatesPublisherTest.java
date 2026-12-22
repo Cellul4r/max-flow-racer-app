@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -170,6 +171,15 @@ class StompLiveUpdatesPublisherTest {
                 new LiveEvent<>(LiveEventType.PLAYER_CONNECTION, 3, NOW, new PlayerConnection(7, true)));
         order.verify(broker).convertAndSend("/topic/games/3/host",
                 new LiveEvent<>(LiveEventType.PLAYER_CONNECTION, 3, NOW, new PlayerConnection(7, false)));
+    }
+
+    /** LS-7c: the host and the players hear that the host is back; the event says nothing more. */
+    @Test
+    void theHostBeingBackGoesToEveryone() {
+        publisher.hostBack(3);
+
+        verify(broker).convertAndSend("/topic/games/3",
+                new LiveEvent<>(LiveEventType.HOST_BACK, 3, NOW, Map.of()));
     }
 
     @Test

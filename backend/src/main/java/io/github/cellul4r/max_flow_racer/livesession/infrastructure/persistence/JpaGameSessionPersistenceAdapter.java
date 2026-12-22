@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
@@ -27,7 +28,8 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * <p>{@link #startRound} follows the join's pattern: lock the game's row,
  * ask the domain ({@code GameSession#refusalToStart}) with the active players
  * counted under the lock, and write only what it allows. Joins and removals
- * lock the same row, so they take turns with the start.
+ * lock the same row, so they take turns with the start. The host leaving and
+ * returning (LS-7c) lock it the same way.
  *
  * <p>Not component-scanned: {@code LiveSessionConfiguration} registers it as
  * the single {@code GameSessionRepository} bean, like every adapter in this
@@ -75,6 +77,38 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
         return game.refusalToStart(roundNumber, players)
                 .<RoundControlResult>map(RoundControlResult.Refused::new)
                 .orElseGet(() -> started(game.startRound(roundNumber, players, now), entity));
+    }
+
+    @Override
+    @Transactional
+    public void hostLeft(long sessionId, long hostId, Instant now) {
+        sessions.findLockedByIdAndHostUserId(sessionId, hostId).ifPresent(entity -> {
+            GameSession game = GameSessionEntityMapper.toDomain(entity);
+            GameSessionEntityMapper.writeProgress(game.hostLeft(now), entity);
+        });
+    }
+
+    @Override
+    @Transactional
+    public Optional<HostAbsence> hostReturned(long sessionId, long hostId) {
+        return sessions.findLockedByIdAndHostUserId(sessionId, hostId).flatMap(entity -> {
+            GameSession game = GameSessionEntityMapper.toDomain(entity);
+            GameSession back = game.hostReturned();
+            if (back.hostAbsence().equals(game.hostAbsence())) {
+                return Optional.empty();
+            }
+            GameSessionEntityMapper.writeProgress(back, entity);
+            return Optional.of(game.hostAbsence());
+        });
+    }
+
+    @Override
+    @Transactional
+    public int markHostsAwayAt(Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("Time must not be null");
+        }
+        return sessions.markHostsAwayAt(now);
     }
 
     /** Copies the started round into the locked entity; the commit writes it. */

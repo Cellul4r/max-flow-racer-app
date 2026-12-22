@@ -62,12 +62,14 @@ Every event has the same shape:
 | `GAME_FINISHED` | game | The last round ends, right after its `ROUND_ENDED` (FR-047) | `GameResultsResponse` `{sessionId, title, state, myPlayerId, endedRounds, standings}`, with `myPlayerId` always null |
 | `SCOREBOARD_CHANGED` | host | A player's final answer is verified, so the running round's board changes (FR-081) | `ScoreboardResponse` `{sessionId, roundNumber, rows, standings}`. Players still racing are rows with status `RACING` and 0 points. |
 | `PLAYER_CONNECTION` | host | A player's first connection opens (`true`) or their last one closes (`false`) (FR-095) | `{playerId, connected}` |
+| `HOST_BACK` | game | The host watches the game's host topic again after being away for at least the 2-minute grace, so players had been told to wait (LS-7c, FR-105). A host back within the grace says nothing. | `{}` |
 
 Notes:
 
 - Results events go to everyone at once, so no row is marked as the reader's: `myPlayerId` is null. A player page finds its own row by its `playerId` from `GET /api/seats/me`.
 - A player with two tabs open counts as connected once. The host hears `connected: false` only when their last tab closes or stops answering. Connections and disconnects are announced at once, with no grace period, so a page reload may briefly show a player as disconnected.
 - A removed player's tabs closing also sends `connected: false` for a player the host has already dropped. The host page ignores players it doesn't list.
+- The host is present for a game while at least one of their connections is subscribed to `/topic/games/{id}/host` (owner, 2026-12-22). Being connected without that subscription, for example on the My games page, or using only HTTP, does not count. Their last such subscription ending, by UNSUBSCRIBE or by the connection closing, stores when they left. Subscribing again clears it; players hear `HOST_BACK` only if the absence had passed the 2-minute grace. After a server restart every unfinished game counts its host as away until they subscribe again.
 
 ## Missed events: read the HTTP view
 
@@ -87,8 +89,8 @@ A live event is a notification, not an acknowledgment. A command's HTTP response
 
 ## Limits
 
-- **One backend instance.** Spring's simple broker and the players' connection list (`InMemoryPlayerConnections`) both live in the backend's memory. That's enough for the target (NFR-001: up to 50 rooms of 25 racers at once, 1,250 racers): the list holds a few connection IDs per player, under about 1 MB in all, and each event goes only to its own game's topic. Moves over HTTP to Postgres and the open sockets' memory are the larger costs to load-test (NFR-039). A restart clears both, but every connection drops at the same moment, and each browser is counted again when it reconnects.
+- **One backend instance.** Spring's simple broker, the players' connection list (`InMemoryPlayerConnections`), and who watches each game's host topic (`InMemoryHostWatchers`) live in the backend's memory. That's enough for the target (NFR-001: up to 50 rooms of 25 racers at once, 1,250 racers): the list holds a few connection IDs per player, under about 1 MB in all, and each event goes only to its own game's topic. Moves over HTTP to Postgres and the open sockets' memory are the larger costs to load-test (NFR-039). A restart clears them, but every connection drops at the same moment, and each browser is counted again when it reconnects.
 - **Scaling out** to several instances needs both to move together: a relay broker (for example RabbitMQ or Redis) so every instance's subscribers hear every event, and the connection list in a shared store behind the same `PlayerConnectionsGateway`. Moving only one of them is not enough.
-- **Reconnecting** (restoring a player's seat and position after a disconnect, and the host's grace period) is LS-7.
+- **Reconnecting** is LS-7: the host's presence is tracked (LS-7c); telling players to wait after the grace (`HOST_AWAY`) and closing a game whose host never returns come with LS-7d.
 - **Spectating** and player-activity animations (FR-085 to FR-093) are the separate SPECTATE feature and are not sent.
 - **Browser client:** the STOMP client in the frontend comes with the lobby and round screens. LS-6 is proven by full-context tests with Spring's `WebSocketStompClient`; `LiveWholeGameIntegrationTest` plays a whole game while a host and two players listen.

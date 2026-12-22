@@ -33,7 +33,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUse
 import io.github.cellul4r.max_flow_racer.livesession.application.RoundEndAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.MarkHostsAwayAtStartupUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostPresenceGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostWatchersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
@@ -55,6 +59,8 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.RandomAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomJoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RandomSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.framework.startup.HostsAwayAtStartup;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryHostWatchers;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaActiveRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
@@ -124,6 +130,29 @@ public class LiveSessionConfiguration {
     TrackPlayerConnectionUseCase trackPlayerConnectionUseCase(PlayerConnectionsGateway connections,
             LiveUpdatesGateway live) {
         return new TrackPlayerConnectionUseCase(connections, live);
+    }
+
+    /** Who watches each game's host channel now (LS-7c), kept in memory for the one backend instance. */
+    @Bean
+    HostWatchersGateway hostWatchersGateway() {
+        return new InMemoryHostWatchers();
+    }
+
+    @Bean
+    TrackHostPresenceUseCase trackHostPresenceUseCase(HostWatchersGateway watchers, HostPresenceGateway presence,
+            LiveUpdatesGateway live, Clock clock) {
+        return new TrackHostPresenceUseCase(watchers, presence, live, clock);
+    }
+
+    @Bean
+    MarkHostsAwayAtStartupUseCase markHostsAwayAtStartupUseCase(HostPresenceGateway presence, Clock clock) {
+        return new MarkHostsAwayAtStartupUseCase(presence, clock);
+    }
+
+    /** Counts every unfinished game's host as away once the beans exist, before the server starts (LS-7c). */
+    @Bean
+    HostsAwayAtStartup hostsAwayAtStartup(MarkHostsAwayAtStartupUseCase markHostsAway) {
+        return new HostsAwayAtStartup(markHostsAway);
     }
 
     /** One adapter serves all three seat gateways. */

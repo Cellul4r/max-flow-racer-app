@@ -1,10 +1,14 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import jakarta.persistence.LockModeType;
@@ -57,4 +61,18 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<GameSessionEntity> findLockedById(long id);
+
+    /**
+     * Counts the host of every unfinished game whose host was present as away
+     * from {@code now}, the rule {@code GameSession#hostLeft} applies to one
+     * game, in one statement. Each row is locked while it changes, so it takes
+     * turns with the host's actions like the locked finds.
+     */
+    @Modifying
+    @Query("""
+            UPDATE GameSessionEntity game SET game.hostDisconnectedAt = :now
+            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.SessionState.FINISHED
+              AND game.hostDisconnectedAt IS NULL
+            """)
+    int markHostsAwayAt(@Param("now") Instant now);
 }

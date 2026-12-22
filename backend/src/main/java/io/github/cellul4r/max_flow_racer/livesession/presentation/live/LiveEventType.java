@@ -17,5 +17,7 @@ public enum LiveEventType {
     /** A player finished, so the round's live board changed; host only; data is the board (LS-6d). */
     SCOREBOARD_CHANGED,
     /** A player's first connection opened or their last one closed; host only; data names them (LS-6e). */
-    PLAYER_CONNECTION
+    PLAYER_CONNECTION,
+    /** The host is watching again after players were told to wait (LS-7c); data is empty. */
+    HOST_BACK
 }

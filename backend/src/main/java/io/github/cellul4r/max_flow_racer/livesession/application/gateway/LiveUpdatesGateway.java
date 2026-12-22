@@ -60,4 +60,11 @@ public interface LiveUpdatesGateway {
      * (FR-095, LS-6e). Only the host hears it (owner, 2026-12-21).
      */
     void playerConnectionChanged(long sessionId, long participantId, boolean connected);
+
+    /**
+     * The host is watching the game again after players were told to wait
+     * for them (LS-7c, FR-105): the absence had passed its 2-minute grace.
+     * The host and the players hear it.
+     */
+    void hostBack(long sessionId);
 }

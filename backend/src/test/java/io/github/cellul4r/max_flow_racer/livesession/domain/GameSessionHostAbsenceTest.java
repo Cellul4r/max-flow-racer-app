@@ -80,6 +80,13 @@ class GameSessionHostAbsenceTest {
     }
 
     @Test
+    void aClosedGameKeepsTheAbsenceItClosedForWhenTheHostReturns() {
+        GameSession closed = lobbyGame(2).hostLeft(LEFT).closeForAbsentHost(CLOSE_DUE);
+
+        assertSame(closed, closed.hostReturned());
+    }
+
+    @Test
     void theHostLeavingNeverChangesARunningRound() {
         GameSession running = lobbyGame(2).startRound(1, PLAYERS, WHISTLE);
         GameSession away = running.hostLeft(LEFT);

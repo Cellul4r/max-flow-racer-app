@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -116,6 +117,12 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
     public void playerConnectionChanged(long sessionId, long participantId, boolean connected) {
         send(LiveTopics.host(sessionId), sessionId, LiveEventType.PLAYER_CONNECTION,
                 new PlayerConnection(participantId, connected));
+    }
+
+    /** Says only that the host is back, so its data is empty. */
+    @Override
+    public void hostBack(long sessionId) {
+        toGame(sessionId, LiveEventType.HOST_BACK, Map.of());
     }
 
     private void toGame(long sessionId, LiveEventType type, Object data) {

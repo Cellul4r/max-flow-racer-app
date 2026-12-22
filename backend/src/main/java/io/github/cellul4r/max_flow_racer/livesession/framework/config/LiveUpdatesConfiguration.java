@@ -19,6 +19,7 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
@@ -75,10 +76,14 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
         registration.interceptors(new LiveAccessInterceptor(identify, allow));
     }
 
-    /** Spring's connect and disconnect events go to the connection tracking (LS-6e). */
+    /**
+     * Spring's connection events go to the tracking: players' connects and
+     * disconnects (LS-6e), and hosts watching their games' host channels (LS-7c).
+     */
     @Bean
-    LiveConnectionListener liveConnectionListener(TrackPlayerConnectionUseCase track) {
-        return new LiveConnectionListener(track);
+    LiveConnectionListener liveConnectionListener(TrackPlayerConnectionUseCase trackPlayers,
+            TrackHostPresenceUseCase trackHosts) {
+        return new LiveConnectionListener(trackPlayers, trackHosts);
     }
 
     /**

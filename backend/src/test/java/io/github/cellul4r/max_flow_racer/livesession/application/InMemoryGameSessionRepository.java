@@ -123,6 +123,29 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
         return new RoundControlResult.Done(started);
     }
 
+    @Override
+    public void hostLeft(long sessionId, long hostId, Instant now) {
+        findByIdAndHostId(sessionId, hostId).ifPresent(game -> sessions.put(sessionId, game.hostLeft(now)));
+    }
+
+    @Override
+    public Optional<HostAbsence> hostReturned(long sessionId, long hostId) {
+        Optional<GameSession> found = findByIdAndHostId(sessionId, hostId)
+                .filter(game -> !game.hostReturned().hostAbsence().equals(game.hostAbsence()));
+        found.ifPresent(game -> sessions.put(sessionId, game.hostReturned()));
+        return found.map(GameSession::hostAbsence);
+    }
+
+    @Override
+    public int markHostsAwayAt(Instant now) {
+        List<GameSession> marked = sessions.values().stream()
+                .filter(game -> game.state() != SessionState.FINISHED && game.hostAbsence().since().isEmpty())
+                .map(game -> game.hostLeft(now))
+                .toList();
+        marked.forEach(game -> sessions.put(game.id(), game));
+        return marked.size();
+    }
+
     private boolean isTaken(JoinCode code) {
         return heldCodes.contains(code) || sessions.values().stream()
                 .anyMatch(session -> session.state() != SessionState.FINISHED && session.joinCode().equals(code));

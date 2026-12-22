@@ -117,9 +117,13 @@ public record GameSession(
         return withHostAbsence(HostAbsence.since(now));
     }
 
-    /** The host is connected again and has their presenter controls back (FR-105). */
+    /**
+     * The host is connected again and has their presenter controls back
+     * (FR-105). A finished game keeps its absence: a closed game was closed
+     * for it.
+     */
     public GameSession hostReturned() {
-        if (hostAbsence.since().isEmpty()) {
+        if (state == SessionState.FINISHED || hostAbsence.since().isEmpty()) {
             return this;
         }
         return withHostAbsence(HostAbsence.none());

@@ -44,6 +44,9 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     record PlayerConnectionChanged(long sessionId, long participantId, boolean connected) {
     }
 
+    record HostBack(long sessionId) {
+    }
+
     /** Everything announced so far, oldest first. */
     List<Object> announced() {
         return List.copyOf(announced);
@@ -89,5 +92,10 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     @Override
     public void playerConnectionChanged(long sessionId, long participantId, boolean connected) {
         announced.add(new PlayerConnectionChanged(sessionId, participantId, connected));
+    }
+
+    @Override
+    public void hostBack(long sessionId) {
+        announced.add(new HostBack(sessionId));
     }
 }
