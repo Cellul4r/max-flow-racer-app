@@ -85,9 +85,12 @@ export function useHostSessionLive(
         case 'COUNTDOWN_STARTED':
         case 'ROUND_ENDED':
         case 'GAME_FINISHED':
+        case 'GAME_CLOSED':
           void queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey(sessionId) })
           break
         case 'SCOREBOARD_CHANGED':
+        case 'HOST_AWAY':
+        case 'HOST_BACK':
           break
       }
     }

@@ -9,7 +9,8 @@ import {
 } from '@/api/generated/live-sessions/live-sessions'
 import type { GameSessionResponse } from '@/api/generated/models'
 import { Button } from '@/components/ui/button'
-import { formatTimer, remainingSeconds } from '@/lib/serverClock'
+import { formatTimer, remainingSeconds, roundPhase } from '@/lib/serverClock'
+import { HOST_AWAY_LIMIT_MINUTES } from './format'
 
 /**
  * Transitional host view once round 1 starts (countdown, running timer, between rounds, finished).
@@ -35,6 +36,7 @@ export function HostRoundStatusView({
 
   const rounds = session.rounds.toSorted((a, b) => a.roundNumber - b.roundNumber)
   const activeRound = rounds.find(round => round.state === 'COUNTDOWN' || round.state === 'ACTIVE')
+  const phase = activeRound && roundPhase(activeRound, clockOffsetMs, nowMs)
   const nextRound = rounds.find(round => round.state === 'PENDING')
   const lastEnded = rounds.toReversed().find(round => round.state === 'ENDED')
 
@@ -60,7 +62,7 @@ export function HostRoundStatusView({
 
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col items-center justify-center gap-6 px-4 sm:min-h-[calc(100dvh-4rem)] sm:px-6 py-12 text-center">
-      {activeRound?.state === 'COUNTDOWN' ? (
+      {activeRound && phase === 'COUNTDOWN' ? (
         <>
           <p className="text-lg font-medium text-muted-foreground sm:text-xl">
             Round {activeRound.roundNumber} starting in
@@ -79,7 +81,7 @@ export function HostRoundStatusView({
             End round {activeRound.roundNumber}
           </Button>
         </>
-      ) : activeRound?.state === 'ACTIVE' ? (
+      ) : activeRound ? (
         <>
           <p className="text-lg font-medium text-muted-foreground sm:text-xl">
             Round {activeRound.roundNumber} in progress
@@ -118,9 +120,11 @@ export function HostRoundStatusView({
         </>
       ) : (
         <>
-          <h1 className="text-3xl font-semibold text-foreground">Game finished</h1>
+          <h1 className="text-3xl font-semibold text-foreground">This game has ended</h1>
           <p className="text-base text-muted-foreground">
-            All rounds of {session.title} have ended.
+            {session.endReason === 'HOST_LEFT'
+              ? `You were away for ${HOST_AWAY_LIMIT_MINUTES} minutes, so ${session.title} closed.${lastEnded ? ' Finished rounds are kept.' : ''}`
+              : `${session.title} is over, and its PIN no longer works.`}
           </p>
           <Button asChild className="h-11 px-5">
             <Link to="/host/games">Back to My games</Link>

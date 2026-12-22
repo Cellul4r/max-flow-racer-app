@@ -1,3 +1,5 @@
+import type { RoundProgressResponse } from '@/api/generated/models'
+
 /** Computes `serverTime - clientNow` in ms to align countdowns and timers with the backend clock. */
 export function computeClockOffsetMs(serverTimeIso: string, nowMs = Date.now()): number {
   const serverMs = Date.parse(serverTimeIso)
@@ -19,4 +21,17 @@ export function formatTimer(totalSeconds: number): string {
   const minutes = Math.floor(safe / 60)
   const seconds = safe % 60
   return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
+/**
+ * Where a started round is now. The API's state is as old as its response, and no event marks the
+ * end of the countdown, so the page works that out from the round's times.
+ */
+export function roundPhase(
+  round: Pick<RoundProgressResponse, 'state' | 'startedAt'>,
+  clockOffsetMs: number,
+  nowMs = Date.now(),
+): RoundProgressResponse['state'] {
+  if (round.state !== 'COUNTDOWN') return round.state
+  return remainingSeconds(round.startedAt, clockOffsetMs, nowMs) > 0 ? 'COUNTDOWN' : 'ACTIVE'
 }

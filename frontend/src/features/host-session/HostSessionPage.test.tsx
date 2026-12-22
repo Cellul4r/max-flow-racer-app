@@ -108,6 +108,7 @@ describe('HostSessionPage', () => {
     const startedSession: GameSessionResponse = {
       ...baseSession,
       state: 'IN_ROUND',
+      serverTime: new Date().toISOString(),
       rounds: [
         { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'COUNTDOWN', startedAt, deadlineAt },
         baseSession.rounds[1],
@@ -244,6 +245,7 @@ describe('HostSessionPage', () => {
     const startedSession: GameSessionResponse = {
       ...baseSession,
       state: 'IN_ROUND',
+      serverTime: new Date().toISOString(),
       rounds: [
         { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'COUNTDOWN', startedAt, deadlineAt },
         baseSession.rounds[1],
@@ -332,7 +334,7 @@ describe('HostSessionPage', () => {
   it('exits a finished game without asking', async () => {
     serveSession({ ...baseSession, state: 'FINISHED', rounds: baseSession.rounds.map(round => ({ ...round, state: 'ENDED' })) })
     renderLobby()
-    await screen.findByRole('heading', { name: 'Game finished' })
+    await screen.findByRole('heading', { name: 'This game has ended' })
 
     expect(screen.getByRole('link', { name: 'Exit' })).toHaveAttribute('href', '/host/games')
   })
@@ -362,5 +364,51 @@ describe('HostSessionPage', () => {
     await user.click(within(screen.getByTestId('projector-menu')).getByRole('button', { name: 'Exit' }))
     expect(await screen.findByRole('alertdialog', { name: 'Exit this lobby?' })).toBeInTheDocument()
     expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
+  })
+
+  it('moves from the countdown to the running timer by itself', async () => {
+    const now = Date.now()
+    serveSession({
+      ...baseSession,
+      state: 'IN_ROUND',
+      serverTime: new Date(now).toISOString(),
+      rounds: [{
+        roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'COUNTDOWN',
+        startedAt: new Date(now + 900).toISOString(), deadlineAt: new Date(now + 480_900).toISOString(),
+      }],
+    })
+    renderLobby()
+    expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
+    expect(await screen.findByText('Round 1 in progress', undefined, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it('says the game has ended when the server closes it for an absent host', async () => {
+    const live = createMockLive()
+    let session: GameSessionResponse = baseSession
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(session)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+    )
+    renderLobby('/host/sessions/10', live.connectLive)
+    await screen.findByTestId('game-pin')
+
+    session = { ...baseSession, state: 'FINISHED', endReason: 'HOST_LEFT' }
+    act(() => live.emitEvent({
+      type: 'GAME_CLOSED', gameId: 10, serverTime: '2026-12-22T09:07:00Z',
+      data: { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [], standings: [] },
+    }))
+    expect(await screen.findByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    expect(screen.getByText('You were away for 7 minutes, so Graph basics closed.')).toBeInTheDocument()
+  })
+
+  it('says finished rounds are kept when a game with one closed for an absent host', async () => {
+    serveSession({
+      ...baseSession,
+      state: 'FINISHED',
+      endReason: 'HOST_LEFT',
+      rounds: [{ roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'ENDED' }],
+    })
+    renderLobby()
+    expect(await screen.findByText('You were away for 7 minutes, so Graph basics closed. Finished rounds are kept.')).toBeInTheDocument()
   })
 })
