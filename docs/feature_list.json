@@ -2063,7 +2063,7 @@
           "id": "WEB-6",
           "title": "Player lobby and avatar",
           "status": "in_progress",
-          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). The server sends HOST_AWAY, HOST_BACK and GAME_CLOSED since LS-7d; the page's tests simulate them. A page opened while the host is away doesn't show it yet: LS-7f added hostAwaySince and closesAt to GET /api/seats/me, which the page still has to read (WEB-8)."
+          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). The host's absence and why a game ended are also read over HTTP (LS-7f), so a reload keeps them; during a running round the notice says the round goes on. Checked against the real backend on 2026-12-22: joining by the QR link, avatar, removal, rejoining, matching countdowns, the notice after 2 minutes, the host coming back, and games closing after 7 minutes from the lobby and after a round. Joining from a real phone is still to be checked by the owner."
         },
         {
           "id": "WEB-7",
@@ -2074,8 +2074,8 @@
         {
           "id": "WEB-8",
           "title": "Lost connections and an away host",
-          "status": "todo",
-          "description": "The page side of LS-7; the server side is done. Today both pages show only a plain 'Reconnecting…' line and retry every 2 seconds, the player lobby learns that the host is away only from HOST_AWAY, so a reload loses the notice, and no page reads hostAwaySince, closesAt (over HTTP), or endReason. The rules are in this feature's decisions of 2026-12-22 and in docs/api/live-events.md.",
+          "status": "in_progress",
+          "description": "The page side of LS-7; the server side is done. Done with WEB-6: the player's notice after a reload, why a game ended on both pages, and no false 'removed' message after a finished game. Left: the reconnect countdown and 'Reconnected', and the host's countdown to closesAt. Today both pages show only a plain 'Reconnecting…' line and retry every 2 seconds. Wording (owner, 2026-12-22): 'Waiting for the host… The game ends at 4:39 PM if they don't come back.', with the lobby heading 'You're in, Mai!' meanwhile; during a round 'Waiting for the host… Keep playing, your round goes on.', without the time. The rules are in this feature's decisions of 2026-12-22 and in docs/api/live-events.md.",
           "acceptanceCriteria": [
             "When the live connection drops, player and host pages show 'Connection lost — reconnecting in 3… 2… 1' and try again after 1, 2, 4 seconds and so on, up to 10. Once connected they read the state again over HTTP and show 'Reconnected'.",
             "While the host's own live connection is down, their banner also counts down to when the game would close without them (closesAt). A host page with a working connection never shows its own absence.",
