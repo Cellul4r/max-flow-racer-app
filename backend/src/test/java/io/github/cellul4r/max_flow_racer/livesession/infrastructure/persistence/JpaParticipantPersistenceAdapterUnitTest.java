@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,8 +45,9 @@ class JpaParticipantPersistenceAdapterUnitTest {
 
     private final ParticipantJpaRepository participants = mock(ParticipantJpaRepository.class);
     private final GameSessionJpaRepository sessions = mock(GameSessionJpaRepository.class);
+    private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final JpaParticipantPersistenceAdapter adapter = new JpaParticipantPersistenceAdapter(participants,
-            sessions);
+            sessions, clock);
     private final NewParticipant alex = new NewParticipant(new Nickname("Alex"), Avatar.STAR,
             new SeatTokenDigest("ab".repeat(32)), NOW);
 
@@ -92,9 +95,13 @@ class JpaParticipantPersistenceAdapterUnitTest {
     }
 
     @Test
-    void rejectsMissingRepositories() {
-        assertThrows(IllegalArgumentException.class, () -> new JpaParticipantPersistenceAdapter(null, sessions));
-        assertThrows(IllegalArgumentException.class, () -> new JpaParticipantPersistenceAdapter(participants, null));
+    void rejectsMissingDependencies() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaParticipantPersistenceAdapter(null, sessions, clock));
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaParticipantPersistenceAdapter(participants, null, clock));
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaParticipantPersistenceAdapter(participants, sessions, null));
     }
 
     private static GameSessionEntity session(SessionState state) {

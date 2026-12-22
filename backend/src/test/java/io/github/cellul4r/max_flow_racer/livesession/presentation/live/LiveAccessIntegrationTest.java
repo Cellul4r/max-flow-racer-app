@@ -103,6 +103,22 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
         assertRefused(live.asPlayer(cy.cookie()), NOT_IN_GAME);
     }
 
+    /** LS-7e: the live connection follows the same hour as the player's HTTP reads. */
+    @Test
+    void aPlayerCannotListenAgainAnHourAfterTheGameEnds() throws Exception {
+        Game game = steps.launch(1);
+        Seat alex = steps.join(game, "Alex");
+        steps.startRound(game, 1).andExpect(status().isOk());
+        steps.endRound(game, 1).andExpect(status().isOk());
+        Connection justAfter = live.asPlayer(alex.cookie());
+        assertTrue(justAfter.isOpen());
+        justAfter.disconnect();
+
+        steps.moveFinishedGameIntoThePast(game, 61);
+
+        assertRefused(live.asPlayer(alex.cookie()), NOT_IN_GAME);
+    }
+
     @Test
     void anOwnerHeaderThatIsNotANumberIsRefused() throws Exception {
         assertRefused(live.asHost("abc"), NOT_IN_GAME);

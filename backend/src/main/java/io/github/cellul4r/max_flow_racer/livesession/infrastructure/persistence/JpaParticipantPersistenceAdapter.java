@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.SeatLifetime;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
@@ -51,13 +53,16 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
 
     private final ParticipantJpaRepository participants;
     private final GameSessionJpaRepository sessions;
+    private final Clock clock;
 
-    public JpaParticipantPersistenceAdapter(ParticipantJpaRepository participants, GameSessionJpaRepository sessions) {
-        if (participants == null || sessions == null) {
-            throw new IllegalArgumentException("Repositories must not be null");
+    public JpaParticipantPersistenceAdapter(ParticipantJpaRepository participants, GameSessionJpaRepository sessions,
+            Clock clock) {
+        if (participants == null || sessions == null || clock == null) {
+            throw new IllegalArgumentException("Repositories and clock must not be null");
         }
         this.participants = participants;
         this.sessions = sessions;
+        this.clock = clock;
     }
 
     @Override
@@ -83,7 +88,8 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<PlayerSeat> findActiveSeat(SeatTokenDigest digest) {
-        return participants.findBySeatTokenDigestAndRemovedAtIsNull(digest.value()).map(this::seatOf);
+        return participants.findWorkingSeat(digest.value(), SeatLifetime.endedAfter(clock.instant()))
+                .map(this::seatOf);
     }
 
     @Override

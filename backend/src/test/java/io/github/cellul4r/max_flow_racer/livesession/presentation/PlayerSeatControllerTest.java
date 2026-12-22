@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -113,8 +114,9 @@ class PlayerSeatControllerTest {
         String body = postJoin("{\"joinCode\": \"012345\", \"nickname\": \"Alex\"}")
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/seats/me")))
-                .andExpect(header().string("Set-Cookie",
-                        "mfr_seat=" + TOKEN + "; Path=/api; Secure; HttpOnly; SameSite=Strict"))
+                .andExpect(header().string("Set-Cookie", startsWith("mfr_seat=" + TOKEN
+                        + "; Path=/api; Max-Age=43200; Expires=")))
+                .andExpect(header().string("Set-Cookie", endsWith("; Secure; HttpOnly; SameSite=Strict")))
                 .andExpect(content().json(ALEX_JSON, JsonCompareMode.STRICT))
                 .andReturn().getResponse().getContentAsString();
         assertFalse(body.contains(TOKEN), "the token travels only in the cookie");

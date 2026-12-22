@@ -21,8 +21,18 @@ public interface ParticipantJpaRepository extends JpaRepository<ParticipantEntit
     /** The session's active seats in join order, oldest first; equal join times come in ID order. */
     List<ParticipantEntity> findBySessionIdAndRemovedAtIsNullOrderByJoinedAtAscIdAsc(long sessionId);
 
-    /** The active seat with this seat token digest. */
-    Optional<ParticipantEntity> findBySeatTokenDigestAndRemovedAtIsNull(String seatTokenDigest);
+    /**
+     * The seat with this token digest, if it still works: the player has not
+     * been removed, and their game is unfinished or ended after
+     * {@code gamesEndedAfter} ({@code SeatLifetime}). The only lookup by
+     * token, so no caller can skip that rule.
+     */
+    @Query("""
+            SELECT p FROM ParticipantEntity p JOIN GameSessionEntity s ON s.id = p.sessionId
+            WHERE p.seatTokenDigest = :seatTokenDigest AND p.removedAt IS NULL
+              AND (s.endedAt IS NULL OR s.endedAt > :gamesEndedAfter)
+            """)
+    Optional<ParticipantEntity> findWorkingSeat(String seatTokenDigest, Instant gamesEndedAfter);
 
     /** Changes an active seat's avatar; returns 0 when the seat is missing or removed. */
     @Modifying

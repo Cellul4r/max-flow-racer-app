@@ -1,6 +1,9 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseCookie;
@@ -13,14 +16,23 @@ class SeatCookieTest {
     /**
      * HttpOnly keeps page scripts from reading it, Secure keeps it off plain
      * HTTP, SameSite=Strict keeps other sites from using it, and Path=/api
-     * sends it only to the API. No Max-Age: it lasts until the browser closes.
+     * sends it only to the API.
      */
     @Test
-    void issuesTheTokenAsAnApiOnlyHttpOnlySecureStrictBrowserSessionCookie() {
+    void issuesTheTokenAsAnApiOnlyHttpOnlySecureStrictCookie() {
         ResponseCookie cookie = SeatCookie.issue(TOKEN);
 
-        assertEquals("mfr_seat=" + "A".repeat(43) + "; Path=/api; Secure; HttpOnly; SameSite=Strict",
-                cookie.toString());
+        assertEquals("A".repeat(43), cookie.getValue());
+        assertEquals("/api", cookie.getPath());
+        assertTrue(cookie.isSecure());
+        assertTrue(cookie.isHttpOnly());
+        assertEquals("Strict", cookie.getSameSite());
+    }
+
+    /** LS-7e: a player who closes their browser, or whose phone does, keeps their seat for 12 hours (FR-103). */
+    @Test
+    void lastsTwelveHoursSoClosingTheBrowserKeepsTheSeat() {
+        assertEquals(Duration.ofHours(12), SeatCookie.issue(TOKEN).getMaxAge());
     }
 
     @Test

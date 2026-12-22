@@ -9,7 +9,10 @@ import java.util.Optional;
  */
 public interface PlayerRoundGateway {
 
-    /** The participant ID of the active seat with this token; empty for a malformed, unknown, or removed seat. */
+    /**
+     * The participant ID of the active seat with this token; empty for a
+     * malformed, unknown, or removed seat, or one whose game ended too long ago.
+     */
     Optional<Long> findActivePlayer(String seatToken);
 
     /** The ID of round {@code roundNumber} in the player's own game; empty when it has no such round. */

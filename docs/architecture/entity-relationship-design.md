@@ -26,7 +26,7 @@ Round timing and the session's `ended_at` came with V5, and the host's absence a
 - `seat_token_digest` is the unique SHA-256 hex digest of the `mfr_seat` cookie's token; the token itself is never stored (NFR-020, NFR-025).
 - `removed_at` marks a seat the host removed; it is never earlier than `joined_at`. Deleting a session that has seats is restricted.
 
-A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, and the `(session_id, id)` key for attempts came with LS-3. A seat has no expiry column: LS-7 works it out from the game's `ended_at`.
+A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, and the `(session_id, id)` key for attempts came with LS-3. A seat has no expiry column: it works while the game is unfinished and for 1 hour after its `ended_at` (`SeatLifetime`, LS-7e). The browser keeps the cookie for 12 hours from joining.
 
 [V5](../../backend/src/main/resources/db/migration/V5__add_round_timing_and_results.sql) (LIVE-SESSION LS-4c) adds round timing, the game's end, and round points. Settled here:
 
@@ -166,7 +166,7 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- Authentication method and account credential schema. Issuing the seat token at join is settled by V3; the seat's lifetime is worked out from the game's `ended_at` (LS-7), without rotation.
+- Authentication method and account credential schema. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
 - Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, and host recovery by V6.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.

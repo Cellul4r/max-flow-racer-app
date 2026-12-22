@@ -8,7 +8,11 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
 /** The wristband scanner: finds a player's own seat from their seat cookie. */
 public interface PlayerSeatGateway {
 
-    /** The active seat with this digest, with its game's title and state; empty for unknown or removed seats. */
+    /**
+     * The active seat with this digest, with its game's title and state;
+     * empty for an unknown or removed seat, or one whose game ended an hour
+     * ago or more ({@code SeatLifetime}).
+     */
     Optional<PlayerSeat> findActiveSeat(SeatTokenDigest digest);
 
     /** Changes the avatar of an active seat. */

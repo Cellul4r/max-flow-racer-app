@@ -46,6 +46,15 @@ public final class LiveGameSteps {
 
     /** A Guided game of {@code rounds} 5-minute rounds, launched by a new host. */
     public Game launch(int rounds) throws Exception {
+        return launch(rounds, "GUIDED");
+    }
+
+    /** A Challenge game, which saves a move's numbers even when they are wrong. */
+    public Game launchChallenge(int rounds) throws Exception {
+        return launch(rounds, "CHALLENGE");
+    }
+
+    private Game launch(int rounds, String mode) throws Exception {
         long host = HOSTS.incrementAndGet();
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
@@ -57,9 +66,9 @@ public final class LiveGameSteps {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "title": "Live race", "description": null, "difficulty": "EASY",
-                                  "mode": "GUIDED", "penaltiesEnabled": false, "spectatingEnabled": false,
+                                  "mode": "%s", "penaltiesEnabled": false, "spectatingEnabled": false,
                                   "rounds": [ %s ] }
-                                """.formatted(roundsJson)))
+                                """.formatted(mode, roundsJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
         MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)
@@ -146,6 +155,17 @@ public final class LiveGameSteps {
     public void moveLaunchIntoThePast(Game game) {
         jdbc.update("UPDATE game_sessions SET launched_at = launched_at - INTERVAL '10 minutes' WHERE id = ?",
                 game.id());
+    }
+
+    /** As if the whole finished game had happened this much earlier. Its own times move together. */
+    public void moveFinishedGameIntoThePast(Game game, int minutes) {
+        jdbc.update("""
+                UPDATE game_sessions
+                SET launched_at = launched_at - make_interval(mins => ?),
+                    host_disconnected_at = host_disconnected_at - make_interval(mins => ?),
+                    ended_at = ended_at - make_interval(mins => ?)
+                WHERE id = ?
+                """, minutes, minutes, minutes, game.id());
     }
 
     public static String body(MvcResult result) throws Exception {

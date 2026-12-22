@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -58,6 +59,9 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String SEAT_COOKIE = "mfr_seat";
     private static final AtomicLong HOSTS = new AtomicLong(950_000);
+    /** Everything a player reads with their seat cookie. */
+    private static final List<String> SEAT_PATHS = List.of("/api/seats/me", "/api/seats/me/results",
+            "/api/seats/me/rounds/1/results", "/api/seats/me/rounds/1/attempt");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     @Autowired
@@ -345,6 +349,28 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(status().isConflict());
     }
 
+    /** LS-7e: players can read the results for an hour after the game; then their cookie opens nothing. */
+    @Test
+    void aSeatStopsWorkingAnHourAfterTheGameEnds() throws Exception {
+        Game game = launchGame(1);
+        Cookie alex = seatCookie(join(game.pin(), "Alex").andReturn());
+        startRound(game, 1).andExpect(status().isOk());
+        endRound(game, 1).andExpect(jsonPath("$.state").value("FINISHED"));
+
+        moveFinishedGameIntoThePast(game, 59);
+        for (String path : SEAT_PATHS) {
+            mvc.perform(get(path).cookie(alex)).andExpect(status().is(not(401)));
+        }
+
+        moveFinishedGameIntoThePast(game, 2);
+        for (String path : SEAT_PATHS) {
+            mvc.perform(get(path).cookie(alex))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.message").value("You're not in this game. Enter the game PIN to join."));
+        }
+        gameResults(game).andExpect(status().isOk());
+    }
+
     @Test
     void aFinishedGamesPinOpensNothing() throws Exception {
         Game game = launchGame();
@@ -445,6 +471,17 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                     deadline_at = deadline_at - INTERVAL '6 minutes'
                 WHERE session_id = ? AND round_number = ?
                 """, game.sessionId(), roundNumber);
+    }
+
+    /** As if the whole finished game had happened this much earlier. Its own times move together. */
+    private void moveFinishedGameIntoThePast(Game game, int minutes) {
+        jdbc.update("""
+                UPDATE game_sessions
+                SET launched_at = launched_at - make_interval(mins => ?),
+                    host_disconnected_at = host_disconnected_at - make_interval(mins => ?),
+                    ended_at = ended_at - make_interval(mins => ?)
+                WHERE id = ?
+                """, minutes, minutes, minutes, game.sessionId());
     }
 
     private ResultActions roundResults(Game game, int roundNumber) throws Exception {

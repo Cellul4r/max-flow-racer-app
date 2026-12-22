@@ -1,5 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import java.time.Duration;
+
 import org.springframework.http.ResponseCookie;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
@@ -16,13 +18,16 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.PlayerSeatCookie;
  * <li>{@code SameSite=Strict}: other sites can't make the browser act as the
  * player.</li>
  * <li>{@code Path=/api}: sent only to the API.</li>
- * <li>No {@code Max-Age}: it lasts until the browser closes. The reconnect
- * lifetime comes with LS-7.</li>
+ * <li>{@code Max-Age} of 12 hours from joining: a player who closes their
+ * browser, or whose phone does, keeps their seat (LS-7e). The server decides
+ * when the seat itself stops working ({@code SeatLifetime}).</li>
  * </ul>
  */
 final class SeatCookie {
     static final String NAME = PlayerSeatCookie.NAME;
     static final String DESCRIPTION = PlayerSeatCookie.DESCRIPTION;
+
+    private static final Duration MAX_AGE = Duration.ofHours(12);
 
     private SeatCookie() {
     }
@@ -30,6 +35,7 @@ final class SeatCookie {
     static ResponseCookie issue(SeatToken token) {
         return ResponseCookie.from(NAME, token.value())
                 .path("/api")
+                .maxAge(MAX_AGE)
                 .secure(true)
                 .httpOnly(true)
                 .sameSite("Strict")

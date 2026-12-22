@@ -187,8 +187,8 @@ public class LiveSessionConfiguration {
     /** One adapter serves all three seat gateways. */
     @Bean
     ParticipantRepository participantRepository(ParticipantJpaRepository participants,
-            GameSessionJpaRepository sessions) {
-        return new JpaParticipantPersistenceAdapter(participants, sessions);
+            GameSessionJpaRepository sessions, Clock clock) {
+        return new JpaParticipantPersistenceAdapter(participants, sessions, clock);
     }
 
     /** SecureRandom, so a seat token can't be guessed from others. */
@@ -346,7 +346,8 @@ public class LiveSessionConfiguration {
 
     /** Gameplay's seat and round lookup: the player behind a seat cookie, and a round of their own game. */
     @Bean
-    PlayerRoundGateway playerRoundGateway(ParticipantJpaRepository participants, SessionRoundJpaRepository rounds) {
-        return new JpaPlayerRoundAdapter(participants, rounds);
+    PlayerRoundGateway playerRoundGateway(ParticipantJpaRepository participants, SessionRoundJpaRepository rounds,
+            Clock clock) {
+        return new JpaPlayerRoundAdapter(participants, rounds, clock);
     }
 }

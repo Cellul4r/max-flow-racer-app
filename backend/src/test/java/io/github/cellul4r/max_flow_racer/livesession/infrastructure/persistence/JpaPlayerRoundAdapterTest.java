@@ -2,6 +2,11 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
@@ -10,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -44,9 +51,19 @@ class JpaPlayerRoundAdapterTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
     }
 
+    private static final Instant NOW = Instant.parse("2026-12-07T12:00:00Z");
     private static final String ANA_SEAT = "A".repeat(43);
     private static final String REMOVED_SEAT = "R".repeat(43);
     private static final String UNKNOWN_SEAT = "U".repeat(43);
+
+    /** The adapter reads the time from the application's clock; here it stands still. */
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        Clock clock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
 
     @Autowired
     private JpaPlayerRoundAdapter adapter;
@@ -54,6 +71,7 @@ class JpaPlayerRoundAdapterTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    private long gameA;
     private long ana;
     private long gameARound2;
 
@@ -64,7 +82,7 @@ class JpaPlayerRoundAdapterTest {
                                             reference_max_flow)
                 VALUES (42, 'EASY', 1, 'v1', 5) RETURNING id
                 """, Long.class);
-        long gameA = game("482915");
+        gameA = game("482915");
         long gameB = game("731046");
         round(gameB, 1, problem);
         round(gameB, 2, problem);
@@ -89,6 +107,16 @@ class JpaPlayerRoundAdapterTest {
         assertEquals(Optional.empty(), adapter.findActivePlayer(REMOVED_SEAT));
     }
 
+    /** LS-7e: the same rule as live-session's own lookup, so a player can't act where they can't look. */
+    @Test
+    void aFinishedGamesSeatWorksForLessThanAnHour() {
+        finishGameA(NOW.minus(Duration.ofHours(1)).plusMillis(1));
+        assertEquals(Optional.of(ana), adapter.findActivePlayer(ANA_SEAT));
+
+        finishGameA(NOW.minus(Duration.ofHours(1)));
+        assertEquals(Optional.empty(), adapter.findActivePlayer(ANA_SEAT));
+    }
+
     @Test
     void anUnknownOrMalformedTokenFindsNoOne() {
         assertEquals(Optional.empty(), adapter.findActivePlayer(UNKNOWN_SEAT));
@@ -106,6 +134,11 @@ class JpaPlayerRoundAdapterTest {
     void aRoundNumberTheGameDoesNotHaveFindsNothing() {
         assertEquals(Optional.empty(), adapter.findRoundOfPlayer(ana, 3));
         assertEquals(Optional.empty(), adapter.findRoundOfPlayer(Long.MAX_VALUE, 1), "an unknown player");
+    }
+
+    private void finishGameA(Instant endedAt) {
+        jdbc.update("UPDATE game_sessions SET state = 'FINISHED', ended_at = ?, end_reason = 'COMPLETED' WHERE id = ?",
+                Timestamp.from(endedAt), gameA);
     }
 
     private long game(String joinCode) {
