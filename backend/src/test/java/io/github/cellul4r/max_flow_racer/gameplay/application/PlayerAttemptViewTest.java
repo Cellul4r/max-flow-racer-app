@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryEntry;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryEntry;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
 
 /** The reload view is complete and cannot be changed once made. */

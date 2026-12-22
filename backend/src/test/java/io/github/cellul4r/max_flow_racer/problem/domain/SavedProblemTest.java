@@ -8,7 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 
 class SavedProblemTest {

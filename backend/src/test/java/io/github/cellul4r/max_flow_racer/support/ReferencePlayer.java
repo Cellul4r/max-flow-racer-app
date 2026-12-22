@@ -23,9 +23,9 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAnalysis;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAugmentation;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceFlowAnalyzer;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAnalysis;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceFlowAnalyzer;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;

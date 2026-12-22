@@ -5,9 +5,9 @@ import java.util.Optional;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryEntry;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryEntry;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 

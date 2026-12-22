@@ -30,8 +30,8 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfigurat
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 class UpdateGameConfigurationUseCaseTest {
     private final LoadGameConfigurationGateway loadGateway = mock(LoadGameConfigurationGateway.class);

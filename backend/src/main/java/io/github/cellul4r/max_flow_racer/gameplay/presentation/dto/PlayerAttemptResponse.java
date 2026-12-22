@@ -5,7 +5,7 @@ import java.util.List;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.application.PlayerAttemptView;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.problem.dto.GenerateProblemPreviewResponse.Graph;
 import io.swagger.v3.oas.annotations.media.Schema;
 

@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
+package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history;
 
 /**
  * A step's per-attempt number: 1, 2, 3... in creation order, never reused.

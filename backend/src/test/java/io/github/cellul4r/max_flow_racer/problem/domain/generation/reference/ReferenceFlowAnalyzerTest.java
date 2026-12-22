@@ -1,5 +1,6 @@
-package io.github.cellul4r.max_flow_racer.problem.domain.generation;
+package io.github.cellul4r.max_flow_racer.problem.domain.generation.reference;
 
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
@@ -70,9 +71,8 @@ class ReferenceFlowAnalyzerTest {
     @ParameterizedTest
     @EnumSource(Difficulty.class)
     void matchesIndependentCutOracleAndReplayForCandidateGraphs(Difficulty difficulty) {
-        SeededDagGenerator generator = new SeededDagGenerator();
         for (long seed = 0; seed < 64; seed++) {
-            FlowNetwork graph = generator.create(difficulty, seed);
+            FlowNetwork graph = candidateGraph(difficulty, seed);
             ReferenceAnalysis result = analyzer.analyze(graph);
             assertEquals(minimumCut(graph), result.maxFlow(), difficulty + " seed " + seed);
             assertEquals(result.maxFlow(), replay(graph, result.augmentations()).flow());

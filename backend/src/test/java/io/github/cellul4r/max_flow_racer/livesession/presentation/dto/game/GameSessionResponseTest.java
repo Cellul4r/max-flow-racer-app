@@ -17,7 +17,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.RoundProgressResponse;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 class GameSessionResponseTest {
 

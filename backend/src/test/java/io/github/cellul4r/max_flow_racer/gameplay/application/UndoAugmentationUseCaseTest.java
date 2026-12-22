@@ -10,10 +10,10 @@ import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
 
 /** GAMEPLAY-CORE US2: Undo goes back one move, keeps Redo, and is saved like any other change. */

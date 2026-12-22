@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.problem.domain.generation;
+package io.github.cellul4r.max_flow_racer.problem.domain.generation.reference;
 
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 

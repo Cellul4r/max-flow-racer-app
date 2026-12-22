@@ -26,8 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAugmentation;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceFlowAnalyzer;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceFlowAnalyzer;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;

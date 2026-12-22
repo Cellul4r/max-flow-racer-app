@@ -26,12 +26,12 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProbl
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.FinalAnswerReply;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StaleAttemptException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 
 /**

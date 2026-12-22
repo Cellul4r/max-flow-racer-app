@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.problem.domain.generation;
+package io.github.cellul4r.max_flow_racer.problem.domain.generation.settings;
 
 public enum Difficulty {
     EASY(new GenerationSettings(5, 6, 1, 9, 2, 3, CancellationPolicy.REFERENCE_FORWARD_ONLY)),

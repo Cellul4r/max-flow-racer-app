@@ -17,7 +17,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /** Saved sessions as the use cases return them, for the web-layer tests. */
 public final class LiveSessionPresentationFixtures {

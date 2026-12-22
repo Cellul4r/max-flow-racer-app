@@ -1,7 +1,7 @@
 package io.github.cellul4r.max_flow_racer.problem.application;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 
 public final class GenerateProblemPreviewUseCase {

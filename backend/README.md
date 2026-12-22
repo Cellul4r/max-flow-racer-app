@@ -160,11 +160,11 @@ The OpenAPI Spring profile configures temporary generation ports and development
 
 ## Domain graph generation
 
-The pure-Java domain supports versioned Easy, Medium, and Hard presets. Types are grouped under `problem.domain.graph`, `problem.domain.residual`, and `problem.domain.generation`.
+The pure-Java domain supports versioned Easy, Medium, and Hard presets. Types are grouped under `problem.domain.graph`, `problem.domain.residual`, and `problem.domain.generation` (with its presets in `generation.settings` and the reference solution in `generation.reference`).
 
 ```java
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 var problem = new GraphGenerator().generate(Difficulty.HARD, 42L);
 var graph = problem.graph();

@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
+package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,7 +28,7 @@ import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
  * <p>Immutable: every change returns a new history. A class rather than a record
  * because it protects "head is always on the line", which a public record
  * constructor could not. It only navigates; revisions, modes, and retries
- * belong to {@link PlayerAttempt}, and it never checks whether a move is right.
+ * belong to {@code PlayerAttempt}, and it never checks whether a move is right.
  */
 public final class AttemptHistory {
     private final PlayerSnapshot start;

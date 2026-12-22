@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientA
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RedoAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerFailure;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;

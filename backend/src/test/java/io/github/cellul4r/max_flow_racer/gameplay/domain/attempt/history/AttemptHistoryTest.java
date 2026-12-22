@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
+package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history;
 
 import static io.github.cellul4r.max_flow_racer.gameplay.domain.GameplayFixtures.*;
 import static org.junit.jupiter.api.Assertions.*;

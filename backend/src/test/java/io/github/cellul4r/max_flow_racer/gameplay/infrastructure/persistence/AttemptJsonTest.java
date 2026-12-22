@@ -18,7 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.ResidualEdit;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.AttemptJson.FinalAnswerPayload;

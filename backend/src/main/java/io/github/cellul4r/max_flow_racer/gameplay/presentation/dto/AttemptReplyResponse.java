@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.gameplay.presentation.dto;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

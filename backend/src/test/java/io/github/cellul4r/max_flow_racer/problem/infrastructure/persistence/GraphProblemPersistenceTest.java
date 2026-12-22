@@ -21,12 +21,12 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GeneratedProblem;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GenerationProvenance;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAnalysis;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAnalysis;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;

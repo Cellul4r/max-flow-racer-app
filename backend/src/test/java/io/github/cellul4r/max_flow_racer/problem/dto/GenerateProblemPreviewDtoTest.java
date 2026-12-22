@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.problem.dto;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.problem.application.GenerateProblemPreviewUseCase;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;

@@ -17,7 +17,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /**
  * Shared setup for the live-session use-case tests: a host's saved

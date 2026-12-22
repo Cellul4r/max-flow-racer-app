@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

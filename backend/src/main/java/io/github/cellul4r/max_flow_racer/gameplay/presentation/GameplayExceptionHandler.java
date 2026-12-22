@@ -17,8 +17,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundNot
 import io.github.cellul4r.max_flow_racer.gameplay.application.exception.UnknownRoundException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptNotSolvingException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.ClientActionIdReusedException;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StaleAttemptException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.InvalidFinalAnswerException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.IncorrectMoveException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.InvalidMoveException;

@@ -10,7 +10,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfigura
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /** Launched sessions for the persistence tests. */
 public final class SessionPersistenceFixtures {

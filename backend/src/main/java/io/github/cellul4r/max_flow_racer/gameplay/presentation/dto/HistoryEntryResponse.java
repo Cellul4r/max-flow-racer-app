@@ -1,6 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameplay.presentation.dto;
 
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryEntry;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryEntry;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

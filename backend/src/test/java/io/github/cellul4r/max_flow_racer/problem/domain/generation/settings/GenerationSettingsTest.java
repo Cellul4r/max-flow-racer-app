@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.problem.domain.generation;
+package io.github.cellul4r.max_flow_racer.problem.domain.generation.settings;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

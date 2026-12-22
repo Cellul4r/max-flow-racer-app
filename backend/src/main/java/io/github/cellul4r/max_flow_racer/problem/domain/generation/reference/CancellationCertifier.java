@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.problem.domain.generation;
+package io.github.cellul4r.max_flow_racer.problem.domain.generation.reference;
 
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
@@ -10,10 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-final class CancellationCertifier {
+public final class CancellationCertifier {
     private final ReferenceFlowAnalyzer analyzer = new ReferenceFlowAnalyzer();
 
-    Optional<CancellationCertificate> find(FlowNetwork graph, ReferenceAnalysis analysis) {
+    public Optional<CancellationCertificate> find(FlowNetwork graph, ReferenceAnalysis analysis) {
         if (graph.nodes().size() < 4) {
             return Optional.empty();
         }
@@ -45,7 +45,7 @@ final class CancellationCertifier {
         return Optional.of(new CancellationCertificate(prefix, state.flow()));
     }
 
-    boolean isValid(FlowNetwork graph, CancellationCertificate certificate, long maximumFlow) {
+    public boolean isValid(FlowNetwork graph, CancellationCertificate certificate, long maximumFlow) {
         if (graph == null || certificate == null || certificate.flowAfterPrefix() >= maximumFlow) {
             return false;
         }

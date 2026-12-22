@@ -1,5 +1,7 @@
 package io.github.cellul4r.max_flow_racer.problem.domain.generation;
 
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
@@ -16,11 +18,11 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-final class GenerationTestSupport {
+public final class GenerationTestSupport {
     private GenerationTestSupport() {
     }
 
-    static FlowNetwork graph(int nodeCount, int[][] connections) {
+    public static FlowNetwork graph(int nodeCount, int[][] connections) {
         List<NodeId> nodes = java.util.stream.LongStream.rangeClosed(1, nodeCount).mapToObj(NodeId::new).toList();
         java.util.ArrayList<Edge> edges = new java.util.ArrayList<>();
         for (int[] connection : connections) {
@@ -30,8 +32,13 @@ final class GenerationTestSupport {
         return new FlowNetwork(nodes, edges, nodes.getFirst(), nodes.getLast());
     }
 
+    /** The graph the hidden generator makes for a seed, for tests outside its package. */
+    public static FlowNetwork candidateGraph(Difficulty difficulty, long seed) {
+        return new SeededDagGenerator().create(difficulty, seed);
+    }
+
     // Independent exhaustive cut oracle; no production residual/path code is used.
-    static long minimumCut(FlowNetwork graph) {
+    public static long minimumCut(FlowNetwork graph) {
         List<NodeId> inner = graph.nodes().stream()
                 .filter(node -> !node.equals(graph.source()) && !node.equals(graph.sink())).toList();
         if (inner.size() > 20) {
@@ -57,7 +64,7 @@ final class GenerationTestSupport {
         return minimum;
     }
 
-    static Replay replay(FlowNetwork graph, List<ReferenceAugmentation> trace) {
+    public static Replay replay(FlowNetwork graph, List<ReferenceAugmentation> trace) {
         Map<EdgeId, Edge> edges = new HashMap<>();
         Map<EdgeId, Long> flows = new HashMap<>();
         for (Edge edge : graph.edges()) {
@@ -102,10 +109,10 @@ final class GenerationTestSupport {
         return new Replay(total, Map.copyOf(flows));
     }
 
-    static ResidualEdgeId forward(long id) {
+    public static ResidualEdgeId forward(long id) {
         return new ResidualEdgeId(new EdgeId(id), ResidualDirection.FORWARD);
     }
 
-    record Replay(long flow, Map<EdgeId, Long> flows) {
+    public record Replay(long flow, Map<EdgeId, Long> flows) {
     }
 }

@@ -6,7 +6,7 @@ The backend implements difficulty-driven problem generation (FR-011, FR-019 thro
 
 - `problem.domain.graph` owns the original graph and positive numeric node/edge identities.
 - `problem.domain.residual` owns residual identities, capacities, directions, and initial residual construction. It depends on `graph`.
-- `problem.domain.generation` owns presets, candidate construction, reference analysis, cancellation certification, bounded retries, and fallback. It depends on `graph` and `residual`.
+- `problem.domain.generation` owns presets, candidate construction, reference analysis, cancellation certification, bounded retries, and fallback. Its presets are in `generation.settings`, and the reference analysis and cancellation certificates in `generation.reference`. It depends on `graph` and `residual`.
 - `problem.application` coordinates preview generation using a caller-provided seed. Spring wiring is in `problem.framework.config`.
 - `problem.presentation` and `problem.dto` expose the graph through HTTP; the controller supplies a random seed. Shared HTTP error handling stays in `shared.presentation.error`.
 

@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
+package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 

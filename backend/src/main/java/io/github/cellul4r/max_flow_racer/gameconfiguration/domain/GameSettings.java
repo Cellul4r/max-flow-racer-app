@@ -1,6 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameconfiguration.domain;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /**
  * The host-editable settings of a game configuration, valid by construction.
