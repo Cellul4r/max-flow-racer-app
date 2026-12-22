@@ -12,11 +12,30 @@ export function formatJoinCode(code: string): string {
   return /^\d{6}$/.test(digits) ? `${digits.slice(0, 3)} ${digits.slice(3)}` : code
 }
 
-/** Displays the host join address shown on the classroom projector. */
-export function joinAddressDisplay(): string {
-  const configured = import.meta.env.VITE_PUBLIC_JOIN_URL
-  const raw = configured || (typeof window !== 'undefined' ? window.location.host : 'localhost')
-  return raw.replace(/^https?:\/\//, '').replace(/\/$/, '')
+type PageAddress = Pick<Location, 'protocol' | 'host'>
+
+/** The full address of the join page: VITE_PUBLIC_JOIN_URL when set, otherwise this site's own. */
+function joinUrl(configured: string | undefined, page: PageAddress): string {
+  const base = configured || `${page.protocol}//${page.host}`
+  const withProtocol = /^https?:\/\//.test(base) ? base : `https://${base}`
+  return `${withProtocol.replace(/\/$/, '').replace(/\/join$/, '')}/join`
+}
+
+/** The address players type, without the protocol. */
+export function joinAddressDisplay(
+  configured: string | undefined = import.meta.env.VITE_PUBLIC_JOIN_URL,
+  page: PageAddress = window.location,
+): string {
+  return joinUrl(configured, page).replace(/^https?:\/\//, '')
+}
+
+/** What the QR code opens: the join page with the PIN filled in. */
+export function joinLink(
+  pin: string,
+  configured: string | undefined = import.meta.env.VITE_PUBLIC_JOIN_URL,
+  page: PageAddress = window.location,
+): string {
+  return `${joinUrl(configured, page)}?pin=${pin}`
 }
 
 /** Concise one-line session summary shown in the projector header (never includes graphs or answers). */

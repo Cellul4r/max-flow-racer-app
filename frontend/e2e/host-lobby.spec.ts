@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import jsQR from 'jsqr'
 import { contrastFailures, theme } from './theme-helpers'
 
 // Fixture-backed: page.route answers the HTTP API, so these check the Host live launch flow
@@ -310,3 +311,45 @@ test('a tall dialog scrolls inside a small phone screen', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Start lobby' }).click()
   await expect(page).toHaveURL(/\/host\/sessions\/10$/)
 })
+
+/** Reads the QR code from a picture of it, as a phone's camera would. */
+async function scan(page: Page) {
+  const picture = await page.getByRole('img', { name: /QR code/ }).screenshot()
+  const { data, width, height } = await page.evaluate(async source => {
+    const image = new Image()
+    image.src = source
+    await image.decode()
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0)
+    return { data: [...context.getImageData(0, 0, image.width, image.height).data], width: image.width, height: image.height }
+  }, `data:image/png;base64,${picture.toString('base64')}`)
+  return jsQR(Uint8ClampedArray.from(data), width, height)?.data
+}
+
+for (const width of [320, 768, 1024, 1280, 1920]) {
+  test(`the QR code opens the join page with the PIN in both themes at ${width}px, also after a refresh`, async ({ page, browserName, baseURL }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await serveApi(page, [])
+    await page.goto('/host/sessions/10')
+    const link = `${baseURL}/join?pin=042719`
+    // Read from the back of a room: neither the PIN nor the address may break across lines.
+    for (const text of [page.getByTestId('game-pin'), page.getByText(/\/join$/)]) {
+      expect(await text.evaluate(element => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size
+      })).toBe(1)
+    }
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await settled(page)
+      expect(await scan(page)).toBe(link)
+      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`host-qr-${dark ? 'dark' : 'light'}-${width}.png`) })
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.reload()
+    expect(await scan(page)).toBe(link)
+  })
+}

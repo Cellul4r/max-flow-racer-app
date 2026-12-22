@@ -292,6 +292,8 @@ describe('HostSessionPage', () => {
     renderLobby()
 
     expect(await screen.findByText('Join the game at')).toBeInTheDocument()
+    expect(screen.getByText('localhost:3000/join')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'QR code to join with PIN 042719' })).toBeInTheDocument()
   })
 
   it('explains what exiting the lobby does and the 7-minute limit, and leaves only on confirm', async () => {

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Check, Copy, Lock, Play, Users, WifiOff } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   getGetGameSessionQueryKey,
   useStartRound,
@@ -10,7 +11,7 @@ import { ApiError } from '@/api/http'
 import type { LiveConnectionState } from '@/api/live'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
 import { Button } from '@/components/ui/button'
-import { formatJoinCode, joinAddressDisplay, LOBBY_CAPACITY } from './format'
+import { formatJoinCode, joinAddressDisplay, joinLink, LOBBY_CAPACITY } from './format'
 import { PlayerTile } from './PlayerTile'
 import { RemovePlayerDialog } from './RemovePlayerDialog'
 import { WaitingDots } from '@/components/session/WaitingDots'
@@ -91,17 +92,29 @@ export function HostLobbyView({
         {/* Top projector join band */}
         <section
           aria-label="Join details"
-          className="flex flex-col items-start justify-between gap-5 rounded-2xl border bg-card p-5 sm:flex-row sm:gap-6 sm:items-center sm:p-8 lg:px-10"
+          className="flex flex-col items-start justify-between gap-5 rounded-2xl border bg-card p-5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-8 sm:p-8 lg:px-10 xl:flex xl:flex-row xl:items-center"
         >
           <div className="grid gap-1">
             <p className="text-base font-medium text-muted-foreground sm:text-xl">Join the game at</p>
-            <p className="text-2xl font-bold tracking-tight text-foreground break-all sm:text-4xl lg:text-5xl">
+            <p className="text-2xl font-bold tracking-tight text-foreground break-all sm:text-4xl lg:text-5xl xl:text-4xl 2xl:text-5xl">
               {joinAddress}
             </p>
             <p className="text-sm text-muted-foreground sm:text-lg">on a phone or laptop</p>
           </div>
 
-          <div className="flex flex-col items-start gap-2 sm:items-end">
+          {/* Dark on white in both themes: many cameras can't read an inverted code. */}
+          <QRCodeSVG
+            value={joinLink(session.joinCode)}
+            role="img"
+            title=""
+            aria-label={`QR code to join with PIN ${session.joinCode}`}
+            marginSize={4}
+            bgColor="#ffffff"
+            fgColor="#0f172a"
+            className="order-last size-40 shrink-0 self-center rounded-xl border sm:order-none sm:row-span-2 sm:size-56 lg:size-64 xl:size-48"
+          />
+
+          <div className="flex flex-col items-start gap-2 xl:items-end">
             <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground sm:text-base">
               <span aria-hidden className="size-2.5 rounded-full bg-primary motion-safe:animate-pulse" />
               Game PIN
@@ -109,7 +122,7 @@ export function HostLobbyView({
             <p
               data-testid="game-pin"
               aria-label={`Game PIN ${session.joinCode.split('').join(' ')}`}
-              className="text-5xl font-bold leading-none tracking-[0.08em] text-foreground tabular-nums sm:text-7xl lg:text-8xl"
+              className="text-5xl font-bold leading-none tracking-[0.08em] whitespace-nowrap text-foreground tabular-nums sm:text-7xl lg:text-8xl"
             >
               {formattedPin}
             </p>

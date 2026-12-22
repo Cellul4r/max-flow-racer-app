@@ -78,6 +78,8 @@ Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_
 
 Until host login exists (HOST-AUTH), `apiFetch` sends every request with the temporary host identity header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). It only chooses whose saved games the host pages show and is not authentication. To act as another host, set a different number in `.env.local` and restart the dev server.
 
+`VITE_PUBLIC_JOIN_URL` is the site address the host lobby shows to players and puts in the QR code, for example `https://race.example.com`. Empty means the address the host page was opened at.
+
 Springdoc derives `openapi.json` from backend HTTP controllers and DTOs. Give new operations stable operation IDs and document success/error responses as each story introduces endpoints. WebSocket events need separate contracts.
 
 Run `npm run api:sync` after changing an API. Commit `openapi.json`, `src/api/generated/`, the generator configuration, and relevant lockfile changes together. Do not edit generated files. Generation owns and may replace everything under `src/api/generated/`; handwritten code belongs elsewhere. The client is split by backend module: each module's hooks are in `src/api/generated/<module>/<module>.ts`, the types are in `src/api/generated/models/` (one file per type, re-exported by `models/index.ts`), and `src/api/generated/index.ts` re-exports every module. The module folder comes from the `@Tag` on the backend controller.
