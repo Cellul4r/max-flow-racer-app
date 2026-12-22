@@ -1,0 +1,280 @@
+import { onlineManager } from '@tanstack/react-query'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { Route, Routes, useLocation } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import type { PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
+import type { CreatePlayerLiveClientOptions, GameLiveEvent } from '@/api/live'
+import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
+import { server } from '@/test/server'
+import PlayerLobbyPage from './PlayerLobbyPage'
+
+const lobby = (changes: Partial<PlayerLobbyResponse> = {}): PlayerLobbyResponse => ({
+  sessionId: 10,
+  title: 'Graph basics',
+  state: 'LOBBY',
+  serverTime: new Date().toISOString(),
+  me: { playerId: 1, sessionId: 10, nickname: 'Mai', avatar: 'CIRCLE' },
+  players: [
+    { playerId: 1, nickname: 'Mai', avatar: 'CIRCLE' },
+    { playerId: 2, nickname: 'Alex', avatar: 'STAR' },
+  ],
+  rounds: [
+    { roundNumber: 1, timeLimitMinutes: 8, state: 'PENDING' },
+    { roundNumber: 2, timeLimitMinutes: 10, state: 'PENDING' },
+  ],
+  ...changes,
+})
+
+const round = (startsInMs: number, state: RoundProgressResponse['state'] = 'COUNTDOWN'): RoundProgressResponse => ({
+  roundNumber: 1,
+  timeLimitMinutes: 8,
+  state,
+  startedAt: new Date(Date.now() + startsInMs).toISOString(),
+  deadlineAt: new Date(Date.now() + startsInMs + 480_000).toISOString(),
+})
+
+function mockLive() {
+  let options: CreatePlayerLiveClientOptions | null = null
+  const deactivate = vi.fn().mockResolvedValue(undefined)
+  const event = (type: GameLiveEvent['type'], data: object = {}) => act(() => options!.onEvent({
+    type, gameId: 10, serverTime: new Date().toISOString(), data,
+  } as GameLiveEvent))
+  return {
+    connect: (given: CreatePlayerLiveClientOptions) => {
+      options = given
+      return { deactivate }
+    },
+    deactivate,
+    event,
+    connected: () => act(() => options!.onConnected()),
+    refuse: (message: string) => act(() => options!.onRefused(message)),
+  }
+}
+
+function Join() {
+  return <h1>Join page: {(useLocation().state as { notice?: string } | null)?.notice}</h1>
+}
+
+const serve = (get: () => Response) => server.use(http.get(`${testOrigin}/api/seats/me`, get))
+
+async function open(view: PlayerLobbyResponse = lobby()) {
+  const live = mockLive()
+  serve(() => HttpResponse.json(view))
+  renderPage(live)
+  await screen.findByText('Graph basics')
+  return live
+}
+
+function renderPage(live = mockLive()) {
+  renderWithProviders(
+    <Routes>
+      <Route path="/lobby" element={<PlayerLobbyPage connectLive={live.connect} />} />
+      <Route path="/join" element={<Join />} />
+    </Routes>,
+    { route: '/lobby' },
+  )
+}
+
+describe('PlayerLobbyPage', () => {
+  useTestApiOrigin()
+
+  it('shows my own card first, then the other players', async () => {
+    await open()
+    expect(screen.getByRole('heading', { level: 1, name: /Waiting for the host to start/ })).toBeInTheDocument()
+    const mine = screen.getByRole('region', { name: 'You' })
+    expect(mine).toHaveTextContent('Mai')
+    const others = screen.getByRole('list', { name: 'Other players' })
+    expect(within(others).getAllByRole('listitem')).toHaveLength(1)
+    expect(others).toHaveTextContent('Alex')
+  })
+
+  it('follows players joining, changing avatar and leaving', async () => {
+    const live = await open()
+    live.event('PLAYER_JOINED', { playerId: 3, nickname: 'Nora', avatar: 'CROSS' })
+    live.event('PLAYER_JOINED', { playerId: 3, nickname: 'Nora', avatar: 'CROSS' })
+    live.event('AVATAR_CHANGED', { playerId: 2, nickname: 'Alex', avatar: 'HEXAGON' })
+    const others = screen.getByRole('list', { name: 'Other players' })
+    await waitFor(() => expect(within(others).getAllByRole('listitem')).toHaveLength(2))
+    expect(within(others).getByTestId('player-avatar-HEXAGON')).toBeInTheDocument()
+    live.event('PLAYER_REMOVED', { playerId: 3 })
+    await waitFor(() => expect(others).not.toHaveTextContent('Nora'))
+  })
+
+  it('reads the lobby again on every connection', async () => {
+    let reads = 0
+    const live = mockLive()
+    serve(() => {
+      reads += 1
+      return HttpResponse.json(lobby())
+    })
+    renderPage(live)
+    await screen.findByText('Graph basics')
+    live.connected()
+    await waitFor(() => expect(reads).toBe(2))
+  })
+
+  it('sends a browser without a seat to join', async () => {
+    serve(() => HttpResponse.json({ message: 'no' }, { status: 401 }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: "Join page: You're not in this game. Enter the game PIN to join." })).toBeInTheDocument()
+  })
+
+  it('offers another try when the lobby cannot be loaded', async () => {
+    serve(() => HttpResponse.json({ message: 'x' }, { status: 500 }))
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent("This game couldn't be loaded.")
+    serve(() => HttpResponse.json(lobby()))
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Graph basics')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['the event', (live: ReturnType<typeof mockLive>) => live.event('PLAYER_REMOVED', { playerId: 1 })],
+    ['the refused connection', (live: ReturnType<typeof mockLive>) => live.refuse('You were removed from this game.')],
+  ])('says the host removed me, from %s, and stops listening', async (_, remove) => {
+    const live = await open()
+    remove(live)
+    expect(await screen.findByRole('heading', { name: 'The host removed you from this game' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Join a game' })).toHaveAttribute('href', '/join')
+    expect(live.deactivate).toHaveBeenCalled()
+  })
+
+  it('saves a tapped avatar at once and keeps the picker open', async () => {
+    const saved: unknown[] = []
+    server.use(http.put(`${testOrigin}/api/seats/me/avatar`, async ({ request }) => {
+      const body = await request.json() as { avatar: 'STAR' }
+      saved.push(body)
+      return HttpResponse.json({ ...lobby().me, avatar: body.avatar })
+    }))
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Change avatar' }))
+    const picker = await screen.findByRole('dialog', { name: 'Choose your avatar' })
+    expect(within(picker).getAllByRole('radio')).toHaveLength(8)
+    expect(within(picker).getByRole('radio', { name: '6-7 Node' })).toBeChecked()
+
+    await userEvent.click(within(picker).getByRole('radio', { name: 'Turbo Flow Star' }))
+    expect(within(picker).getByRole('radio', { name: 'Turbo Flow Star' })).toBeChecked()
+    await waitFor(() => expect(saved).toEqual([{ avatar: 'STAR' }]))
+    await userEvent.click(within(picker).getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(within(screen.getByRole('region', { name: 'You' })).getByTestId('player-avatar-STAR')).toBeInTheDocument()
+  })
+
+  it('goes back to the saved avatar when saving fails', async () => {
+    server.use(http.put(`${testOrigin}/api/seats/me/avatar`, () => HttpResponse.json({ message: 'x' }, { status: 500 })))
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Change avatar' }))
+    const picker = await screen.findByRole('dialog')
+    await userEvent.click(within(picker).getByRole('radio', { name: 'Turbo Flow Star' }))
+    expect(await within(picker).findByRole('alert')).toHaveTextContent("Your avatar couldn't be saved. Try again.")
+    expect(within(picker).getByRole('radio', { name: '6-7 Node' })).toBeChecked()
+  })
+
+  it('lets the last of several quick taps win', async () => {
+    const saved: string[] = []
+    server.use(http.put(`${testOrigin}/api/seats/me/avatar`, async ({ request }) => {
+      const { avatar } = await request.json() as { avatar: 'STAR' | 'CROSS' }
+      // The first save is the slow one: sent side by side, it would finish last and win.
+      await new Promise(resolve => setTimeout(resolve, saved.length === 0 ? 80 : 0))
+      saved.push(avatar)
+      return HttpResponse.json({ ...lobby().me, avatar })
+    }))
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Change avatar' }))
+    const picker = await screen.findByRole('dialog')
+    await userEvent.click(within(picker).getByRole('radio', { name: 'Turbo Flow Star' }))
+    await userEvent.click(within(picker).getByRole('radio', { name: 'Min-Cut Goblin' }))
+    await waitFor(() => expect(saved).toEqual(['STAR', 'CROSS']))
+    await waitFor(() => expect(within(picker).getByRole('radio', { name: 'Min-Cut Goblin' })).toBeChecked())
+  })
+
+  it('counts down when the host starts, then shows the running round', async () => {
+    const live = await open()
+    serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(900), lobby().rounds[1]] })))
+    live.event('COUNTDOWN_STARTED', round(900))
+    expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change avatar' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Round 1 is running' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^[78]:\d\d$/)
+  })
+
+  it('waits between rounds', async () => {
+    await open(lobby({ state: 'BETWEEN_ROUNDS', rounds: [round(-480_000, 'ENDED'), lobby().rounds[1]] }))
+    expect(screen.getByRole('heading', { name: 'Round 1 finished' })).toBeInTheDocument()
+    expect(screen.getByText(/Waiting for the host to start round 2/)).toBeInTheDocument()
+  })
+
+  it.each(['GAME_FINISHED', 'GAME_CLOSED'] as const)('ends on %s', async type => {
+    const live = await open()
+    serve(() => HttpResponse.json(lobby({ state: 'FINISHED' })))
+    live.event(type, { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [], standings: [] })
+    expect(await screen.findByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Join another game' })).toHaveAttribute('href', '/join')
+  })
+
+  const at = (date: Date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  const awayFor = (closesAt: Date) => ({ hostAwaySince: new Date(closesAt.getTime() - 420_000).toISOString(), closesAt: closesAt.toISOString() })
+
+  it('tells players the host is away and until when, until the host is back', async () => {
+    const live = await open()
+    const closesAt = new Date(Date.now() + 300_000)
+    serve(() => HttpResponse.json(lobby(awayFor(closesAt))))
+    live.event('HOST_AWAY', awayFor(closesAt))
+    expect(await screen.findByText(/Waiting for the host…/))
+      .toHaveTextContent(`Waiting for the host… The game ends at ${at(closesAt)} if they don't come back.`)
+    // The heading doesn't repeat the message above it.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^You're in, Mai!$/)
+    expect(screen.getByRole('region', { name: 'You' })).not.toHaveTextContent("You're in")
+
+    serve(() => HttpResponse.json(lobby()))
+    live.event('HOST_BACK')
+    await waitFor(() => expect(screen.queryByText(/Waiting for the host…/)).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { level: 1, name: /Waiting for the host to start/ })).toBeInTheDocument()
+  })
+
+  it('still says the host is away after the page is opened again', async () => {
+    const closesAt = new Date(Date.now() + 300_000)
+    await open(lobby(awayFor(closesAt)))
+    expect(screen.getByText(/Waiting for the host…/)).toHaveTextContent(`The game ends at ${at(closesAt)}`)
+  })
+
+  it('tells players to keep playing when the host leaves during a round', async () => {
+    const closesAt = new Date(Date.now() + 300_000)
+    await open(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE')], ...awayFor(closesAt) }))
+    expect(screen.getByText('Waiting for the host… Keep playing, your round goes on.')).toBeInTheDocument()
+    expect(screen.queryByText(/The game ends/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['HOST_LEFT', "The host didn't come back, so the game closed."],
+    ['COMPLETED', 'Thanks for playing, Mai.'],
+  ] as const)('says why a game ended as %s', async (endReason, reason) => {
+    await open(lobby({ state: 'FINISHED', endReason }))
+    expect(screen.getByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    expect(screen.getByText(reason)).toBeInTheDocument()
+  })
+
+  it('keeps showing the end of a finished game once its seat no longer works', async () => {
+    const live = await open()
+    serve(() => HttpResponse.json(lobby({ state: 'FINISHED', endReason: 'COMPLETED' })))
+    live.event('GAME_FINISHED', { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [1], standings: [] })
+    await screen.findByRole('heading', { name: 'This game has ended' })
+
+    // An hour later the seat has expired, and the network coming back makes the page read it again.
+    let reads = 0
+    serve(() => {
+      reads += 1
+      return HttpResponse.json({ message: 'no' }, { status: 401 })
+    })
+    act(() => {
+      onlineManager.setOnline(false)
+      onlineManager.setOnline(true)
+    })
+    await waitFor(() => expect(reads).toBe(1))
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+    expect(screen.getByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    expect(screen.queryByText(/removed you/)).not.toBeInTheDocument()
+  })
+})

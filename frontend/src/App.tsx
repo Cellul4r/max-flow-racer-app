@@ -9,13 +9,15 @@ import { Playground } from './features/playground/Playground'
 
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
+const PlayerLobbyPage = lazy(() => import('./features/player-lobby/PlayerLobbyPage'))
 const HostSessionPage = lazy(() => import('./features/host-session/HostSessionPage'))
 
 export default function App() {
   return (
     <Routes>
-      {/* The fixture-backed playground stays at / until the join screen takes it (WEB-5). */}
+      {/* The fixture-backed playground stays at / until the introduction page takes it. */}
       <Route path="/" element={<Playground />} />
+      <Route path="/lobby" element={<Suspense fallback={<BlankPage />}><PlayerLobbyPage /></Suspense>} />
       <Route path="/host" element={<HostLayout />}>
         <Route index element={<Navigate to="games" replace />} />
         <Route path="games" element={<MyGamesPage />} />
@@ -25,9 +27,14 @@ export default function App() {
       {/* Kahoot-style projector session runs outside HostLayout with its own minimal ProjectorHeader. */}
       <Route
         path="/host/sessions/:sessionId"
-        element={<Suspense fallback={<div className="min-h-dvh bg-background" />}><HostSessionPage /></Suspense>}
+        element={<Suspense fallback={<BlankPage />}><HostSessionPage /></Suspense>}
       />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )
+}
+
+/** Holds the page's background while its code loads. */
+function BlankPage() {
+  return <div className="min-h-dvh bg-background" />
 }
