@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 
@@ -80,7 +81,16 @@ public final class LiveGameSteps {
     }
 
     public Seat join(Game game, String nickname) throws Exception {
-        MvcResult joined = mvc.perform(post("/api/seats").contentType(MediaType.APPLICATION_JSON)
+        return join(game, nickname, post("/api/seats"));
+    }
+
+    /** Joins from the browser that holds the earlier seat, which sends that seat's cookie along. */
+    public Seat joinFromTheSameBrowser(Game game, String nickname, Seat earlier) throws Exception {
+        return join(game, nickname, post("/api/seats").cookie(new Cookie(SEAT_COOKIE, earlier.cookie())));
+    }
+
+    private Seat join(Game game, String nickname, MockHttpServletRequestBuilder request) throws Exception {
+        MvcResult joined = mvc.perform(request.contentType(MediaType.APPLICATION_JSON)
                         .content("{\"joinCode\": \"%s\", \"nickname\": \"%s\"}".formatted(game.pin(), nickname)))
                 .andExpect(status().isCreated())
                 .andReturn();

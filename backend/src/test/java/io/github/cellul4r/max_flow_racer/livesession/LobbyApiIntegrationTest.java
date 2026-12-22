@@ -149,6 +149,21 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     }
 
     @Test
+    void joiningAnotherGameFreesThePlayersPlaceInTheOldLobby() throws Exception {
+        Game oldGame = launchGame();
+        Game newGame = launchGame();
+        Cookie old = seatCookie(join(oldGame.pin(), "Alex").andReturn());
+
+        Cookie current = seatCookie(join(newGame.pin(), "Alex", old).andExpect(status().isCreated()).andReturn());
+
+        hostList(oldGame).andExpect(status().isOk()).andExpect(jsonPath("$").value(hasSize(0)));
+        mvc.perform(get("/api/seats/me").cookie(current))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionId").value(newGame.sessionId()));
+        join(oldGame.pin(), "Alex").andExpect(status().isCreated());
+    }
+
+    @Test
     void anotherHostCanNeitherSeeNorRemoveTheGamesPlayers() throws Exception {
         Game game = launchGame();
         long alexId = longAt(join(game.pin(), "Alex").andReturn(), "$.playerId");

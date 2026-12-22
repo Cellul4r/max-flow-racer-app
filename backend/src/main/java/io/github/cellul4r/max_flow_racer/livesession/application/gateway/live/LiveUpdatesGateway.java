@@ -26,7 +26,10 @@ public interface LiveUpdatesGateway {
     /** A player in the lobby chose another avatar. */
     void avatarChanged(Participant player);
 
-    /** The host removed a player from the lobby (FR-034); that player is told too. */
+    /**
+     * A player is out of the lobby: the host removed them (FR-034), or they
+     * joined another game. Their connections to this game are told too.
+     */
     void playerRemoved(long sessionId, long participantId);
 
     /**

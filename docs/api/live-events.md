@@ -21,7 +21,7 @@ A refused frame gets an ERROR frame whose `message` header is a player-facing se
 | SUBSCRIBE to a topic the viewer may not hear | `You can't listen to that game.` |
 | SEND | `Live updates only go from the server to you.` |
 | Anything else that fails | `Live updates stopped. Reload the page to reconnect.` |
-| The host removes a player (on each of that player's connections) | `You were removed from this game.` |
+| The host removes a player, or the player leaves the lobby by joining another game (on each of that player's connections to the old game) | `You were removed from this game.` |
 
 ## Topics
 
@@ -56,7 +56,7 @@ Every event has the same shape:
 | --- | --- | --- | --- |
 | `PLAYER_JOINED` | game | A player takes a seat (FR-033) | `LobbyPlayerResponse` `{playerId, nickname, avatar}` |
 | `AVATAR_CHANGED` | game | A player picks another avatar | `LobbyPlayerResponse` |
-| `PLAYER_REMOVED` | game | The host removes a player. That player first gets the ERROR frame above on each of their connections. | `{playerId}` |
+| `PLAYER_REMOVED` | game | The host removes a player, or a player leaves the lobby by joining another game from the same browser. That player first gets the ERROR frame above on each of their connections. | `{playerId}` |
 | `COUNTDOWN_STARTED` | game | The host starts a round's 5-second countdown (FR-038, FR-039) | `RoundProgressResponse` `{roundNumber, timeLimitMinutes, state, countdownStartedAt, startedAt, deadlineAt, endedAt, endReason}` |
 | `ROUND_ENDED` | game | A round ends: by the host (`HOST`), on time (`TIME_UP`), or once everyone has finished (`ALL_FINISHED`) (FR-043, FR-044, FR-048) | `RoundResultsResponse` `{sessionId, roundNumber, timeLimitMinutes, endReason, endedAt, myPlayerId, rows}`, with `myPlayerId` always null |
 | `GAME_FINISHED` | game | The last round ends, right after its `ROUND_ENDED` (FR-047) | `GameResultsResponse` `{sessionId, title, state, myPlayerId, endedRounds, standings}`, with `myPlayerId` always null |

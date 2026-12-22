@@ -106,6 +106,26 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
         alexTab.disconnect();
     }
 
+    @Test
+    void joiningAnotherGameIsHeardInTheOldLobbyAndTheNewOne() throws Exception {
+        Game oldGame = steps.launch(1);
+        Game newGame = steps.launch(1);
+        Seat old = steps.join(oldGame, "Alex");
+        Connection oldHost = live.asHost(oldGame.host());
+        BlockingQueue<String> oldLobby = oldHost.listen(LiveTopics.game(oldGame.id()));
+        Connection newHost = live.asHost(newGame.host());
+        BlockingQueue<String> newLobby = newHost.listen(LiveTopics.game(newGame.id()));
+
+        Seat current = steps.joinFromTheSameBrowser(newGame, "Alex", old);
+
+        assertEquals(current.playerId(), number(awaitEvent(newLobby, "PLAYER_JOINED"), "$.data.playerId"));
+        String left = awaitEvent(oldLobby, "PLAYER_REMOVED");
+        assertEquals(oldGame.id(), number(left, "$.gameId"));
+        assertEquals(old.playerId(), number(left, "$.data.playerId"));
+        oldHost.disconnect();
+        newHost.disconnect();
+    }
+
     private static long number(String event, String path) {
         Number value = JsonPath.read(event, path);
         return value.longValue();

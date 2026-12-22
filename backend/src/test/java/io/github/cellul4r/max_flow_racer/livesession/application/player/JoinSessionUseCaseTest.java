@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,16 +20,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.player.InvalidPlayerInputException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.player.JoinRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.player.OpenSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinLobbyGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.support.InMemoryGameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.support.InMemoryParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.support.RecordingLiveUpdates;
 import io.github.cellul4r.max_flow_racer.livesession.application.support.ScriptedAvatarPicker;
 import io.github.cellul4r.max_flow_racer.livesession.application.support.ScriptedSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
@@ -111,6 +116,7 @@ class JoinSessionUseCaseTest {
         assertFalse(again.created());
         assertEquals(1, tokens.draws());
         assertEquals(1, participants.everyone().size());
+        assertEquals(List.of(first.participant()), participants.findActiveBySession(game.id()));
     }
 
     @Test
@@ -143,6 +149,77 @@ class JoinSessionUseCaseTest {
         assertEquals(game.id(), here.participant().sessionId());
         assertTrue(here.created());
         assertFalse(here.participant().equals(elsewhere.participant()));
+    }
+
+    @Test
+    void joiningAnotherGameFreesTheOldLobbyPlaceAndNickname() {
+        GameSession oldGame = launch(sessions, OTHER_PIN);
+        Participant old = useCase.execute(OTHER_PIN, "Alex", Optional.empty()).participant();
+
+        Participant here = useCase.execute(PIN, "Alex", cookie(1)).participant();
+
+        assertEquals(List.of(), participants.findActiveBySession(oldGame.id()));
+        assertEquals(Optional.of(NOW), participants.removedAt(old.id()));
+        assertEquals(List.of(new RecordingLiveUpdates.PlayerJoined(old), new RecordingLiveUpdates.PlayerJoined(here),
+                new RecordingLiveUpdates.PlayerRemoved(oldGame.id(), old.id())), live.announced());
+        assertTrue(useCase.execute(OTHER_PIN, "Alex", Optional.empty()).created());
+    }
+
+    @Test
+    void aRefusedJoinKeepsTheOldSeat() {
+        GameSession oldGame = launch(sessions, OTHER_PIN);
+        Participant old = useCase.execute(OTHER_PIN, "Alex", Optional.empty()).participant();
+        useCase.execute(PIN, "Bo", Optional.empty());
+
+        assertThrows(JoinRefusedException.class, () -> useCase.execute(PIN, "bo", cookie(1)));
+
+        assertEquals(List.of(old), participants.findActiveBySession(oldGame.id()));
+        assertEquals(2, live.announced().size());
+    }
+
+    /** They stay in the results with the points they earned, like any player who dropped out. */
+    @Test
+    void aSeatInAStartedGameStaysWhenItsPlayerJoinsAnother() {
+        GameSession oldGame = launch(sessions, OTHER_PIN);
+        Participant old = useCase.execute(OTHER_PIN, "Alex", Optional.empty()).participant();
+        sessions.changeState(oldGame.id(), SessionState.IN_ROUND);
+
+        Participant here = useCase.execute(PIN, "Alex", cookie(1)).participant();
+
+        assertEquals(List.of(old), participants.findActiveBySession(oldGame.id()));
+        assertEquals(List.of(new RecordingLiveUpdates.PlayerJoined(old), new RecordingLiveUpdates.PlayerJoined(here)),
+                live.announced());
+    }
+
+    /** The seat here is saved by then; an error would keep its cookie from the player. */
+    @Test
+    void aFailureToFreeTheOldSeatDoesNotFailTheJoin() {
+        launch(sessions, OTHER_PIN);
+        useCase.execute(OTHER_PIN, "Alex", Optional.empty());
+        var brokenDoor = new JoinLobbyGateway() {
+            @Override
+            public Optional<Lobby> findOpenLobby(JoinCode code) {
+                return participants.findOpenLobby(code);
+            }
+
+            @Override
+            public JoinResult join(JoinCode code, NewParticipant seat) {
+                return participants.join(code, seat);
+            }
+
+            @Override
+            public boolean leaveLobby(long sessionId, long participantId, Instant leftAt) {
+                throw new IllegalStateException("The database is away");
+            }
+        };
+        var joining = new JoinSessionUseCase(brokenDoor, participants, tokens,
+                new ScriptedAvatarPicker(Avatar.STAR), clock(), live);
+
+        JoinedSeat here = joining.execute(PIN, "Alex", cookie(1));
+
+        assertEquals(Optional.of(token(2)), here.newToken());
+        assertEquals(List.of(here.participant()), participants.findActiveBySession(game.id()));
+        assertEquals(new RecordingLiveUpdates.PlayerJoined(here.participant()), live.announced().getLast());
     }
 
     @ParameterizedTest

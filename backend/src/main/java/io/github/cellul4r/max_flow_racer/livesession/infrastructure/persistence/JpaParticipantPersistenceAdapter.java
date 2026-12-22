@@ -35,9 +35,9 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * same one the in-memory test double uses; this class only gathers its
  * inputs and saves the seat it allows.
  *
- * <p>{@link #removeFromLobby} locks the same row before it checks that the
- * game is still in LOBBY, so a removal and the start of the first round take
- * turns too.
+ * <p>{@link #removeFromLobby} and {@link #leaveLobby} lock the same row
+ * before they check that the game is still in LOBBY, so they and the start of
+ * the first round take turns too.
  *
  * <p>Known edge: {@link Lobby} compares nicknames with Java's lowercasing and
  * the unique index with PostgreSQL's {@code lower()}. For a few unusual
@@ -86,6 +86,14 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
     }
 
     @Override
+    @Transactional
+    public boolean leaveLobby(long sessionId, long participantId, Instant leftAt) {
+        return sessions.findLockedById(sessionId)
+                .map(session -> freeSeat(session, participantId, leftAt) == RemoveResult.REMOVED)
+                .orElse(false);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<PlayerSeat> findActiveSeat(SeatTokenDigest digest) {
         return participants.findWorkingSeat(digest.value(), SeatLifetime.endedAfter(clock.instant()))
@@ -107,14 +115,17 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
     @Override
     @Transactional
     public RemoveResult removeFromLobby(long sessionId, long hostId, long participantId, Instant removedAt) {
-        Optional<GameSessionEntity> locked = sessions.findLockedByIdAndHostUserId(sessionId, hostId);
-        if (locked.isEmpty()) {
-            return RemoveResult.NO_SESSION;
-        }
-        if (locked.get().getState() != SessionState.LOBBY) {
+        return sessions.findLockedByIdAndHostUserId(sessionId, hostId)
+                .map(session -> freeSeat(session, participantId, removedAt))
+                .orElse(RemoveResult.NO_SESSION);
+    }
+
+    /** Players leave a locked game, by themselves or by the host's hand, only while it is in LOBBY. */
+    private RemoveResult freeSeat(GameSessionEntity locked, long participantId, Instant removedAt) {
+        if (locked.getState() != SessionState.LOBBY) {
             return RemoveResult.NOT_IN_LOBBY;
         }
-        return participants.markRemoved(sessionId, participantId, removedAt) == 1
+        return participants.markRemoved(locked.getId(), participantId, removedAt) == 1
                 ? RemoveResult.REMOVED
                 : RemoveResult.NO_PLAYER;
     }

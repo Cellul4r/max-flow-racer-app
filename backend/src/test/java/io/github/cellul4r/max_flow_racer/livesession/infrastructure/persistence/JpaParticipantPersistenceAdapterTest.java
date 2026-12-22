@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -341,6 +342,33 @@ class JpaParticipantPersistenceAdapterTest {
     }
 
     @Test
+    void leavingTheLobbyMarksTheTimeOnceAndOnlyInThePlayersOwnGame() {
+        Participant alex = joined(PIN, seat("Alex", 1));
+        Participant cy = joined(OTHER_PIN, seat("Cy", 2));
+
+        assertTrue(adapter.leaveLobby(session, alex.id(), REMOVED));
+        assertFalse(adapter.leaveLobby(session, alex.id(), REMOVED.plusSeconds(60)));
+        assertFalse(adapter.leaveLobby(session, cy.id(), REMOVED));
+        assertFalse(adapter.leaveLobby(Long.MAX_VALUE, cy.id(), REMOVED));
+
+        assertEquals(REMOVED, jdbc.queryForObject("SELECT removed_at FROM participants WHERE id = ?",
+                Timestamp.class, alex.id()).toInstant());
+        assertEquals(List.of(), adapter.findActiveBySession(session));
+        assertEquals(List.of(cy), adapter.findActiveBySession(otherSession));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SessionState.class, names = "LOBBY", mode = EnumSource.Mode.EXCLUDE)
+    void nobodyLeavesAGameThatHasStarted(SessionState state) {
+        Participant alex = joined(PIN, seat("Alex", 1));
+        setState(session, state);
+
+        assertFalse(adapter.leaveLobby(session, alex.id(), REMOVED));
+
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
+    }
+
+    @Test
     void aRemovedPlayersPlaceAndNicknameAreFreeAgain() {
         insertPlayers(session, Lobby.CAPACITY - 1);
         Participant alex = joined(PIN, seat("Alex", 100));
@@ -388,6 +416,18 @@ class JpaParticipantPersistenceAdapterTest {
                 () -> adapter.removeFromLobby(session, HOST, alex.id(), REMOVED));
 
         assertEquals(RemoveResult.NOT_IN_LOBBY, result);
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
+    }
+
+    /** The host starts the first round while a player leaves for another game: they stay in the started game. */
+    @Test
+    void leavingBehindAStartChangesNothing() throws Exception {
+        Participant alex = joined(PIN, seat("Alex", 1));
+
+        boolean left = waitsForTheLockHolder(() -> setState(session, SessionState.IN_ROUND),
+                () -> adapter.leaveLobby(session, alex.id(), REMOVED));
+
+        assertFalse(left);
         assertEquals(List.of(alex), adapter.findActiveBySession(session));
     }
 

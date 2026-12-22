@@ -9,6 +9,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.ParticipantRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.PlayerSeat;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.RemoveResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
@@ -63,6 +64,13 @@ public final class InMemoryParticipantRepository implements ParticipantRepositor
     }
 
     @Override
+    public boolean leaveLobby(long sessionId, long participantId, Instant leftAt) {
+        return sessions.byId(sessionId)
+                .map(session -> freeSeat(session, participantId, leftAt) == RemoveResult.REMOVED)
+                .orElse(false);
+    }
+
+    @Override
     public Optional<PlayerSeat> findActiveSeat(SeatTokenDigest digest) {
         return seats.stream()
                 .filter(seat -> seat.isActive() && seat.digest().equals(digest))
@@ -91,17 +99,19 @@ public final class InMemoryParticipantRepository implements ParticipantRepositor
 
     @Override
     public RemoveResult removeFromLobby(long sessionId, long hostId, long participantId, Instant removedAt) {
-        var session = sessions.findByIdAndHostId(sessionId, hostId);
-        if (session.isEmpty()) {
-            return RemoveResult.NO_SESSION;
-        }
-        if (session.get().state() != SessionState.LOBBY) {
+        return sessions.findByIdAndHostId(sessionId, hostId)
+                .map(session -> freeSeat(session, participantId, removedAt))
+                .orElse(RemoveResult.NO_SESSION);
+    }
+
+    private RemoveResult freeSeat(GameSession session, long participantId, Instant removedAt) {
+        if (session.state() != SessionState.LOBBY) {
             return RemoveResult.NOT_IN_LOBBY;
         }
         for (int i = 0; i < seats.size(); i++) {
             Seat seat = seats.get(i);
             Participant participant = seat.participant();
-            if (seat.isActive() && participant.id() == participantId && participant.sessionId() == sessionId) {
+            if (seat.isActive() && participant.id() == participantId && participant.sessionId() == session.id()) {
                 seats.set(i, new Seat(participant, seat.digest(), removedAt));
                 return RemoveResult.REMOVED;
             }
