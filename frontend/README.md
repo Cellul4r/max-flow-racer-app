@@ -17,9 +17,20 @@ npm run dev
 On Linux, if browser system libraries are missing, install the dependencies listed by Playwright (`npx playwright install-deps chromium firefox`).
 Vite prints the development URL, normally `http://localhost:5173`.
 
+## Pages
+
+| Address | Page |
+| --- | --- |
+| `/` | Introduction to MaxFlow Racer |
+| `/join` | Join a game with its PIN and a nickname. `/join?pin=042719` fills in the PIN; the QR code in the host lobby opens this link |
+| `/lobby` | The player's lobby, countdown and round status, found from the seat cookie. Rounds can't be played here yet (WEB-7) |
+| `/playground` | Fixture-backed practice playground |
+| `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
+| `/host/sessions/:sessionId` | The projector lobby and round status |
+
 ## Graph playground prototype
 
-The root page now contains a single-player graph playground. Run it from the repository root with:
+`/playground` contains a single-player graph playground. Run it from the repository root with:
 
 ```bash
 npm --prefix frontend run dev
@@ -60,7 +71,7 @@ Run these commands inside `frontend/`.
 | `npm run api:check` | Export to build output and fail if the saved contract or generated files are outdated |
 | `npm run api:test` | Verify query/mutation generation, DTO compilation, repeatability, and stale-file detection with a temporary fixture |
 
-The E2E suite covers the local graph playground, including Guided/Challenge feedback, reverse arcs, Undo, keyboard selection, and responsive widths. It does not establish backend or multiplayer correctness.
+The E2E suite covers the introduction, host, join and player lobby pages with simulated HTTP answers and live events, and the local graph playground, including Guided/Challenge feedback, reverse arcs, Undo, keyboard selection, and responsive widths. It does not establish backend or multiplayer correctness.
 
 ## Frontend conventions
 

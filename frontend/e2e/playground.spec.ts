@@ -22,7 +22,7 @@ async function firstResiduals(page: Page, first = '5') {
 test('Guided rejects a wrong completed move, then records manually entered values and restores Undo', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await expect(page.getByLabel('New residual S to A', { exact: true })).toHaveValue('8')
@@ -42,7 +42,7 @@ test('Guided rejects a wrong completed move, then records manually entered value
 })
 
 test('Challenge records incorrect values without correctness feedback, and checks only on final submission', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await page.getByRole('button', { name: 'Challenge', exact: true }).click()
   await selectPath(page)
   await residualStep(page, '99')
@@ -60,7 +60,7 @@ test('Challenge records incorrect values without correctness feedback, and check
 })
 
 test('reverse arcs can be selected and manually augmented without conflating directions', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await firstResiduals(page)
@@ -87,7 +87,7 @@ test('reverse arcs can be selected and manually augmented without conflating dir
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
   test(`layout and manual editing work at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await page.goto('/')
+    await page.goto('/playground')
     await expect(page.getByTestId('node-S')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await page.getByTestId('arc-ct:f').waitFor()
@@ -115,8 +115,10 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
 }
 
 test('node selection works with the keyboard, backtracking trims the route, and mode changes confirm data loss', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   const source = page.getByTestId('node-S')
+  // React Flow hides nodes until it has measured them, and a hidden node can't take focus.
+  await expect(source).toBeVisible()
   await source.focus()
   await page.keyboard.press('Enter')
   await page.getByTestId('node-A').focus()
@@ -139,7 +141,7 @@ test('phone touch targets support a complete manual move', async ({ browser, bro
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/playground')
     for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).tap()
     await page.getByRole('button', { name: 'Enter bottleneck' }).tap()
     await residualStep(page, '4')
@@ -155,7 +157,7 @@ test('phone touch targets support a complete manual move', async ({ browser, bro
 })
 
 test('a complete Challenge solution is verified only after an explicit flow and cut submission', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await page.getByRole('button', { name: 'Challenge', exact: true }).click()
   const moves = [
     { nodes: ['S', 'A', 'C', 'T'], amount: '4', edits: [['S','A','4'],['A','S','4'],['A','C','1'],['C','A','4'],['C','T','0'],['T','C','4']] },
@@ -179,7 +181,7 @@ test('a complete Challenge solution is verified only after an explicit flow and 
 })
 
 test('recorded forward and reverse labels retain separate hit targets at every screen size', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await firstResiduals(page)
@@ -202,7 +204,7 @@ test('recorded forward and reverse labels retain separate hit targets at every s
 
 
 test('eligible arcs follow the displayed path and arrow tips stay outside circular nodes', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await page.getByTestId('node-S').click()
   await expect(page.getByTestId('arc-sa:f')).toHaveAttribute('data-available', 'true')
   await expect(page.getByTestId('arc-sb:f')).toHaveAttribute('data-available', 'true')
@@ -227,7 +229,7 @@ test('eligible arcs follow the displayed path and arrow tips stay outside circul
 })
 
 test('Guided errors appear above the graph, point to the field, and keep the entered values', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await page.getByRole('button', { name: 'Check & record move' }).click()
@@ -249,7 +251,7 @@ test('Guided errors appear above the graph, point to the field, and keep the ent
 })
 
 test('typed move values survive step navigation and path changes require confirmation', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await page.getByLabel('New residual S to A', { exact: true }).fill('5')
@@ -271,7 +273,7 @@ test('typed move values survive step navigation and path changes require confirm
 })
 
 test('final entries survive recorded changes, current moves block checking, and reset clears all attempt data', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await enterFinalAnswer(page, '11', ['A'])
   await page.getByRole('button', { name: 'Submit final answer' }).click()
   await expect(page.getByText('Solution not verified.', { exact: false })).toBeVisible()
@@ -302,7 +304,7 @@ test('final entries survive recorded changes, current moves block checking, and 
 })
 
 test('a dead end in the entered Challenge graph offers a structural back action', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   await page.getByRole('button', { name: 'Challenge', exact: true }).click()
   await selectPath(page)
   await residualStep(page)
@@ -323,7 +325,7 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/playground')
     await expect(page.getByTestId('node-S')).toBeVisible()
     const cdp = await context.newCDPSession(page)
     async function drag(x: number, y: number) {
@@ -354,7 +356,7 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
 test('touch panning works when touch emulation is enabled after the canvas has mounted', async ({ page, browserName, context }) => {
   test.skip(browserName !== 'chromium', 'DevTools touch-mode switching uses Chromium CDP.')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
+  await page.goto('/playground')
   await expect(page.getByTestId('node-S')).toBeVisible()
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
@@ -385,7 +387,7 @@ test('touch panning works when touch emulation is enabled after the canvas has m
 
 
 test('tapping a selected graph node or path chip unselects its suffix without clearing the whole path', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/playground')
   for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
   await page.getByTestId('node-T').click()
   await expect(page.getByLabel('Selected path')).toHaveText('SAC')

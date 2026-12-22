@@ -18,7 +18,7 @@ async function dash(page: Page, id: string) {
 
 test('candidate edges are dotted, selected directions remain distinct, and path icons stay centered', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
+  await page.goto('/playground')
   await expect(page.getByText('Forward edge', { exact: true })).toBeVisible()
   await expect(page.getByText('Backward edge', { exact: true })).toBeVisible()
   const legend = await page.locator('.graph-legend svg').evaluateAll(elements => elements.map(element => ({
@@ -60,7 +60,7 @@ test('candidate edges are dotted, selected directions remain distinct, and path 
 test('final steps use manual selections and restore the exact residual view on returning to solving', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/')
+  await page.goto('/playground')
   await recordMove(page, ['S', 'A', 'C', 'T'], '4', [
     ['S','A','4'], ['A','S','4'], ['A','C','1'], ['C','A','4'], ['C','T','0'], ['T','C','4'],
   ])
@@ -114,7 +114,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const dark of [false, true]) {
-      await page.goto('/')
+      await page.goto('/playground')
       await page.getByTestId('arc-ct:f').waitFor()
       await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark)
       await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
@@ -142,7 +142,7 @@ test('touch can select reachable nodes and original cut edges without changing a
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/playground')
     await page.getByRole('button', { name: 'Submit solution', exact: true }).tap()
     await page.getByLabel('Your maximum-flow value').fill('11')
     await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).tap()

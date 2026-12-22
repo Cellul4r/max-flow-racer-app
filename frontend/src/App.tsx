@@ -2,13 +2,14 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { HostLayout } from './components/layout/HostLayout'
 import { NotFoundPage } from './components/layout/NotFoundPage'
+import { HomePage } from './features/home/HomePage'
 import { MyGamesPage } from './features/host-games/MyGamesPage'
 import { EditorSkeleton } from './features/game-editor/EditorSkeleton'
 import { loadEditGamePage, loadNewGamePage } from './features/game-editor/load'
-import { Playground } from './features/playground/Playground'
 
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
+const Playground = lazy(() => import('./features/playground/Playground').then(module => ({ default: module.Playground })))
 const JoinPage = lazy(() => import('./features/join/JoinPage'))
 const PlayerLobbyPage = lazy(() => import('./features/player-lobby/PlayerLobbyPage'))
 const HostSessionPage = lazy(() => import('./features/host-session/HostSessionPage'))
@@ -16,10 +17,11 @@ const HostSessionPage = lazy(() => import('./features/host-session/HostSessionPa
 export default function App() {
   return (
     <Routes>
-      {/* The fixture-backed playground stays at / until the introduction page takes it. */}
-      <Route path="/" element={<Playground />} />
+      <Route path="/" element={<HomePage />} />
       <Route path="/join" element={<Suspense fallback={<BlankPage />}><JoinPage /></Suspense>} />
       <Route path="/lobby" element={<Suspense fallback={<BlankPage />}><PlayerLobbyPage /></Suspense>} />
+      {/* Fixture-backed practice: progress and checking stay in this browser. */}
+      <Route path="/playground" element={<Suspense fallback={<BlankPage />}><Playground /></Suspense>} />
       <Route path="/host" element={<HostLayout />}>
         <Route index element={<Navigate to="games" replace />} />
         <Route path="games" element={<MyGamesPage />} />

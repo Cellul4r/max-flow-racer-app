@@ -14,11 +14,13 @@ type Props = {
   graph: Graph
   /** 'large' (the Preview dialog) also lists the edges for screen readers; a thumbnail is one picture. */
   size?: 'thumbnail' | 'large'
+  /** Units moving along each edge, by edge ID; shows them travelling. Decoration, never announced. */
+  flow?: Record<number, number>
   className?: string
 }
 
 /** A read-only drawing of a flow network in the game's graph style. */
-export function NetworkDiagram({ graph, size = 'thumbnail', className }: Props) {
+export function NetworkDiagram({ graph, size = 'thumbnail', flow, className }: Props) {
   const layout = useMemo(() => layoutNetwork(graph), [graph])
   const at = new Map(layout.nodes.map(node => [node.id, node]))
 
@@ -34,7 +36,7 @@ export function NetworkDiagram({ graph, size = 'thumbnail', className }: Props) 
         viewBox={`0 0 ${layout.width} ${layout.height}`}
       >
         {layout.edges.map(edge => (
-          <EdgeLine key={edge.id} edge={edge} from={at.get(edge.from)!} to={at.get(edge.to)!} radius={layout.nodeRadius} />
+          <EdgeLine key={edge.id} edge={edge} from={at.get(edge.from)!} to={at.get(edge.to)!} radius={layout.nodeRadius} flowing={(flow?.[edge.id] ?? 0) > 0} />
         ))}
         {layout.edges.map(edge => <CapacityLabel key={edge.id} edge={edge} size={layout.labelSize} />)}
         {layout.nodes.map(node => <NodeCircle key={node.id} node={node} radius={layout.nodeRadius} />)}
@@ -61,7 +63,7 @@ const TIP_GAP = 1
  * The edge's curve, trimmed so it starts at the source circle and stops at the target circle, and
  * an arrowhead whose tip is the curve's end. Both follow the curve's direction at each end.
  */
-function EdgeLine({ edge, from, to, radius }: EdgeProps & { radius: number }) {
+function EdgeLine({ edge, from, to, radius, flowing }: EdgeProps & { radius: number; flowing: boolean }) {
   const [first, second] = edge.controls
   const out = unit(first.x - from.x, first.y - from.y)
   const into = unit(to.x - second.x, to.y - second.y)
@@ -70,12 +72,18 @@ function EdgeLine({ edge, from, to, radius }: EdgeProps & { radius: number }) {
   const base = { x: tip.x - into.x * ARROW_LENGTH, y: tip.y - into.y * ARROW_LENGTH }
   const side = { x: -into.y * ARROW_HALF_WIDTH, y: into.x * ARROW_HALF_WIDTH }
 
+  const curve = `M${fixed(start.x)} ${fixed(start.y)} C${first.x} ${first.y} ${second.x} ${second.y} ${fixed(tip.x)} ${fixed(tip.y)}`
+
   return (
     <g className="text-(--graph-arc)">
-      <path
-        d={`M${fixed(start.x)} ${fixed(start.y)} C${first.x} ${first.y} ${second.x} ${second.y} ${fixed(tip.x)} ${fixed(tip.y)}`}
-        className="fill-none stroke-current stroke-[1.8]"
-      />
+      <path d={curve} className="fill-none stroke-current stroke-[1.8]" />
+      {flowing ? (
+        <path
+          d={curve}
+          data-testid="edge-flow"
+          className="fill-none stroke-primary stroke-[6] [stroke-dasharray:0_18] [stroke-linecap:round] motion-safe:animate-network-flow"
+        />
+      ) : null}
       <polygon
         points={[tip, { x: base.x + side.x, y: base.y + side.y }, { x: base.x - side.x, y: base.y - side.y }]
           .map(point => `${fixed(point.x)},${fixed(point.y)}`).join(' ')}

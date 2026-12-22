@@ -12,9 +12,21 @@ vi.mock('./features/playground/Playground', () => ({ Playground: () => <p>Playgr
 describe('routes', () => {
   useTestApiOrigin()
 
-  it('keeps the playground at the start page for now', () => {
+  it('introduces the game at the root and leads players, hosts and the curious on', () => {
     renderWithProviders(<App />, { route: '/' })
-    expect(screen.getByText('Playground')).toBeInTheDocument()
+
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('heading', { level: 1, name: 'How much can flow from S to T?' })).toBeInTheDocument()
+    expect(main).toHaveTextContent('MaxFlow Racer is a classroom race')
+    expect(within(main).getByRole('link', { name: 'Join a game' })).toHaveAttribute('href', '/join')
+    expect(within(main).getByRole('link', { name: 'Host a game' })).toHaveAttribute('href', '/host/games')
+    expect(within(main).getByRole('link', { name: 'Try it yourself' })).toHaveAttribute('href', '/playground')
+    expect(within(main).getByRole('img', { name: 'Network with 5 nodes and 6 edges' })).toBeInTheDocument()
+  })
+
+  it('opens the practice playground at /playground', async () => {
+    renderWithProviders(<App />, { route: '/playground' })
+    expect(await screen.findByText('Playground')).toBeInTheDocument()
   })
 
   it('opens My games inside the host layout from /host', async () => {
@@ -96,7 +108,7 @@ describe('routes', () => {
 
       await user.click(screen.getByRole('button', { name: 'Go back' }))
 
-      expect(screen.getByText('Playground')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'How much can flow from S to T?' })).toBeInTheDocument()
     })
 
     it('leaves out "Go back" when the address was opened directly', () => {

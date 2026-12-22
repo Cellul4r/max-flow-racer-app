@@ -18,7 +18,7 @@ for (const width of [320, 390, 768, 1440]) {
     test(`${dark ? 'dark' : 'light'} palette is readable at ${width}px, including graph arrowheads`, async ({ page, browserName }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
-      await page.goto('/')
+      await page.goto('/playground')
       await page.getByTestId('arc-ct:f').waitFor()
       // OS dark preference must not opt the user in before the theme feature exists.
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
@@ -44,7 +44,7 @@ for (const width of [320, 390, 768, 1440]) {
 test('primary states, red validation, focus and modal surfaces retain contrast in both themes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
-    await page.goto('/')
+    await page.goto('/playground')
     await page.getByTestId('arc-ct:f').waitFor()
     await theme(page, dark)
     for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
@@ -78,7 +78,7 @@ test('primary states, red validation, focus and modal surfaces retain contrast i
 
 test('live theme changes preserve incorrect Challenge entries, history and final answers while keeping selected reverse arcs amber', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/')
+  await page.goto('/playground')
   await page.getByRole('button', { name: 'Challenge', exact: true }).click()
   for (const node of ['S', 'A', 'B', 'D', 'T']) await page.getByTestId(`node-${node}`).click()
   await page.getByRole('button', { name: 'Enter bottleneck' }).click()
@@ -129,7 +129,7 @@ test('live theme changes preserve incorrect Challenge entries, history and final
 test('hover feedback is subtle and visible without added boxes or movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
-    await page.goto('/')
+    await page.goto('/playground')
     await page.getByTestId('arc-ct:f').waitFor()
     await theme(page, dark)
     const button = page.getByRole('button', { name: 'Submit solution', exact: true })

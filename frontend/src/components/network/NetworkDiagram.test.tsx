@@ -88,3 +88,10 @@ describe('NetworkDiagram', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 })
+
+describe('NetworkDiagram with a flow', () => {
+  it('draws moving flow only on the edges that carry some', () => {
+    render(<NetworkDiagram graph={graph} flow={{ 1: 9, 3: 0 }} />)
+    expect(screen.getAllByTestId('edge-flow')).toHaveLength(1)
+  })
+})

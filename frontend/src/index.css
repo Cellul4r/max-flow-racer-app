@@ -339,3 +339,12 @@
   &[data-state='closed'] { animation: dialog-panel-out 160ms ease-in both; }
   @media (prefers-reduced-motion: reduce) { --dialog-away: none; }
 }
+
+/* Units of flow travelling along a network's edge: one dash length per cycle, so it never jumps. */
+@keyframes network-flow {
+  to { stroke-dashoffset: -18; }
+}
+
+@utility animate-network-flow {
+  animation: network-flow 900ms linear infinite;
+}
