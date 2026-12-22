@@ -7,13 +7,12 @@ import { SiteHeader } from './SiteHeader'
 /**
  * Where a lost visitor is sent. Players have no account (they join with a game PIN and a seat
  * cookie the page cannot read), so the address decides: only hosts reach addresses under /host/,
- * and everyone else, players and hosts with a typo alike, starts again from the start page.
- * WEB-5 puts the join screen at / and renames the start-page button to 'Join a game'.
+ * and everyone else, players and hosts with a typo alike, is sent to join a game.
  */
 function wayOn(pathname: string) {
   return pathname.startsWith('/host/')
-    ? { home: '/host/games', label: 'Go to My games', offerHosting: false }
-    : { home: '/', label: 'Go to the start page', offerHosting: true }
+    ? { home: '/host/games', to: '/host/games', label: 'Go to My games', offerHosting: false }
+    : { home: '/', to: '/join', label: 'Join a game', offerHosting: true }
 }
 
 /** Shown for any address no route matches. Says what happened and offers a way on. */
@@ -22,7 +21,7 @@ export function NotFoundPage() {
   const navigate = useNavigate()
   // The first page of a visit has the key "default": there is nothing in this app to go back to.
   const canGoBack = location.key !== 'default'
-  const { home, label, offerHosting } = wayOn(location.pathname)
+  const { home, to, label, offerHosting } = wayOn(location.pathname)
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -44,7 +43,7 @@ export function NotFoundPage() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild className="h-11 px-5 text-base">
-              <Link to={home}>{label}</Link>
+              <Link to={to}>{label}</Link>
             </Button>
             {canGoBack && (
               <Button variant="outline" className="h-11 px-5 text-base" onClick={() => navigate(-1)}>

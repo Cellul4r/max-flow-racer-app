@@ -54,11 +54,11 @@ describe('routes', () => {
       await waitFor(() => expect(document.title).toBe('Page not found · MaxFlow Racer'))
     })
 
-    it('sends a player, who has no account, to the start page, and still offers hosts My games', () => {
+    it('sends a player, who has no account, to the join page, and still offers hosts My games', () => {
       renderWithProviders(<App />, { route: '/lobyy' })
 
       const main = screen.getByRole('main')
-      expect(within(main).getByRole('link', { name: 'Go to the start page' })).toHaveAttribute('href', '/')
+      expect(within(main).getByRole('link', { name: 'Join a game' })).toHaveAttribute('href', '/join')
       expect(main).toHaveTextContent('Hosting a game? Go to My games')
       expect(within(main).getByRole('link', { name: 'Go to My games' })).toHaveAttribute('href', '/host/games')
       expect(screen.getByRole('link', { name: 'MaxFlow Racer' })).toHaveAttribute('href', '/')
@@ -69,7 +69,7 @@ describe('routes', () => {
 
       const main = screen.getByRole('main')
       expect(within(main).getByRole('link', { name: 'Go to My games' })).toHaveAttribute('href', '/host/games')
-      expect(within(main).queryByRole('link', { name: 'Go to the start page' })).not.toBeInTheDocument()
+      expect(within(main).queryByRole('link', { name: 'Join a game' })).not.toBeInTheDocument()
       expect(main).not.toHaveTextContent('Hosting a game?')
       expect(screen.getByRole('link', { name: 'MaxFlow Racer' })).toHaveAttribute('href', '/host/games')
     })

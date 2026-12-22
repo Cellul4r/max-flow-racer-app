@@ -50,7 +50,7 @@ test('the reached edge grows out of S once, then the zero edge fades in, and not
   await expect(edges.last()).toHaveCSS('opacity', '1')
 })
 
-test('a player sees the start page first and the host link below, all centered on the page', async ({ page, browserName }, testInfo) => {
+test('a player sees Join a game first and the host link below, all centered on the page', async ({ page, browserName }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/hots/games')
@@ -59,7 +59,7 @@ test('a player sees the start page first and the host link below, all centered o
     page.getByRole('heading', { level: 1 }),
     page.getByTestId('no-path-drawing'),
     page.getByText('There’s no page at this address. Check it for a typo.'),
-    page.getByRole('link', { name: 'Go to the start page' }),
+    page.getByRole('link', { name: 'Join a game' }),
     page.getByText('Hosting a game?'),
   ]) {
     const box = (await part.boundingBox())!

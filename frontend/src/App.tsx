@@ -9,6 +9,7 @@ import { Playground } from './features/playground/Playground'
 
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
+const JoinPage = lazy(() => import('./features/join/JoinPage'))
 const PlayerLobbyPage = lazy(() => import('./features/player-lobby/PlayerLobbyPage'))
 const HostSessionPage = lazy(() => import('./features/host-session/HostSessionPage'))
 
@@ -17,6 +18,7 @@ export default function App() {
     <Routes>
       {/* The fixture-backed playground stays at / until the introduction page takes it. */}
       <Route path="/" element={<Playground />} />
+      <Route path="/join" element={<Suspense fallback={<BlankPage />}><JoinPage /></Suspense>} />
       <Route path="/lobby" element={<Suspense fallback={<BlankPage />}><PlayerLobbyPage /></Suspense>} />
       <Route path="/host" element={<HostLayout />}>
         <Route index element={<Navigate to="games" replace />} />
