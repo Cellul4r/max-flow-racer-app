@@ -1,26 +1,41 @@
 package io.github.cellul4r.max_flow_racer.livesession.framework.scheduling;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
 
 class RoundTimerJobTest {
+    private final CloseDueRoundsUseCase closeDueRounds = mock(CloseDueRoundsUseCase.class);
+    private final CloseAbandonedGamesUseCase closeAbandonedGames = mock(CloseAbandonedGamesUseCase.class);
 
     @Test
-    void eachTickClosesTheDueRounds() {
-        CloseDueRoundsUseCase closeDueRounds = mock(CloseDueRoundsUseCase.class);
+    void eachTickEndsTheDueRoundsAndThenClosesTheAbandonedGames() {
+        new RoundTimerJob(closeDueRounds, closeAbandonedGames, true).tick();
 
-        new RoundTimerJob(closeDueRounds).tick();
-
-        verify(closeDueRounds).execute();
+        InOrder order = inOrder(closeDueRounds, closeAbandonedGames);
+        order.verify(closeDueRounds).execute();
+        order.verify(closeAbandonedGames).execute();
     }
 
     @Test
-    void needsItsUseCase() {
-        assertThrows(IllegalArgumentException.class, () -> new RoundTimerJob(null));
+    void abandonedGamesStayOpenWhenClosingIsOff() {
+        new RoundTimerJob(closeDueRounds, closeAbandonedGames, false).tick();
+
+        verify(closeDueRounds).execute();
+        verifyNoInteractions(closeAbandonedGames);
+    }
+
+    @Test
+    void needsItsUseCases() {
+        assertThrows(IllegalArgumentException.class, () -> new RoundTimerJob(null, closeAbandonedGames, true));
+        assertThrows(IllegalArgumentException.class, () -> new RoundTimerJob(closeDueRounds, null, true));
     }
 }

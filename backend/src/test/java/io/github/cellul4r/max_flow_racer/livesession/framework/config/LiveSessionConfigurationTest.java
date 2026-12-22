@@ -38,6 +38,10 @@ import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCa
 import io.github.cellul4r.max_flow_racer.livesession.application.MarkHostsAwayAtStartupUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GameClosedAnnouncer;
+import io.github.cellul4r.max_flow_racer.livesession.application.HostPresenceLocks;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostWatchersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
@@ -183,6 +187,31 @@ class LiveSessionConfigurationTest {
             assertThat(context).hasSingleBean(MarkHostsAwayAtStartupUseCase.class);
             assertThat(context).hasSingleBean(HostsAwayAtStartup.class);
         });
+    }
+
+    /** LS-7d: telling players their host is away and closing games, sharing the locks with the presence tracking. */
+    @Test
+    void registersTheClosingOfAbandonedGames() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(CloseAbandonedGamesUseCase.class);
+            assertThat(context).hasSingleBean(GameClosedAnnouncer.class);
+            assertThat(context).hasSingleBean(HostPresenceLocks.class);
+            assertThat(context.getBean(AbandonedGamesGateway.class))
+                    .isSameAs(context.getBean(HostPresenceGateway.class));
+        });
+    }
+
+    /**
+     * The contract export starts on the dev database, maybe beside a running
+     * dev server: marking its hosts away would close games they are watching.
+     */
+    @Test
+    void theContractExportMarksNoHostAway() {
+        runner.withInitializer(context -> context.getEnvironment().addActiveProfile("openapi"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(HostsAwayAtStartup.class);
+                });
     }
 
     /** LS-6d: the live board, read on a page load and announced after each finish, from one results adapter. */

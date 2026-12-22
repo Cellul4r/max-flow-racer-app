@@ -63,6 +63,8 @@ Every event has the same shape:
 | `SCOREBOARD_CHANGED` | host | A player's final answer is verified, so the running round's board changes (FR-081) | `ScoreboardResponse` `{sessionId, roundNumber, rows, standings}`. Players still racing are rows with status `RACING` and 0 points. |
 | `PLAYER_CONNECTION` | host | A player's first connection opens (`true`) or their last one closes (`false`) (FR-095) | `{playerId, connected}` |
 | `HOST_BACK` | game | The host watches the game's host topic again after being away for at least the 2-minute grace, so players had been told to wait (LS-7c, FR-105). A host back within the grace says nothing. | `{}` |
+| `HOST_AWAY` | game | The host has been away for the 2-minute grace, so players wait for them (LS-7d, FR-106). Sent once per absence; a running round goes on. | `{hostAwaySince, closesAt}`: `closesAt` is 7 minutes after `hostAwaySince`, when the game closes at the earliest |
+| `GAME_CLOSED` | game | The host never came back, so the game closed with end reason `HOST_LEFT` (LS-7d, FR-106 to FR-109). A running round always ends on its own first. | `GameResultsResponse` with the rounds played and the standings so far, with `myPlayerId` always null |
 
 Notes:
 
@@ -70,17 +72,20 @@ Notes:
 - A player with two tabs open counts as connected once. The host hears `connected: false` only when their last tab closes or stops answering. Connections and disconnects are announced at once, with no grace period, so a page reload may briefly show a player as disconnected.
 - A removed player's tabs closing also sends `connected: false` for a player the host has already dropped. The host page ignores players it doesn't list.
 - The host is present for a game while at least one of their connections is subscribed to `/topic/games/{id}/host` (owner, 2026-12-22). Being connected without that subscription, for example on the My games page, or using only HTTP, does not count. A launched game counts its host as away from the launch until their first such subscription, so a game whose live page is never opened does not stay open forever. Their last such subscription ending, by UNSUBSCRIBE or by the connection closing, stores when they left. Subscribing again clears it; players hear `HOST_BACK` only if the absence had passed the 2-minute grace. After a server restart every unfinished game counts its host as away until they subscribe again; a host who was already away keeps the earlier time.
+- `HOST_AWAY` is followed by `HOST_BACK` or by the game's end (`GAME_CLOSED`, or `GAME_FINISHED` when its last round ends first). It may come once more after a server restart, with the same `hostAwaySince`.
+- After `GAME_CLOSED` the game is over and its PIN is free. A `ROUND_ENDED` for the round that ended just before may still arrive after it; it carries that round's results and doesn't reopen the game.
+- Each connection receives events in the order the server sent them.
 
 ## Missed events: read the HTTP view
 
-Events are not stored or replayed. A browser that connects late, reloads, or loses its connection reads the current state over HTTP and then listens again. Every event has a GET that gives the same state:
+Events are not stored or replayed. A browser that connects late, reloads, or loses its connection reads the current state over HTTP and then listens again. Every event except `HOST_AWAY` and `HOST_BACK` has a GET that gives the same state (whether the host is away joins the HTTP views in LS-7f):
 
 | Events | Host reads | Player reads |
 | --- | --- | --- |
 | `PLAYER_JOINED`, `AVATAR_CHANGED`, `PLAYER_REMOVED`, `PLAYER_CONNECTION` | `GET /api/sessions/{id}/players` (with `connected`) | `GET /api/seats/me` |
 | `COUNTDOWN_STARTED`, `ROUND_ENDED`'s round state | `GET /api/sessions/{id}` | `GET /api/seats/me` |
 | `ROUND_ENDED` | `GET /api/sessions/{id}/rounds/{n}/results` | `GET /api/seats/me/rounds/{n}/results` |
-| `GAME_FINISHED` | `GET /api/sessions/{id}/results` | `GET /api/seats/me/results` |
+| `GAME_FINISHED`, `GAME_CLOSED` | `GET /api/sessions/{id}/results` | `GET /api/seats/me/results` |
 | `SCOREBOARD_CHANGED` | `GET /api/sessions/{id}/rounds/{n}/scoreboard` | (host only) |
 
 To avoid missing an event between the GET and the subscription, subscribe first, then fetch. If an event arrives while the fetch is in flight, fetch again or keep the newer state.
@@ -91,6 +96,6 @@ A live event is a notification, not an acknowledgment. A command's HTTP response
 
 - **One backend instance.** Spring's simple broker, the players' connection list (`InMemoryPlayerConnections`), and who watches each game's host topic (`InMemoryHostWatchers`) live in the backend's memory. That's enough for the target (NFR-001: up to 50 rooms of 25 racers at once, 1,250 racers): the list holds a few connection IDs per player, under about 1 MB in all, and each event goes only to its own game's topic. Moves over HTTP to Postgres and the open sockets' memory are the larger costs to load-test (NFR-039). A restart clears them, but every connection drops at the same moment, and each browser is counted again when it reconnects.
 - **Scaling out** to several instances needs both to move together: a relay broker (for example RabbitMQ or Redis) so every instance's subscribers hear every event, and the connection list in a shared store behind the same `PlayerConnectionsGateway`. Moving only one of them is not enough.
-- **Reconnecting** is LS-7: the host's presence is tracked (LS-7c); telling players to wait after the grace (`HOST_AWAY`) and closing a game whose host never returns come with LS-7d.
+- **Reconnecting** is LS-7: the host's presence is tracked (LS-7c), and players are told to wait and abandoned games close (LS-7d). How long a player's seat lasts comes with LS-7e.
 - **Spectating** and player-activity animations (FR-085 to FR-093) are the separate SPECTATE feature and are not sent.
 - **Browser client:** the STOMP client in the frontend comes with the lobby and round screens. LS-6 is proven by full-context tests with Spring's `WebSocketStompClient`; `LiveWholeGameIntegrationTest` plays a whole game while a host and two players listen.

@@ -1,6 +1,8 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -75,4 +77,18 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
               AND game.hostDisconnectedAt IS NULL
             """)
     int markHostsAwayAt(@Param("now") Instant now);
+
+    /** Unfinished games whose host left at or before a time, the longest away first; V6's partial index serves it. */
+    @Query("""
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost(
+                       game.id, game.hostDisconnectedAt)
+            FROM GameSessionEntity game
+            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.SessionState.FINISHED
+              AND game.hostDisconnectedAt <= :latest
+            ORDER BY game.hostDisconnectedAt, game.id
+            """)
+    List<AwayHost> findHostsAwaySince(@Param("latest") Instant latest);
+
+    /** Whether the game, in any state other than {@code state}, has its host away since exactly this time. */
+    boolean existsByIdAndHostDisconnectedAtAndStateNot(long id, Instant hostDisconnectedAt, SessionState state);
 }

@@ -19,5 +19,9 @@ public enum LiveEventType {
     /** A player's first connection opened or their last one closed; host only; data names them (LS-6e). */
     PLAYER_CONNECTION,
     /** The host is watching again after players were told to wait (LS-7c); data is empty. */
-    HOST_BACK
+    HOST_BACK,
+    /** The host has been away for the grace, so players wait for them (LS-7d); data says since when. */
+    HOST_AWAY,
+    /** The game closed because its host never came back (LS-7d); data is the standings so far. */
+    GAME_CLOSED
 }

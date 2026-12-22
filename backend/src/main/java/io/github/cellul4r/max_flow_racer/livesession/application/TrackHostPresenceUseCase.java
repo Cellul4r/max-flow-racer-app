@@ -20,32 +20,27 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsenceState;
  * unnoticed.
  *
  * <p>One game at a time: the watcher change and the write it leads to happen
- * while this game's turn is held, so a disconnect and a quick reconnect on
- * two threads are written in the order they happened and never leave a
- * watching host marked as away. The turns are in memory, which fits the one
- * backend instance the architecture runs, like the watchers themselves.
+ * under the game's lock ({@link HostPresenceLocks}), so a disconnect and a quick
+ * reconnect on two threads are written in the order they happened and never
+ * leave a watching host marked as away.
  */
 public final class TrackHostPresenceUseCase {
-    private static final int TURNS = 64;
-
     private final HostWatchersGateway watchers;
     private final HostPresenceGateway presence;
+    private final HostPresenceLocks locks;
     private final LiveUpdatesGateway live;
     private final Clock clock;
-    private final Object[] turns = new Object[TURNS];
 
     public TrackHostPresenceUseCase(HostWatchersGateway watchers, HostPresenceGateway presence,
-            LiveUpdatesGateway live, Clock clock) {
-        if (watchers == null || presence == null || live == null || clock == null) {
+            HostPresenceLocks locks, LiveUpdatesGateway live, Clock clock) {
+        if (watchers == null || presence == null || locks == null || live == null || clock == null) {
             throw new IllegalArgumentException("Host presence dependencies must not be null");
         }
         this.watchers = watchers;
         this.presence = presence;
+        this.locks = locks;
         this.live = live;
         this.clock = clock;
-        for (int turn = 0; turn < TURNS; turn++) {
-            turns[turn] = new Object();
-        }
     }
 
     /** The host subscribed to the game's host channel. */
@@ -53,11 +48,11 @@ public final class TrackHostPresenceUseCase {
         requireHost(host);
         requireId(connectionId);
         requireId(subscriptionId);
-        synchronized (turnOf(sessionId)) {
+        locks.withLock(sessionId, () -> {
             if (watchers.watching(sessionId, connectionId, subscriptionId)) {
                 returned(host, sessionId);
             }
-        }
+        });
     }
 
     /** The host unsubscribed; it matters only for a subscription to a game's host channel. */
@@ -86,15 +81,11 @@ public final class TrackHostPresenceUseCase {
     }
 
     private void leaveIf(LiveViewer.Host host, long sessionId, BooleanSupplier lastWatcherStopped) {
-        synchronized (turnOf(sessionId)) {
+        locks.withLock(sessionId, () -> {
             if (lastWatcherStopped.getAsBoolean()) {
                 presence.hostLeft(sessionId, host.hostId(), clock.instant());
             }
-        }
-    }
-
-    private Object turnOf(long sessionId) {
-        return turns[(int) Math.floorMod(sessionId, (long) TURNS)];
+        });
     }
 
     private static void requireHost(LiveViewer.Host host) {

@@ -50,6 +50,18 @@ class RoundEndAnnouncerTest {
                 live.announced());
     }
 
+    /** LS-7d: the game may close for its absent host before this announcement reads it; GAME_CLOSED says so. */
+    @Test
+    void aGameClosedForItsHostRightAfterTheRoundIsNotAnnouncedAsFinished() {
+        race.play(1, RoundEndReason.TIME_UP, 300);
+        race.sessions.store(race.current().closeForAbsentHost(LiveSessionUseCaseFixtures.NOW.plusSeconds(7 * 60)));
+
+        announcer.announce(race.game.id(), 1);
+
+        assertEquals(List.of(new RecordingLiveUpdates.RoundEnded(roundResults.forHost(HOST, race.game.id(), 1))),
+                live.announced());
+    }
+
     @Test
     void aGameThatCannotBeReadIsLoggedNotThrown() {
         announcer.announce(race.game.id() + 99, 1);

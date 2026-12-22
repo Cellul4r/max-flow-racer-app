@@ -39,6 +39,7 @@ class TrackHostPresenceUseCaseTest {
 
     private final InMemoryHostWatchers watchers = new InMemoryHostWatchers();
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
+    private final HostPresenceLocks locks = new HostPresenceLocks();
     private final RecordingLiveUpdates live = new RecordingLiveUpdates();
     private GameSession game;
 
@@ -188,11 +189,13 @@ class TrackHostPresenceUseCaseTest {
         assertThrows(IllegalArgumentException.class, () -> track.stoppedWatching(HOST_VIEWER, null, "sub-0"));
         assertThrows(IllegalArgumentException.class, () -> track.disconnected(null, "tab-1"));
         assertThrows(IllegalArgumentException.class,
-                () -> new TrackHostPresenceUseCase(null, sessions, live, Clock.systemUTC()));
+                () -> new TrackHostPresenceUseCase(null, sessions, locks, live, Clock.systemUTC()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new TrackHostPresenceUseCase(watchers, sessions, null, live, Clock.systemUTC()));
     }
 
     private TrackHostPresenceUseCase track(Instant at) {
-        return new TrackHostPresenceUseCase(watchers, sessions, live, Clock.fixed(at, ZoneOffset.UTC));
+        return new TrackHostPresenceUseCase(watchers, sessions, locks, live, Clock.fixed(at, ZoneOffset.UTC));
     }
 
     /** The host's absence since the launch has ended, and a new one began at {@link #LEFT}. */

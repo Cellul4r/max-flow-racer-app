@@ -64,8 +64,14 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
         registry.setErrorHandler(new LiveErrorHandler());
     }
 
+    /**
+     * Each browser gets events in the order they were sent, which Spring does
+     * not do by default: "the host is back" must never arrive before "the
+     * host is away" (LS-7d).
+     */
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
+        registry.setPreservePublishOrder(true);
         registry.enableSimpleBroker(LiveTopics.PREFIX)
                 .setHeartbeatValue(new long[] {HEARTBEAT_MILLIS, HEARTBEAT_MILLIS})
                 .setTaskScheduler(heartbeats);

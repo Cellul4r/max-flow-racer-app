@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import static io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.SessionPersistenceFixtures.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,7 +40,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persistence.repository.GameConfigurationJpaRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
@@ -306,6 +309,101 @@ class JpaGameSessionPersistenceAdapterTest {
         assertEquals(finishedGame, adapter.findByIdAndHostId(finished.id(), HOST).orElseThrow());
     }
 
+    /** LS-7d: the closing job's search: unfinished games whose host left at or before a time, longest away first. */
+    @Test
+    void findsTheUnfinishedGamesWhoseHostHasBeenAwaySinceATime() {
+        long later = awayGame("111111", WHISTLE);
+        long earlier = awayGame("222222", WHISTLE.minusSeconds(60));
+        awayGame("333333", WHISTLE.plusSeconds(1));
+        long present = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "444444", 1)).orElseThrow().id();
+        adapter.hostReturned(present, HOST);
+        long closed = awayGame("555555", WHISTLE.minusSeconds(3600));
+        assertTrue(adapter.closeIfDue(closed, WHISTLE));
+
+        assertEquals(List.of(new AwayHost(earlier, WHISTLE.minusSeconds(60)), new AwayHost(later, WHISTLE)),
+                adapter.findHostsAwaySince(WHISTLE));
+    }
+
+    @Test
+    void aHostIsStillAwayOnlyDuringTheSameAbsenceOfAnUnfinishedGame() {
+        long id = awayGame("482915", WHISTLE);
+        AwayHost found = new AwayHost(id, WHISTLE);
+        assertTrue(adapter.isStillAway(found));
+
+        adapter.hostReturned(id, HOST);
+        assertFalse(adapter.isStillAway(found));
+        adapter.hostLeft(id, HOST, WHISTLE.plusSeconds(30));
+        assertFalse(adapter.isStillAway(found), "leaving again is another absence");
+
+        adapter.closeIfDue(id, WHISTLE.plusSeconds(3600));
+        assertFalse(adapter.isStillAway(new AwayHost(id, WHISTLE.plusSeconds(30))));
+    }
+
+    @Test
+    void closesADueGameOnceAndFreesItsCode() {
+        long id = awayGame("482915", WHISTLE);
+        Instant closing = WHISTLE.plusSeconds(7 * 60);
+
+        assertFalse(adapter.closeIfDue(id, closing.minusSeconds(1)));
+        assertTrue(adapter.closeIfDue(id, closing));
+        assertFalse(adapter.closeIfDue(id, closing.plusSeconds(1)));
+        assertFalse(adapter.closeIfDue(id + 100, closing));
+
+        GameSession closed = adapter.findByIdAndHostId(id, HOST).orElseThrow();
+        assertEquals(Optional.of(GameEndReason.HOST_LEFT), closed.endReason());
+        assertEquals(Optional.of(closing), closed.endedAt());
+        assertTrue(adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).isPresent());
+    }
+
+    @Test
+    void aRunningRoundIsNotCutShortByTheClosing() {
+        long id = awayGame("482915", WHISTLE);
+        GameSession running = change(id, game -> game.startRound(1, 3, WHISTLE));
+
+        assertFalse(adapter.closeIfDue(id, WHISTLE.plusSeconds(3600)));
+
+        assertEquals(Optional.of(running), adapter.findByIdAndHostId(id, HOST));
+    }
+
+    /** The host's return holds the game first: the closing waits, then finds the host present. */
+    @Test
+    void aClosingWaitingBehindTheHostsReturnLeavesTheGameOpen() throws Exception {
+        long id = awayGame("482915", WHISTLE);
+        var holding = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> returning = threads.submit(() -> new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                        adapter.hostReturned(id, HOST);
+                        holding.countDown();
+                        awaitQuietly(release);
+                    }));
+            assertTrue(holding.await(10, TimeUnit.SECONDS));
+
+            Future<Boolean> closing = threads.submit(() -> adapter.closeIfDue(id, WHISTLE.plusSeconds(3600)));
+
+            assertThrows(TimeoutException.class, () -> closing.get(300, TimeUnit.MILLISECONDS),
+                    "the closing must wait while the return holds the game");
+            release.countDown();
+            returning.get(10, TimeUnit.SECONDS);
+            assertFalse(closing.get(10, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+        assertEquals(SessionState.LOBBY, adapter.findByIdAndHostId(id, HOST).orElseThrow().state());
+    }
+
+    /** The closing came first: the returning host ends no absence, so players hear no "back". */
+    @Test
+    void aHostReturningAfterTheClosingEndsNoAbsence() {
+        long id = awayGame("482915", WHISTLE);
+        adapter.closeIfDue(id, WHISTLE.plusSeconds(3600));
+
+        assertEquals(Optional.empty(), adapter.hostReturned(id, HOST));
+    }
+
     @Test
     void aGameThatPlaysItsLastRoundIsStoredAsCompleted() {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
@@ -455,6 +553,14 @@ class JpaGameSessionPersistenceAdapterTest {
      */
     private HostAbsence hostAbsenceOf(long sessionId) {
         return adapter.findByIdAndHostId(sessionId, HOST).orElseThrow().hostAbsence();
+    }
+
+    /** A lobby whose host watched it and then left at this time. */
+    private long awayGame(String joinCode, Instant left) {
+        long id = adapter.createIfJoinCodeFree(launched(CONFIGURATION, joinCode, 1, 2)).orElseThrow().id();
+        adapter.hostReturned(id, HOST);
+        adapter.hostLeft(id, HOST, left);
+        return id;
     }
 
     private GameSession change(long sessionId, UnaryOperator<GameSession> step) {

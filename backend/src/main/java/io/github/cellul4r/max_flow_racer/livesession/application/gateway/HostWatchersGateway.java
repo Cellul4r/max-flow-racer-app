@@ -10,7 +10,7 @@ import java.util.Set;
  * nothing. One connection may watch several games.
  *
  * <p>Each answer is about one game, so the caller can ask it and write the
- * change while it holds that game's turn: a disconnect and a quick
+ * change while it holds that game's lock: a disconnect and a quick
  * reconnect are then written in the order they happened.
  */
 public interface HostWatchersGateway {

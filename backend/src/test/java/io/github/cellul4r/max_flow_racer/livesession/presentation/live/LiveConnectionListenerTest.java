@@ -28,6 +28,7 @@ import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.LiveViewer;
+import io.github.cellul4r.max_flow_racer.livesession.application.HostPresenceLocks;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostPresenceGateway;
@@ -52,7 +53,7 @@ class LiveConnectionListenerTest {
     private final LiveUpdatesGateway live = mock(LiveUpdatesGateway.class);
     private final HostPresenceGateway presence = mock(HostPresenceGateway.class);
     private final TrackHostPresenceUseCase trackHosts = new TrackHostPresenceUseCase(new InMemoryHostWatchers(),
-            presence, live, Clock.fixed(NOW, ZoneOffset.UTC));
+            presence, new HostPresenceLocks(), live, Clock.fixed(NOW, ZoneOffset.UTC));
     private final LiveConnectionListener listener =
             new LiveConnectionListener(new TrackPlayerConnectionUseCase(connections, live), trackHosts);
 

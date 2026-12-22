@@ -1,6 +1,8 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +31,8 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * ask the domain ({@code GameSession#refusalToStart}) with the active players
  * counted under the lock, and write only what it allows. Joins and removals
  * lock the same row, so they take turns with the start. The host leaving and
- * returning (LS-7c) lock it the same way.
+ * returning (LS-7c), and the closing for an absent host (LS-7d), lock it the
+ * same way, so whichever comes second sees what the first did.
  *
  * <p>Not component-scanned: {@code LiveSessionConfiguration} registers it as
  * the single {@code GameSessionRepository} bean, like every adapter in this
@@ -109,6 +112,34 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
             throw new IllegalArgumentException("Time must not be null");
         }
         return sessions.markHostsAwayAt(now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AwayHost> findHostsAwaySince(Instant latest) {
+        return sessions.findHostsAwaySince(latest);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isStillAway(AwayHost host) {
+        return sessions.existsByIdAndHostDisconnectedAtAndStateNot(host.gameId(), host.since(), SessionState.FINISHED);
+    }
+
+    @Override
+    @Transactional
+    public boolean closeIfDue(long gameId, Instant now) {
+        Optional<GameSessionEntity> locked = sessions.findLockedById(gameId);
+        if (locked.isEmpty()) {
+            return false;
+        }
+        GameSessionEntity entity = locked.get();
+        GameSession game = GameSessionEntityMapper.toDomain(entity);
+        if (!game.isDueToCloseAt(now)) {
+            return false;
+        }
+        GameSessionEntityMapper.writeProgress(game.closeForAbsentHost(now), entity);
+        return true;
     }
 
     /** Copies the started round into the locked entity; the commit writes it. */

@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
@@ -45,6 +46,12 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     }
 
     record HostBack(long sessionId) {
+    }
+
+    record HostAway(long sessionId, HostAbsence absence) {
+    }
+
+    record GameClosed(GameResultsView results) {
     }
 
     /** Everything announced so far, oldest first. */
@@ -97,5 +104,16 @@ final class RecordingLiveUpdates implements LiveUpdatesGateway {
     @Override
     public void hostBack(long sessionId) {
         announced.add(new HostBack(sessionId));
+    }
+
+    @Override
+    public void hostAway(long sessionId, HostAbsence absence) {
+        announced.add(new HostAway(sessionId, absence));
+    }
+
+    @Override
+    public void gameClosed(GameSession game, List<RoundResults> rounds, SessionStandings standings,
+            List<Participant> players) {
+        announced.add(new GameClosed(new GameResultsView(game, players, rounds, standings, Optional.empty())));
     }
 }

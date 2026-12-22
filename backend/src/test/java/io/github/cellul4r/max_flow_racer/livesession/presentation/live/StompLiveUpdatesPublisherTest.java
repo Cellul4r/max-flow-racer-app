@@ -35,6 +35,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsVie
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
@@ -180,6 +181,31 @@ class StompLiveUpdatesPublisherTest {
 
         verify(broker).convertAndSend("/topic/games/3",
                 new LiveEvent<>(LiveEventType.HOST_BACK, 3, NOW, Map.of()));
+    }
+
+    /** LS-7d: since when, and when the game closes at the earliest, so a page can count down. */
+    @Test
+    void anAwayHostGoesToEveryoneWithWhenTheGameCloses() {
+        publisher.hostAway(3, HostAbsence.since(WHISTLE));
+
+        verify(broker).convertAndSend("/topic/games/3", new LiveEvent<>(LiveEventType.HOST_AWAY, 3, NOW,
+                new HostAway(WHISTLE, WHISTLE.plusSeconds(7 * 60))));
+    }
+
+    @Test
+    void aClosedGameGoesToTheGameWithTheStandingsSoFar() {
+        GameSession closed = startedSession(3)
+                .hostLeft(WHISTLE)
+                .endRound(1, RoundEndReason.HOST, WHISTLE.plusSeconds(65))
+                .closeForAbsentHost(WHISTLE.plusSeconds(7 * 60));
+        List<RoundResults> rounds = List.of(RoundResults.of(closed.rounds().getFirst(), false, List.of(7L), List.of()));
+        SessionStandings standings = SessionStandings.of(List.of(7L), rounds);
+
+        publisher.gameClosed(closed, rounds, standings, List.of(ALEX));
+
+        GameResultsView view = new GameResultsView(closed, List.of(ALEX), rounds, standings, Optional.empty());
+        verify(broker).convertAndSend("/topic/games/3",
+                new LiveEvent<>(LiveEventType.GAME_CLOSED, 3, NOW, GameResultsResponse.from(view)));
     }
 
     @Test

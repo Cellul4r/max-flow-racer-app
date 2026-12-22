@@ -20,6 +20,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
@@ -123,6 +124,18 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
     @Override
     public void hostBack(long sessionId) {
         toGame(sessionId, LiveEventType.HOST_BACK, Map.of());
+    }
+
+    @Override
+    public void hostAway(long sessionId, HostAbsence absence) {
+        toGame(sessionId, LiveEventType.HOST_AWAY, HostAway.from(absence));
+    }
+
+    @Override
+    public void gameClosed(GameSession game, List<RoundResults> rounds, SessionStandings standings,
+            List<Participant> players) {
+        var view = new GameResultsView(game, players, rounds, standings, Optional.empty());
+        toGame(game.id(), LiveEventType.GAME_CLOSED, GameResultsResponse.from(view));
     }
 
     private void toGame(long sessionId, LiveEventType type, Object data) {

@@ -18,5 +18,5 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
  * </ul>
  */
 public interface GameSessionRepository extends CreateGameSessionGateway, LoadGameSessionGateway,
-        StartRoundGateway, HostPresenceGateway {
+        StartRoundGateway, HostPresenceGateway, AbandonedGamesGateway {
 }

@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
@@ -67,4 +68,17 @@ public interface LiveUpdatesGateway {
      * The host and the players hear it.
      */
     void hostBack(long sessionId);
+
+    /**
+     * The host has been away for the 2-minute grace, so players are told to
+     * wait for them (LS-7d, FR-106). A running round goes on.
+     */
+    void hostAway(long sessionId, HostAbsence absence);
+
+    /**
+     * The game closed because its host never came back (LS-7d, FR-106,
+     * FR-108); with the results of the rounds played and the standings so far.
+     */
+    void gameClosed(GameSession game, List<RoundResults> rounds, SessionStandings standings,
+            List<Participant> players);
 }

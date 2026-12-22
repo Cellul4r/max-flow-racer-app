@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongToIntFunction;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
@@ -28,6 +29,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 final class InMemoryGameSessionRepository implements GameSessionRepository {
     private final Map<Long, GameSession> sessions = new LinkedHashMap<>();
     private final Set<JoinCode> heldCodes = new HashSet<>();
+    private final Set<Long> failingToClose = new HashSet<>();
     private long nextId = 1;
     private int createCalls;
     private LongToIntFunction activePlayers = sessionId -> 0;
@@ -144,6 +146,42 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
                 .toList();
         marked.forEach(game -> sessions.put(game.id(), game));
         return marked.size();
+    }
+
+    /** Closing this game fails, standing in for a database error. */
+    void failToClose(long gameId) {
+        failingToClose.add(gameId);
+    }
+
+    void closingWorksAgain() {
+        failingToClose.clear();
+    }
+
+    @Override
+    public List<AwayHost> findHostsAwaySince(Instant latest) {
+        return sessions.values().stream()
+                .filter(game -> game.state() != SessionState.FINISHED)
+                .flatMap(game -> game.hostAbsence().since().stream().map(since -> new AwayHost(game.id(), since)))
+                .filter(host -> !host.since().isAfter(latest))
+                .toList();
+    }
+
+    @Override
+    public boolean isStillAway(AwayHost host) {
+        return byId(host.gameId())
+                .filter(game -> game.state() != SessionState.FINISHED)
+                .filter(game -> game.hostAbsence().equals(host.absence()))
+                .isPresent();
+    }
+
+    @Override
+    public boolean closeIfDue(long gameId, Instant now) {
+        if (failingToClose.contains(gameId)) {
+            throw new IllegalStateException("The database is down");
+        }
+        Optional<GameSession> due = byId(gameId).filter(game -> game.isDueToCloseAt(now));
+        due.ifPresent(game -> sessions.put(gameId, game.closeForAbsentHost(now)));
+        return due.isPresent();
     }
 
     private boolean isTaken(JoinCode code) {

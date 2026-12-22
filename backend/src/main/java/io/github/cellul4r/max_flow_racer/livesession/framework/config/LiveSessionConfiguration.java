@@ -5,6 +5,7 @@ import java.time.Clock;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.LoadGameConfigurationGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
@@ -16,14 +17,17 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProbl
 import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundIfAllFinishedUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.GameClosedAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.GetScoreboardUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.HostPresenceLocks;
 import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
@@ -36,6 +40,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCa
 import io.github.cellul4r.max_flow_racer.livesession.application.MarkHostsAwayAtStartupUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostWatchersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
@@ -140,8 +145,27 @@ public class LiveSessionConfiguration {
 
     @Bean
     TrackHostPresenceUseCase trackHostPresenceUseCase(HostWatchersGateway watchers, HostPresenceGateway presence,
-            LiveUpdatesGateway live, Clock clock) {
-        return new TrackHostPresenceUseCase(watchers, presence, live, clock);
+            HostPresenceLocks locks, LiveUpdatesGateway live, Clock clock) {
+        return new TrackHostPresenceUseCase(watchers, presence, locks, live, clock);
+    }
+
+    /** Shared by the presence tracking and the closing job, so players hear "away" and "back" in order. */
+    @Bean
+    HostPresenceLocks hostPresenceLocks() {
+        return new HostPresenceLocks();
+    }
+
+    @Bean
+    GameClosedAnnouncer gameClosedAnnouncer(LoadEndedRoundsGateway endedRounds, LobbyPlayersGateway players,
+            LiveUpdatesGateway live) {
+        return new GameClosedAnnouncer(endedRounds, players, live);
+    }
+
+    /** LS-7d: called by the deadline job on every tick, after the rounds. */
+    @Bean
+    CloseAbandonedGamesUseCase closeAbandonedGamesUseCase(AbandonedGamesGateway games, HostPresenceLocks locks,
+            LiveUpdatesGateway live, GameClosedAnnouncer closedAnnouncer, Clock clock) {
+        return new CloseAbandonedGamesUseCase(games, locks, live, closedAnnouncer, clock);
     }
 
     @Bean
@@ -149,8 +173,13 @@ public class LiveSessionConfiguration {
         return new MarkHostsAwayAtStartupUseCase(presence, clock);
     }
 
-    /** Counts every unfinished game's host as away once the beans exist, before the server starts (LS-7c). */
+    /**
+     * Counts every unfinished game's host as away once the beans exist, before
+     * the server starts (LS-7c). Not for the contract export: it starts on the
+     * dev database, maybe beside a dev server whose hosts are watching.
+     */
     @Bean
+    @Profile("!openapi")
     HostsAwayAtStartup hostsAwayAtStartup(MarkHostsAwayAtStartupUseCase markHostsAway) {
         return new HostsAwayAtStartup(markHostsAway);
     }
