@@ -1,8 +1,8 @@
 import { useId, type ReactNode } from 'react'
 import { useController, type Control, type FieldPathByValue } from 'react-hook-form'
 import { Switch } from '@/components/ui/switch'
-import { FieldError } from './FieldError'
-import { errorId } from './fieldIds'
+import { FieldError } from '@/components/form/FieldError'
+import { errorId } from '@/components/form/fieldIds'
 import type { GameFormValues } from './form'
 
 /** A plain row: what the switch does (and a hint) on the left, the switch on the right. */

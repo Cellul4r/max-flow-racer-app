@@ -14,7 +14,7 @@ import {
   type HostLiveEvent,
   type LiveConnectionState,
 } from '@/api/live'
-import { computeClockOffsetMs } from './format'
+import { computeClockOffsetMs } from '@/lib/serverClock'
 
 export type LiveClientFactory = (options: CreateHostLiveClientOptions) => HostLiveClientHandle
 

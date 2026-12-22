@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { fieldId } from './fieldIds'
+import { fieldId } from '@/components/form/fieldIds'
 
 export type FormProblem = { name: string; message: string }
 

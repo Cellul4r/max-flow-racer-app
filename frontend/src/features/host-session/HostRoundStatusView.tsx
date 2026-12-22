@@ -9,7 +9,7 @@ import {
 } from '@/api/generated/live-sessions/live-sessions'
 import type { GameSessionResponse } from '@/api/generated/models'
 import { Button } from '@/components/ui/button'
-import { formatTimer, remainingSeconds } from './format'
+import { formatTimer, remainingSeconds } from '@/lib/serverClock'
 
 /**
  * Transitional host view once round 1 starts (countdown, running timer, between rounds, finished).

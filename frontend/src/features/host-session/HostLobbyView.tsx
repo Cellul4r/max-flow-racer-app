@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { formatJoinCode, joinAddressDisplay, LOBBY_CAPACITY } from './format'
 import { PlayerTile } from './PlayerTile'
 import { RemovePlayerDialog } from './RemovePlayerDialog'
-import { WaitingDots } from './WaitingDots'
+import { WaitingDots } from '@/components/session/WaitingDots'
 
 const WAITING_AVATARS: HostLobbyPlayerResponseAvatar[] = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'PENTAGON', 'STAR']
 

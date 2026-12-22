@@ -1,8 +1,8 @@
 import { useController, type Control } from 'react-hook-form'
 import { Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { FieldError } from './FieldError'
-import { errorId, fieldId } from './fieldIds'
+import { FieldError } from '@/components/form/FieldError'
+import { errorId, fieldId } from '@/components/form/fieldIds'
 import { MAX_TIME_LIMIT_MINUTES, type GameFormValues } from './form'
 
 const TIME_LIMIT_STEP = 5
