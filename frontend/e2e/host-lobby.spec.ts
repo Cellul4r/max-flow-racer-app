@@ -156,11 +156,15 @@ test('opens Host live confirmation with round preview, launches empty lobby, and
   await expect(page.getByRole('banner').getByRole('button', { name: 'Exit' })).toBeVisible()
 
   const musicToggle = page.getByRole('button', { name: 'Turn lobby music on' })
+  const track = page.waitForResponse(response => response.url().endsWith('/sound/music/game_lobby_music.mp3'))
   await musicToggle.click()
+  expect((await track).ok()).toBe(true)
   await expect(page.getByRole('button', { name: 'Turn lobby music off' })).toHaveAttribute('aria-pressed', 'true')
   if (browserName === 'chromium') {
     await page.screenshot({ path: testInfo.outputPath('host-lobby-empty-light-1920.png') })
   }
+  // A track the browser couldn't play would turn the button off again.
+  await page.waitForTimeout(500)
   await page.getByRole('button', { name: 'Turn lobby music off' }).click()
   await expect(page.getByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
 })
@@ -351,5 +355,44 @@ for (const width of [320, 768, 1024, 1280, 1920]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.reload()
     expect(await scan(page)).toBe(link)
+  })
+}
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`the host can change the music volume at ${width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await serveApi(page, [])
+    await page.goto('/host/sessions/10')
+    const openMenu = async () => {
+      await expect(page.getByTestId('game-pin')).toBeVisible()
+      if (width < 768) await page.getByRole('button', { name: 'Open game menu' }).click()
+    }
+    await openMenu()
+    await page.getByRole('button', { name: 'Turn lobby music on' }).click()
+
+    const slider = page.getByRole('slider', { name: 'Music volume' })
+    await expect(slider).toBeInViewport({ ratio: 1 })
+    const box = (await slider.boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+    // Pressing near the right end makes it louder; the arrow keys change it in small steps.
+    await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2)
+    const pressed = Number(await slider.inputValue())
+    expect(pressed).toBeGreaterThan(65)
+    expect(pressed).toBeLessThan(95)
+    await slider.press('ArrowLeft')
+    await expect(slider).toHaveValue(String(pressed - 5))
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await settled(page)
+      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`music-${dark ? 'dark' : 'light'}-${width}.png`), clip: { x: 0, y: 0, width, height: 330 } })
+    }
+
+    await page.reload()
+    await openMenu()
+    await page.getByRole('button', { name: 'Turn lobby music on' }).click()
+    await expect(slider).toHaveValue(String(pressed - 5))
   })
 }

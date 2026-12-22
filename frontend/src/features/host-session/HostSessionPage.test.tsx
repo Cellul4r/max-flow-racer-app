@@ -1,8 +1,8 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameSessionResponse, HostLobbyPlayerResponse } from '@/api/generated/models'
 import type { CreateHostLiveClientOptions, HostLiveEvent } from '@/api/live'
 import { server } from '@/test/server'
@@ -58,6 +58,11 @@ function renderLobby(route = '/host/sessions/10', connectLive = createMockLive()
     { route },
   )
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.removeItem('mfr-lobby-volume')
+})
 
 describe('HostSessionPage', () => {
   useTestApiOrigin()
@@ -122,16 +127,65 @@ describe('HostSessionPage', () => {
     const user = userEvent.setup()
     renderLobby()
 
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
+
     const musicOff = await screen.findByRole('button', { name: 'Turn lobby music on' })
     expect(musicOff).toHaveAttribute('aria-pressed', 'false')
 
     await user.click(musicOff)
     const musicOn = screen.getByRole('button', { name: 'Turn lobby music off' })
     expect(musicOn).toHaveAttribute('aria-pressed', 'true')
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(pause).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Start round 1' }))
     expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /lobby music/i })).not.toBeInTheDocument()
+    expect(pause).toHaveBeenCalled()
+  })
+
+  it('lets the host change the music volume, and remembers it', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
+    serveSession(baseSession)
+    const { unmount } = renderLobby()
+
+    const turnOn = await screen.findByRole('button', { name: 'Turn lobby music on' })
+    expect(screen.queryByRole('slider', { name: 'Music volume' })).not.toBeInTheDocument()
+    await userEvent.click(turnOn)
+    const slider = screen.getByRole('slider', { name: 'Music volume' })
+    expect(slider).toHaveValue('35')
+    const track = play.mock.contexts[0] as HTMLAudioElement
+    expect(track.volume).toBeCloseTo(0.052, 3)
+
+    fireEvent.change(slider, { target: { value: '60' } })
+    expect(slider).toHaveValue('60')
+    expect(slider).toHaveAttribute('aria-valuetext', '60%')
+    expect(track.volume).toBeCloseTo(0.087, 3)
+
+    unmount()
+    renderLobby()
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
+    expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveValue('60')
+  })
+
+  it.each(['loud', '-5', '900', ''])('starts at the normal volume when the remembered one is "%s"', async stored => {
+    localStorage.setItem('mfr-lobby-volume', stored)
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
+    serveSession(baseSession)
+    renderLobby()
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
+    expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveValue('35')
+  })
+
+  it('turns the music button back off when the track cannot be played', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new DOMException('No supported source', 'NotSupportedError'))
+    serveSession(baseSession)
+    renderLobby()
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
+    expect(await screen.findByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('renders joined players, marks disconnected players, and applies live STOMP events immediately', async () => {

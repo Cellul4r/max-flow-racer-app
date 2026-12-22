@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { RotateCw, TriangleAlert } from 'lucide-react'
 import { ApiError } from '@/api/http'
@@ -8,9 +8,9 @@ import { ExitGameDialog } from './ExitGameDialog'
 import { sessionMetaSummary } from './format'
 import { HostLobbyView } from './HostLobbyView'
 import { HostRoundStatusView } from './HostRoundStatusView'
-import { createLobbyMusicPlayer, type LobbyMusicPlayer } from './lobbyMusic'
 import { ProjectorHeader } from './ProjectorHeader'
 import { useHostSessionLive, type LiveClientFactory } from './useHostSessionLive'
+import { useLobbyMusic } from './useLobbyMusic'
 
 /**
  * /host/sessions/:sessionId: Kahoot-style projector host screen (outside HostLayout).
@@ -29,8 +29,6 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
     connectLive,
   )
 
-  const musicRef = useRef<LobbyMusicPlayer | null>(null)
-  const [musicOn, setMusicOn] = useState(false)
   const [exiting, setExiting] = useState(false)
   const exitTriggerRef = useRef<HTMLElement | null>(null)
 
@@ -38,29 +36,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
   const inLobby = session?.state === 'LOBBY'
   const notFound = !isValidId || (sessionQuery.error instanceof ApiError && sessionQuery.error.status === 404)
 
-  // Stop lobby music cleanly when leaving the lobby or unmounting the page.
-  useEffect(() => {
-    if (!inLobby && musicRef.current?.isPlaying()) {
-      musicRef.current.stop()
-    }
-  }, [inLobby])
-
-  useEffect(() => {
-    return () => {
-      musicRef.current?.stop()
-    }
-  }, [])
-
-  const toggleMusic = () => {
-    if (!musicRef.current) musicRef.current = createLobbyMusicPlayer()
-    if (musicOn) {
-      musicRef.current.stop()
-      setMusicOn(false)
-    } else {
-      musicRef.current.start()
-      setMusicOn(true)
-    }
-  }
+  const music = useLobbyMusic(inLobby)
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -68,8 +44,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
       <ProjectorHeader
         title={session?.title}
         meta={session ? sessionMetaSummary(session) : undefined}
-        musicOn={inLobby && musicOn}
-        onToggleMusic={inLobby ? toggleMusic : undefined}
+        music={inLobby ? music : undefined}
         onExit={session && session.state !== 'FINISHED' ? trigger => {
           exitTriggerRef.current = trigger
           setExiting(true)

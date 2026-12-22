@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { ArrowLeft, Maximize2, Menu, Minimize2, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, Maximize2, Menu, Minimize2, Volume1, Volume2, VolumeX, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { BrandMark } from '@/components/layout/BrandLogo'
 import { HeaderMenu } from '@/components/layout/HeaderMenu'
@@ -7,6 +7,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useCollapsibleMenu } from '@/components/layout/useCollapsibleMenu'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import type { LobbyMusic } from './useLobbyMusic'
 
 const MENU_ITEM = 'h-11 w-full justify-start gap-3 px-3 text-sm font-medium'
 
@@ -17,20 +18,20 @@ const MENU_ITEM = 'h-11 w-full justify-start gap-3 px-3 text-sm font-medium'
 export function ProjectorHeader({
   title,
   meta,
-  musicOn = false,
-  onToggleMusic,
+  music,
   onExit,
 }: {
   title?: string
   meta?: string
-  musicOn?: boolean
-  onToggleMusic?: () => void
+  /** The lobby music's controls; left out once there is no lobby. */
+  music?: LobbyMusic
   /** Asks before leaving; gets the button to return focus to. Without it, Exit leaves at once. */
   onExit?: (trigger: HTMLElement | null) => void
 }) {
   const { open: menuOpen, menuId, buttonRef, toggle, close } = useCollapsibleMenu()
   const { isFullscreen, canFullscreen, toggleFullscreen } = useFullscreen()
   const FullscreenIcon = isFullscreen ? Minimize2 : Maximize2
+  const musicOn = music?.on ?? false
   const MusicIcon = musicOn ? Volume2 : VolumeX
   const musicTone = musicOn
     ? 'bg-accent font-semibold text-accent-foreground hover:bg-accent hover:text-accent-foreground'
@@ -52,20 +53,21 @@ export function ProjectorHeader({
         </div>
 
         <div className="hidden shrink-0 items-center gap-2 md:flex">
-          {onToggleMusic ? (
+          {music ? (
             <Button
               type="button"
               variant="ghost"
               className={cn('h-11 gap-2 px-3', musicTone)}
               aria-pressed={musicOn}
               aria-label={musicOn ? 'Turn lobby music off' : 'Turn lobby music on'}
-              onClick={onToggleMusic}
+              onClick={music.toggle}
             >
               <MusicIcon aria-hidden className="size-4" />
               {musicOn ? <MusicBars /> : null}
               <span className="text-sm">{musicOn ? 'Music on' : 'Music off'}</span>
             </Button>
           ) : null}
+          {music?.on ? <VolumeSlider music={music} className="mr-2 w-24 lg:w-32" /> : null}
           {canFullscreen ? (
             <Button
               type="button"
@@ -103,19 +105,26 @@ export function ProjectorHeader({
       {menuOpen ? (
         <HeaderMenu id={menuId} testId="projector-menu" className="md:hidden" onClose={close}>
           <div className="grid gap-1">
-            {onToggleMusic ? (
+            {music ? (
               <Button
                 type="button"
                 variant="ghost"
                 className={cn(MENU_ITEM, musicTone)}
                 aria-pressed={musicOn}
                 aria-label={musicOn ? 'Turn lobby music off' : 'Turn lobby music on'}
-                onClick={onToggleMusic}
+                onClick={music.toggle}
               >
                 <MusicIcon aria-hidden className="size-5" />
                 {musicOn ? 'Music on' : 'Music off'}
                 {musicOn ? <MusicBars /> : null}
               </Button>
+            ) : null}
+            {music?.on ? (
+              <div className="flex items-center gap-3 px-3">
+                <Volume1 aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                <VolumeSlider music={music} className="min-w-0 flex-1" />
+                <Volume2 aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+              </div>
             ) : null}
             {canFullscreen ? (
               <Button
@@ -161,6 +170,22 @@ function ExitButton({ className, onClick }: {
         Exit
       </Link>
     </Button>
+  )
+}
+
+function VolumeSlider({ music, className }: { music: LobbyMusic; className: string }) {
+  return (
+    <input
+      type="range"
+      min={0}
+      max={100}
+      step={5}
+      value={music.volume}
+      onChange={event => music.changeVolume(Number(event.target.value))}
+      aria-label="Music volume"
+      aria-valuetext={`${music.volume}%`}
+      className={cn('h-11 cursor-pointer rounded-md accent-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50', className)}
+    />
   )
 }
 
