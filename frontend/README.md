@@ -28,6 +28,20 @@ Vite prints the development URL, normally `http://localhost:5173`.
 | `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
 | `/host/sessions/:sessionId` | The projector lobby and round status |
 
+## Joining from a phone
+
+The player's seat cookie is `Secure`, so a phone that opens `http://192.168.x.x:5173` can't join. Use this mode instead, with the backend running:
+
+```bash
+npm --prefix frontend run dev:phone
+```
+
+It serves the site to your local network over HTTPS. Open the host page on your computer at the `Network` address that Vite prints, not at `localhost`, because the QR code uses the address the page was opened at. Then scan the code with the phone.
+
+- The certificate is self-signed, so each browser shows a warning once. Accept it only for your own computer's address.
+- Until host login exists (HOST-AUTH), anyone on that network can act as a host. Use this mode only on a network you trust, and stop it afterwards.
+- The proxy changes the `Origin` header only when it matches this site's own address, so the backend still refuses live connections from other sites.
+
 ## Graph playground prototype
 
 `/playground` contains a single-player graph playground. Run it from the repository root with:
@@ -60,6 +74,7 @@ Run these commands inside `frontend/`.
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start Vite with hot reload |
+| `npm run dev:phone` | Start Vite over HTTPS on the local network, to join from a phone |
 | `npm run build` | Type-check application and tool configuration, then build `dist/` |
 | `npm run lint` | Lint handwritten source and configuration |
 | `npm test` | Watch unit/component tests |
