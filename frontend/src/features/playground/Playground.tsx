@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowRight, CheckCircle2, Flag, CircleHelp, GitBranch, Network as NetworkIcon, RotateCcw, Undo2 } from 'lucide-react'
+import { AlertCircle, ArrowRight, CheckCircle2, Flag, CircleHelp, GitBranch, RotateCcw, Undo2 } from 'lucide-react'
+import { SiteHeader } from '@/components/layout/SiteHeader'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
 import { MoveEditor } from './MoveEditor'
@@ -117,9 +118,16 @@ export function Playground() {
   }
 
   return <div className="playground-page">
-    <header className="site-header"><a className="brand" href="/" aria-label="MaxFlow Racer home"><span className="brand-mark"><NetworkIcon size={22} /></span>MaxFlow <strong>Racer</strong></a>
-      <span className="practice-badge"><span /> Local playground</span>
-    </header>
+    <SiteHeader
+      homeTo="/"
+      homeAriaLabel="MaxFlow Racer home"
+      trailing={(
+        <span className="hidden items-center gap-1.5 rounded-full border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground sm:inline-flex">
+          <span aria-hidden className="size-1.5 rounded-full bg-primary" />
+          Local playground
+        </span>
+      )}
+    />
     <main className="playground-main">
       <div className="page-heading"><div><p className="section-label">Single-player practice</p><h1>Find your next path.</h1></div>
         <div className="mode-switch" role="group" aria-label="Validation mode">

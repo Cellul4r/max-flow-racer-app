@@ -71,6 +71,30 @@ for (const width of [390, 1440]) {
     await expect(page.getByText('Showing 6 of 8 games')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
+    const header = page.getByRole('banner')
+    if (width === 1440) {
+      await expect(header.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page')
+      await expect(header.getByRole('button', { name: 'Open navigation menu' })).toBeHidden()
+    } else {
+      const openMenu = header.getByRole('button', { name: 'Open navigation menu' })
+      await expect(openMenu).toBeVisible()
+      await openMenu.click()
+      const menu = page.getByTestId('mobile-nav-menu')
+      await expect(menu.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page')
+      for (const dark of [false, true]) {
+        await theme(page, dark)
+        await settled(page)
+        expect(await contrastFailures(menu.locator('a'))).toEqual([])
+        if (browserName === 'chromium' && !dark) {
+          await page.screenshot({ path: testInfo.outputPath('my-games-mobile-menu-light.png') })
+        }
+      }
+      await theme(page, false)
+      await page.keyboard.press('Escape')
+      await expect(menu).toBeHidden()
+      await expect(openMenu).toBeFocused()
+    }
+
     for (const dark of [false, true]) {
       await theme(page, dark)
       await settled(page)

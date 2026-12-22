@@ -1,12 +1,6 @@
 .playground-page { min-height: 100dvh; color: var(--foreground); background: var(--background); }
 .playground-page button, .playground-page input, .playground-page summary { -webkit-tap-highlight-color: transparent; }
 .playground-page button:focus-visible, .playground-page summary:focus-visible, .playground-page input:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
-.site-header { height: 74px; max-width: 1376px; padding: 0 36px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); }
-.brand { display: flex; align-items: center; gap: 5px; font-size: 19px; font-weight: 500; letter-spacing: -.7px; color: var(--foreground); text-decoration: none; }
-.brand strong { font-weight: 750; }
-.brand-mark { width: 35px; height: 35px; margin-right: 5px; display: grid; place-items: center; background: var(--primary); color: var(--primary-foreground); border-radius: 11px; }
-.practice-badge { display: flex; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 12px; }
-.practice-badge > span { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
 .playground-main { max-width: 1320px; padding: 32px 24px 22px; margin: auto; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 26px; }
 .section-label { color: var(--muted-foreground); font-size: 13px; margin: 0 0 5px; }
@@ -151,7 +145,6 @@
 .dialog-actions button { min-height: 44px; }
 @media (min-width: 1200px) { .graph-canvas { height: 416px; } }
 @media (max-width: 959px) {
-  .site-header { padding: 0 24px; }
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .move-editor { width: 100%; }
   .editor-heading { padding: 14px 20px; }
@@ -165,10 +158,6 @@
   .mode-note { padding-bottom: 13px; }
 }
 @media (max-width: 579px) {
-  .site-header { height: 60px; padding: 0 18px; }
-  .brand { font-size: 16px; }
-  .brand-mark { width: 31px; height: 31px; border-radius: 9px; }
-  .practice-badge { font-size: 10px; gap: 5px; }
   .playground-main { padding: 20px 14px; }
   .page-heading { align-items: flex-start; gap: 14px; flex-direction: column; margin-bottom: 17px; }
   .page-heading h1 { font-size: 29px; letter-spacing: -1px; }

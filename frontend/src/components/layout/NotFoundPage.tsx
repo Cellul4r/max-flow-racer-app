@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { ThemeToggle } from './ThemeToggle'
+import { SiteHeader } from './SiteHeader'
 
 /**
  * Where a lost visitor is sent. Players have no account (they join with a game PIN and a seat
@@ -29,17 +29,7 @@ export function NotFoundPage() {
       {/* React 19 moves this into <head>; each page has its own title (WCAG 2.4.2). */}
       <title>Page not found · MaxFlow Racer</title>
 
-      <header className="border-b bg-card">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-6">
-          <Link
-            to={home}
-            className="rounded-md text-xl font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            MaxFlow Racer
-          </Link>
-          <ThemeToggle />
-        </div>
-      </header>
+      <SiteHeader homeTo={home} />
 
       {/* Centered, sitting a little above the middle so it reads as the page's subject. */}
       <main className="flex flex-1 flex-col items-center justify-center px-6 pt-12 pb-[10vh] text-center">
