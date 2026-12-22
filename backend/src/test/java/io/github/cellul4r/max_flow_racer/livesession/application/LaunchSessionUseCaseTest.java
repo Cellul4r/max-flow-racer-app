@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 
 /**
  * FR-016, FR-018, FR-029, FR-030: a host launches one of their saved

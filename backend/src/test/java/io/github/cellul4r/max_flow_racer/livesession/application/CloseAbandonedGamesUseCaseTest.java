@@ -21,11 +21,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.RecordingLiveUp
 import io.github.cellul4r.max_flow_racer.livesession.application.RecordingLiveUpdates.HostAway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /**
  * LS-7d: players are told once when their host has been away for 2 minutes,

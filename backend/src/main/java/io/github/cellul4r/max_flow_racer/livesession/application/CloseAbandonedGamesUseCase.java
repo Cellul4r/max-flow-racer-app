@@ -12,8 +12,8 @@ import org.slf4j.LoggerFactory;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsenceState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsenceState;
 
 /**
  * FR-106 to FR-109: one tick of the closing job. Once a host has been away

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /** What a player sees in the lobby: their own seat and everyone in the game, in join order. */
 public record PlayerLobby(PlayerSeat me, List<Participant> players) {

@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 import java.util.List;
 import java.util.Objects;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
 
 /**
  * What a round's live board is worked out from (LS-6d): the game with its

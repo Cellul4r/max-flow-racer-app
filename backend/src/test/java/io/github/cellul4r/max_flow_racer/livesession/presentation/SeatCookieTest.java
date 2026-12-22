@@ -8,7 +8,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseCookie;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 
 class SeatCookieTest {
     private static final SeatToken TOKEN = new SeatToken("A".repeat(43));

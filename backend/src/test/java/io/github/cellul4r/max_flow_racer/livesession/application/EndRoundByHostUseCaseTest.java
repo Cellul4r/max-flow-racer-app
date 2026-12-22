@@ -23,12 +23,12 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessi
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundControlRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
 
 /**
  * The host's end button, against in-memory sessions that ask the same domain

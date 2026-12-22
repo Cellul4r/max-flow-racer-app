@@ -14,11 +14,11 @@ import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 
 /**
  * LS-7c, decision 5: who watches is kept in memory, so after a restart no

@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** One player's line in the standings: their total and their points in each ended round, in round order. */

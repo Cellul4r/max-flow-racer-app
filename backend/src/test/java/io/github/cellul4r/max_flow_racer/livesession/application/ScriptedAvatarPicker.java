@@ -4,8 +4,8 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.AvatarPicker;
 
 /** Hands out the given avatars in order, then STAR for every later join. */
 final class ScriptedAvatarPicker implements AvatarPicker {

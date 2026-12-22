@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /**
  * LS-6d: what follows a player's verified finish. The host's board is

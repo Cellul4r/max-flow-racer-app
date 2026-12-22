@@ -11,9 +11,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NicknameProblem;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NicknameProblem;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 
 /**
  * Every live-session error: its category (the handler turns it into an HTTP

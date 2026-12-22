@@ -10,7 +10,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRo
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
 
 /**
  * Tells everyone that a round ended (LS-6c), the one way for all three ends:

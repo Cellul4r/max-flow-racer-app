@@ -3,8 +3,8 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundControlRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 
 /**
  * What the host's start ({@link StartRoundGateway#startRound}) or end

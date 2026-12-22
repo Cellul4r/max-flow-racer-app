@@ -8,10 +8,10 @@ import java.time.Instant;
 import java.util.Optional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /**
  * The host's two-round Challenge game (penalties on) with Ana, Ben, and Cam

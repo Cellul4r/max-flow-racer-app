@@ -7,13 +7,13 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLob
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AvatarPicker;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.AvatarPicker;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenGenerator;
 
 /**
  * FR-003 step 2, FR-031: a player joins a game's lobby with its PIN and a

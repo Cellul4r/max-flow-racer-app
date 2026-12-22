@@ -2,8 +2,8 @@ package io.github.cellul4r.max_flow_racer.livesession.application;
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 
 /**
  * The seat a join ended with. A new seat comes with its new seat token for

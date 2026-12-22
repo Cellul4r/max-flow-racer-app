@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.error;
 
 import java.io.Serial;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
 
 /** The game exists but the player may not join it now; the reason carries its own sentence and input. */
 public final class JoinRefusedException extends ConflictException {

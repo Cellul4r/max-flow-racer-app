@@ -6,8 +6,8 @@ import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatLifetime;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatLifetime;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.ParticipantEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.SessionRoundJpaRepository;

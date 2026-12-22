@@ -7,9 +7,9 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /** The results views refuse missing values. */
 class ResultsViewsTest {

@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 
 /** Host-scoped reads of saved sessions. */
 public interface LoadGameSessionGateway {

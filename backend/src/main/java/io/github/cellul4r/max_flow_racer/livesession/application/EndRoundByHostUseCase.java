@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application;
 import java.time.Clock;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 
 /**
  * FR-048: the host ends a running round of their game at the server time,

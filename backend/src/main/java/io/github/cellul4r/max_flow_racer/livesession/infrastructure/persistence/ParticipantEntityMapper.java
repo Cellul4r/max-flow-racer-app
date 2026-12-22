@@ -1,8 +1,8 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.ParticipantEntity;
 
 /**

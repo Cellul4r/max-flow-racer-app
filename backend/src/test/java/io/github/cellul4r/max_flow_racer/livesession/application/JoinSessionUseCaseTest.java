@@ -19,13 +19,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidPlayerInputException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.OpenSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /**
  * FR-003 step 2, FR-031, FR-037: a player joins the lobby with the PIN and a

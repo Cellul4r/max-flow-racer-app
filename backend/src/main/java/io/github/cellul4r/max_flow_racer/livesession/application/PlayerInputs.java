@@ -3,11 +3,11 @@ package io.github.cellul4r.max_flow_racer.livesession.application;
 import java.util.Optional;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidPlayerInputException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenDigest;
 
 /**
  * Turns what a player sent into domain values, shared by the player use

@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.error;
 
 import java.io.Serial;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 
 /** The host's game has no round with that number. */
 public final class RoundNotFoundException extends NotFoundException {

@@ -46,22 +46,22 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundTiming;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenDigest;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundTiming;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so every

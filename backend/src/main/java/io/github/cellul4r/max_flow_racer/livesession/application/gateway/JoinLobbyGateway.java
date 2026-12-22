@@ -2,9 +2,9 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
 
 /** The door of a game: whether it is open, and joining it. */
 public interface JoinLobbyGateway {

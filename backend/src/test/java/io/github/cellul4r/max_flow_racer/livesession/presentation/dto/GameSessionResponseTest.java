@@ -11,11 +11,11 @@ import java.util.OptionalLong;
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 
 class GameSessionResponseTest {

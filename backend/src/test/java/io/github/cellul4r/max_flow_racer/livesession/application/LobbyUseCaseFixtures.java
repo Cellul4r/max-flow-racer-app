@@ -7,10 +7,10 @@ import static io.github.cellul4r.max_flow_racer.livesession.application.LiveSess
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 
 /**
  * Shared setup for the lobby use-case tests: the host's game in the lobby

@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import java.time.Instant;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

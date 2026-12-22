@@ -20,9 +20,9 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessi
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.NotInLobbyException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.ParticipantNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /** FR-034: the host removes a player from the lobby; their seat cookie stops working. */
 class RemovePlayerUseCaseTest {

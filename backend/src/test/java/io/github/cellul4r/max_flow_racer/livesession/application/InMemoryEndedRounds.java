@@ -10,9 +10,9 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRo
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * Games from the in-memory sessions, with attempts the test gives per round.

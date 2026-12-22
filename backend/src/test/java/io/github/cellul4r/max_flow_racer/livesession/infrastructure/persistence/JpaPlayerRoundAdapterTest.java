@@ -27,7 +27,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 
 /**
  * Integration test against PostgreSQL: gameplay finds the player behind a seat

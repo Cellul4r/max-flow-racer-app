@@ -6,8 +6,8 @@ import java.util.Optional;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
 
 /**
  * The game's standings for the host or a player: every player's points in

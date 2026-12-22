@@ -22,12 +22,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;
 
 /**
  * The last verified finish ends the round, against in-memory sessions; which

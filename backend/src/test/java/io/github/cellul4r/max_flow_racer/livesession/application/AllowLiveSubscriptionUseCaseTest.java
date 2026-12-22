@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 
 /** LS-6a: which game channels a live viewer may listen to, checked on every SUBSCRIBE. */
 class AllowLiveSubscriptionUseCaseTest {

@@ -3,12 +3,12 @@ package io.github.cellul4r.max_flow_racer.livesession.application;
 import java.util.List;
 import java.util.Objects;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundScoreboard;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * A round's live board as the host sees it (FR-081, LS-6d): the board, and

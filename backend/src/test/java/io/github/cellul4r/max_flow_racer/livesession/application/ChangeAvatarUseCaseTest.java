@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidPlayerInputException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.NotInLobbyException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.SeatNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /** FR-003: a player may change the avatar the game gave them while the game is in its lobby. */
 class ChangeAvatarUseCaseTest {

@@ -6,10 +6,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * A game and the attempts of each of its ended rounds, by round number. A

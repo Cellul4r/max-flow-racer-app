@@ -9,7 +9,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /**
  * LS-6c: when a round ends, everyone hears its results, and after the last

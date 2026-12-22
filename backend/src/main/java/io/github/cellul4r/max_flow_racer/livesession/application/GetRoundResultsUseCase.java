@@ -8,7 +8,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotF
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEndedRoundsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * One ended round's results for the host or a player of the game (FR-046).

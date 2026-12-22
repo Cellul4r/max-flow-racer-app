@@ -29,9 +29,9 @@ import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUse
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.NotInLobbyException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.ParticipantNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 
 /** Web layer only: the use cases are mocks, so no database or rules run here. */

@@ -11,10 +11,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.OpenSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /**
  * Each join outcome knows what it means, so the use case needs no switch: a

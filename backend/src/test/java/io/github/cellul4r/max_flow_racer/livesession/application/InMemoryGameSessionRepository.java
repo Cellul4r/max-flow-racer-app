@@ -12,11 +12,11 @@ import java.util.function.LongToIntFunction;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 
 /**
  * Sessions kept in memory with IDs 1, 2, 3, ... A join code is taken when an

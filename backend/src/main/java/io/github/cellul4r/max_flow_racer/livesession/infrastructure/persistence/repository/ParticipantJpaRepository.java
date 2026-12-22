@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.ParticipantEntity;
 
 /**

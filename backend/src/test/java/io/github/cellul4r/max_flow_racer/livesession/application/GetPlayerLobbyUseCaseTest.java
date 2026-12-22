@@ -16,8 +16,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.SeatNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 
 /** A player's lobby view: their own seat, the game's title and state, and everyone in the game. */
 class GetPlayerLobbyUseCaseTest {

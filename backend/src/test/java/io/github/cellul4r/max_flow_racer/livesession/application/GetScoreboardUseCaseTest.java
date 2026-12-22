@@ -17,11 +17,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessi
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotStartedException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerStanding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerStanding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /**
  * LS-6d: the host's live board for a round (FR-081): this round's ranking so

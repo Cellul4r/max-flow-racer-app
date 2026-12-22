@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import jakarta.persistence.LockModeType;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 
@@ -73,7 +73,7 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
     @Modifying
     @Query("""
             UPDATE GameSessionEntity game SET game.hostDisconnectedAt = :now
-            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.SessionState.FINISHED
+            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.FINISHED
               AND game.hostDisconnectedAt IS NULL
             """)
     int markHostsAwayAt(@Param("now") Instant now);
@@ -83,7 +83,7 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
             SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost(
                        game.id, game.hostDisconnectedAt)
             FROM GameSessionEntity game
-            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.SessionState.FINISHED
+            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.FINISHED
               AND game.hostDisconnectedAt <= :latest
             ORDER BY game.hostDisconnectedAt, game.id
             """)

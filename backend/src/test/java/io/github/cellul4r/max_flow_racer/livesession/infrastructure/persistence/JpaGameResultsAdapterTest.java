@@ -30,11 +30,11 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRounds;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * Integration test against PostgreSQL: the results pages read a game and the

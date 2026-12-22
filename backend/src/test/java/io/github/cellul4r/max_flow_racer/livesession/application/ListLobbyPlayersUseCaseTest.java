@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 
 /** The host sees the players in their game's lobby, in join order, and whether each is connected (LS-6e). */

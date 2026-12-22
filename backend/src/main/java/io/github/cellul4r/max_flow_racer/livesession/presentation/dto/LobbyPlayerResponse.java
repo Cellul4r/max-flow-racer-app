@@ -1,7 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** One player in a lobby list, as the host and the other players see them. */

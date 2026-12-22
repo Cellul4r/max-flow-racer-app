@@ -4,7 +4,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.SessionRoundJpaRepository;
 
 /**

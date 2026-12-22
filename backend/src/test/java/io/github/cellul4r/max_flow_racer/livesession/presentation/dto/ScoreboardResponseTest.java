@@ -11,15 +11,15 @@ import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundScoreboard;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /** LS-6d: the live board's JSON reuses the results pages' rows and standings. */
 class ScoreboardResponseTest {

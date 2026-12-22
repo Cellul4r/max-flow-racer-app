@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.error;
 
 import java.io.Serial;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.NicknameProblem;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NicknameProblem;
 
 /** A player typed something unusable; the sentence belongs under that input. */
 public final class InvalidPlayerInputException extends InvalidInputException {

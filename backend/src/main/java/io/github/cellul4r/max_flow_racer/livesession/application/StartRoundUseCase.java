@@ -4,7 +4,7 @@ import java.time.Clock;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.StartRoundGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 
 /**
  * FR-035, FR-036, FR-039: the host starts the next round of their game at the

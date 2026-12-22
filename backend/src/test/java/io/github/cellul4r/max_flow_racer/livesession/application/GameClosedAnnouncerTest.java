@@ -11,7 +11,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.RecordingLiveUpdates.GameClosed;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /** LS-7d: a game closed for its absent host is announced with the standings so far (FR-108). */
 class GameClosedAnnouncerTest {

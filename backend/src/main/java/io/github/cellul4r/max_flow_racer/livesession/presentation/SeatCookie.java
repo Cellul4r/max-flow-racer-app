@@ -4,7 +4,7 @@ import java.time.Duration;
 
 import org.springframework.http.ResponseCookie;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 import io.github.cellul4r.max_flow_racer.shared.presentation.PlayerSeatCookie;
 
 /**

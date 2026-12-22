@@ -22,8 +22,8 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSe
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotEndedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.SeatNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 
 /**
  * One ended round's results for the host or a player (FR-046), against

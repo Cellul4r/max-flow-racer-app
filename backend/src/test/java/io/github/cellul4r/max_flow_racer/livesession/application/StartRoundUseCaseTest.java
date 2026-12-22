@@ -21,11 +21,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessi
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundControlRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundTiming;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundTiming;
 
 /** The host's start button, against in-memory sessions that ask the same domain rules as the database adapter. */
 class StartRoundUseCaseTest {

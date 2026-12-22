@@ -69,8 +69,8 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
             SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
-            WHERE r.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.COUNTDOWN,
-                              io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.ACTIVE)
+            WHERE r.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.COUNTDOWN,
+                              io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.ACTIVE)
               AND r.deadlineAt <= :now
             ORDER BY r.deadlineAt, r.id
             """)
@@ -84,8 +84,8 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
     @Modifying
     @Query("""
             UPDATE SessionRoundEntity r
-            SET r.state = io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.ACTIVE
-            WHERE r.state = io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.COUNTDOWN
+            SET r.state = io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.ACTIVE
+            WHERE r.state = io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.COUNTDOWN
               AND r.startedAt <= :now
             """)
     int activateStarted(Instant now);

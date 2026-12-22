@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 
 import java.time.Instant;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 
 /**
  * HOST_AWAY's data (LS-7d): since when the host is away, and when the game

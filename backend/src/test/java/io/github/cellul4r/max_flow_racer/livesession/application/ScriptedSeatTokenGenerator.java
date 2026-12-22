@@ -1,7 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.application;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatToken;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenGenerator;
 
 /** Hands out {@code LobbyUseCaseFixtures.token(1)}, {@code token(2)}, ... so tests know each seat cookie. */
 final class ScriptedSeatTokenGenerator implements SeatTokenGenerator {

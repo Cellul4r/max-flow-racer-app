@@ -4,8 +4,8 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCodeGenerator;
 
 /** Hands out the given codes in order, so a test can force collisions. */
 final class ScriptedJoinCodeGenerator implements JoinCodeGenerator {

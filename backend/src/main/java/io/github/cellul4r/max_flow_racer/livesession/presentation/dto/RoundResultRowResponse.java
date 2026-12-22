@@ -3,9 +3,9 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 import java.time.Duration;
 import java.time.Instant;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

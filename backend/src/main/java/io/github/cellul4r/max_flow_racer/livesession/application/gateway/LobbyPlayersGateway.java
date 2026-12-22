@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 import java.time.Instant;
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /** The players in one game's lobby, as the host and the players see them. */
 public interface LobbyPlayersGateway {

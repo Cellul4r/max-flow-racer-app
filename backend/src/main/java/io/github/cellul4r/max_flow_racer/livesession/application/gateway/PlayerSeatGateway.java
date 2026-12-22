@@ -2,8 +2,8 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenDigest;
 
 /** The wristband scanner: finds a player's own seat from their seat cookie. */
 public interface PlayerSeatGateway {

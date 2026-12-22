@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadGameSessionGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 
 /** Reads one session for its host; sessions hosted by someone else are reported as missing. */
 public final class GetGameSessionUseCase {

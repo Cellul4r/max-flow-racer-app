@@ -2,8 +2,8 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.OpenSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /**
  * What {@link JoinLobbyGateway#join} found: the storage reports what happened

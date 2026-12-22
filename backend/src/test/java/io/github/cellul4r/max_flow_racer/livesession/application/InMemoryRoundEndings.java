@@ -15,10 +15,10 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundCo
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * Ends rounds of the games in an {@link InMemoryGameSessionRepository} with

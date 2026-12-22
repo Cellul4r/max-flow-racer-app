@@ -2,8 +2,8 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;
 
 /** Saves newly launched sessions. */
 public interface CreateGameSessionGateway {

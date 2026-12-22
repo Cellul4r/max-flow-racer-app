@@ -1,7 +1,7 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** A player's own seat. The seat token travels only in the seat cookie, never in a body. */

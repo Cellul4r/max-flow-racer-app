@@ -4,12 +4,12 @@ import java.util.List;
 import java.util.Map;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerRoundResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.PlayerStanding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerStanding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

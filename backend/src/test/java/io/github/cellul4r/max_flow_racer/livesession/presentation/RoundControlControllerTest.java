@@ -27,7 +27,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessi
 import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundControlRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.ServerClock;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 

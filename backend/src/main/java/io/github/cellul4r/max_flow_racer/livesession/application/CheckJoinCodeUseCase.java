@@ -3,8 +3,8 @@ package io.github.cellul4r.max_flow_racer.livesession.application;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinRefusedException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.OpenSessionNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinLobbyGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
 
 /**
  * FR-003 step 1: checks the PIN before the player is asked for a nickname.

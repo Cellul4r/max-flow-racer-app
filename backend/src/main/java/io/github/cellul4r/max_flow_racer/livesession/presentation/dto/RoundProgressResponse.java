@@ -2,11 +2,11 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 
 import java.time.Instant;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundTiming;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundTiming;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**

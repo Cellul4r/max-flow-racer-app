@@ -10,7 +10,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadEnd
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeatGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /**
  * Who may read a game's results, shared by the two results use cases: its

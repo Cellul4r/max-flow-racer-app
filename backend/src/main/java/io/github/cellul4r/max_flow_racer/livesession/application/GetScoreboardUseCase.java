@@ -11,11 +11,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRo
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LoadScoreboardGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LobbyPlayersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundResults;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundScoreboard;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundScoreboard;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 
 /**
  * FR-081, LS-6d: the host's live board for a round, which a reloaded page

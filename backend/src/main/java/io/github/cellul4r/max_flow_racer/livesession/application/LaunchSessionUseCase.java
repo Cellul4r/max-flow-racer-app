@@ -9,9 +9,9 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfigurat
 import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.CreateGameSessionGateway;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCodeGenerator;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCodeGenerator;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;
 
 /**
  * Launches one of the host's saved configurations as a new live session

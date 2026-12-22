@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway;
 import java.time.Instant;
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 
 /**
  * Stores whether a game's host is present (LS-7c, FR-104 to FR-106). Each
