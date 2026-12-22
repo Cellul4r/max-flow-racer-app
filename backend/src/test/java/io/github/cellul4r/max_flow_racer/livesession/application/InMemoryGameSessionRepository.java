@@ -12,6 +12,7 @@ import java.util.function.LongToIntFunction;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
@@ -50,11 +51,23 @@ final class InMemoryGameSessionRepository implements GameSessionRepository {
         return List.copyOf(sessions.values());
     }
 
-    /** Moves a stored session to another state, standing in for LS-4's round controls. */
+    /**
+     * Moves a stored session to another state, standing in for LS-4's round
+     * controls. A game moved to FINISHED without playing its rounds is one
+     * whose host left at launch and never came back (LS-7), the only way a
+     * game finishes with rounds it never started.
+     */
     void changeState(long id, SessionState state) {
         GameSession s = byId(id).orElseThrow();
+        boolean unplayedRounds = s.rounds().stream().anyMatch(round -> !round.isStarted());
+        if (state == SessionState.FINISHED && unplayedRounds) {
+            HostAbsence absence = HostAbsence.since(s.launchedAt());
+            sessions.put(id, new GameSession(s.id(), s.hostId(), s.sourceConfigurationId(), s.joinCode(),
+                    s.settings(), state, s.launchedAt(), s.schedule(), absence, absence.closesAt()));
+            return;
+        }
         sessions.put(id, new GameSession(s.id(), s.hostId(), s.sourceConfigurationId(), s.joinCode(), s.settings(),
-                state, s.launchedAt(), s.schedule()));
+                state, s.launchedAt(), s.schedule(), s.hostAbsence(), s.closedAt()));
     }
 
     /** The unfinished stored session using the code. */
