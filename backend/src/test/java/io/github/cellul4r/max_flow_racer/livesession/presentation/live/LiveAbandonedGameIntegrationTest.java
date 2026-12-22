@@ -25,7 +25,7 @@ import org.springframework.messaging.simp.broker.SimpleBrokerMessageHandler;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient;

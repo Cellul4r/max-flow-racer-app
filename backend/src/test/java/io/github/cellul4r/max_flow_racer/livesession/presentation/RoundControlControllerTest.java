@@ -21,12 +21,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundControlRefusedException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.RoundNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.InvalidSessionRequestException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.round.RoundControlRefusedException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.round.RoundNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.EndRoundByHostUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.ServerClock;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;

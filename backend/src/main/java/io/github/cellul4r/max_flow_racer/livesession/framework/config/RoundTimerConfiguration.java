@@ -1,13 +1,13 @@
 package io.github.cellul4r.max_flow_racer.livesession.framework.config;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.framework.scheduling.RoundTimerJob;
 
 /**

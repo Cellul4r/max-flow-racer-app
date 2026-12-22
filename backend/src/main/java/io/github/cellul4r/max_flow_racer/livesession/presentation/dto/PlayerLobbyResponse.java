@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 import java.time.Instant;
 import java.util.List;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.PlayerLobby;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.PlayerLobby;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.swagger.v3.oas.annotations.media.Schema;

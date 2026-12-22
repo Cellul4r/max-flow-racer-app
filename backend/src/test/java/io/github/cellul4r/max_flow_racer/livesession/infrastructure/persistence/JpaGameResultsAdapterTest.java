@@ -28,8 +28,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndedRounds;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ScoreboardSource;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.results.EndedRounds;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.results.ScoreboardSource;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;

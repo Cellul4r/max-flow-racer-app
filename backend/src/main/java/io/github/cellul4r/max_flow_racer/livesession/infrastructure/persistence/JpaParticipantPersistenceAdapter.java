@@ -7,10 +7,10 @@ import java.util.Optional;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.ParticipantRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.RemoveResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;

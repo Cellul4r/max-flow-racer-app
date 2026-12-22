@@ -16,8 +16,8 @@ import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.framework.scheduling.RoundTimerJob;
 
 /** Wiring only: the job runs unless switched off, and its interval can be set. The use case is a stand-in. */

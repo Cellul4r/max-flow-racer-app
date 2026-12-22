@@ -17,12 +17,12 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveAccessInterceptor;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnectionListener;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveErrorHandler;

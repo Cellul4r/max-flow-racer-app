@@ -10,8 +10,8 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.AllowLiveSubscriptionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionApi;
 
 /**

@@ -34,12 +34,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.InvalidSessionRequestException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.JoinCodeUnavailableException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.LaunchConfigurationNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.InvalidSessionRequestException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.JoinCodeUnavailableException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.LaunchConfigurationNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.ServerClock;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 

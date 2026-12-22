@@ -15,11 +15,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.ChangeAvatarUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.CheckJoinCodeUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.GetPlayerLobbyUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.JoinSessionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.JoinedSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.ChangeAvatarUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoinCodeUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.GetPlayerLobbyUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinedSeat;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ChangeAvatarRequest;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.JoinSessionRequest;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.PlayerLobbyResponse;

@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 
 import java.security.Principal;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.LiveViewer;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
 
 /**
  * The live connection's user, set on CONNECT (LS-6a). Spring keeps it with the

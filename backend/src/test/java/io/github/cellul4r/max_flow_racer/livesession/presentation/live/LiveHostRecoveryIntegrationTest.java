@@ -32,8 +32,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;

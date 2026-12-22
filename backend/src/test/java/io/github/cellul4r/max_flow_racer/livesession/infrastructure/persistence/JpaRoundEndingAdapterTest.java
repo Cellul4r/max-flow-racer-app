@@ -37,8 +37,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;

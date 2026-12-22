@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.RoundResultsView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;

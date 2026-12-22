@@ -5,7 +5,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerConnectionsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 
 /**
  * Who is connected, kept in memory (LS-6b, LS-6e). That fits the one backend

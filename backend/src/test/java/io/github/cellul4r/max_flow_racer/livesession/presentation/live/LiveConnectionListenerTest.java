@@ -27,12 +27,12 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.LiveViewer;
-import io.github.cellul4r.max_flow_racer.livesession.application.HostPresenceLocks;
-import io.github.cellul4r.max_flow_racer.livesession.application.TrackHostPresenceUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.TrackPlayerConnectionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostPresenceGateway;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostPresenceGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.HostPresenceLocks;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryHostWatchers;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 

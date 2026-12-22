@@ -20,7 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;

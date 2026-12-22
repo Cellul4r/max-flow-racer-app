@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.GetGameResultsUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.GetRoundResultsUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.GetScoreboardUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.GetGameResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.GetRoundResultsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.GetScoreboardUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ScoreboardResponse;

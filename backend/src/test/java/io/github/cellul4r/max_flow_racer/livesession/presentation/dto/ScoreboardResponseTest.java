@@ -10,7 +10,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
-import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;

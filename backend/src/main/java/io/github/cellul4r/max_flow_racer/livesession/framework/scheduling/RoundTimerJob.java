@@ -1,9 +1,9 @@
 package io.github.cellul4r.max_flow_racer.livesession.framework.scheduling;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
 import org.springframework.scheduling.annotation.Scheduled;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.CloseDueRoundsUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 
 /**
  * The deadline job (FR-043, FR-045): about once a second it ends the rounds

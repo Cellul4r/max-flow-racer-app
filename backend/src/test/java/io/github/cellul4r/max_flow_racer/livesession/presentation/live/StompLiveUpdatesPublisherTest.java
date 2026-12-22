@@ -30,9 +30,9 @@ import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
-import io.github.cellul4r.max_flow_racer.livesession.application.RoundResultsView;
-import io.github.cellul4r.max_flow_racer.livesession.application.ScoreboardView;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.GameResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.RoundResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.ScoreboardView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;

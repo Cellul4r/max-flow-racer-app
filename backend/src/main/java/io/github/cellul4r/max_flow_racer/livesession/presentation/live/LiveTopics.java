@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.LiveChannel;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveChannel;
 
 /**
  * The STOMP topics of a game (LS-6a): {@code /topic/games/{id}} for everybody

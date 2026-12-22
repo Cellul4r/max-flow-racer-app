@@ -1,6 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.HostLobbyPlayer;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.HostLobbyPlayer;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import io.swagger.v3.oas.annotations.media.Schema;
 

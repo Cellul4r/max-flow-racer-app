@@ -4,7 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.MarkHostsAwayAtStartupUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.MarkHostsAwayAtStartupUseCase;
 
 /**
  * Marks every unfinished game's host as away when the application starts

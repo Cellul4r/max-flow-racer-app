@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.HostWatchersGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostWatchersGateway;
 
 /**
  * Who watches each game's host channel, kept in memory (LS-7c), like

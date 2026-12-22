@@ -1,14 +1,14 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.GameSessionRepository;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.GameSessionRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.NewGameSession;

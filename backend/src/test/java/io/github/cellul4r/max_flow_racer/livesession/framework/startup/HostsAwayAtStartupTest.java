@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verify;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.MarkHostsAwayAtStartupUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.MarkHostsAwayAtStartupUseCase;
 
 /**
  * LS-7c: hosts are marked away once every bean exists, before the web server

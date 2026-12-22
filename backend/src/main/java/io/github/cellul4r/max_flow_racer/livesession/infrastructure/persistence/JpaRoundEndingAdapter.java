@@ -9,11 +9,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptClosing;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.EndRoundGateway;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlaceGateway;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundTimerGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.EndRoundGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlaceGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;

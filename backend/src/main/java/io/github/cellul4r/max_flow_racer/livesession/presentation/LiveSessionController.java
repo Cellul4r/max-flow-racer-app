@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.GetGameSessionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameSessionResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LaunchSessionRequest;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;

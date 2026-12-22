@@ -23,12 +23,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.HostLobbyPlayer;
-import io.github.cellul4r.max_flow_racer.livesession.application.ListLobbyPlayersUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.RemovePlayerUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.GameSessionNotFoundException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.NotInLobbyException;
-import io.github.cellul4r.max_flow_racer.livesession.application.error.ParticipantNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.NotInLobbyException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.ParticipantNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.HostLobbyPlayer;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.ListLobbyPlayersUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;

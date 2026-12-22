@@ -43,9 +43,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.RemoveResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;

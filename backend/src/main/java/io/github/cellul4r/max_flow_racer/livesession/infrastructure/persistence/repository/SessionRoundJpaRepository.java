@@ -11,7 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.SessionRoundEntity;
 
 /** Spring Data access to a game's rounds. Callers own the surrounding transaction. */
@@ -49,7 +49,7 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
      * afterwards is current.
      */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
             WHERE r.id = :roundId
@@ -66,7 +66,7 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
 
     /** Running rounds past their deadline, the earliest first; V5's partial index on running deadlines serves it. */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundPlace(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
             WHERE r.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.COUNTDOWN,

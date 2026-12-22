@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.LiveChannel;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveChannel;
 
 /** LS-6a: the two topics of a game, and reading them back from a SUBSCRIBE destination. */
 class LiveTopicsTest {

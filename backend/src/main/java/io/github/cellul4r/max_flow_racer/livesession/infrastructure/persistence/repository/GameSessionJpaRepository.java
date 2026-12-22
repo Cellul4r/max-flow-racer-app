@@ -1,6 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -80,7 +80,7 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
 
     /** Unfinished games whose host left at or before a time, the longest away first; V6's partial index serves it. */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.AwayHost(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost(
                        game.id, game.hostDisconnectedAt)
             FROM GameSessionEntity game
             WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.FINISHED

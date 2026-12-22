@@ -3,7 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.dto;
 import java.util.List;
 import java.util.Map;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.GameResultsView;
+import io.github.cellul4r.max_flow_racer.livesession.application.results.GameResultsView;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
