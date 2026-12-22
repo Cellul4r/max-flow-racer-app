@@ -30,7 +30,7 @@ const BREAKPOINT_CLASSES = {
 } as const
 
 /**
- * Shared mobile-first top navbar with the Bottleneck Blast logo, active-route highlight,
+ * Shared mobile-first top navbar with the logo, active-route highlight,
  * collapsible menu for narrow or dense viewports, optional trailing slot, and theme toggle.
  */
 export function SiteHeader({
@@ -57,7 +57,7 @@ export function SiteHeader({
             aria-label={homeAriaLabel}
             className="brand inline-flex min-h-11 min-w-0 items-center gap-2 rounded-md py-1 text-[15px] font-semibold tracking-tight text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5 sm:text-lg"
           >
-            <BrandMark className="h-6 w-[38px] shrink-0 sm:h-8 sm:w-[51px]" />
+            <BrandMark className="h-6 shrink-0 sm:h-9" />
             <span className="truncate whitespace-nowrap">
               MaxFlow <span className="font-bold text-primary">Racer</span>
             </span>

@@ -11,12 +11,12 @@ const sampleNav = [
 ]
 
 describe('BrandMark', () => {
-  it('renders a decorative Bottleneck Blast SVG mark', () => {
+  it('shows the logo as decoration, because the name is written beside it', () => {
     renderWithProviders(<BrandMark />)
 
     const mark = screen.getByTestId('brand-mark')
-    expect(mark.tagName.toLowerCase()).toBe('svg')
-    expect(mark).toHaveAttribute('aria-hidden', 'true')
+    expect(mark).toHaveAttribute('src', '/brand/mark.webp')
+    expect(mark).toHaveAttribute('alt', '')
   })
 })
 
