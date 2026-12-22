@@ -75,7 +75,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-031** — Players shall be able to join using the session code and a nickname or authenticated identity.
 
-- **FR-032** — The system shall support up to 100 racers in one session, excluding the host.
+- **FR-032** — The system shall support up to 25 racers in one session, excluding the host.
 
 - **FR-033** — The system shall display joining participants to the host and other lobby participants in real time.
 

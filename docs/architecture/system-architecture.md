@@ -4,7 +4,7 @@
 
 ## Scope and capacity target
 
-MaxFlow Racer targets a public platform with **up to 50 simultaneous rooms, each with up to 25 racers**, for up to **1,250 concurrent racers**, plus a non-playing authenticated host per room (NFR-001). 25 is the most racers a game currently lets join (`Lobby.CAPACITY`); FR-032 still allows up to 100, so raising the lobby's limit raises this target with it. The target is a planning figure, not measured capacity.
+MaxFlow Racer targets a public platform with **up to 50 simultaneous rooms, each with up to 25 racers**, for up to **1,250 concurrent racers**, plus a non-playing authenticated host per room (NFR-001). The per-room limit follows FR-032 and the lobby's join limit (`Lobby.CAPACITY`); raising one means raising the other and this target with it. The target is a planning figure, not measured capacity.
 
 This document records the system shape and responsibility boundaries. Detailed module ownership and domain state transitions remain upcoming design topics. The broader ERD is a proposal; the initial graph/configuration migration is implemented as described below.
 

@@ -13,8 +13,8 @@ import java.util.Optional;
  */
 public record Lobby(long sessionId, SessionState state, List<Nickname> activeNicknames) {
     /**
-     * The current limit, kept low while performance is measured and tuned;
-     * FR-032's target is 100.
+     * The most racers a game lets join (FR-032: 25, owner, 2026-12-22); the
+     * capacity target of 50 such rooms at once (NFR-001) follows it.
      */
     public static final int CAPACITY = 25;
 

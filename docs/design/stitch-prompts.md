@@ -387,7 +387,7 @@ style, no gradients, no glow, primary exactly #2563EB.
 
 The lobby shows no graph because round graphs stay hidden from players until their round starts (FR-027), and everyone can see the projector. The rest of the screen follows LIVE-SESSION decisions and open points:
 
-- Capacity: the lobby shows 25 players, the current `Lobby.CAPACITY`. FR-032 keeps 100 as the target. When the limit is raised, check that 100 tiles still fit (smaller tiles or more columns) before implementing.
+- Capacity: the lobby shows up to 25 players, the limit in FR-032 and `Lobby.CAPACITY`. If the limit is ever raised, check that the larger number of tiles still fits (smaller tiles or more columns) before implementing.
 - Join address: `mfr.example/join` is a placeholder until the deployment domain is chosen.
 - Removing a player: this follows LS-2. The player's seat cookie stops working, their nickname is free again, and they may join again as a new player.
 - Live updates: new players, avatar changes and connection status need the WebSocket (LS-6) and reconnects (LS-7), so the frames show a static moment.
