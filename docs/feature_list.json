@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-20",
+  "updated": "2026-12-22",
   "features": [
     {
       "id": "GC-API",
@@ -1663,7 +1663,12 @@
         "Before LS-6, lobby pages poll with refetchInterval (about 3 s), marked as temporary; LS-6 replaces polling with WebSocket pushes into the Query cache.",
         "Code layout: each page in src/features/<feature>/, shared frames in src/components/layout/, shadcn components added with npx shadcn add, Tailwind classes only (no new CSS files). Theme values without a Tailwind name are used as bg-(--warning-surface) and similar.",
         "shadcn's alert-dialog overlay uses the --overlay token with no backdrop blur, following the design brief (no glassmorphism).",
-        "Tests: Vitest, Testing Library and MSW per test (server.use), rendered through renderWithProviders in src/test/render.tsx (a fresh QueryClient without retries and a MemoryRouter); useTestApiOrigin points apiFetch at an absolute test origin because Node's fetch needs absolute URLs. Playwright journeys for these pages use page.route fixtures and are labelled fixture-backed."
+        "Tests: Vitest, Testing Library and MSW per test (server.use), rendered through renderWithProviders in src/test/render.tsx (a fresh QueryClient without retries and a MemoryRouter); useTestApiOrigin points apiFetch at an absolute test origin because Node's fetch needs absolute URLs. Playwright journeys for these pages use page.route fixtures and are labelled fixture-backed.",
+        "Game editor workflow (owner, 2026-12-19): WEB-2 and WEB-3 are built in the steps listed under them; the owner approved running them all in one go, ending with one summary (2026-12-19), stopping early only for a layout or component question. Every behavior is test-first in red-green order: write one failing test, run it alone and see it fail for the stated reason, write the least code that passes, then refactor while green. Each step ends with lint, build and the full Vitest suite; Playwright runs with one worker (playwright.config.ts sets workers: 1). The frontend skills guide the work (frontend-design, ui-ux-pro-max, modern-web-guidance, tanstack-query-best-practices, vercel-react-best-practices, test-driven-development). The Stitch mockups in docs/design/UI/host-game-configuration-list-editor/ are a starting point, not a spec: a layout or component question they leave open, or where they look odd, goes to the owner before it is coded. While another session edits the backend in the same folder, commits stage only frontend files and the WEB entries of this file.",
+        "Game editor behavior (owner, 2026-12-19): a new game starts as Easy, Guided Mode, penalties off, watching on, and one 10-minute round whose problem starts generating when the page opens. In New game a difficulty change regenerates every round at once, with a status line; in Edit game it first asks 'Change difficulty to Medium? Every round gets a new problem.', because the saved problems are lost. Save returns to My games, which says 'Game saved'. Cancel with unsaved changes asks 'Discard this game?'; without changes it just leaves.",
+        "Game editor layout (owner, 2026-12-19, refined 2026-12-20): one left-aligned column about 880px wide with a solid sticky footer (no backdrop blur). Details and Rules are plain sections (a heading and a thin divider, py-6 / 24px spacing, no box); the round cards are the only cards. A round card has the graph thumbnail (about 240 × 140) on the left without repeating the difficulty caption; on the right, 'Round 1' and the time limit share one line above one row of buttons: 'Preview' and 'Regenerate' (Secondary outline), and 'Remove round' (Tertiary ghost pushed to the far right, red tint on hover). It stacks on phones. Difficulty and mode are option cards (radio groups) so every choice shows: 'Easy' with '5 nodes, 6 edges' and so on, and each mode with a concise explanation (Challenge mentions optional penalties). The difficulty status line is sr-only until a regeneration starts so no dead gap sits between Difficulty and Mode. The time limit is a number field showing '10 min' with − and + buttons (step 5) that keeps what was typed, so '0' shows its error, framed with border-input on bg-card (--surface-elevated in dark). Switches are plain rows (label and hint on the left, switch on the right, divider only between switches and no extra top border). The penalty switch is hidden in Guided Mode and shown only in Challenge Mode. Button hierarchy follows 4 tiers: Primary solid cobalt ('Save game', 'Create game', 'Change and regenerate'); Secondary outline on bg-card / --surface-elevated with crisp border-input >= 3:1 ('Preview', 'Regenerate', 'Add round', 'Reload', 'Try again', 'Edit', 'Show more', modal 'Close'/'Cancel'/'Keep editing'); Tertiary borderless ghost (editor footer 'Cancel', far-right 'Remove round'); Destructive red ghost trigger ('Delete game', 'Delete' on My games) opening a 44px high-contrast solid destructive confirmation ('Delete game', 'Discard'). Type is Geist only: page title 32px/600, section headings 20px/600, labels 14px/500 in sentence case, hints 14px muted, time limits in tabular numbers. No ALL-CAPS labels, eyebrows, mono numbers or shadows beyond thin borders. The only motion is a short cross-fade from the 'Generating a problem…' skeleton to the drawing, skipped under reduced motion. Copy: hints 'Wait until every round has a problem.', 'Up to 3 rounds'; errors are full sentences shared with the backend: 'Enter a title.', 'Enter a whole number of minutes, 1 or more.', 'Penalties are only available in Challenge Mode.', 'A game has 1 to 3 rounds.', 'This round needs a new problem. Regenerate it.'",
+        "Network drawing (owner, 2026-12-19): the API's graphs carry no node positions, so src/components/network/layout.ts places them in columns of two in path order (generated problems are the path S→2→…→T plus forward edges that skip ahead), with S alone first and T alone last. Edges between neighboring columns run among the nodes and bend around any node in their way; edges that skip a column run above or below all the nodes, in nested lanes, so the space between the nodes keeps only short edges. Chosen over one node per column (long and flat) and longest-path layers (which put every generated graph in a single row, with skip edges running through nodes). Edges that partly overlap still cross once on their way between lanes; that is accepted.",
+        "Rule errors name their field (owner, 2026-12-19): the game-configuration API answers a rule the host can break with errors[].field and a host sentence identical to the form's own Zod message, so the form puts it under the right input with setError and a host reads one wording whichever side catches it. Only the server can catch a round's problem going out of date (rounds[i].problem), which the round card shows with 'Regenerate'. Implemented in WEB-2c."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
@@ -1677,41 +1682,229 @@
           "id": "WEB-1",
           "title": "App shell, owner header, and My games",
           "status": "done",
-          "description": "Routes with HostLayout and a not-found page; apiFetch sends X-Owner-Id; /host/games lists the host's saved games as cards (rounds and time limits, mode, difficulty, penalties, last edit) with card-shaped loading skeletons, error and empty states, and a short staggered entrance, and deletes a game after a confirmation dialog (FR-015). Create, Edit and Launch buttons arrive with their pages, so no button leads to a missing page.",
+          "description": "Routes with HostLayout (wordmark linked to /host/games, aligned to 880px) and a not-found page; apiFetch sends X-Owner-Id; /host/games lists the host's saved games as clean single-column rows (clickable title to edit, quiet text metadata, direct Preview/Edit/Delete actions, no staggered entrance) with a read-only Preview modal for game settings and round networks (FR-023), client-side Show more pagination (6 per batch), row-shaped loading skeletons, error and empty states, and a delete confirmation dialog (FR-015). Launch arrives with WEB-4.",
           "acceptanceCriteria": [
             "Every API request carries X-Owner-Id: VITE_DEV_OWNER_ID, or 1 when unset or empty; a header the caller set is kept.",
-            "/host redirects to /host/games inside HostLayout, whose My games link is marked as the current page; / still shows the playground.",
+            "/host redirects to /host/games inside HostLayout, whose My games link is marked as the current page and whose MaxFlow Racer wordmark links to /host/games, with a ThemeToggle button on the right of the host and not-found navbars ('Switch to dark mode' / 'Switch to light mode', saved in localStorage under mfr-theme with light remaining the default); / still shows the playground.",
             "An unknown address shows the not-found page in plain words, with no error code (redesigned 2026-12-19): a wordmark bar, the centered heading 'Page not found', then a drawing in the playground's graph style where S reaches a node holding the address but its only edge onward to T has capacity 0 (S, T and the edges are hidden from screen readers; the address is read out), 'There’s no page at this address. Check it for a typo.', a way on, and 'Go back' only when the visit has an earlier page. The way on depends on the address, because players have no account (owner, 2026-12-19): under /host/ it is 'Go to My games'; anywhere else it is 'Go to the start page' (to /) with 'Hosting a game? Go to My games' below it, and the wordmark links to the same place as the main button. The drawing is vertical below 640px so a long address never scrolls sideways; on load its reached edge grows out of S with a transform, its arrowhead settles in, and the zero edge fades in, all motion-safe only. The tab title is 'Page not found · MaxFlow Racer'. My games' title is 'My games · MaxFlow Racer'.",
-            "My games shows one card per saved game, most recently edited first, with the title, the optional description, '3 rounds · 8, 10, 12 min', 'Guided Mode' or 'Challenge Mode', the difficulty word with a signal icon, 'Penalties on' only when enabled, and 'Edited 2 Dec 2026'.",
-            "While the list loads, three card-shaped skeletons and the status 'Loading your games…' show; when it arrives, the cards fade and rise in 60 ms apart, and appear at once when the device asks for reduced motion (the animation is opted into with motion-safe:).",
-            "No games shows 'No games yet' with 'Create a game, then launch it to get a game PIN for your class.'; a failed load shows an alert with 'Try again', which loads the list again.",
-            "More actions, then Delete, asks 'Delete \"<title>\"? Its rounds are deleted too. Games already running from it keep going.'; 'Delete game' sends DELETE /api/game-configurations/{id}, closes the dialog and refreshes the list; Cancel sends nothing; a 404 counts as already deleted; any other failure keeps the dialog open with 'The game couldn't be deleted. Try again.'"
+            "My games shows one single-column row per saved game, most recently edited first, with the title linked to Edit, the optional description, '3 rounds (8, 10, 12 min)', 'Guided Mode' or 'Challenge Mode', the difficulty word, 'Penalties on' only when enabled, and 'Edited 2 Dec 2026'.",
+            "While the list loads, three row-shaped skeletons and the status 'Loading your games…' show, matching real row button height.",
+            "Clicking Preview opens a read-only modal showing the game's title, description, settings (Mode, Difficulty, Penalties in Challenge Mode only, Watch others), and each round's starting network with accessible round switcher tabs when there is more than one round and no flow value (FR-023).",
+            "When there are more than 6 saved games, My games shows 6 initially with 'Showing X of Y games' and a 'Show more' button revealing 6 more at a time (moving focus to the first newly revealed row when the final batch removes the button).",
+            "No games shows 'No games yet' with 'Create a game, then launch it to get a game PIN for your class.' and a single primary 'Create game' button inside the empty-state card (hiding the duplicate header button); a failed load shows an alert with 'Try again', which loads the list again.",
+            "Clicking Delete asks 'Delete \"<title>\"? Its rounds are deleted too. Games already running from it keep going.'; 'Delete game' sends DELETE /api/game-configurations/{id}, closes the dialog and refreshes the list; Cancel sends nothing; a 404 counts as already deleted; any other failure keeps the dialog open with 'The game couldn't be deleted. Try again.'"
           ],
           "files": [
             "frontend/src/api/http.ts (owner header), frontend/src/vite-env.d.ts, frontend/.env.local.example, frontend/README.md",
             "frontend/src/App.tsx, frontend/src/components/layout/{HostLayout, NotFoundPage}.tsx, frontend/src/index.css (draw-edge keyframes)",
-            "frontend/src/features/host-games/{MyGamesPage, GameCard, GameCardSkeleton, DeleteGameDialog}.tsx, format.ts",
+            "frontend/src/features/host-games/{MyGamesPage, GameCard, GameCardSkeleton, GamePreviewDialog, EditGameLink, DeleteGameDialog}.tsx, format.ts",
             "frontend/src/components/ui/{alert-dialog, badge, card, dropdown-menu, skeleton}.tsx (shadcn), frontend/eslint.config.js (badgeVariants export)"
           ],
           "tests": [
             "frontend/src/api/http.test.ts",
             "frontend/src/features/host-games/{format.test.ts, MyGamesPage.test.tsx}",
             "frontend/src/App.test.tsx",
-            "frontend/e2e/not-found.spec.ts (layout at 320 to 1440px, light/dark contrast, reduced motion; no backend), frontend/e2e/theme-helpers.ts (shared with theme.spec.ts)",
+            "frontend/e2e/{my-games.spec.ts, not-found.spec.ts}, frontend/e2e/theme-helpers.ts (shared with theme.spec.ts)",
             "frontend/src/test/render.tsx (helper)"
           ]
         },
         {
           "id": "WEB-2",
           "title": "New game editor",
-          "status": "todo",
-          "description": "/host/games/new: details, rules and 1 to 3 rounds with React Hook Form and Zod; each round gets a problem from POST /api/problem-previews with a thumbnail, Regenerate replaces only that round (FR-024), Save is disabled until every round has a problem (FR-017), and server field errors land on their fields (FR-007 to FR-014). Adds 'Create game' to My games and a fixture-backed Playwright journey."
+          "status": "in_progress",
+          "description": "/host/games/new: details, rules and 1 to 3 rounds with React Hook Form and Zod; each round gets a problem from POST /api/problem-previews with a thumbnail, Regenerate replaces only that round (FR-024), Save is disabled until every round has a problem (FR-017), and server field errors land on their fields (FR-007 to FR-014). Adds 'Create game' to My games and a fixture-backed Playwright journey. Built in steps WEB-2a to WEB-2e.",
+          "steps": [
+            {
+              "id": "WEB-2a",
+              "title": "Draw a network",
+              "status": "done",
+              "description": "A shared component, not yet visible in the app: the round cards (WEB-2c) and the Preview dialog (WEB-2d) use it. layoutNetwork(graph) places the nodes and gives every edge a cubic curve (two control points) and a spot for its capacity label; NetworkDiagram draws that as SVG in the game's graph style.",
+              "acceptanceCriteria": [
+                "S is alone in the first column and T alone in the last. The other nodes, in topological order with ties broken by the lower id, are paired into columns of two, the earlier one on top, and a single node is centered on the pairs. Generated Easy, Medium and Hard problems give [S] [2,3] [4] [T], [S] [2,3] [4,5] [6] [T] and [S] [2,3] [4,5] [6,7] [8] [T]. Every edge points right or straight down, positions do not depend on the order the API lists nodes and edges, circles never touch, and a cycle (never generated) still places every node apart.",
+                "An edge between neighboring columns is straight when nothing is in its way; otherwise it bends sideways, away from the drawing's middle first, until it clears every other node.",
+                "An edge that skips a column runs above or below the rows of nodes past every column it skips. It goes out on the side of the row it starts in, else of the row it ends in, else on the less used side. Shorter edges take the nearest lane, an edge spanning columns another edge on its side already spans goes one lane further out, and outer lanes leave and arrive more steeply, so edges sharing a node part as soon as they leave its circle.",
+                "Each capacity label sits on its own edge: at the middle when that is clear, otherwise slid along the edge, clear of other labels, every node and every other edge's line. The drawing grows taller to hold curves and labels that run outside, so nothing is cut off.",
+                "NetworkDiagram is one picture for screen readers, 'Network with 5 nodes and 6 edges'. Only size 'large' (the Preview dialog) adds a visually hidden list with one item per edge, such as 'S to 2, capacity 11'; the thumbnail does not.",
+                "S is outlined in cobalt, T filled with --foreground, other nodes outlined. Edges are slate (--graph-arc) paths that start at the source circle and stop 1px short of the target circle, under an arrowhead whose tip is the path's end. Capacities sit on opaque pills, and coordinates are rounded to one decimal place. The SVG declares its natural width and height and only shrinks (max-w-full, h-auto), so its text never grows on a wide screen.",
+                "Lint, build and the full Vitest suite pass (84 tests)."
+              ],
+              "files": [
+                "frontend/src/components/network/{layout.ts, NetworkDiagram.tsx}",
+                "frontend/src/test/networks.ts (sample Easy, Medium and Hard graphs shaped like the generator's, for tests)"
+              ],
+              "tests": [
+                "frontend/src/components/network/{layout.test.ts, NetworkDiagram.test.tsx}"
+              ]
+            },
+            {
+              "id": "WEB-2b",
+              "title": "The New game form model",
+              "status": "done",
+              "description": "No UI. src/features/game-editor/form.ts holds the form's values (GameFormValues, kept apart from the request type), the Zod schema and the pure functions between them, unit-tested in form.test.ts. A round's problem lives in the form values, so validation and isDirty cover it; generating and failed states belong to the Create page's hook (WEB-2d).",
+              "acceptanceCriteria": [
+                "newGameValues() returns Easy, Guided Mode, penalties off, watching on, an empty title and description, and one round of '10' minutes with no problem yet.",
+                "gameFormSchema rejects a blank or spaces-only title with 'Enter a title.' and keeps '  Flow race  ' exactly as typed; rejects titles over 100 chars with 'Keep the title to 100 characters or fewer.' and descriptions over 500 chars with 'Keep the description to 500 characters or fewer.' (live counters, no hard maxLength); rejects '0', '121', '99999', '1.5', '', 'abc' and '-3' minutes with 'Enter a whole number of minutes from 1 to 120.' and accepts '1', '45' and '120'; rejects 0 or 4 rounds with 'A game has 1 to 3 rounds.' and accepts 1 to 3; rejects penalties in Guided Mode at penaltiesEnabled with 'Penalties are only available in Challenge Mode.'; and rejects a round with no problem at rounds.N.problem with 'Wait until every round has a problem.' The sentences live in messages, and the backend answers the same rules with the same sentences (WEB-2c).",
+                "problemFromPreview(response) keeps generatorVersion, requestedSeed and graph from a problem preview and throws 'The problem preview has no <field>.' when one is missing, because the generated type marks them optional.",
+                "toRequest(values) sends the title untouched, leaves out an empty or spaces-only description, sends minutes as numbers, numbers rounds by position from 1, and sends each problem as { type: 'PREVIEW', generatorVersion, requestedSeed }.",
+                "saveErrorToForm(error) turns a 400's errors[].field into form paths (title, rounds[1].timeLimitMinutes → rounds.1.timeLimitMinutes, rounds[0].problem → rounds.0.problem), dropping the configuration. prefix of an update. A field the form has no input for ($, rounds[0].roundNumber, rounds[0].problem.type), or a 400 naming no field, gives the form message \"The game couldn't be saved. Check the form and try again.\"; any other failure (5xx, no connection) gives \"The game couldn't be saved. Try again.\"",
+                "Lint, build and the full Vitest suite pass (117 tests)."
+              ],
+              "files": [
+                "frontend/src/features/game-editor/form.ts"
+              ],
+              "tests": [
+                "frontend/src/features/game-editor/form.test.ts"
+              ]
+            },
+            {
+              "id": "WEB-2c",
+              "title": "Rule errors name their field (backend)",
+              "status": "done",
+              "description": "Backend, gameconfiguration module only; the API contract does not change, because ApiErrorResponse already has errors. A rule a host can break now answers 400 with errors[0] { field, message }, in the host's words and the same sentence the form's schema uses, following livesession's InvalidPlayerInputException pattern. InvalidGameConfigurationException gains an optional field; GameConfigurationExceptionHandler turns it into a FieldViolation, prefixed configuration. on PUT like bean validation's paths. Errors that are programming mistakes (rounds not numbered from 1, bad IDs, a negative revision, a bad seed) keep their developer sentence and no field.",
+              "acceptanceCriteria": [
+                "A blank title answers field title, 'Enter a title.'; a title over 100 characters answers title, 'Keep the title to 100 characters or fewer.'; a description over 500 characters answers description, 'Keep the description to 500 characters or fewer.'; penalties in Guided Mode answer penaltiesEnabled, 'Penalties are only available in Challenge Mode.'; 0 or more than 3 rounds answer rounds, 'A game has 1 to 3 rounds.'; a time limit outside 1 to 120 in round i answers rounds[i].timeLimitMinutes, 'Enter a whole number of minutes from 1 to 120.'.",
+                "An unsupported generator version, or a kept (EXISTING) problem that isn't allowed, in round i answers rounds[i].problem, 'This round needs a new problem. Regenerate it.' Zod can't catch this one: it happens when the backend's generator changes while the page is open, or a problem is kept across a difficulty change.",
+                "On PUT the same errors come as configuration.title and so on; the message is the same sentence; an error without a field still has no errors array.",
+                "./mvnw verify passes with the coverage gate, and api:check finds no contract or generated-client change. (Both ran on a copy of backend/ without another session's unfinished LS-6 tests, which did not compile yet.)"
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/domain/{InvalidGameConfigurationException, GameSettings, RoundSchedule}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/application/GameConfigurationCommandValidator.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationExceptionHandler.java",
+                "backend/README.md (rule errors and their fields)"
+              ],
+              "tests": [
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/domain/{GameSettingsTest, RoundScheduleTest}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/application/{CreateGameConfigurationUseCaseTest, UpdateGameConfigurationUseCaseTest, GameConfigurationFixtures}.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/presentation/GameConfigurationControllerTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/gameconfiguration/GameConfigurationApiIntegrationTest.java"
+              ]
+            },
+            {
+              "id": "WEB-2d",
+              "title": "Create a game",
+              "status": "done",
+              "description": "Tests first in src/features/game-editor/NewGamePage.test.tsx (MSW per test), src/App.test.tsx and src/features/host-games/MyGamesPage.test.tsx, then the components. GameEditorForm is shared with Edit game (WEB-3b): it takes heading, initialValues, discardTitle, onSave and onLeave, and shows a thrown save error on the form. Each round carries a key in the form values (newRound()), so a problem that arrives late finds its round after rounds are added or removed; only a round's latest request counts. Each problem remembers the difficulty it was generated at, because the backend rebuilds a preview from its seed at the game's difficulty: the schema refuses a mismatch with 'This round needs a new problem. Regenerate it.' Generation starts in event handlers; the only effects are the first generation on mount (behind a ref guard) and moving focus to the error summary once it shows. Adds shadcn textarea, switch, radio-group and dialog.",
+              "acceptanceCriteria": [
+                "/host/games/new opens inside HostLayout (My games stays current in the host navigation), loaded lazily with an editor-shaped skeleton. 'Create game' shows on My games in the header and in the empty state, and pointing at it or focusing it starts loading the editor.",
+                "The defaults show; round 1 shows 'Generating a problem…' and then its thumbnail with 'Easy · 5 nodes · 6 edges'. A failed generation shows 'This problem couldn't be generated.' with 'Try again'; a failed Regenerate keeps the round's problem and says 'A new problem couldn't be generated.' with 'Try again'.",
+                "'Regenerate' replaces only that round's problem (FR-024) and is disabled until the new one arrives. 'Add round' generates the new round's problem and is disabled at 3 rounds with 'Up to 3 rounds'. 'Remove round' is hidden while there is one round; pressing it asks 'Remove round N?' inline inside that round card (Cancel or Escape keeps the round and returns focus); confirming removes it, renumbers the rest keeping their minutes and problems, and moves focus to a surviving round card.",
+                "In Guided Mode the penalty switch is hidden and turned off; Challenge shows it with '−50 pts each, at most −250 per round' (FR-013). Changing the difficulty gives every round a new problem; a status line says 'Generating a new Medium problem for each round…', then 'Each round has a new Medium problem.', and only the difficulty chosen last counts when answers arrive out of order.",
+                "Save is disabled with 'Wait until every round has a problem.' while any round is generating or has no problem (FR-017).",
+                "Fields validate when the host leaves them, then again on every change (React Hook Form mode 'onTouched', reValidateMode 'onChange'). aria-invalid is true only while a field is invalid, and aria-describedby lists the hint, then the error. Each error has an icon and starts with visually hidden 'Error:' text, so screen readers hear 'Error: Enter a title.' Saving with errors focuses a summary at the top, 'There are 2 problems with this form' (or 'There is 1 problem…'), whose links move focus to each field, or to the round's card for a problem error; React Hook Form's own focusing is off. The inline errors stay and entered values are kept.",
+                "A successful save sends the expected body, invalidates the games list, returns to My games and shows 'Game saved' (role=status) with the new card. The server's field errors land on their fields and in the summary (a rounds.N.problem error shows on the round, and Regenerate clears it); a network failure shows \"The game couldn't be saved. Try again.\" (role=alert) and keeps everything.",
+                "Cancel and 'Back to my games' leave at once when nothing was entered; with changes they ask 'Discard this game?' with 'Keep editing' and 'Discard'. A problem arriving on its own is not a change.",
+                "− and + change the minutes by 5, stopping at 1 and 120; typed values outside 1 to 120 are kept so their error shows. The option cards are one radio group whose arrow keys move the choice; each switch row's label and hint name its switch; controls are at least 44px tall (h-11).",
+                "Lint, build and the full Vitest suite pass (155 tests)."
+              ],
+              "files": [
+                "frontend/src/features/game-editor/{NewGamePage, GameEditorForm, RoundCard, TimeLimitField, OptionCards, SwitchRow, FieldError, ErrorSummary, DiscardDialog, EditorSkeleton}.tsx",
+                "frontend/src/features/game-editor/{useRoundProblems, load, fieldIds}.ts",
+                "frontend/src/features/game-editor/form.ts (round keys, newRound(changes), problem difficulty, hasChanges)",
+                "frontend/src/features/host-games/{CreateGameLink.tsx, MyGamesPage.tsx ('Create game', the 'Game saved' note)}",
+                "frontend/src/App.tsx (lazy /host/games/new)",
+                "frontend/src/components/ui/{textarea, switch, radio-group, dialog}.tsx (shadcn)",
+                "frontend/src/test/{setup.ts (ResizeObserver stand-in for Radix), render.tsx (routes with state)}"
+              ],
+              "tests": [
+                "frontend/src/features/game-editor/{NewGamePage.test.tsx, form.test.ts}",
+                "frontend/src/features/host-games/MyGamesPage.test.tsx",
+                "frontend/src/App.test.tsx"
+              ]
+            },
+            {
+              "id": "WEB-2e",
+              "title": "Preview dialog and browser journey",
+              "status": "in_progress",
+              "description": "The Preview dialog (shadcn/Radix dialog: focus trap, Escape, scroll lock, focus back to Preview) with the large NetworkDiagram, then e2e/new-game.spec.ts, fixture-backed with page.route and labelled as such. Done except the manual run against the real backend, which comes with WEB-3's.",
+              "acceptanceCriteria": [
+                "'Preview' opens 'Round 1 · Original network' with the large drawing, its visually hidden edge list, 'Regenerate' and 'Close', and shows no flow value (FR-023). Regenerating from the dialog updates both the dialog and the card. Preview is disabled until the round has a problem.",
+                "The browser journey, at 390 and 1440px, fixes two errors through the focused summary, previews round 1, adds and regenerates round 2, saves, and sees 'Game saved' and the card on My games, checking the saved body. It checks text contrast in light and dark through e2e/theme-helpers.ts (switches have no text and are left out) and that nothing scrolls sideways. A second journey checks the arrow keys in the option cards and the penalty switch by keyboard. Chromium and Firefox pass, with one worker.",
+                "To do: a manual run against the real backend (scripts/dev-backend.sh with the dev Postgres) creates a game, with screenshots at 390 and 1440px in light and dark."
+              ],
+              "files": [
+                "frontend/src/features/game-editor/PreviewDialog.tsx",
+                "frontend/src/features/game-editor/RoundCard.tsx (Preview)"
+              ],
+              "tests": [
+                "frontend/src/features/game-editor/NewGamePage.test.tsx (Preview)",
+                "frontend/e2e/new-game.spec.ts"
+              ]
+            }
+          ]
         },
         {
           "id": "WEB-3",
           "title": "Edit an existing game",
-          "status": "todo",
-          "description": "/host/games/:gameId/edit: loads the configuration and each round's saved graph (GET /api/problems/{id}), keeps unchanged rounds as EXISTING problems, regenerates every round after a confirmed difficulty change, opens the Preview dialog (FR-023), and shows the 409 'changed somewhere else' message. Adds 'Edit' to My games."
+          "status": "in_progress",
+          "description": "/host/games/:gameId/edit: loads the configuration and each round's saved graph (GET /api/problems/{id}), keeps unchanged rounds as EXISTING problems, regenerates every round after a confirmed difficulty change, opens the Preview dialog (FR-023), and shows the 409 'changed somewhere else' message. Adds 'Edit' to My games. Also deletes from the editor, and both delete paths confirm with 'Game deleted'. Built in steps WEB-3a to WEB-3c.",
+          "steps": [
+            {
+              "id": "WEB-3a",
+              "title": "The edit form model",
+              "status": "done",
+              "description": "No UI; tests first in src/features/game-editor/form.test.ts. A round's problem is now PREVIEW or EXISTING, and each keeps the difficulty it was made at, so the schema's difficulty check (WEB-2d) also stops a kept problem from being sent after a difficulty change (GameConfigurationCommandValidator). PUT takes { configuration, expectedRevision } and answers 409 to a stale revision.",
+              "acceptanceCriteria": [
+                "fromResponse(game, problems) fills every field: rounds follow roundNumber, time limits become strings, a missing description becomes '', and each round holds { kind: 'EXISTING', difficulty, problemId, graph } from its loaded problem. It throws 'Problem 5 has not loaded.' when a round's problem is missing.",
+                "toRequest sends { type: 'EXISTING', problemId } for kept rounds and PREVIEW for regenerated ones; toUpdateRequest(values, revision) wraps them as { configuration, expectedRevision }.",
+                "saveErrorToForm strips the 'configuration.' prefix that PUT adds to field paths (WEB-2b), answers a 409 with 'This game was changed somewhere else. Reload to see the latest version.' and stale: true, and a 404 with 'This game no longer exists.'",
+                "Lint, build and the full Vitest suite pass (165 tests)."
+              ],
+              "files": [
+                "frontend/src/features/game-editor/form.ts"
+              ],
+              "tests": [
+                "frontend/src/features/game-editor/form.test.ts"
+              ]
+            },
+            {
+              "id": "WEB-3b",
+              "title": "Edit a game",
+              "status": "done",
+              "description": "Tests first in src/features/game-editor/EditGamePage.test.tsx, then EditGamePage at /host/games/:gameId/edit (lazy route), reusing GameEditorForm with confirmDifficultyChange and onReload. The game query does not refetch on window focus or reconnect, so a background refetch never replaces what the host is typing; the form is keyed by revision, so Reload starts it again from the latest save. Query settings live in game-editor/queries.ts, shared with the Edit link's preload. Test helpers shared with New game are in game-editor/editorTestHelpers.ts.",
+              "acceptanceCriteria": [
+                "A skeleton shaped like the editor ('Loading the game editor…') shows while the game loads; then the saved values and every round's saved graph appear, with no preview requested. The problems load in parallel with useQueries(problemQueryOptions(id)), staleTime Infinity, since saved problems never change.",
+                "Changing the difficulty asks 'Change difficulty to Hard?' with 'Every round gets a new problem.'; 'Change and regenerate' makes new problems for every round and 'Cancel' keeps the old difficulty and problems.",
+                "Kept rounds save as EXISTING, and a regenerated round saves as PREVIEW, with expectedRevision. Saving puts the returned game into its detail query, invalidates the list and returns to My games with 'Game saved'.",
+                "A 409 shows 'This game was changed somewhere else. Reload to see the latest version.' with 'Reload', which refetches the game and starts the form from the new revision. A 404 (or an address that is no game id) shows 'This game no longer exists.' with 'Back to my games'; any other load failure shows \"This game couldn't be loaded.\" with 'Try again'. Cancel with changes asks 'Discard your changes?'.",
+                "Each card on My games has 'Edit' (named 'Edit <title>'); pointing at it or focusing it loads the editor's code, the game and every round's problem.",
+                "Lint, build and the full Vitest suite pass (174 tests)."
+              ],
+              "files": [
+                "frontend/src/features/game-editor/{EditGamePage, ChangeDifficultyDialog}.tsx",
+                "frontend/src/features/game-editor/{queries, load}.ts",
+                "frontend/src/features/game-editor/{GameEditorForm, OptionCards}.tsx (confirmDifficultyChange, onReload; an option change can be held back)",
+                "frontend/src/features/host-games/{EditGameLink, GameCard}.tsx",
+                "frontend/src/App.tsx (lazy /host/games/:gameId/edit)"
+              ],
+              "tests": [
+                "frontend/src/features/game-editor/{EditGamePage.test.tsx, editorTestHelpers.ts}",
+                "frontend/src/features/host-games/MyGamesPage.test.tsx (Edit)"
+              ]
+            },
+            {
+              "id": "WEB-3c",
+              "title": "Delete from the editor, and confirmed deletes",
+              "status": "in_progress",
+              "description": "Tests first, then the Edit page footer's 'Delete game', reusing src/features/host-games/DeleteGameDialog.tsx (not copied; it now reports onDeleted apart from onClose and drops the game's detail query), and e2e/edit-game.spec.ts, fixture-backed. Done except the manual run against the real backend.",
+              "acceptanceCriteria": [
+                "The Edit page's 'Delete game' (sticky footer, far left; not on New game) opens the existing DeleteGameDialog; confirming returns to My games with 'Game deleted' (role=status) and removes the game's detail query.",
+                "Deleting on My games also says 'Game deleted'.",
+                "The browser journeys (one worker, Chromium and Firefox) open Edit from My games, add a minute, change the difficulty through its question (contrast checked in light and dark), save and check the PUT body, and delete from the editor. With e2e/new-game.spec.ts: 5 pass in each browser.",
+                "Lint, build and the full Vitest suite pass (175 tests).",
+                "To do: a manual run against the real backend creates, edits and deletes a game, with screenshots at 390 and 1440px in light and dark; then WEB-2 and WEB-3 are marked done."
+              ],
+              "files": [
+                "frontend/src/features/host-games/{DeleteGameDialog, MyGamesPage}.tsx",
+                "frontend/src/features/game-editor/{GameEditorForm, EditGamePage}.tsx (onDelete)"
+              ],
+              "tests": [
+                "frontend/src/features/game-editor/{EditGamePage.test.tsx, NewGamePage.test.tsx}",
+                "frontend/src/features/host-games/MyGamesPage.test.tsx",
+                "frontend/e2e/edit-game.spec.ts"
+              ]
+            }
+          ]
         },
         {
           "id": "WEB-4",

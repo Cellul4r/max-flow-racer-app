@@ -26,6 +26,22 @@ describe('routes', () => {
     expect(screen.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page')
   })
 
+  it("opens New game from My games' Create game, still inside My games", async () => {
+    server.use(
+      http.get(`${testOrigin}/api/game-configurations`, () => HttpResponse.json([])),
+      http.post(`${testOrigin}/api/problem-previews`, () => new Promise(() => {})),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<App />, { route: '/host/games' })
+    await screen.findByRole('heading', { name: 'No games yet' })
+
+    await user.click(screen.getByRole('link', { name: 'Create game' }))
+
+    // The editor's code loads on first use, which takes a while in a cold test run.
+    expect(await screen.findByRole('heading', { level: 1, name: 'New game' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page')
+  })
+
   describe('an unknown address', () => {
     it('explains what happened and names the address, with no error code', async () => {
       renderWithProviders(<App />, { route: '/hots/games' })

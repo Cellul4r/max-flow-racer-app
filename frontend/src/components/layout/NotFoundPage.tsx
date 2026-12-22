@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { ThemeToggle } from './ThemeToggle'
 
 /**
  * Where a lost visitor is sent. Players have no account (they join with a game PIN and a seat
@@ -29,13 +30,14 @@ export function NotFoundPage() {
       <title>Page not found · MaxFlow Racer</title>
 
       <header className="border-b bg-card">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center px-6">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-6">
           <Link
             to={home}
             className="rounded-md text-xl font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             MaxFlow Racer
           </Link>
+          <ThemeToggle />
         </div>
       </header>
 

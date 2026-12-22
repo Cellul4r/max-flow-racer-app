@@ -10,13 +10,13 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
         outline:
-          "border-border bg-background hover:bg-interactive-hover hover:text-foreground active:bg-interactive-pressed aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-interactive-hover dark:active:bg-interactive-pressed",
+          "border-input bg-card text-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-pressed aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-(--surface-elevated) dark:hover:bg-interactive-hover dark:active:bg-interactive-pressed",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-interactive-hover active:bg-interactive-pressed aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
-          "hover:bg-interactive-hover hover:text-foreground active:bg-interactive-pressed aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-interactive-hover",
+          "text-muted-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-pressed aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-interactive-hover",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+          "bg-destructive text-primary-foreground hover:bg-destructive-hover active:bg-destructive-pressed focus-visible:border-destructive focus-visible:ring-destructive/30",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

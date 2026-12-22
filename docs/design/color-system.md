@@ -36,6 +36,8 @@ All application colors originate in `frontend/src/index.css`; handwritten compon
 | Warning text / `--warning` | `#92400E` | `#FCD34D` |
 | Warning surface / `--warning-surface` | `#FFFBEB` | `#33270F` |
 | Error text / `--destructive` | `#B91C1C` | `#FCA5A5` |
+| Error hover / `--destructive-hover` | `#A81B1D` | `#FAADAC` |
+| Error pressed / `--destructive-pressed` | `#971B1F` | `#F8B4B4` |
 | Error surface / `--destructive-surface` | `#FEF2F2` | `#351820` |
 | Error boundary / `--destructive-border` | `#DC2626` | `#F87171` |
 

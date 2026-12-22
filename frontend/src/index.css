@@ -25,6 +25,8 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-hover: var(--destructive-hover);
+    --color-destructive-pressed: var(--destructive-pressed);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -105,6 +107,8 @@
   --warning: #92400e;
   --warning-surface: #fffbeb;
   --destructive: #b91c1c;
+  --destructive-hover: #a81b1d;
+  --destructive-pressed: #971b1f;
   --destructive-surface: #fef2f2;
   --destructive-border: #dc2626;
   --award: #a16207;
@@ -168,6 +172,8 @@
   --warning: #fcd34d;
   --warning-surface: #33270f;
   --destructive: #fca5a5;
+  --destructive-hover: #faadac;
+  --destructive-pressed: #f8b4b4;
   --destructive-surface: #351820;
   --destructive-border: #f87171;
   --award: #facc15;
@@ -185,5 +191,7 @@
     }
   html {
     @apply font-sans;
+    /* The host header stays at the top (h-16): keep focused fields and anchors clear of it. */
+    scroll-padding-top: 5rem;
     }
 }

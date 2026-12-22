@@ -24,7 +24,7 @@ for (const { width, direction } of [
       await theme(page, dark)
       // Buttons fade their colors on a theme change; measure the settled colors, not a frame mid-fade.
       await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState === 'finished'))
-      expect(await contrastFailures(page.locator('header a, h1, main p, main a, main button'))).toEqual([])
+      expect(await contrastFailures(page.locator('header a, header button, h1, main p, main a, main button'))).toEqual([])
       if (browserName === 'chromium') {
         await page.screenshot({ path: testInfo.outputPath(`not-found-${dark ? 'dark' : 'light'}-${width}.png`), fullPage: true })
       }

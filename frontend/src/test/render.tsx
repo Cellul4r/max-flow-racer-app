@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, type InitialEntry } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 
 /** The origin page tests send API requests to; MSW handlers listen on it. */
@@ -17,7 +17,7 @@ export function useTestApiOrigin() {
  * Renders a page the way main.tsx does, with a fresh QueryClient per test so no cache leaks
  * between tests, and no retries so an error response shows at once.
  */
-export function renderWithProviders(ui: ReactElement, { route = '/' }: { route?: string | string[] } = {}) {
+export function renderWithProviders(ui: ReactElement, { route = '/' }: { route?: InitialEntry | InitialEntry[] } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   // Several routes give a browser history: the last one is shown and the earlier ones are behind it.
   const entries = Array.isArray(route) ? route : [route]

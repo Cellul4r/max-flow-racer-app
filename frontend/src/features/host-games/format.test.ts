@@ -16,11 +16,11 @@ describe('My games display text', () => {
       { roundNumber: 1, timeLimitMinutes: 8, problemId: 1 },
       { roundNumber: 2, timeLimitMinutes: 10, problemId: 2 },
       { roundNumber: 3, timeLimitMinutes: 12, problemId: 3 },
-    ])).toBe('3 rounds · 8, 10, 12 min')
+    ])).toBe('3 rounds (8, 10, 12 min)')
   })
 
   it('says "round" for a single round', () => {
-    expect(roundsSummary([{ roundNumber: 1, timeLimitMinutes: 10, problemId: 1 }])).toBe('1 round · 10 min')
+    expect(roundsSummary([{ roundNumber: 1, timeLimitMinutes: 10, problemId: 1 }])).toBe('1 round (10 min)')
   })
 
   it('shows when the game was last edited as day, short month and year', () => {
