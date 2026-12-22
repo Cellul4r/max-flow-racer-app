@@ -87,7 +87,7 @@ A live event is a notification, not an acknowledgment. A command's HTTP response
 
 ## Limits
 
-- **One backend instance.** Spring's simple broker and the players' connection list (`InMemoryPlayerConnections`) both live in the backend's memory. That's enough for the classroom sizes targeted (NFR-039: 50 to 100 racers in one room): the list holds a few connection IDs per player. A restart clears both, but every connection drops at the same moment, and each browser is counted again when it reconnects.
+- **One backend instance.** Spring's simple broker and the players' connection list (`InMemoryPlayerConnections`) both live in the backend's memory. That's enough for the target (NFR-001: up to 50 rooms of 25 racers at once, 1,250 racers): the list holds a few connection IDs per player, under about 1 MB in all, and each event goes only to its own game's topic. Moves over HTTP to Postgres and the open sockets' memory are the larger costs to load-test (NFR-039). A restart clears both, but every connection drops at the same moment, and each browser is counted again when it reconnects.
 - **Scaling out** to several instances needs both to move together: a relay broker (for example RabbitMQ or Redis) so every instance's subscribers hear every event, and the connection list in a shared store behind the same `PlayerConnectionsGateway`. Moving only one of them is not enough.
 - **Reconnecting** (restoring a player's seat and position after a disconnect, and the host's grace period) is LS-7.
 - **Spectating** and player-activity animations (FR-085 to FR-093) are the separate SPECTATE feature and are not sent.
