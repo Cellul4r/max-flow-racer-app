@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { IMessage, StompSubscription } from '@stomp/stompjs'
-import { buildLiveBrokerUrl, createHostLiveClient, parseLiveEvent, type StompClientLike } from './live'
+import { buildLiveBrokerUrl, createHostLiveClient, createPlayerLiveClient, parseLiveEvent, type StompClientLike } from './live'
 
 function fakeClientFactory() {
   const subscriptions = new Map<string, (message: IMessage) => void>()
@@ -12,6 +12,7 @@ function fakeClientFactory() {
     reconnectDelay: number
     onConnect: () => void
     onWebSocketClose: () => void
+    onStompError: (frame: { headers: Record<string, string> }) => void
   } | null = null
   const activate = vi.fn()
   const deactivate = vi.fn().mockResolvedValue(undefined)
@@ -23,7 +24,11 @@ function fakeClientFactory() {
       deactivate,
       subscribe(destination, callback): StompSubscription {
         subscriptions.set(destination, callback)
-        return { id: destination, unsubscribe: () => { subscriptions.delete(destination) } }
+        return {
+          id: destination,
+          // Sending on a closed connection can throw, and unsubscribing sends a frame.
+          unsubscribe: () => { throw new Error('WebSocket is already in CLOSING or CLOSED state.') },
+        }
       },
     }
   }
@@ -35,6 +40,7 @@ function fakeClientFactory() {
     getConfig: () => configRef!,
     triggerConnect: () => configRef!.onConnect(),
     triggerClose: () => configRef!.onWebSocketClose(),
+    triggerError: (message: string) => configRef!.onStompError({ headers: { message } }),
     deliver: (destination: string, body: string) => {
       const handler = subscriptions.get(destination)
       if (!handler) throw new Error(`No subscription for ${destination}`)
@@ -130,5 +136,52 @@ describe('createHostLiveClient', () => {
 
     await handle.deactivate()
     expect(fake.deactivate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createPlayerLiveClient', () => {
+  function connect() {
+    const fake = fakeClientFactory()
+    const callbacks = { onConnected: vi.fn(), onEvent: vi.fn(), onRefused: vi.fn(), onConnectionStateChange: vi.fn() }
+    createPlayerLiveClient({ sessionId: 10, ...callbacks, createClient: fake.factory })
+    return { fake, ...callbacks }
+  }
+
+  it("listens only to the game's topic and never claims to be a host", () => {
+    const { fake, onConnected } = connect()
+    fake.triggerConnect()
+    expect(fake.topics()).toEqual(['/topic/games/10'])
+    // The server treats any connection with X-Owner-Id as a host.
+    expect(fake.getConfig().connectHeaders).toEqual({})
+    expect(onConnected).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['You were removed from this game.', "You're not in this game. Enter the game PIN to join."])(
+    'stops instead of reconnecting forever after "%s"', message => {
+      const { fake, onRefused } = connect()
+      fake.triggerError(message)
+      expect(onRefused).toHaveBeenCalledWith(message)
+      expect(fake.deactivate).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('keeps trying after a passing failure', () => {
+    const { fake, onRefused } = connect()
+    fake.triggerError('Live updates stopped. Reload the page to reconnect.')
+    expect(onRefused).not.toHaveBeenCalled()
+    expect(fake.deactivate).not.toHaveBeenCalled()
+  })
+
+  it('can be cleaned up after the connection is gone, and passes on nothing afterwards', async () => {
+    const fake = fakeClientFactory()
+    const onEvent = vi.fn()
+    const handle = createPlayerLiveClient({
+      sessionId: 10, onConnected: vi.fn(), onEvent, onRefused: vi.fn(), createClient: fake.factory,
+    })
+    fake.triggerConnect()
+    fake.triggerError('You were removed from this game.')
+    await handle.deactivate()
+    fake.deliver('/topic/games/10', JSON.stringify({ type: 'HOST_BACK', gameId: 10, serverTime: '2026-12-22T09:00:00Z', data: {} }))
+    expect(onEvent).not.toHaveBeenCalled()
   })
 })

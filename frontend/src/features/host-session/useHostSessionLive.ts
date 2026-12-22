@@ -10,13 +10,13 @@ import type { HostLobbyPlayerResponse } from '@/api/generated/models'
 import {
   createHostLiveClient,
   type CreateHostLiveClientOptions,
-  type HostLiveClientHandle,
+  type LiveClientHandle,
   type HostLiveEvent,
   type LiveConnectionState,
 } from '@/api/live'
 import { computeClockOffsetMs } from '@/lib/serverClock'
 
-export type LiveClientFactory = (options: CreateHostLiveClientOptions) => HostLiveClientHandle
+export type LiveClientFactory = (options: CreateHostLiveClientOptions) => LiveClientHandle
 
 /**
  * Loads the host's session and lobby players over HTTP and keeps them live over STOMP `/api/live`.
