@@ -1,0 +1,366 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router'
+import { describe, expect, it, vi } from 'vitest'
+import type { GameSessionResponse, HostLobbyPlayerResponse } from '@/api/generated/models'
+import type { CreateHostLiveClientOptions, HostLiveEvent } from '@/api/live'
+import { server } from '@/test/server'
+import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
+import HostSessionPage from './HostSessionPage'
+
+const baseSession: GameSessionResponse = {
+  id: 10,
+  joinCode: '042719',
+  title: 'Graph basics',
+  description: 'Warm-up for week 3',
+  difficulty: 'MEDIUM',
+  mode: 'CHALLENGE',
+  penaltiesEnabled: true,
+  spectatingEnabled: false,
+  state: 'LOBBY',
+  launchedAt: '2026-12-22T09:00:00Z',
+  serverTime: '2026-12-22T09:00:00Z',
+  sourceConfigurationId: 42,
+  rounds: [
+    { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'PENDING' },
+    { roundNumber: 2, timeLimitMinutes: 10, problemId: 2, state: 'PENDING' },
+  ],
+}
+
+const samplePlayers: HostLobbyPlayerResponse[] = [
+  { playerId: 1, nickname: 'Mai', avatar: 'CIRCLE', connected: true },
+  { playerId: 2, nickname: 'Alex', avatar: 'STAR', connected: false },
+]
+
+function createMockLive() {
+  let latestOptions: CreateHostLiveClientOptions | null = null
+  const deactivate = vi.fn().mockResolvedValue(undefined)
+  const connectLive = (options: CreateHostLiveClientOptions) => {
+    latestOptions = options
+    return { deactivate }
+  }
+  return {
+    connectLive,
+    deactivate,
+    emitConnect: () => latestOptions?.onConnected(),
+    emitEvent: (event: HostLiveEvent) => latestOptions?.onEvent(event),
+    emitState: (state: 'connecting' | 'connected' | 'reconnecting') => latestOptions?.onConnectionStateChange?.(state),
+  }
+}
+
+function renderLobby(route = '/host/sessions/10', connectLive = createMockLive().connectLive) {
+  return renderWithProviders(
+    <Routes>
+      <Route path="/host/sessions/:sessionId" element={<HostSessionPage connectLive={connectLive} />} />
+      <Route path="/host/games" element={<h1>My games</h1>} />
+    </Routes>,
+    { route },
+  )
+}
+
+describe('HostSessionPage', () => {
+  useTestApiOrigin()
+
+  it('shows a loading skeleton while the lobby loads', () => {
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => new Promise(() => {})),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => new Promise(() => {})),
+    )
+
+    renderLobby()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading lobby…')
+  })
+
+  it('says so when the session does not exist or the id is invalid', async () => {
+    server.use(
+      http.get(`${testOrigin}/api/sessions/999`, () => HttpResponse.json({ message: 'Not found' }, { status: 404 })),
+      http.get(`${testOrigin}/api/sessions/999/players`, () => HttpResponse.json({ message: 'Not found' }, { status: 404 })),
+    )
+
+    renderLobby('/host/sessions/999')
+    expect(await screen.findByRole('heading', { name: "This game session wasn't found." })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to My games' })).toHaveAttribute('href', '/host/games')
+  })
+
+  it('shows the formatted PIN, no graph, empty waiting state, and disables Start round 1 with 0 players', async () => {
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json([])),
+    )
+
+    renderLobby()
+
+    expect(await screen.findByTestId('game-pin')).toHaveTextContent('042 719')
+    expect(screen.getByText('Graph basics')).toBeInTheDocument()
+    expect(screen.getByText('2 rounds · Challenge Mode · Medium')).toBeInTheDocument()
+    expect(screen.getByText('0 / 25 players')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for players')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for the first player')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start round 1' })).toBeDisabled()
+    expect(screen.queryByRole('img', { name: /Network with/i })).not.toBeInTheDocument()
+  })
+
+  it('toggles lobby music on and off from the projector header and hides it once round 1 starts', async () => {
+    const startedAt = new Date(Date.now() + 5_000).toISOString()
+    const deadlineAt = new Date(Date.now() + 485_000).toISOString()
+    const startedSession: GameSessionResponse = {
+      ...baseSession,
+      state: 'IN_ROUND',
+      rounds: [
+        { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'COUNTDOWN', startedAt, deadlineAt },
+        baseSession.rounds[1],
+      ],
+    }
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+      http.post(`${testOrigin}/api/sessions/10/rounds/1/start`, () => HttpResponse.json(startedSession)),
+    )
+    const user = userEvent.setup()
+    renderLobby()
+
+    const musicOff = await screen.findByRole('button', { name: 'Turn lobby music on' })
+    expect(musicOff).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(musicOff)
+    const musicOn = screen.getByRole('button', { name: 'Turn lobby music off' })
+    expect(musicOn).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Start round 1' }))
+    expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /lobby music/i })).not.toBeInTheDocument()
+  })
+
+  it('renders joined players, marks disconnected players, and applies live STOMP events immediately', async () => {
+    const live = createMockLive()
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+    )
+
+    renderLobby('/host/sessions/10', live.connectLive)
+
+    const list = await screen.findByRole('list', { name: 'Players in lobby' })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Mai')
+    expect(items[0]).not.toHaveTextContent('Disconnected')
+    expect(items[1]).toHaveTextContent('Alex')
+    expect(items[1]).toHaveTextContent('Disconnected')
+    expect(screen.getByText('1 disconnected')).toBeInTheDocument()
+
+    act(() => {
+      live.emitEvent({
+        type: 'PLAYER_JOINED',
+        gameId: 10,
+        serverTime: '2026-12-22T09:00:05Z',
+        data: { playerId: 3, nickname: 'Nora', avatar: 'DIAMOND' },
+      })
+      live.emitEvent({
+        type: 'AVATAR_CHANGED',
+        gameId: 10,
+        serverTime: '2026-12-22T09:00:06Z',
+        data: { playerId: 1, nickname: 'Mai', avatar: 'HEXAGON' },
+      })
+      live.emitEvent({
+        type: 'PLAYER_CONNECTION',
+        gameId: 10,
+        serverTime: '2026-12-22T09:00:07Z',
+        data: { playerId: 2, connected: true },
+      })
+    })
+
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3))
+    expect(screen.getByText('3 / 25 players')).toBeInTheDocument()
+    expect(screen.queryByText(/disconnected/i)).not.toBeInTheDocument()
+    expect(within(list).getByTestId('player-avatar-HEXAGON')).toBeInTheDocument()
+    expect(within(list).getByText('Nora')).toBeInTheDocument()
+
+    act(() => {
+      live.emitEvent({
+        type: 'PLAYER_REMOVED',
+        gameId: 10,
+        serverTime: '2026-12-22T09:00:08Z',
+        data: { playerId: 3 },
+      })
+    })
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2))
+  })
+
+  it('shows Game full when 25 players have joined', async () => {
+    const fullPlayers: HostLobbyPlayerResponse[] = Array.from({ length: 25 }, (_, index) => ({
+      playerId: index + 1,
+      nickname: `Player${index + 1}`,
+      avatar: 'CIRCLE',
+      connected: true,
+    }))
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(fullPlayers)),
+    )
+
+    renderLobby()
+
+    expect(await screen.findByText('25 / 25 players')).toBeInTheDocument()
+    expect(screen.getByText(/Game full/)).toBeInTheDocument()
+  })
+
+  it('asks before removing a player, deletes on confirm, and keeps dialog open on server error', async () => {
+    let deleteStatus = 500
+    const deleted: string[] = []
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+      http.delete(`${testOrigin}/api/sessions/10/players/:playerId`, ({ params }) => {
+        deleted.push(String(params.playerId))
+        return deleteStatus === 204
+          ? new HttpResponse(null, { status: 204 })
+          : HttpResponse.json({ message: 'Failed' }, { status: deleteStatus })
+      }),
+    )
+    const user = userEvent.setup()
+    renderLobby()
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Mai' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Remove “Mai” from the game?')
+    expect(dialog).toHaveTextContent('They can join again with the PIN as a new player.')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Remove player' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("This player couldn't be removed. Try again.")
+
+    deleteStatus = 204
+    await user.click(within(dialog).getByRole('button', { name: 'Remove player' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('Mai')).not.toBeInTheDocument()
+    expect(deleted).toEqual(['1', '1'])
+  })
+
+  it('starts round 1 and transitions into the 5-second countdown view', async () => {
+    const startedAt = new Date(Date.now() + 5_000).toISOString()
+    const deadlineAt = new Date(Date.now() + 485_000).toISOString()
+    const startedSession: GameSessionResponse = {
+      ...baseSession,
+      state: 'IN_ROUND',
+      rounds: [
+        { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'COUNTDOWN', startedAt, deadlineAt },
+        baseSession.rounds[1],
+      ],
+    }
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+      http.post(`${testOrigin}/api/sessions/10/rounds/1/start`, () => HttpResponse.json(startedSession)),
+    )
+    const user = userEvent.setup()
+    renderLobby()
+
+    await user.click(await screen.findByRole('button', { name: 'Start round 1' }))
+    expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
+    expect(screen.getByTestId('round-countdown')).toBeInTheDocument()
+  })
+
+  const activeSession: GameSessionResponse = {
+    ...baseSession,
+    state: 'IN_ROUND',
+    rounds: [
+      {
+        roundNumber: 1,
+        timeLimitMinutes: 8,
+        problemId: 1,
+        state: 'ACTIVE',
+        startedAt: '2026-12-22T09:00:00Z',
+        deadlineAt: '2026-12-22T09:08:00Z',
+      },
+      baseSession.rounds[1],
+    ],
+  }
+
+  function serveSession(session: GameSessionResponse) {
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(session)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+    )
+  }
+
+  it('tells players where to join the game', async () => {
+    serveSession(baseSession)
+    renderLobby()
+
+    expect(await screen.findByText('Join the game at')).toBeInTheDocument()
+  })
+
+  it('explains what exiting the lobby does and the 7-minute limit, and leaves only on confirm', async () => {
+    serveSession(baseSession)
+    const user = userEvent.setup()
+    renderLobby()
+    await screen.findByTestId('game-pin')
+
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    let dialog = await screen.findByRole('alertdialog', { name: 'Exit this lobby?' })
+    expect(dialog).toHaveTextContent('Come back within 7 minutes, or the game will end.')
+    expect(dialog).toHaveTextContent('PIN 042 719 still works')
+    expect(dialog).toHaveTextContent("Round 1 won't start until you come back")
+    expect(dialog).toHaveTextContent("browser's Back button")
+
+    await user.click(within(dialog).getByRole('button', { name: 'Stay here' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.getByTestId('game-pin')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exit' })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Exit to My games' }))
+    expect(await screen.findByRole('heading', { name: 'My games' })).toBeInTheDocument()
+  })
+
+  it('warns that a running round keeps going without the host', async () => {
+    serveSession(activeSession)
+    const user = userEvent.setup()
+    renderLobby()
+    await screen.findByText('Round 1 in progress')
+
+    await user.click(screen.getByRole('button', { name: 'Exit' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Exit while round 1 is running?' })
+    expect(dialog).toHaveTextContent('Come back within 7 minutes, or the game will end after round 1.')
+    expect(dialog).toHaveTextContent('Round 1 keeps running')
+    expect(dialog).toHaveTextContent("Round 2 won't start until you come back")
+  })
+
+  it('exits a finished game without asking', async () => {
+    serveSession({ ...baseSession, state: 'FINISHED', rounds: baseSession.rounds.map(round => ({ ...round, state: 'ENDED' })) })
+    renderLobby()
+    await screen.findByRole('heading', { name: 'Game finished' })
+
+    expect(screen.getByRole('link', { name: 'Exit' })).toHaveAttribute('href', '/host/games')
+  })
+
+  it('collects the projector controls in a menu for narrow screens', async () => {
+    serveSession(baseSession)
+    const user = userEvent.setup()
+    renderLobby()
+    await screen.findByTestId('game-pin')
+
+    const menuButton = screen.getByRole('button', { name: 'Open game menu' })
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+    await user.click(menuButton)
+    const menu = screen.getByTestId('projector-menu')
+    expect(within(menu).getByRole('button', { name: 'Turn lobby music on' })).toBeInTheDocument()
+    expect(within(menu).getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
+    expect(menuButton).toHaveFocus()
+
+    await user.click(menuButton)
+    await user.click(screen.getByTestId('header-menu-scrim'))
+    expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
+
+    await user.click(menuButton)
+    await user.click(within(screen.getByTestId('projector-menu')).getByRole('button', { name: 'Exit' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Exit this lobby?' })).toBeInTheDocument()
+    expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
+  })
+})

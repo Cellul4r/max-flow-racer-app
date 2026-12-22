@@ -1,32 +1,78 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { useLocation, useNavigate } from 'react-router'
 import { CircleCheck, RotateCw, TriangleAlert } from 'lucide-react'
-import { useListGameConfigurations } from '@/api/generated/game-configurations/game-configurations'
+import { getListGameConfigurationsQueryKey, useListGameConfigurations } from '@/api/generated/game-configurations/game-configurations'
+import { getGetGameSessionQueryKey, useLaunchSession } from '@/api/generated/live-sessions/live-sessions'
 import type { GameConfigurationResponse } from '@/api/generated/models'
+import { ApiError } from '@/api/http'
 import { Button } from '@/components/ui/button'
 import { CreateGameLink } from './CreateGameLink'
 import { DeleteGameDialog } from './DeleteGameDialog'
 import { GameCard } from './GameCard'
 import { GameCardSkeleton } from './GameCardSkeleton'
 import { GamePreviewDialog } from './GamePreviewDialog'
+import { HostLiveDialog } from './HostLiveDialog'
 import { newestFirst } from './format'
 
 const PAGE_SIZE = 6
 
 /** The host's saved games (FR-015). Reads them from the API; never keeps its own copy. */
 export function MyGamesPage() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const games = useListGameConfigurations()
+  const launch = useLaunchSession()
   const [previewing, setPreviewing] = useState<GameConfigurationResponse | null>(null)
+  const [toHost, setToHost] = useState<GameConfigurationResponse | null>(null)
   const [toDelete, setToDelete] = useState<GameConfigurationResponse | null>(null)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [launchingGameId, setLaunchingGameId] = useState<number | null>(null)
+  const [launchError, setLaunchError] = useState<string | null>(null)
   const pendingFocusIndex = useRef<number | null>(null)
   const previewTriggerRef = useRef<HTMLElement | null>(null)
+  const hostTriggerRef = useRef<HTMLElement | null>(null)
   const rowRefs = useRef<(HTMLElement | null)[]>([])
 
   // A page that sent the host here can leave a short note, such as "Game saved".
   const sentNotice = (useLocation().state as { notice?: string } | null)?.notice
   const [deletedNotice, setDeletedNotice] = useState<string | null>(null)
   const notice = deletedNotice ?? sentNotice
+
+  const openHostDialog = (game: GameConfigurationResponse, trigger: HTMLElement) => {
+    hostTriggerRef.current = trigger
+    setLaunchError(null)
+    setToHost(game)
+  }
+
+  const closeHostDialog = () => {
+    setToHost(null)
+    setLaunchError(null)
+    queueMicrotask(() => {
+      hostTriggerRef.current?.focus()
+      hostTriggerRef.current = null
+    })
+  }
+
+  const launchGame = async (gameId: number) => {
+    setLaunchError(null)
+    setLaunchingGameId(gameId)
+    try {
+      const session = await launch.mutateAsync({ data: { configurationId: gameId } })
+      queryClient.setQueryData(getGetGameSessionQueryKey(session.id), session)
+      setPreviewing(null)
+      setToHost(null)
+      navigate(`/host/sessions/${session.id}`)
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 404) {
+        setLaunchError('This game no longer exists.')
+        void queryClient.invalidateQueries({ queryKey: getListGameConfigurationsQueryKey() })
+      } else {
+        setLaunchError("This game couldn't be launched. Try again.")
+      }
+      setLaunchingGameId(null)
+    }
+  }
 
   const sorted = games.isSuccess ? newestFirst(games.data) : []
   const shown = sorted.slice(0, visibleCount)
@@ -62,7 +108,7 @@ export function MyGamesPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[880px] px-6 py-10">
+    <div className="mx-auto w-full max-w-[880px] px-4 py-6 sm:px-6 sm:py-10">
       <title>My games · MaxFlow Racer</title>
       <header className="mb-8 flex min-h-11 items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">My games</h1>
@@ -74,6 +120,13 @@ export function MyGamesPage() {
           <CircleCheck aria-hidden className="size-4" />
           {notice}
         </p>
+      ) : null}
+
+      {launchError && !toHost ? (
+        <div role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-(--destructive-border) bg-(--destructive-surface) px-4 py-3 text-sm font-medium text-destructive">
+          <TriangleAlert aria-hidden className="size-4 shrink-0" />
+          <p>{launchError}</p>
+        </div>
       ) : null}
 
       {games.isPending && <LoadingList />}
@@ -107,6 +160,9 @@ export function MyGamesPage() {
                 key={game.id}
                 ref={element => { rowRefs.current[index] = element }}
                 game={game}
+                onLaunch={trigger => openHostDialog(game, trigger)}
+                launching={launchingGameId === game.id}
+                launchDisabled={launchingGameId !== null}
                 onPreview={trigger => openPreview(game, trigger)}
                 onDelete={() => setToDelete(game)}
               />
@@ -132,7 +188,21 @@ export function MyGamesPage() {
         <GamePreviewDialog
           key={previewing.id}
           game={previewing}
+          onLaunch={() => void launchGame(previewing.id)}
+          launching={launchingGameId === previewing.id}
+          launchDisabled={launchingGameId !== null}
           onClose={closePreview}
+        />
+      ) : null}
+
+      {toHost ? (
+        <HostLiveDialog
+          key={toHost.id}
+          game={toHost}
+          launching={launchingGameId === toHost.id}
+          error={launchError}
+          onConfirm={() => void launchGame(toHost.id)}
+          onClose={closeHostDialog}
         />
       ) : null}
 
@@ -141,10 +211,7 @@ export function MyGamesPage() {
           key={toDelete.id}
           game={toDelete}
           onClose={() => setToDelete(null)}
-          onDeleted={() => {
-            setToDelete(null)
-            setDeletedNotice('Game deleted')
-          }}
+          onDeleted={() => setDeletedNotice('Game deleted')}
         />
       ) : null}
     </div>

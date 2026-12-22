@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 const THEME_STORAGE_KEY = 'mfr-theme'
 
@@ -26,7 +27,7 @@ function subscribe(onStoreChange: () => void) {
 }
 
 /** Navbar button that toggles the root `.dark` theme class and remembers the choice in localStorage. */
-export function ThemeToggle() {
+export function ThemeToggle({ showLabel = false, className }: { showLabel?: boolean; className?: string }) {
   const isDark = useSyncExternalStore(subscribe, getSnapshot)
 
   const toggle = () => {
@@ -43,12 +44,13 @@ export function ThemeToggle() {
     <Button
       type="button"
       variant="ghost"
-      size="icon"
-      className="size-11"
+      size={showLabel ? 'default' : 'icon'}
+      className={cn(showLabel ? 'h-11' : 'size-11', className)}
       aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
       onClick={toggle}
     >
       {isDark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
+      {showLabel ? (isDark ? 'Light mode' : 'Dark mode') : null}
     </Button>
   )
 }

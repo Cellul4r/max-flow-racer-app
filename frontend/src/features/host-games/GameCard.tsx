@@ -1,4 +1,5 @@
 import { useId, type Ref } from 'react'
+import { Play } from 'lucide-react'
 import { Link } from 'react-router'
 import type { GameConfigurationResponse } from '@/api/generated/models'
 import { Button } from '@/components/ui/button'
@@ -7,8 +8,11 @@ import { difficultyLabel, editedLabel, modeLabel, roundsSummary } from './format
 import { usePreloadGameEditor } from './usePreloadGameEditor'
 
 /** One saved game row. Clicking the title or Edit opens the editor; Preview opens its read-only modal. */
-export function GameCard({ game, onPreview, onDelete, ref }: {
+export function GameCard({ game, onLaunch, launching = false, launchDisabled = false, onPreview, onDelete, ref }: {
   game: GameConfigurationResponse
+  onLaunch?: (trigger: HTMLElement) => void
+  launching?: boolean
+  launchDisabled?: boolean
   onPreview: (trigger: HTMLElement) => void
   onDelete: () => void
   ref?: Ref<HTMLElement>
@@ -21,7 +25,7 @@ export function GameCard({ game, onPreview, onDelete, ref }: {
       ref={ref}
       tabIndex={-1}
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 px-5 py-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+      className="flex flex-col gap-3 px-4 py-4 sm:px-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
     >
       <div className="min-w-0 flex-1">
         <h2 id={titleId} className="text-base font-semibold">
@@ -45,7 +49,20 @@ export function GameCard({ game, onPreview, onDelete, ref }: {
           <li>{editedLabel(game.updatedAt)}</li>
         </ul>
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="grid shrink-0 grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap">
+        {onLaunch ? (
+          <Button
+            type="button"
+            variant="tonal"
+            className="col-span-3 h-11 px-4"
+            aria-label={`Host live: ${game.title}`}
+            disabled={launchDisabled}
+            onClick={event => onLaunch(event.currentTarget)}
+          >
+            <Play aria-hidden />
+            {launching ? 'Starting…' : 'Host live'}
+          </Button>
+        ) : null}
         <Button
           type="button"
           variant="outline"

@@ -1909,8 +1909,8 @@
         {
           "id": "WEB-4",
           "title": "Launch and host lobby",
-          "status": "todo",
-          "description": "'Launch' on My games starts a session (POST /api/sessions) and opens /host/sessions/:sessionId on the projector layout: game PIN, players with polling until LS-6, remove with confirmation, and 'Start round 1' once LS-4 adds starting (FR-016, FR-030, FR-034, FR-035, FR-094, FR-095)."
+          "status": "in_progress",
+          "description": "'Host live' on My games rows, GamePreviewDialog, and the post-create 'Game saved' banner starts a session (POST /api/sessions) and opens /host/sessions/:sessionId outside HostLayout with a Kahoot-style minimal ProjectorHeader (fullscreen toggle, ThemeToggle, Exit): large formatted 6-digit PIN, live STOMP updates over /api/live (@stomp/stompjs, subscribe-then-fetch), player tiles with generalized placeholder avatars (swap-ready for custom Nano Banana art via AVATAR_METADATA[avatar].imageSrc; future backend enum rename note: CIRCLE->SIX_SEVEN_NODE, SQUARE->SIGMA_BOTTLENECK, TRIANGLE->MEWING_SINK, DIAMOND->AURA_SOURCE, PENTAGON->BACKWARD_GREMLIN, HEXAGON->LOCKED_IN_RACER, STAR->TURBO_FLOW_STAR, CROSS->MIN_CUT_GOBLIN), remove with confirmation, and 'Start round 1' (disabled at 0 players) transitioning into a 5-second server-synced countdown and transitional round timer view until WEB-7. The projector bar collapses into a menu below 768px. Exit asks first and says what happens: the host has 7 minutes to come back before the game ends (FR-109, owner 2026-12-22; the server only enforces this once LS-7d closes games whose host stays away), players stay, a running round keeps going, and the next round waits for the host; a finished game exits at once. Header menus open over the page instead of pushing it down. All dialogs share one open/close animation, and lobby animations stop under reduced motion (FR-016, FR-027, FR-030, FR-032 to FR-035, FR-094, FR-095)."
         },
         {
           "id": "WEB-5",

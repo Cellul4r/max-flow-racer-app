@@ -9,6 +9,7 @@ import { Playground } from './features/playground/Playground'
 
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
+const HostSessionPage = lazy(() => import('./features/host-session/HostSessionPage'))
 
 export default function App() {
   return (
@@ -21,6 +22,11 @@ export default function App() {
         <Route path="games/new" element={<Suspense fallback={<EditorSkeleton />}><NewGamePage /></Suspense>} />
         <Route path="games/:gameId/edit" element={<Suspense fallback={<EditorSkeleton />}><EditGamePage /></Suspense>} />
       </Route>
+      {/* Kahoot-style projector session runs outside HostLayout with its own minimal ProjectorHeader. */}
+      <Route
+        path="/host/sessions/:sessionId"
+        element={<Suspense fallback={<div className="min-h-dvh bg-background" />}><HostSessionPage /></Suspense>}
+      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

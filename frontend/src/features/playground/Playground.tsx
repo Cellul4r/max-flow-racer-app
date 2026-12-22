@@ -3,6 +3,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Flag, CircleHelp, GitBranch, Rot
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { Dialog } from 'radix-ui'
 import { Button } from '@/components/ui/button'
+import { useLastValue } from '@/lib/useLastValue'
 import { MoveEditor } from './MoveEditor'
 import { FinalCheck } from './FinalCheck'
 import { LegendEdge } from './LegendEdge'
@@ -20,6 +21,7 @@ export function Playground() {
   const [showZero, setShowZero] = useState(false)
   const [choices, setChoices] = useState<Arc[]>([])
   const [confirmation, setConfirmation] = useState<'reset' | 'undo' | 'path' | Mode | null>(null)
+  const shownConfirmation = useLastValue(confirmation)
   const [attempt, setAttempt] = useState(0)
   const [pendingPath, setPendingPath] = useState<{ path: string[]; started: boolean } | null>(null)
   const moveDirty = useRef(false)
@@ -208,10 +210,10 @@ export function Playground() {
       <footer className="playground-footer"><span>MaxFlow Racer</span><span>Practice data and validation run locally. Refreshing starts a new attempt.</span></footer>
     </main>
     <Dialog.Root open={confirmation !== null} onOpenChange={open => { if (!open) setConfirmation(null) }}>
-      <Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog">
-        <Dialog.Title>{confirmation === 'path' ? 'Discard your entered move values?' : confirmation === 'undo' ? 'Discard the draft and undo?' : confirmation === 'reset' ? 'Start a fresh attempt?' : 'Switch mode and start fresh?'}</Dialog.Title>
-        <Dialog.Description>{confirmation === 'path' ? 'Changing the path clears the bottleneck and residual capacities you typed for this move. Your recorded moves stay available.' : confirmation === 'undo' ? 'Your unsubmitted path and field edits will be discarded. The previous recorded snapshot will be restored.' : 'The current local attempt and unsubmitted edits will be cleared. The original network stays the same.'}</Dialog.Description>
-        <div className="dialog-actions"><Dialog.Close asChild><Button variant="outline">Keep working</Button></Dialog.Close><Button onClick={confirmAction}>{confirmation === 'path' ? 'Discard values and change path' : confirmation === 'undo' ? 'Undo last move' : 'Start fresh'}</Button></div>
+      <Dialog.Portal><Dialog.Overlay className="dialog-overlay dialog-scrim-motion" /><Dialog.Content className="confirm-dialog dialog-panel-motion">
+        <Dialog.Title>{shownConfirmation === 'path' ? 'Discard your entered move values?' : shownConfirmation === 'undo' ? 'Discard the draft and undo?' : shownConfirmation === 'reset' ? 'Start a fresh attempt?' : 'Switch mode and start fresh?'}</Dialog.Title>
+        <Dialog.Description>{shownConfirmation === 'path' ? 'Changing the path clears the bottleneck and residual capacities you typed for this move. Your recorded moves stay available.' : shownConfirmation === 'undo' ? 'Your unsubmitted path and field edits will be discarded. The previous recorded snapshot will be restored.' : 'The current local attempt and unsubmitted edits will be cleared. The original network stays the same.'}</Dialog.Description>
+        <div className="dialog-actions"><Dialog.Close asChild><Button variant="outline">Keep working</Button></Dialog.Close><Button onClick={confirmAction}>{shownConfirmation === 'path' ? 'Discard values and change path' : shownConfirmation === 'undo' ? 'Undo last move' : 'Start fresh'}</Button></div>
       </Dialog.Content></Dialog.Portal>
     </Dialog.Root>
   </div>

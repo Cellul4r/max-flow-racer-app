@@ -32,7 +32,7 @@ export function NotFoundPage() {
       <SiteHeader homeTo={home} />
 
       {/* Centered, sitting a little above the middle so it reads as the page's subject. */}
-      <main className="flex flex-1 flex-col items-center justify-center px-6 pt-12 pb-[10vh] text-center">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 pt-12 sm:px-6 pb-[10vh] text-center">
         <div className="flex w-full max-w-2xl flex-col items-center">
           <h1 className="text-[2rem] leading-10 font-semibold tracking-[-0.015em] text-balance">Page not found</h1>
 

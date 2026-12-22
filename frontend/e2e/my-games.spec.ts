@@ -78,8 +78,11 @@ for (const width of [390, 1440]) {
     } else {
       const openMenu = header.getByRole('button', { name: 'Open navigation menu' })
       await expect(openMenu).toBeVisible()
+      const headingTop = async () => (await page.getByRole('heading', { name: 'My games' }).boundingBox())!.y
+      const before = await headingTop()
       await openMenu.click()
       const menu = page.getByTestId('mobile-nav-menu')
+      expect(await headingTop()).toBe(before)
       await expect(menu.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page')
       for (const dark of [false, true]) {
         await theme(page, dark)
@@ -157,4 +160,23 @@ test('toggles dark and light mode from the navbar and remembers the choice acros
   await page.getByRole('banner').getByRole('button', { name: 'Switch to light mode' }).click()
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Switch to dark mode' })).toBeVisible()
+})
+
+test('Host live keeps its blue look in both themes, at rest and on hover', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await serveApi(page)
+  await page.goto('/host/games')
+  const hostLive = page.getByRole('button', { name: 'Host live: Graph basics' })
+  await expect(hostLive).toBeVisible()
+  const colors = { false: ['rgb(239, 246, 255)', 'rgb(37, 99, 235)'], true: ['rgb(23, 47, 84)', 'rgb(96, 165, 250)'] }
+  for (const dark of [false, true]) {
+    const [rest, hovered] = colors[`${dark}`]
+    await theme(page, dark)
+    await page.mouse.move(0, 0)
+    await expect(hostLive).toHaveCSS('background-color', rest)
+    await hostLive.hover()
+    await expect(hostLive).toHaveCSS('background-color', hovered)
+    await settled(page)
+    expect(await contrastFailures(hostLive)).toEqual([])
+  }
 })

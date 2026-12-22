@@ -122,7 +122,7 @@ function LoadFailed({ retrying, onRetry }: { retrying: boolean; onRetry: () => v
 
 function Page({ children }: { children: React.ReactNode }) {
   return (
-    <div className="w-full overflow-x-clip px-6 pt-10">
+    <div className="w-full overflow-x-clip px-4 pt-4 sm:px-6 sm:pt-8">
       <title>Edit game · MaxFlow Racer</title>
       <div className="mx-auto max-w-[880px]">{children}</div>
     </div>

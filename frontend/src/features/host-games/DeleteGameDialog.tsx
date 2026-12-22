@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { useDialogClose } from '@/components/ui/useDialogClose'
 
 /**
  * Confirms and deletes one game. Mount it only while a game is chosen, so each opening starts
@@ -24,11 +25,12 @@ import { Button } from '@/components/ui/button'
  */
 export function DeleteGameDialog({ game, onClose, onDeleted }: {
   game: GameConfigurationResponse
-  /** The host closed the dialog without deleting. */
+  /** The dialog has closed, with or without deleting. */
   onClose: () => void
   /** The game is gone (also when it was already deleted elsewhere). */
   onDeleted: () => void
 }) {
+  const { open, close, onCloseAutoFocus } = useDialogClose(onClose)
   const queryClient = useQueryClient()
   const remove = useDeleteGameConfiguration({
     mutation: {
@@ -36,6 +38,7 @@ export function DeleteGameDialog({ game, onClose, onDeleted }: {
         // A 404 means the game is already gone (for example, deleted in another tab): the goal is met.
         if (error && !(error instanceof ApiError && error.status === 404)) return
         onDeleted()
+        close()
         void queryClient.invalidateQueries({ queryKey: getListGameConfigurationsQueryKey() })
         queryClient.removeQueries({ queryKey: getGetGameConfigurationQueryKey(game.id) })
       },
@@ -44,8 +47,8 @@ export function DeleteGameDialog({ game, onClose, onDeleted }: {
   const failed = remove.isError && !(remove.error instanceof ApiError && remove.error.status === 404)
 
   return (
-    <AlertDialog open onOpenChange={open => { if (!open && !remove.isPending) onClose() }}>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={isOpen => { if (!isOpen && !remove.isPending) close() }}>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete "{game.title}"?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -63,7 +66,7 @@ export function DeleteGameDialog({ game, onClose, onDeleted }: {
           <Button
             variant="destructive"
             className="h-11 px-4"
-            disabled={remove.isPending}
+            disabled={remove.isPending || !open}
             onClick={() => remove.mutate({ id: game.id })}
           >
             <Trash2 aria-hidden />

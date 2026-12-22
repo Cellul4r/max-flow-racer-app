@@ -23,7 +23,7 @@ export default function NewGamePage() {
   }
 
   return (
-    <div className="w-full overflow-x-clip px-6 pt-10">
+    <div className="w-full overflow-x-clip px-4 pt-4 sm:px-6 sm:pt-8">
       <title>New game · MaxFlow Racer</title>
       <div className="mx-auto max-w-[880px]">
         <GameEditorForm

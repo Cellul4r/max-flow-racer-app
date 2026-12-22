@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Menu, X } from 'lucide-react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { BrandMark } from './BrandLogo'
+import { HeaderMenu } from './HeaderMenu'
 import { ThemeToggle } from './ThemeToggle'
+import { useCollapsibleMenu } from './useCollapsibleMenu'
 
 export type SiteHeaderNavItem = {
   to: string
@@ -39,30 +41,16 @@ export function SiteHeader({
   collapseBelow,
   trailing,
 }: SiteHeaderProps) {
-  const { pathname } = useLocation()
-  const [openAtPath, setOpenAtPath] = useState<string | null>(null)
-  const menuId = useId()
-  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const { open, menuId, buttonRef, toggle, close } = useCollapsibleMenu()
 
   const hasNav = (navItems?.length ?? 0) > 0
-  const menuOpen = hasNav && openAtPath === pathname
+  const menuOpen = hasNav && open
   const breakpoint = collapseBelow ?? ((navItems?.length ?? 0) > 3 ? 'md' : 'sm')
   const classes = BREAKPOINT_CLASSES[breakpoint]
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      setOpenAtPath(null)
-      menuButtonRef.current?.focus()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [menuOpen])
-
   return (
     <header className="sticky top-0 z-20 border-b bg-card">
-      <div className="flex h-14 w-full items-center justify-between gap-2 px-3 sm:h-16 sm:gap-6 sm:px-6">
+      <div className="relative z-10 flex h-14 w-full bg-card items-center justify-between gap-2 px-3 sm:h-16 sm:gap-6 sm:px-6">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-5">
           <Link
             to={homeTo}
@@ -102,7 +90,7 @@ export function SiteHeader({
           <ThemeToggle />
           {hasNav ? (
             <Button
-              ref={menuButtonRef}
+              ref={buttonRef}
               type="button"
               variant="ghost"
               size="icon"
@@ -110,7 +98,7 @@ export function SiteHeader({
               aria-expanded={menuOpen}
               aria-controls={menuId}
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              onClick={() => setOpenAtPath(menuOpen ? null : pathname)}
+              onClick={toggle}
             >
               {menuOpen ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
             </Button>
@@ -119,18 +107,14 @@ export function SiteHeader({
       </div>
 
       {menuOpen ? (
-        <div
-          id={menuId}
-          data-testid="mobile-nav-menu"
-          className={cn('border-t bg-card px-3 py-2', classes.mobileOnly)}
-        >
+        <HeaderMenu id={menuId} testId="mobile-nav-menu" className={classes.mobileOnly} onClose={close}>
           <nav aria-label={navLabel} className="grid w-full gap-1">
             {navItems!.map(item => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                onClick={() => setOpenAtPath(null)}
+                onClick={close}
                 className={({ isActive }) => cn(
                   'relative flex min-h-11 w-full items-center rounded-lg px-3 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
                   isActive
@@ -142,7 +126,7 @@ export function SiteHeader({
               </NavLink>
             ))}
           </nav>
-        </div>
+        </HeaderMenu>
       ) : null}
     </header>
   )

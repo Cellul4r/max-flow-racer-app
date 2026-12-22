@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { useLastValue } from '@/lib/useLastValue'
 import type { Difficulty } from './form'
 
 /** Asked before a new difficulty replaces a saved game's problems, which can't be got back. */
@@ -17,11 +18,13 @@ export function ChangeDifficultyDialog({ difficulty, onCancel, onConfirm }: {
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const shown = useLastValue(difficulty)
+
   return (
     <AlertDialog open={difficulty !== null} onOpenChange={open => { if (!open) onCancel() }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Change difficulty to {difficulty ? difficultyLabel[difficulty] : ''}?</AlertDialogTitle>
+          <AlertDialogTitle>Change difficulty to {shown ? difficultyLabel[shown] : ''}?</AlertDialogTitle>
           <AlertDialogDescription>Every round gets a new problem.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -3,7 +3,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 /** Shown while the editor's code or its game loads: shaped like the editor, so nothing jumps. */
 export function EditorSkeleton() {
   return (
-    <div aria-busy="true" className="w-full px-6 pt-10">
+    <div aria-busy="true" className="w-full px-4 pt-4 sm:px-6 sm:pt-8">
       <p role="status" className="sr-only">Loading the game editor…</p>
       <div className="mx-auto grid max-w-[880px] gap-6">
         <Skeleton className="h-4 w-36" />

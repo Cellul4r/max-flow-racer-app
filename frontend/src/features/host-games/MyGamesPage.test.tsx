@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
+import { Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { GameConfigurationResponse } from '@/api/generated/models'
 import { easyGraph, mediumGraph } from '@/test/networks'
@@ -164,6 +165,114 @@ describe('My games', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Your games couldn't be loaded.")
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('article', { name: 'Graph basics' })).toBeInTheDocument()
+  })
+
+  describe('hosting a live game', () => {
+    const launchedSession = {
+      id: 101,
+      joinCode: '042719',
+      title: 'Graph basics',
+      description: 'Warm-up for week 3',
+      difficulty: 'EASY' as const,
+      mode: 'GUIDED' as const,
+      penaltiesEnabled: false,
+      spectatingEnabled: true,
+      state: 'LOBBY' as const,
+      launchedAt: '2026-12-22T09:00:00Z',
+      serverTime: '2026-12-22T09:00:00Z',
+      sourceConfigurationId: 42,
+      rounds: [
+        { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'PENDING' as const },
+      ],
+    }
+
+    it('opens a confirmation modal with optional round preview before launching a session', async () => {
+      let sentBody: unknown = null
+      server.use(
+        http.get(gamesUrl, () => HttpResponse.json([graphBasics])),
+        http.get(`${testOrigin}/api/problems/:id`, ({ params }) => HttpResponse.json({
+          id: Number(params.id), difficulty: 'EASY', generatorVersion: 'dag-v1', requestedSeed: '1', graph: easyGraph, createdAt: '2026-11-20T12:00:00Z',
+        })),
+        http.post(`${testOrigin}/api/sessions`, async ({ request }) => {
+          sentBody = await request.json()
+          return HttpResponse.json(launchedSession, { status: 201 })
+        }),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(
+        <Routes>
+          <Route path="/host/games" element={<MyGamesPage />} />
+          <Route path="/host/sessions/:sessionId" element={<h1>Lobby ready</h1>} />
+        </Routes>,
+        { route: '/host/games' },
+      )
+
+      const basics = within(await screen.findByRole('article', { name: 'Graph basics' }))
+      await user.click(basics.getByRole('button', { name: 'Host live: Graph basics' }))
+
+      const dialog = await screen.findByRole('dialog', { name: 'Host “Graph basics” live?' })
+      expect(dialog).toHaveTextContent('Opens a live lobby with a 6-digit game PIN for up to 25 players.')
+      expect(sentBody).toBeNull()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Preview rounds' }))
+      expect(await within(dialog).findByRole('img', { name: 'Network with 5 nodes and 6 edges' })).toBeInTheDocument()
+
+      await user.click(within(dialog).getByRole('button', { name: 'Start lobby' }))
+      expect(await screen.findByRole('heading', { level: 1, name: 'Lobby ready' })).toBeInTheDocument()
+      expect(sentBody).toEqual({ configurationId: 42 })
+    })
+
+    it('launches a session from inside the preview dialog', async () => {
+      server.use(
+        http.get(gamesUrl, () => HttpResponse.json([graphBasics])),
+        http.get(`${testOrigin}/api/problems/:id`, ({ params }) => HttpResponse.json({
+          id: Number(params.id), difficulty: 'EASY', generatorVersion: 'dag-v1', requestedSeed: '1', graph: easyGraph, createdAt: '2026-11-20T12:00:00Z',
+        })),
+        http.post(`${testOrigin}/api/sessions`, () => HttpResponse.json(launchedSession, { status: 201 })),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(
+        <Routes>
+          <Route path="/host/games" element={<MyGamesPage />} />
+          <Route path="/host/sessions/:sessionId" element={<h1>Lobby ready</h1>} />
+        </Routes>,
+        { route: '/host/games' },
+      )
+
+      await user.click(await screen.findByRole('button', { name: 'Preview Graph basics' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Graph basics' })
+      await user.click(within(dialog).getByRole('button', { name: 'Host live' }))
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Lobby ready' })).toBeInTheDocument()
+    })
+
+    it('shows an error alert inside the dialog when launching fails', async () => {
+      server.use(
+        http.get(gamesUrl, () => HttpResponse.json([graphBasics])),
+        http.post(`${testOrigin}/api/sessions`, () => HttpResponse.json({ message: 'Server error' }, { status: 500 })),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(<MyGamesPage />)
+
+      await user.click(await screen.findByRole('button', { name: 'Host live: Graph basics' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Host “Graph basics” live?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Start lobby' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent("This game couldn't be launched. Try again.")
+    })
+
+    it('says the game no longer exists on 404 when launching', async () => {
+      server.use(
+        http.get(gamesUrl, () => HttpResponse.json([graphBasics])),
+        http.post(`${testOrigin}/api/sessions`, () => HttpResponse.json({ message: 'Not found' }, { status: 404 })),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(<MyGamesPage />)
+
+      await user.click(await screen.findByRole('button', { name: 'Host live: Graph basics' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Host “Graph basics” live?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Start lobby' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('This game no longer exists.')
+    })
   })
 
   describe('previewing a game', () => {

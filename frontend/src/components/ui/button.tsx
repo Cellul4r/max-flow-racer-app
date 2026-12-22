@@ -11,6 +11,9 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-pressed",
         outline:
           "border-input bg-card text-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-pressed aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-(--surface-elevated) dark:hover:bg-interactive-hover dark:active:bg-interactive-pressed",
+        // The main action of a list row: blue, but quieter than a page's one solid button.
+        tonal:
+          "border-primary bg-accent font-semibold text-accent-foreground hover:bg-primary hover:text-primary-foreground active:bg-primary-pressed active:text-primary-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-interactive-hover active:bg-interactive-pressed aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:

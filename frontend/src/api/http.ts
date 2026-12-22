@@ -14,13 +14,18 @@ export type ErrorType<T> = ApiError<T>
 
 const OWNER_HEADER = 'X-Owner-Id'
 
+/** Temporary host identity read until HOST-AUTH replaces it. Shared by HTTP and STOMP CONNECT. */
+export function getDevOwnerId(): string {
+  return import.meta.env.VITE_DEV_OWNER_ID || '1'
+}
+
 /**
  * Adds the temporary host identity the backend reads until HOST-AUTH replaces it.
  * This is not authentication: any browser can claim any owner ID.
  */
 function withOwner(init: RequestInit['headers']): Headers {
   const headers = new Headers(init)
-  if (!headers.has(OWNER_HEADER)) headers.set(OWNER_HEADER, import.meta.env.VITE_DEV_OWNER_ID || '1')
+  if (!headers.has(OWNER_HEADER)) headers.set(OWNER_HEADER, getDevOwnerId())
   return headers
 }
 

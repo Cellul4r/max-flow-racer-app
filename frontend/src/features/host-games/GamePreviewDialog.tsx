@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Play } from 'lucide-react'
 import { Link } from 'react-router'
 import { useQueries } from '@tanstack/react-query'
 import type { GameConfigurationResponse } from '@/api/generated/models'
@@ -13,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useDialogClose } from '@/components/ui/useDialogClose'
 import { loadEditGamePage } from '@/features/game-editor/load'
 import { problemQueryOptions } from '@/features/game-editor/queries'
 import { cn } from '@/lib/utils'
@@ -22,10 +24,14 @@ import { difficultyLabel, modeLabel } from './format'
  * Read-only preview of a saved game's settings and each round's starting network (FR-023).
  * Never shows maximum-flow values.
  */
-export function GamePreviewDialog({ game, onClose }: {
+export function GamePreviewDialog({ game, onLaunch, launching = false, launchDisabled = false, onClose }: {
   game: GameConfigurationResponse
+  onLaunch?: () => void
+  launching?: boolean
+  launchDisabled?: boolean
   onClose: () => void
 }) {
+  const { open, close, onCloseAutoFocus } = useDialogClose(onClose)
   const idPrefix = useId()
   const rounds = game.rounds.toSorted((a, b) => a.roundNumber - b.roundNumber)
   const [selectedIndex, setSelectedIndex] = useState(0)
@@ -58,8 +64,8 @@ export function GamePreviewDialog({ game, onClose }: {
   const isChallenge = game.mode === 'CHALLENGE'
 
   return (
-    <Dialog open onOpenChange={open => { if (!open) onClose() }}>
-      <DialogContent showCloseButton={false} className="gap-5 p-6 sm:max-w-3xl">
+    <Dialog open={open} onOpenChange={isOpen => { if (!isOpen) close() }}>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus} showCloseButton={false} className="gap-5 p-6 sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold">{game.title}</DialogTitle>
           <DialogDescription className={game.description ? undefined : 'sr-only'}>
@@ -139,15 +145,28 @@ export function GamePreviewDialog({ game, onClose }: {
         ) : null}
 
         <DialogFooter className="-mx-6 -mb-6 gap-2 px-6 sm:justify-between">
-          <Button asChild variant="outline" className="h-11 px-4">
-            <Link
-              to={`/host/games/${game.id}/edit`}
-              onMouseEnter={() => void loadEditGamePage()}
-              onFocus={() => void loadEditGamePage()}
-            >
-              Edit game
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onLaunch ? (
+              <Button
+                type="button"
+                className="h-11 px-4"
+                disabled={launchDisabled}
+                onClick={onLaunch}
+              >
+                <Play aria-hidden />
+                {launching ? 'Starting…' : 'Host live'}
+              </Button>
+            ) : null}
+            <Button asChild variant="outline" className="h-11 px-4">
+              <Link
+                to={`/host/games/${game.id}/edit`}
+                onMouseEnter={() => void loadEditGamePage()}
+                onFocus={() => void loadEditGamePage()}
+              >
+                Edit game
+              </Link>
+            </Button>
+          </div>
           <DialogClose asChild>
             <Button type="button" variant="outline" className="h-11 px-5">Close</Button>
           </DialogClose>

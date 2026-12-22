@@ -196,12 +196,12 @@ export function GameEditorForm({ heading, initialValues, discardTitle, confirmDi
       <Link
         to="/host/games"
         onClick={event => leave(event)}
-        className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <ArrowLeft aria-hidden className="size-4" />
         Back to my games
       </Link>
-      <h1 className="mt-3 mb-8 text-[2rem] leading-tight font-semibold tracking-tight">{heading}</h1>
+      <h1 className="mt-1 mb-6 text-[1.75rem] sm:mb-8 sm:text-[2rem] leading-tight font-semibold tracking-tight">{heading}</h1>
 
       {summaryShown ? <ErrorSummary ref={summary} problems={listed} onGo={goTo} /> : null}
 
@@ -416,7 +416,7 @@ function Footer({ control, waiting, saving, formError, onReload, onDelete, onCan
         <Button type="button" variant="ghost" className="h-11 px-4" onClick={onCancel}>Cancel</Button>
         <Button
           type="submit"
-          className="h-11 px-5"
+          className={`h-11 px-5 ${onDelete ? 'w-full sm:w-auto' : ''}`}
           disabled={missingProblem || saving}
           aria-describedby={missingProblem ? hintId : undefined}
         >
