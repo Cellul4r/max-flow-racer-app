@@ -148,20 +148,24 @@ Table game_session {
   penalties_enabled boolean [not null]
   spectating_enabled boolean [not null]
   state text [not null, note: 'LOBBY, IN_ROUND, BETWEEN_ROUNDS, or FINISHED (V2). The host starts and ends rounds (LS-4).']
-  host_disconnected_at timestamptz
-  host_grace_ends_at timestamptz
-  host_suspension_ends_at timestamptz
   launched_at timestamptz [not null]
-  ended_at timestamptz [note: 'When the last round ended; set exactly when state is FINISHED (V5).']
+  ended_at timestamptz [note: 'When the last round ended, or when the game closed for its absent host; set exactly when state is FINISHED (V5).']
+  host_disconnected_at timestamptz [note: 'When the host\'s last live connection closed; NULL while the host is present. The 2-minute grace and 5-minute suspension are worked out from it in the domain, not stored (V6).']
+  end_reason text [note: 'COMPLETED (the last round ended) or HOST_LEFT (closed because the host never came back); set exactly when state is FINISHED (V6). Whether it fits the rounds spans rows, so GameSession checks it on load.']
   indexes {
     source_configuration_id
     host_user_id
+    host_disconnected_at [note: 'Partial: unfinished games whose host is away, for the closing job (V6).']
   }
   checks {
     `mode = 'CHALLENGE' OR NOT penalties_enabled`
     `join_code ~ '^[0-9]{6}$'`
     `(state = 'FINISHED') = (ended_at IS NOT NULL)`
     `ended_at >= launched_at`
+    `end_reason IN ('COMPLETED', 'HOST_LEFT')`
+    `(state = 'FINISHED') = (end_reason IS NOT NULL)`
+    `end_reason <> 'HOST_LEFT' OR (host_disconnected_at IS NOT NULL AND ended_at >= host_disconnected_at)`
+    `host_disconnected_at >= launched_at`
   }
   Note: 'Copied settings are frozen at launch. Host is authenticated and non-playing. Runtime state and recovery timestamps remain mutable.'
 }
@@ -200,7 +204,6 @@ Table participant {
   nickname text [not null, note: '1 to 15 characters, no spaces around it (V3 check).']
   avatar text [not null, note: 'One of 8 shapes: CIRCLE, SQUARE, TRIANGLE, DIAMOND, PENTAGON, HEXAGON, STAR, CROSS (V3 check).']
   seat_token_digest text [not null, unique, note: 'SHA-256 hex of the mfr_seat cookie token; the token is never stored (V3).']
-  reconnect_expires_at timestamptz [note: 'Seat cookie lifetime. Comes with LS-7; not in V3.']
   joined_at timestamptz [not null]
   removed_at timestamptz [note: 'Set when the host removes the player: the seat cookie stops working and the nickname is free again.']
   indexes {

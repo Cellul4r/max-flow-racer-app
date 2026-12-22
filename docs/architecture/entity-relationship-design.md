@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, and V5 the round timing and round points; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, and V6 the host's absence and the game's end reason; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -17,7 +17,7 @@ V1 enforces row checks, unique ordering/directed connections, at most one source
 - Deleting the source configuration sets `source_configuration_id` to NULL and keeps the session and its rounds. Deleting a problem used by a session round, or a session that has rounds, is restricted (FR-108).
 - `host_user_id` holds the temporary `X-Owner-Id` until HOST-AUTH adds its foreign key.
 
-Round timing and the session's `ended_at` came with V5 (below); host disconnect, grace, and suspension columns with LS-7. The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
+Round timing and the session's `ended_at` came with V5, and the host's absence and the game's end reason with V6 (below). The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
 
 [V3](../../backend/src/main/resources/db/migration/V3__create_participants_table.sql) (LIVE-SESSION LS-2) implements `participants`, the racer seats; the overview and DBML below keep the singular `participant` name. Settled here:
 
@@ -26,7 +26,7 @@ Round timing and the session's `ended_at` came with V5 (below); host disconnect,
 - `seat_token_digest` is the unique SHA-256 hex digest of the `mfr_seat` cookie's token; the token itself is never stored (NFR-020, NFR-025).
 - `removed_at` marks a seat the host removed; it is never earlier than `joined_at`. Deleting a session that has seats is restricted.
 
-A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, `reconnect_expires_at` with LS-7, and the `(session_id, id)` key for attempts with LS-3.
+A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, and the `(session_id, id)` key for attempts came with LS-3. A seat has no expiry column: LS-7 works it out from the game's `ended_at`.
 
 [V5](../../backend/src/main/resources/db/migration/V5__add_round_timing_and_results.sql) (LIVE-SESSION LS-4c) adds round timing, the game's end, and round points. Settled here:
 
@@ -36,7 +36,14 @@ A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby
 - `player_attempts.completion_points` is written when the round ends: `NULL` while `SOLVING`, exactly 0 for `TIMEOUT` and `ENDED_BY_HOST` (FR-080), and 0 to 1000 for a verified finish, which has none until its round ends (owner, 2026-12-15). A live scoreboard works a finisher's points out from the round's times and the attempt's finish, which never change afterwards, so the stored points equal what it showed.
 - An attempt has no end time of its own: it closes when its round ends, and the round's `ended_at` is that one fact (owner, 2026-12-15).
 
-Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored attempts) leave every new column `NULL` and stay valid. Checks that span rows, such as "an `IN_ROUND` game has exactly one running round" or "a `FINISHED` game has ended every round", stay in `GameSession` and the locked adapters, without triggers.
+Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored attempts) leave every new column `NULL` and stay valid. Checks that span rows, such as "an `IN_ROUND` game has exactly one running round" or "a `COMPLETED` game has ended every round", stay in `GameSession` and the locked adapters, without triggers.
+
+[V6](../../backend/src/main/resources/db/migration/V6__add_host_absence_and_game_end_reason.sql) (LIVE-SESSION LS-7b) adds the host's absence and the game's end reason (FR-104 to FR-109). Settled here:
+
+- `game_sessions.host_disconnected_at` is set when the host's last live connection closes and cleared when they connect again; it is never before the launch. Only that moment is stored: the 2-minute grace and the 5-minute suspension are worked out from it in the domain (`HostAbsence`), so saved rows keep working if those lengths change (owner, 2026-12-22).
+- `game_sessions.end_reason` is `COMPLETED` (the last round ended) or `HOST_LEFT` (the game closed because its host never came back), set exactly when the game is `FINISHED`. A `HOST_LEFT` game had its host away and closed no earlier than they left; its `ended_at` is the closing. Games already `FINISHED` before V6 are `COMPLETED`.
+- A closing never cuts a running round short, so only a `HOST_LEFT` game finishes with rounds it never started. That spans rows, so `GameSession` refuses a stored reason that contradicts the rounds when the game is loaded, and the adapter always writes the reason the domain works out (owner, 2026-12-22).
+- A partial index on `host_disconnected_at` over unfinished games whose host is away serves the closing job (LS-7d).
 
 ## Relationship overview
 
@@ -159,8 +166,8 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- Authentication method, account credential schema, and the seat cookie's expiry and rotation (LS-7). Issuing the seat token at join is settled by V3.
-- Host recovery transitions and restart permissions. Session and round states are settled by V2, round end reasons and timing by V5.
+- Authentication method and account credential schema. Issuing the seat token at join is settled by V3; the seat's lifetime is worked out from the game's `ended_at` (LS-7), without rotation.
+- Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, and host recovery by V6.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.
 - Retention, deletion/anonymization, and historical results visibility. The join-code format and reuse are settled by V2.

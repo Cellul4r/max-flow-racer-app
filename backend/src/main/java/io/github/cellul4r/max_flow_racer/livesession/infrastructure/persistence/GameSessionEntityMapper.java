@@ -9,7 +9,9 @@ import java.util.function.Function;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
@@ -52,7 +54,24 @@ final class GameSessionEntityMapper {
         return new GameSession(entity.getId(), entity.getHostUserId(),
                 source == null ? OptionalLong.empty() : OptionalLong.of(source),
                 new JoinCode(entity.getJoinCode()), settings, entity.getState(), entity.getLaunchedAt(),
-                new RoundSchedule<>(rounds));
+                new RoundSchedule<>(rounds), hostAbsenceOf(entity), closedAtOf(entity));
+    }
+
+    private static HostAbsence hostAbsenceOf(GameSessionEntity entity) {
+        Instant left = entity.getHostDisconnectedAt();
+        return left == null ? HostAbsence.none() : HostAbsence.since(left);
+    }
+
+    /**
+     * A game closed for its host stores its closing as its end. Whether that
+     * fits the rounds spans rows, which no CHECK can see, so GameSession
+     * refuses a stored reason that contradicts them.
+     */
+    private static Optional<Instant> closedAtOf(GameSessionEntity entity) {
+        if (entity.getEndReason() != GameEndReason.HOST_LEFT) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(entity.getEndedAt());
     }
 
     /**
@@ -67,12 +86,14 @@ final class GameSessionEntityMapper {
 
     /**
      * Copies a changed game back into the entity it was loaded from: the
-     * game's state and end, and each round's state and times. Frozen values
+     * game's state, end, end reason, and host absence, and each round's
+     * state and times. Frozen values
      * never change, so a game with another ID or other rounds is refused.
      */
     static void writeProgress(GameSession game, GameSessionEntity entity) {
         requireSameGame(game, entity);
-        entity.recordProgress(game.state(), game.endedAt().orElse(null));
+        entity.recordProgress(game.state(), game.endedAt().orElse(null), game.endReason().orElse(null),
+                game.hostAbsence().since().orElse(null));
         for (SessionRoundEntity row : entity.getRounds()) {
             recordRound(game.rounds().get(row.getRoundNumber() - 1), row);
         }

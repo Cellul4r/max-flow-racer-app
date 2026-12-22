@@ -390,11 +390,19 @@ class JpaParticipantPersistenceAdapterTest {
                 """, Long.class, code.value(), title);
     }
 
-    /** V5 gives a FINISHED game, and only a FINISHED game, an end time. */
+    /**
+     * V5 gives a FINISHED game, and only a FINISHED game, an end time. A game
+     * finished without playing its rounds is one whose host left at launch and
+     * never came back, so V6 and GameSession want it HOST_LEFT.
+     */
     private void setState(long sessionId, SessionState state) {
+        boolean finished = state == SessionState.FINISHED;
         jdbc.update("""
-                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END WHERE id = ?
-                """, state.name(), state == SessionState.FINISHED, sessionId);
+                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END,
+                    end_reason = CASE WHEN ? THEN 'HOST_LEFT' END,
+                    host_disconnected_at = CASE WHEN ? THEN launched_at END
+                WHERE id = ?
+                """, state.name(), finished, finished, finished, sessionId);
     }
 
     /** Players who only need to exist, numbered from 1000 so they never clash with a test's own. */

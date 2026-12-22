@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.CountDownLatch;
@@ -139,8 +140,12 @@ class JpaGameSessionPersistenceAdapterTest {
     @Test
     void aFinishedSessionsCodeCanBeUsedAgain() {
         adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
-        // Nothing finishes a session until LS-4f, so the test does it directly; V5 requires its end time.
-        jdbc.update("UPDATE game_sessions SET state = 'FINISHED', ended_at = launched_at");
+        // The test finishes the session directly, as closed for a host who left at launch (V5 and V6 rows).
+        jdbc.update("""
+                UPDATE game_sessions
+                SET state = 'FINISHED', ended_at = launched_at, end_reason = 'HOST_LEFT',
+                    host_disconnected_at = launched_at
+                """);
 
         var reused = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1));
 
@@ -212,6 +217,47 @@ class JpaGameSessionPersistenceAdapterTest {
         assertEquals(List.of("HOST", "TIME_UP"), jdbc.queryForList(
                 "SELECT end_reason FROM session_rounds WHERE session_id = ? ORDER BY round_number", String.class,
                 created.id()));
+    }
+
+    @Test
+    void aHostWhoLeavesReturnsAndNeverComesBackClosesTheGameAndItLoadsBackUnchanged() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        Instant firstDrop = WHISTLE.plusSeconds(30);
+        Instant secondDrop = WHISTLE.plusSeconds(90);
+        Instant roundOneDeadline = WHISTLE.plusSeconds(5 + 300);
+        Instant closing = secondDrop.plusSeconds(7 * 60);
+
+        change(created.id(), game -> game.startRound(1, 3, WHISTLE).hostLeft(firstDrop));
+        assertEquals(firstDrop, jdbc.queryForObject("SELECT host_disconnected_at FROM game_sessions WHERE id = ?",
+                Timestamp.class, created.id()).toInstant());
+
+        change(created.id(), GameSession::hostReturned);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM game_sessions WHERE id = ? AND host_disconnected_at IS NULL", Integer.class,
+                created.id()));
+
+        change(created.id(), game -> game.hostLeft(secondDrop));
+        change(created.id(), game -> game.endRound(1, RoundEndReason.TIME_UP, roundOneDeadline));
+        GameSession closed = change(created.id(), game -> game.closeForAbsentHost(closing));
+
+        assertEquals(Optional.of(closed), adapter.findByIdAndHostId(created.id(), HOST));
+        assertEquals(Map.of("state", "FINISHED", "end_reason", "HOST_LEFT"), jdbc.queryForMap(
+                "SELECT state, end_reason FROM game_sessions WHERE id = ?", created.id()));
+        assertEquals(closing, jdbc.queryForObject("SELECT ended_at FROM game_sessions WHERE id = ?",
+                Timestamp.class, created.id()).toInstant());
+        assertEquals(secondDrop, jdbc.queryForObject("SELECT host_disconnected_at FROM game_sessions WHERE id = ?",
+                Timestamp.class, created.id()).toInstant());
+    }
+
+    @Test
+    void aGameThatPlaysItsLastRoundIsStoredAsCompleted() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+
+        change(created.id(), game -> game.startRound(1, 3, WHISTLE));
+        change(created.id(), game -> game.endRound(1, RoundEndReason.HOST, WHISTLE.plusSeconds(65)));
+
+        assertEquals("COMPLETED", jdbc.queryForObject("SELECT end_reason FROM game_sessions WHERE id = ?",
+                String.class, created.id()));
     }
 
     @Test

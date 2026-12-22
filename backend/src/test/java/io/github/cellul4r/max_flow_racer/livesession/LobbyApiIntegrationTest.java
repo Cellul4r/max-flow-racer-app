@@ -485,11 +485,19 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
         return new Cookie(SEAT_COOKIE, value);
     }
 
-    /** V5 gives a FINISHED game, and only a FINISHED game, an end time. */
+    /**
+     * V5 gives a FINISHED game, and only a FINISHED game, an end time. A game
+     * finished without playing its rounds is one whose host left at launch and
+     * never came back, so V6 and GameSession want it HOST_LEFT.
+     */
     private void setState(Game game, String state) {
+        boolean finished = state.equals("FINISHED");
         jdbc.update("""
-                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END WHERE id = ?
-                """, state, state.equals("FINISHED"), game.sessionId());
+                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END,
+                    end_reason = CASE WHEN ? THEN 'HOST_LEFT' END,
+                    host_disconnected_at = CASE WHEN ? THEN launched_at END
+                WHERE id = ?
+                """, state, finished, finished, finished, game.sessionId());
     }
 
     private void insertPlayer(Game game, String nickname) {

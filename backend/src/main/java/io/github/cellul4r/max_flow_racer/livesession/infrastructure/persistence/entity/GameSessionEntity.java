@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
@@ -58,8 +59,13 @@ public class GameSessionEntity {
     private SessionState state;
     @Column(nullable = false, updatable = false)
     private Instant launchedAt;
-    /** When the last round ended; set exactly when FINISHED (V5). */
+    /** When the game finished: its last round ended or it closed for its host; set exactly when FINISHED (V5). */
     private Instant endedAt;
+    /** Why the game finished; set exactly when FINISHED (V6). */
+    @Enumerated(EnumType.STRING)
+    private GameEndReason endReason;
+    /** When the host's last live connection closed; NULL while the host is present (V6). */
+    private Instant hostDisconnectedAt;
 
     @OneToMany(mappedBy = "session", cascade = CascadeType.ALL)
     @OrderBy("roundNumber")
@@ -140,10 +146,24 @@ public class GameSessionEntity {
         return endedAt;
     }
 
-    /** Copies the game's progress from the domain: its state, and its end once FINISHED. */
-    public void recordProgress(SessionState newState, Instant newEndedAt) {
+    public GameEndReason getEndReason() {
+        return endReason;
+    }
+
+    public Instant getHostDisconnectedAt() {
+        return hostDisconnectedAt;
+    }
+
+    /**
+     * Copies the game's progress from the domain: its state, its end and why
+     * once FINISHED, and since when its host has been away.
+     */
+    public void recordProgress(SessionState newState, Instant newEndedAt, GameEndReason newEndReason,
+            Instant newHostDisconnectedAt) {
         this.state = newState;
         this.endedAt = newEndedAt;
+        this.endReason = newEndReason;
+        this.hostDisconnectedAt = newHostDisconnectedAt;
     }
 
     /** Read-only view; add rounds through {@link #addRound}. */

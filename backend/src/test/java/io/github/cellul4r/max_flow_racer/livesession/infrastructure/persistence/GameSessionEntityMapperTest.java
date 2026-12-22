@@ -16,7 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.NewGameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
@@ -35,6 +37,9 @@ class GameSessionEntityMapperTest {
     private static final Instant WHISTLE = Instant.parse("2026-12-07T10:00:00Z");
     private static final Instant GO = WHISTLE.plusSeconds(5);
     private static final Instant DEADLINE = GO.plusSeconds(300);
+    /** The host's last connection closes during round 1; the game closes once the 7 minutes have passed. */
+    private static final Instant HOST_LEFT = WHISTLE.plusSeconds(60);
+    private static final Instant CLOSED = HOST_LEFT.plusSeconds(7 * 60);
 
     @Test
     void toEntityCopiesEveryValueKeepsTheCodeAsTextAndOpensTheLobby() {
@@ -143,6 +148,82 @@ class GameSessionEntityMapperTest {
         assertEquals(SessionState.FINISHED, entity.getState());
         assertEquals(DEADLINE, entity.getEndedAt());
         assertEquals(finished, GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void writingAFinishedGameBackStoresThatItCompleted() {
+        GameSessionEntity entity = savedEntity(41);
+        GameSession finished = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE)
+                .endRound(1, RoundEndReason.TIME_UP, DEADLINE);
+
+        GameSessionEntityMapper.writeProgress(finished, entity);
+
+        assertEquals(GameEndReason.COMPLETED, entity.getEndReason());
+    }
+
+    @Test
+    void aNewGameHasItsHostPresentAndNoEndReason() {
+        GameSessionEntity entity = savedEntity(41, 42);
+
+        assertNull(entity.getHostDisconnectedAt());
+        assertNull(entity.getEndReason());
+        assertEquals(HostAbsence.none(), GameSessionEntityMapper.toDomain(entity).hostAbsence());
+    }
+
+    @Test
+    void writingBackAHostWhoLeftStoresWhenAndLoadsTheSameGame() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession away = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE).hostLeft(HOST_LEFT);
+
+        GameSessionEntityMapper.writeProgress(away, entity);
+
+        assertEquals(HOST_LEFT, entity.getHostDisconnectedAt());
+        assertNull(entity.getEndReason());
+        assertEquals(away, GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void writingBackAHostWhoReturnedClearsTheirAbsence() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession away = GameSessionEntityMapper.toDomain(entity).hostLeft(HOST_LEFT);
+        GameSessionEntityMapper.writeProgress(away, entity);
+
+        GameSessionEntityMapper.writeProgress(away.hostReturned(), entity);
+
+        assertNull(entity.getHostDisconnectedAt());
+        assertEquals(away.hostReturned(), GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void writingBackAClosedGameStoresHostLeftAndWhenItClosed() {
+        GameSessionEntity entity = savedEntity(41, 42);
+        GameSession closed = GameSessionEntityMapper.toDomain(entity).startRound(1, 3, WHISTLE)
+                .endRound(1, RoundEndReason.TIME_UP, DEADLINE)
+                .hostLeft(HOST_LEFT)
+                .closeForAbsentHost(CLOSED);
+
+        GameSessionEntityMapper.writeProgress(closed, entity);
+
+        assertEquals(SessionState.FINISHED, entity.getState());
+        assertEquals(CLOSED, entity.getEndedAt());
+        assertEquals(GameEndReason.HOST_LEFT, entity.getEndReason());
+        assertEquals(HOST_LEFT, entity.getHostDisconnectedAt());
+        assertEquals(closed, GameSessionEntityMapper.toDomain(entity));
+    }
+
+    @Test
+    void aStoredReasonThatContradictsTheRoundsIsRefusedOnLoad() {
+        GameSessionEntity playedEveryRound = savedEntity(41);
+        GameSession finished = GameSessionEntityMapper.toDomain(playedEveryRound).startRound(1, 3, WHISTLE)
+                .endRound(1, RoundEndReason.TIME_UP, DEADLINE);
+        GameSessionEntityMapper.writeProgress(finished, playedEveryRound);
+        playedEveryRound.recordProgress(SessionState.FINISHED, DEADLINE, GameEndReason.HOST_LEFT, WHISTLE);
+
+        GameSessionEntity unplayedRounds = savedEntity(41, 42);
+        unplayedRounds.recordProgress(SessionState.FINISHED, CLOSED, GameEndReason.COMPLETED, null);
+
+        assertThrows(IllegalArgumentException.class, () -> GameSessionEntityMapper.toDomain(playedEveryRound));
+        assertThrows(IllegalArgumentException.class, () -> GameSessionEntityMapper.toDomain(unplayedRounds));
     }
 
     @Test
