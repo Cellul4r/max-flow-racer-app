@@ -20,10 +20,10 @@ import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoi
 import io.github.cellul4r.max_flow_racer.livesession.application.player.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinedSeat;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ChangeAvatarRequest;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.JoinSessionRequest;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.PlayerLobbyResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.SeatResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.ChangeAvatarRequest;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.JoinSessionRequest;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.PlayerLobbyResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.SeatResponse;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

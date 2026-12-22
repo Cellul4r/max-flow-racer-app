@@ -44,11 +44,11 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStand
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundProgressResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ScoreboardResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.LobbyPlayerResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.RoundProgressResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.GameResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.RoundResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.ScoreboardResponse;
 
 /** LS-6b: each announcement becomes one event on the game's topic (or the host's), in one envelope. */
 class StompLiveUpdatesPublisherTest {

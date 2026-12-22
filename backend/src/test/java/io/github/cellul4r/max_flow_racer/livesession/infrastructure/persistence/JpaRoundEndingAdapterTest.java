@@ -42,6 +42,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.R
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 
 /**

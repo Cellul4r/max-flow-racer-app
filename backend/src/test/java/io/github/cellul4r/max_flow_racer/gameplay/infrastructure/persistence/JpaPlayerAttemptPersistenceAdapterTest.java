@@ -62,10 +62,10 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundClo
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayedAttempts;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayedAttempts.Played;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptResult;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayedAttempts;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayedAttempts.Played;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.AttemptCommand;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.MoveToStep;
@@ -76,7 +76,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitF
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
-import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so

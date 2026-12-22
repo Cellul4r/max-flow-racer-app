@@ -26,11 +26,11 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundScoreboard;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.SessionStandings;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameResultsResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LobbyPlayerResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundProgressResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.RoundResultsResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.ScoreboardResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.LobbyPlayerResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.RoundProgressResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.GameResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.RoundResultsResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.ScoreboardResponse;
 
 /**
  * Sends the use cases' announcements over STOMP (LS-6): each becomes one

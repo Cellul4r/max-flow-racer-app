@@ -37,7 +37,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * and whichever end comes second finds the round ended.</li>
  * <li>Shut the round's door: lock the round's row, which waits for the
  * attempt saves already inside (they hold it shared, see
- * {@link JpaRoundDoorAdapter}); saves arriving later find the round ended.</li>
+ * {@code JpaRoundDoorAdapter}); saves arriving later find the round ended.</li>
  * <li>Only then read the attempts, so a finish saved just before is seen.</li>
  * <li>Ask the domain: {@code GameSession#endRound} and {@link RoundResults}.</li>
  * <li>Write the round, the game, and every attempt's closing in one commit.</li>

@@ -14,8 +14,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameSessionResponse;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.LaunchSessionRequest;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.game.GameSessionResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.game.LaunchSessionRequest;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

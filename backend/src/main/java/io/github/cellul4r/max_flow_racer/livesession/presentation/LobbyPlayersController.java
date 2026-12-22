@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.player.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.RemovePlayerUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.HostLobbyPlayerResponse;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.HostLobbyPlayerResponse;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

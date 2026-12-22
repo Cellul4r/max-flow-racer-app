@@ -26,7 +26,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * {@link #writeProgress} must run inside the transaction that loaded the
  * entity, because they read the rounds.
  */
-final class GameSessionEntityMapper {
+public final class GameSessionEntityMapper {
     private GameSessionEntityMapper() {
     }
 
@@ -83,7 +83,7 @@ final class GameSessionEntityMapper {
      * together and its end time with its reason, so each group is there or
      * not as a whole.
      */
-    static SessionRound toDomain(SessionRoundEntity round) {
+    public static SessionRound toDomain(SessionRoundEntity round) {
         return new SessionRound(round.getRoundNumber(), round.getProblemId(), round.getTimeLimitMinutes(),
                 round.getState(), timingOf(round), endingOf(round));
     }
