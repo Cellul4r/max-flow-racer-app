@@ -20,7 +20,7 @@ describe('routes', () => {
     expect(main).toHaveTextContent('MaxFlow Racer is a classroom race')
     expect(within(main).getByRole('link', { name: 'Join a game' })).toHaveAttribute('href', '/join')
     expect(within(main).getByRole('link', { name: 'Host a game' })).toHaveAttribute('href', '/host/games')
-    expect(within(main).getByRole('link', { name: 'Try it yourself' })).toHaveAttribute('href', '/playground')
+    expect(within(main).getByRole('link', { name: 'Try it yourself in the playground' })).toHaveAttribute('href', '/playground')
     expect(within(main).getByRole('img', { name: 'Network with 5 nodes and 6 edges' })).toBeInTheDocument()
   })
 

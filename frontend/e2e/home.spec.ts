@@ -31,7 +31,7 @@ test('flow moves through the network, but not when motion is reduced', async ({ 
 
 test('a visitor can go straight to the practice playground', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: 'Try it yourself' }).click()
+  await page.getByRole('link', { name: 'Try it yourself in the playground' }).click()
   await expect(page).toHaveURL(/\/playground$/)
   await expect(page.getByTestId('node-S')).toBeVisible()
 })

@@ -61,7 +61,7 @@ export function HomePage() {
                 to="/playground"
                 className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline underline-offset-4 outline-none hover:text-primary-hover focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                Try it yourself
+                Try it yourself in the playground
               </Link>
             </figcaption>
           </figure>

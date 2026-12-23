@@ -1890,9 +1890,34 @@
         "FR-033",
         "FR-034",
         "FR-035",
+        "FR-050",
+        "FR-051",
+        "FR-052",
+        "FR-053",
+        "FR-054",
+        "FR-055",
+        "FR-056",
+        "FR-057",
+        "FR-058",
+        "FR-060",
+        "FR-062",
+        "FR-064",
+        "FR-065",
+        "FR-066",
+        "FR-067",
+        "FR-068",
+        "FR-069",
+        "FR-070",
+        "FR-071",
+        "FR-072",
+        "FR-073",
+        "FR-074",
+        "FR-075",
+        "FR-083",
         "FR-094",
         "FR-095",
         "FR-101",
+        "FR-103",
         "FR-113"
       ],
       "relatedNonFunctionalRequirements": [
@@ -1909,7 +1934,7 @@
         "Loading and motion (owner, 2026-12-07: the game should feel fun while staying easy to read): every loading state is a skeleton shaped like the content it replaces, with a screen-reader status line, so nothing jumps when data arrives. Animations come from tw-animate-css (motion, the Framer Motion package, is added only when a page needs list reordering or layout animation, such as the leaderboard); each one is off under prefers-reduced-motion (motion-reduce:animate-none). Host pages stay calm: short fades and rises of 150 to 300 ms, cards staggered by 60 ms, no movement on hover. Player pages get the playful moments, each tied to an event: a pop when the player joins, avatars bouncing into the lobby, the 3-2-1 countdown, a short neutral 'Move saved' pulse, and a celebration only after a verified finish and on the podium. Motion never plays while numbers are being read or typed, never moves graph values, and in Challenge Mode never differs between right and wrong moves, so it cannot reveal correctness (FR-075). The projector lobby has no endless motion except players arriving.",
         "Every page sets its own title as '<page> · MaxFlow Racer' with a React 19 <title> element in the page component, which React moves into <head> (WCAG 2.4.2: unique titles, updated on SPA navigation). Animations are opted into with Tailwind's motion-safe: variant, so under reduced motion they never run and the element simply shows in its final state; decorative animations play once and stop rather than loop beside text (WCAG 2.2.2).",
         "Owner identity (owner, 2026-12-07): apiFetch adds X-Owner-Id from VITE_DEV_OWNER_ID (empty or unset means 1) unless the caller already set it, because orval omits header parameters. It is not authentication; HOST-AUTH deletes it.",
-        "Routes (owner, 2026-12-07, settled 2026-12-22): host pages live under /host inside HostLayout; / introduces MaxFlow Racer to visitors (a simple page now, a fuller one designed later); players join at /join and wait at /lobby; the playground is at /playground, linked from / as 'Try it yourself'.",
+        "Routes (owner, 2026-12-07, settled 2026-12-22): host pages live under /host inside HostLayout; / introduces MaxFlow Racer to visitors (a simple page now, a fuller one designed later); players join at /join and wait at /lobby; the playground is at /playground, linked from / as 'Try it yourself in the playground'.",
         "Join link and QR code (owner, 2026-12-22): /join?pin=042719 fills in the PIN and checks it once. The host lobby shows a QR code of that link. It holds only the PIN, so it stays the same when the host page is refreshed and works until the game ends; 'Host live' again makes a new game, PIN and QR code. The address is VITE_PUBLIC_JOIN_URL, or the one the host page was opened at.",
         "Before LS-6, lobby pages poll with refetchInterval (about 3 s), marked as temporary; LS-6 replaces polling with WebSocket pushes into the Query cache.",
         "Code layout: each page in src/features/<feature>/, shared frames in src/components/layout/, shadcn components added with npx shadcn add, Tailwind classes only (no new CSS files). Theme values without a Tailwind name are used as bg-(--warning-surface) and similar.",
@@ -1926,13 +1951,20 @@
         "A seat stops working 1 hour after its game ends (LS-7e), so a 401 on a player page means 'removed by the host' only if the last known state was not FINISHED.",
         "End game has its own button and question (owner, 2026-12-23): 'End game' sits in the host's top bar beside Exit, inside the menu on a phone, and asks 'End this game for everyone?' with Cancel and End game. It was first a third button in the Exit question, which made that question too full. Exit still only leaves the page. After ending, the host stays on the page and sees 'This game has ended'.",
         "The live connection's heartbeat runs in a background worker (2026-12-23, WEB-9c), because Chrome slows the timers of a hidden tab. Players' pages use the same client. A computer that sleeps still disconnects, and the 7-minute rule covers that.",
+        "One game board (owner, 2026-12-23, WEB-7): the playground and a real round use the same board, built phone-first. The board gets an attempt to show and actions to call (submit a move, undo, redo, continue from a move, restart, submit the final answer) and doesn't know who checks them. The playground checks in the browser, since nothing there is saved or scored and the gameplay endpoints need a player's seat in a started round; a real round calls the LS-5 endpoints. The timer is a slot: a stopwatch in practice, the server's countdown in a round, which has no pause. Shared code goes in src/features/gameplay/, and src/features/playground/ keeps only what practice needs. Residual edges use the API's form (edge ID plus FORWARD or BACKWARD), 'arc' disappears from this code and its texts, and playground.css moves to Tailwind as each part is rebuilt.",
+        "Practice (owner, 2026-12-23): the playground opens with the start page's network, so 'Try it yourself in the playground' means that one, and it opens without the backend; 'New network' gets a fresh one from POST /api/problem-previews. The stopwatch counts up and is optional: the player starts and stops it at any time and can play without it, and it stops by itself when the final answer is right. A refresh keeps the network, moves and stopwatch in that browser tab; closing the tab clears them. The result shows the maximum flow, the number of moves, and the time if the stopwatch was used, with 'New network' and 'Try this one again'.",
+        "Board layout (owner, 2026-12-23): on phones the network runs from S at the top to T at the bottom, on wider screens from left to right. The bottom sheet is small while the player picks a path, because the graph is the input then, and grows for the bottleneck and residual steps. The Stitch mockups (player-gameplay-guided, player-gameplay-challenge, final-answer-flow) are the starting point, with these differences: no 'Flow' total anywhere before the result, because the final answer's first step asks for it; no 'Valid' badge while picking a path, because nothing hints at correctness before a move is submitted; and always 'Forward edge' and 'Backward edge', never 'Fwd' and 'Rev'.",
+        "After a right final answer in a real round (owner, 2026-12-23) the player sees 'You finished!' with their time and the round's time left until the round ends. Their solved board is hidden, so a neighbor can't copy it.",
+        "Replay (owner, 2026-12-23): 'Watch replay' on the result plays the player's own moves, so they can look back at their solution and be proud of it. The playground offers it after a right final answer; a real round offers it only once the round has ended, to every player who made at least one move, finished or not. It shows the moves as the player entered them, with no right or wrong marks.",
+        "Frontend skills for WEB-7 (owner, 2026-12-23: a great design without spending much context): each step loads only the skills named in it. WEB-7c is the one full design pass, and WEB-7d and WEB-7e follow it; the owner checks its screenshots (light and dark, phone and desktop) before WEB-7d starts. test-driven-development applies to every step.",
         "The lobby music is remembered in this browser, on or off and its volume (owner, 2026-12-23; localStorage mfr-lobby-music and mfr-lobby-volume), so a refresh or the next game's lobby goes on with it. Chrome plays no sound in a refreshed tab until it is clicked, so there the music starts at the host's first click anywhere, and the button says 'Music off' until then.",
         "No music button for players (owner, 2026-12-23): the lobby music plays only on the host's page. Many phones in one room would each play it at a slightly different moment."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
         "Duplicate stays hidden until GC-DUP is built.",
-        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain."
+        "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
+        "Idea for later (owner, 2026-12-23): the host's big screen replays a player's solution, such as the round winner's, for the whole class. It needs a new backend endpoint and a rule about showing one player's solution to everyone."
       ],
       "userStories": [],
       "tasks": [
@@ -1969,7 +2001,7 @@
         {
           "id": "WEB-2",
           "title": "New game editor",
-          "status": "in_progress",
+          "status": "done",
           "description": "/host/games/new: details, rules and 1 to 3 rounds with React Hook Form and Zod; each round gets a problem from POST /api/problem-previews with a thumbnail, Regenerate replaces only that round (FR-024), Save is disabled until every round has a problem (FR-017), and server field errors land on their fields (FR-007 to FR-014). Adds 'Create game' to My games and a fixture-backed Playwright journey. Built in steps WEB-2a to WEB-2e.",
           "steps": [
             {
@@ -2073,12 +2105,12 @@
             {
               "id": "WEB-2e",
               "title": "Preview dialog and browser journey",
-              "status": "in_progress",
-              "description": "The Preview dialog (shadcn/Radix dialog: focus trap, Escape, scroll lock, focus back to Preview) with the large NetworkDiagram, then e2e/new-game.spec.ts, fixture-backed with page.route and labelled as such. Done except the manual run against the real backend, which comes with WEB-3's.",
+              "status": "done",
+              "description": "The Preview dialog (shadcn/Radix dialog: focus trap, Escape, scroll lock, focus back to Preview) with the large NetworkDiagram, then e2e/new-game.spec.ts, fixture-backed with page.route and labelled as such. Checked against the real backend together with WEB-3.",
               "acceptanceCriteria": [
-                "'Preview' opens 'Round 1 · Original network' with the large drawing, its visually hidden edge list, 'Regenerate' and 'Close', and shows no flow value (FR-023). Regenerating from the dialog updates both the dialog and the card. Preview is disabled until the round has a problem.",
+                "'Preview' opens 'Round 1 network' with the large drawing, its visually hidden edge list, 'Regenerate' and 'Close', and shows no flow value (FR-023). Regenerating from the dialog updates both the dialog and the card. Preview is disabled until the round has a problem.",
                 "The browser journey, at 390 and 1440px, fixes two errors through the focused summary, previews round 1, adds and regenerates round 2, saves, and sees 'Game saved' and the card on My games, checking the saved body. It checks text contrast in light and dark through e2e/theme-helpers.ts (switches have no text and are left out) and that nothing scrolls sideways. A second journey checks the arrow keys in the option cards and the penalty switch by keyboard. Chromium and Firefox pass, with one worker.",
-                "To do: a manual run against the real backend (scripts/dev-backend.sh with the dev Postgres) creates a game, with screenshots at 390 and 1440px in light and dark."
+                "Checked against the real backend on 2026-12-23: a game with two rounds is created after the missing title is pointed out, and appears on My games, with screenshots at 390 and 1440px in light and dark."
               ],
               "files": [
                 "frontend/src/features/game-editor/PreviewDialog.tsx",
@@ -2094,7 +2126,7 @@
         {
           "id": "WEB-3",
           "title": "Edit an existing game",
-          "status": "in_progress",
+          "status": "done",
           "description": "/host/games/:gameId/edit: loads the configuration and each round's saved graph (GET /api/problems/{id}), keeps unchanged rounds as EXISTING problems, regenerates every round after a confirmed difficulty change, opens the Preview dialog (FR-023), and shows the 409 'changed somewhere else' message. Adds 'Edit' to My games. Also deletes from the editor, and both delete paths confirm with 'Game deleted'. Built in steps WEB-3a to WEB-3c.",
           "steps": [
             {
@@ -2143,14 +2175,14 @@
             {
               "id": "WEB-3c",
               "title": "Delete from the editor, and confirmed deletes",
-              "status": "in_progress",
-              "description": "Tests first, then the Edit page footer's 'Delete game', reusing src/features/host-games/DeleteGameDialog.tsx (not copied; it now reports onDeleted apart from onClose and drops the game's detail query), and e2e/edit-game.spec.ts, fixture-backed. Done except the manual run against the real backend.",
+              "status": "done",
+              "description": "Tests first, then the Edit page footer's 'Delete game', reusing src/features/host-games/DeleteGameDialog.tsx (not copied; it now reports onDeleted apart from onClose and drops the game's detail query), and e2e/edit-game.spec.ts, fixture-backed.",
               "acceptanceCriteria": [
                 "The Edit page's 'Delete game' (sticky footer, far left; not on New game) opens the existing DeleteGameDialog; confirming returns to My games with 'Game deleted' (role=status) and removes the game's detail query.",
                 "Deleting on My games also says 'Game deleted'.",
                 "The browser journeys (one worker, Chromium and Firefox) open Edit from My games, add a minute, change the difficulty through its question (contrast checked in light and dark), save and check the PUT body, and delete from the editor. With e2e/new-game.spec.ts: 5 pass in each browser.",
                 "Lint, build and the full Vitest suite pass (175 tests).",
-                "To do: a manual run against the real backend creates, edits and deletes a game, with screenshots at 390 and 1440px in light and dark; then WEB-2 and WEB-3 are marked done."
+                "Checked against the real backend on 2026-12-23, with screenshots at 390 and 1440px in light and dark: a new time limit keeps both rounds' networks, a new difficulty replaces them, a save after the game changed elsewhere is refused with its message and 'Reload' shows the latest version, and deleting from the editor removes only that game."
               ],
               "files": [
                 "frontend/src/features/host-games/{DeleteGameDialog, MyGamesPage}.tsx",
@@ -2167,26 +2199,143 @@
         {
           "id": "WEB-4",
           "title": "Launch and host lobby",
-          "status": "in_progress",
+          "status": "done",
           "description": "'Host live' on My games rows, GamePreviewDialog, and the post-create 'Game saved' banner starts a session (POST /api/sessions) and opens /host/sessions/:sessionId outside HostLayout with a Kahoot-style minimal ProjectorHeader (fullscreen toggle, ThemeToggle, Exit): large formatted 6-digit PIN, live STOMP updates over /api/live (@stomp/stompjs, subscribe-then-fetch), player tiles with generalized placeholder avatars (swap-ready for custom Nano Banana art via AVATAR_METADATA[avatar].imageSrc; future backend enum rename note: CIRCLE->SIX_SEVEN_NODE, SQUARE->SIGMA_BOTTLENECK, TRIANGLE->MEWING_SINK, DIAMOND->AURA_SOURCE, PENTAGON->BACKWARD_GREMLIN, HEXAGON->LOCKED_IN_RACER, STAR->TURBO_FLOW_STAR, CROSS->MIN_CUT_GOBLIN), remove with confirmation, and 'Start round 1' (disabled at 0 players) transitioning into a 5-second server-synced countdown and transitional round timer view until WEB-7. The projector bar collapses into a menu below 768px. Exit asks first and says what happens: the host has 7 minutes to come back before the game ends (FR-109, owner 2026-12-22; the server closes the game, LS-7d), players stay, a running round keeps going, and the next round waits for the host; a finished game exits at once. Header menus open over the page instead of pushing it down. All dialogs share one open/close animation, and lobby animations stop under reduced motion (FR-016, FR-027, FR-030, FR-032 to FR-035, FR-094, FR-095)."
         },
         {
           "id": "WEB-5",
           "title": "Join with game PIN and nickname",
-          "status": "in_progress",
-          "description": "/join: the PIN step (GET /api/join-codes/{joinCode}), then the nickname step (POST /api/seats), with the backend's player-facing sentences under their fields; a PIN refused after the nickname goes back to the PIN step (FR-001 to FR-003, FR-031). A PIN in the link is checked at once, and the host lobby shows its QR code. A browser that still has a seat in an unfinished game is offered 'Return to game', never sent there by itself. / is a simple introduction page with 'Join a game', 'Host a game' and 'Try it yourself'; the playground moved to /playground. npm run dev:phone serves the site over HTTPS for joining from a phone, because the seat cookie is Secure. Later: a fuller introduction page."
+          "status": "done",
+          "description": "/join: the PIN step (GET /api/join-codes/{joinCode}), then the nickname step (POST /api/seats), with the backend's player-facing sentences under their fields; a PIN refused after the nickname goes back to the PIN step (FR-001 to FR-003, FR-031). A PIN in the link is checked at once, and the host lobby shows its QR code. A browser that still has a seat in an unfinished game is offered 'Return to game', never sent there by itself. / is a simple introduction page with 'Join a game', 'Host a game' and 'Try it yourself in the playground'; the playground moved to /playground. npm run dev:phone serves the site over HTTPS for joining from a phone, because the seat cookie is Secure. The owner checked joining from a real phone on 2026-12-23. Later: a fuller introduction page."
         },
         {
           "id": "WEB-6",
           "title": "Player lobby and avatar",
-          "status": "in_progress",
-          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). The host's absence and why a game ended are also read over HTTP (LS-7f), so a reload keeps them; during a running round the notice says the round goes on. Checked against the real backend on 2026-12-22: joining by the QR link, avatar, removal, rejoining, matching countdowns, the notice after 2 minutes, the host coming back, and games closing after 7 minutes from the lobby and after a round. Joining from a real phone is still to be checked by the owner."
+          "status": "done",
+          "description": "/lobby shows the player's own card, then the others (GET /api/seats/me), live over STOMP on the game's topic only, read again after every connection. A tapped avatar is saved at once, one save at a time so the last tap wins, and goes back with a message if saving fails (PUT /api/seats/me/avatar, FR-033). The page follows the game: the 5-second countdown on the server's clock (FR-039), the running round with its time left (playing it is WEB-7), the wait between rounds, the end of the game, being removed, and the host being away with the time the game ends (FR-106, FR-109). The host's absence and why a game ended are also read over HTTP (LS-7f), so a reload keeps them; during a running round the notice says the round goes on. Checked against the real backend on 2026-12-22: joining by the QR link, avatar, removal, rejoining, matching countdowns, the notice after 2 minutes, the host coming back, and games closing after 7 minutes from the lobby and after a round. The owner checked the page on a real phone on 2026-12-23."
         },
         {
           "id": "WEB-7",
-          "title": "Gameplay on the real API",
+          "title": "One game board: playground and real rounds",
           "status": "todo",
-          "description": "Moves the playground's move editor, history and final answer onto the LS-5 endpoints. Host live round and results pages follow LS-4 and LS-6."
+          "description": "One phone-first board for solving a round, used by the playground (/playground) and by a real round (/lobby, on the LS-5 endpoints), with a stopwatch for practice and a replay at the end. Built in steps WEB-7a to WEB-7i, one at a time; the playground keeps working after each one, and each ends with lint, build, the Vitest suite and its Playwright journeys. WEB-7a to WEB-7f don't touch host-session or player-lobby; WEB-7h and WEB-7i do. Not part of WEB-7: the host's live round page and the round and final results pages (LS-4g, LS-6), which still need their own tasks.",
+          "steps": [
+            {
+              "id": "WEB-7a",
+              "title": "Board rules",
+              "status": "todo",
+              "description": "Pure functions and unit tests, no visual change. The playground's model.ts becomes the attempt rules in src/features/gameplay/, working on any API Graph and matching GAMEPLAY-CORE.",
+              "acceptanceCriteria": [
+                "The rules take the generated Graph type, with number IDs and residual edges as edge ID plus FORWARD or BACKWARD; the playground's current 6-node network still plays the same.",
+                "Moves are checked with the backend's rules, number limits (bottleneck 1 to 9,999, capacities 0 to 9,999) and wording, such as 'Edge S->2 is on the path: subtract the bottleneck (2) from its capacity.'; the error names the step to fix (path, bottleneck or residuals). Challenge Mode checks only the structure (FR-057, FR-058, FR-065, FR-067, FR-075).",
+                "The history has a head and a tail as in the backend: undo, redo, continue from a listed move, and a new move after them drops the undone ones (FR-071, FR-073). Restart is for Challenge Mode only (FR-069).",
+                "Undo brings back the exact entered numbers, wrong Challenge values included (FR-072).",
+                "Any minimum cut is accepted (today only one is), and a wrong final answer names only the first part that failed: 'One of your moves is incorrect.', 'The flow is not maximum.' or 'The cut is not a minimum cut.' (FR-060, FR-068)."
+              ]
+            },
+            {
+              "id": "WEB-7b",
+              "title": "Draw any network",
+              "status": "todo",
+              "description": "The board's canvas takes its positions from layoutNetwork (src/components/network/layout.ts), which gains a top-to-bottom direction with tighter rows, instead of fixed positions for S, A, B, C, D and T. FlowCanvas and useTouchViewport move to src/features/gameplay/. Estimated from the layout's sizes for a Hard network on a 390px phone: nodes of about 24px left to right, and about 47px top to bottom with a small sheet; this step measures it.",
+              "acceptanceCriteria": [
+                "Easy, Medium and Hard networks draw without a label or node covering another, also once every edge has a forward and a backward edge, each with its own tappable label.",
+                "Phones draw S at the top and T at the bottom; wider screens draw left to right.",
+                "At 390 x 844 every node has a tap area of at least 44px without zooming, on all three difficulties, measured in a browser.",
+                "Drag, pinch, 'Fit' and the keyboard still work, and forward, backward, selected and zero-capacity edges differ by more than color (NFR-043)."
+              ]
+            },
+            {
+              "id": "WEB-7c",
+              "title": "Phone-first board and move editor",
+              "status": "todo",
+              "description": "The board's frame and the three steps of a move: Path, Bottleneck, Residuals (FR-051 to FR-054). The full design pass of WEB-7. Skills: frontend-design, ui-ux-pro-max, and one modern-web-guidance guide on sheets and the on-screen keyboard.",
+              "acceptanceCriteria": [
+                "On a phone: one slim top bar with the timer slot, the mode and 'Moves', then the graph, then the bottom sheet. On a desktop: the graph on the left, the editor in a column on the right.",
+                "The sheet is small on Path (the chosen nodes, 'Clear', 'Next') and grows on Bottleneck and Residuals. While a number is typed, its field stays visible above the phone's keyboard.",
+                "Residual fields start at the current values and nothing is calculated for the player (FR-053, FR-055). Typed values survive moving between steps, and changing the path asks before dropping them.",
+                "A wrong Guided move keeps what was typed and leads to the step to fix; Challenge Mode only says 'Move saved' (FR-066, FR-075).",
+                "It fits 320, 390, 768 and 1440px without sideways scrolling, passes the contrast checks in light and dark, and works with the keyboard alone (NFR-045)."
+              ]
+            },
+            {
+              "id": "WEB-7d",
+              "title": "Move history",
+              "status": "todo",
+              "description": "The list of moves: a sheet opened from 'Moves' on a phone, a panel under the editor on a desktop. Follows the design of WEB-7c.",
+              "acceptanceCriteria": [
+                "The list starts with 'Start · original graph' and shows each move's path and bottleneck as entered. The current move is labelled 'Current'; undone moves are labelled 'Undone' with a dashed outline and can still be opened.",
+                "Tapping a move previews its network read-only, with 'Continue from here' and 'Back to current'; previewing changes nothing.",
+                "Undo is off at Start and Redo is off when nothing is undone. While a move is undone, a note says 'Recording a new move removes undone moves.'",
+                "'Restart' shows only in Challenge Mode, and no move has a correctness mark in either mode (FR-075)."
+              ]
+            },
+            {
+              "id": "WEB-7e",
+              "title": "Final answer and result",
+              "status": "todo",
+              "description": "Three steps in place of the move editor: Maximum flow, Reachable nodes, Minimum-cut edges (FR-060). Follows the design of WEB-7c.",
+              "acceptanceCriteria": [
+                "'Submit solution' is off while a move is in progress, with a sentence that says why.",
+                "Steps 1 and 2 show the player's residual network and step 3 the original one. Only S is selected at the start, and nothing is suggested or added up.",
+                "'Submit final answer' first shows a summary with 'Submit' and 'Cancel'.",
+                "A wrong answer names the first part that failed, keeps everything entered, and offers 'Edit answer' and 'Back to moves'. It never says which node or edge is wrong.",
+                "A right answer in the playground shows the maximum flow, the number of moves, and the actions 'New network' (from WEB-7f) and 'Try this one again'."
+              ]
+            },
+            {
+              "id": "WEB-7f",
+              "title": "Practice page: new network, stopwatch, refresh",
+              "status": "todo",
+              "description": "What only the playground has. The start page's network moves from HomePage.tsx to a file both pages use. Skill: tanstack-query-best-practices.",
+              "acceptanceCriteria": [
+                "The playground opens with the start page's network, without a request.",
+                "'New network' opens a dialog with Easy, Medium or Hard and Guided or Challenge, and asks first when moves would be lost. If the request fails, the current network stays, with a message and 'Try again'.",
+                "'Start timer' and 'Stop timer' work at any time, and starting again continues the count. A right final answer stops it, and a new network or a new try sets it back to 0:00. The result shows a time only if it was used.",
+                "The stopwatch goes by the clock, so it stays right after a refresh and while a phone keeps the page in the background.",
+                "A refresh brings back the network, mode, moves and stopwatch from sessionStorage; a path or numbers not yet recorded are not kept. Damaged saved data starts a fresh attempt."
+              ]
+            },
+            {
+              "id": "WEB-7g",
+              "title": "Finish time and penalties in the player's attempt (backend)",
+              "status": "todo",
+              "description": "GET /api/seats/me/rounds/{n}/attempt gains two fields the player's API doesn't have today: when the player finished, which 'You finished!' needs after a reload, and whether penalties are on, which 'Incorrect final submissions: 1 (−50 pts)' needs (FR-083). Both are already stored, so there is no migration. Skill: java-springboot.",
+              "acceptanceCriteria": [
+                "The attempt returns the finish time once it is VERIFIED_FINISHED and null before, and whether the game has penalties.",
+                "Nothing in the answer says whether a recorded move is right (FR-075).",
+                "./mvnw verify, api:sync, api:test and api:check pass."
+              ]
+            },
+            {
+              "id": "WEB-7h",
+              "title": "Play a real round",
+              "status": "todo",
+              "description": "The board replaces 'Playing the round on this page is coming soon.' in player-lobby/RoundView.tsx, on the generated gameplay hooks. Skill: tanstack-query-best-practices. Starts once the current player-lobby changes (WEB-9) are committed.",
+              "acceptanceCriteria": [
+                "When the countdown ends the round's network appears, with the round's time left on the server's clock and no way to pause it.",
+                "Every action is saved by the server, and a reload or a lost connection brings back the exact position (FR-055, FR-103).",
+                "Each action has its own clientActionId, and only a retry after a lost reply sends the same one again.",
+                "A 409 reads the attempt again and shows the server's sentence. A wrong Guided move opens the step named by errors[].field.",
+                "Challenge Mode shows the number of incorrect final submissions, and the points lost only when penalties are on.",
+                "After a right final answer the player sees 'You finished!', their time and the round's time left. When the round ends, the board closes, also in the middle of a move.",
+                "Checked against a real backend, with a phone-sized player page."
+              ]
+            },
+            {
+              "id": "WEB-7i",
+              "title": "Replay",
+              "status": "todo",
+              "description": "'Watch replay' on the playground's result and, in a real round, once the round has ended. No backend change: the attempt can still be read after its round ends. It reuses the start page's moving dots (NetworkDiagram's flow, animate-network-flow). Skill: frontend-design, for the motion only.",
+              "acceptanceCriteria": [
+                "The moves play in order, about 2 seconds each: the path lights up from S to T, dots travel along it, the numbers change to the ones the player entered, and the total grows by the bottleneck. It ends with the whole flow moving and the final total.",
+                "It plays once, with 'Pause', 'Previous', 'Next' and 'Play again'.",
+                "Undone moves are left out, and no move is marked right or wrong.",
+                "With reduced motion, each move is a still picture and the same buttons step through them.",
+                "In a real round it is offered to every player with at least one move, finished or not, never before the round ends, and it closes when the next round's countdown starts."
+              ]
+            }
+          ]
         },
         {
           "id": "WEB-8",
