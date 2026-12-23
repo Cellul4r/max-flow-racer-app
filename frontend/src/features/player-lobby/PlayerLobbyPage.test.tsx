@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import type { PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
-import type { CreatePlayerLiveClientOptions, GameLiveEvent } from '@/api/live'
+import type { CreatePlayerLiveClientOptions, GameLiveEvent, LiveConnection } from '@/api/live'
 import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
 import { server } from '@/test/server'
 import PlayerLobbyPage from './PlayerLobbyPage'
@@ -37,6 +37,7 @@ const round = (startsInMs: number, state: RoundProgressResponse['state'] = 'COUN
 
 function mockLive() {
   let options: CreatePlayerLiveClientOptions | null = null
+  const games: number[] = []
   const deactivate = vi.fn().mockResolvedValue(undefined)
   const event = (type: GameLiveEvent['type'], data: object = {}) => act(() => options!.onEvent({
     type, gameId: 10, serverTime: new Date().toISOString(), data,
@@ -44,11 +45,15 @@ function mockLive() {
   return {
     connect: (given: CreatePlayerLiveClientOptions) => {
       options = given
+      games.push(given.sessionId)
       return { deactivate }
     },
     deactivate,
+    /** Every game the page has listened to, in order. */
+    games,
     event,
     connected: () => act(() => options!.onConnected()),
+    connection: (connection: LiveConnection) => act(() => options!.onConnectionStateChange!(connection)),
     refuse: (message: string) => act(() => options!.onRefused(message)),
   }
 }
@@ -115,6 +120,33 @@ describe('PlayerLobbyPage', () => {
     await waitFor(() => expect(reads).toBe(2))
   })
 
+  const dropped = (): LiveConnection => ({ state: 'reconnecting', lostAt: Date.now(), nextTryAt: Date.now() + 2_000 })
+
+  it('counts down to the next try when the connection drops, then says it is back', async () => {
+    const live = await open()
+    live.connection(dropped())
+    expect(screen.getByText('Connection lost — reconnecting in 2…')).toBeInTheDocument()
+    live.connection({ state: 'connected' })
+    expect(screen.getAllByText('Reconnected')).not.toHaveLength(0)
+    expect(screen.queryByText(/Connection lost/)).not.toBeInTheDocument()
+  })
+
+  it('keeps showing the running round while the connection is lost', async () => {
+    const live = await open(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE')] }))
+    live.connection(dropped())
+    expect(screen.getByText(/reconnecting in/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Round 1 is running' })).toBeInTheDocument()
+  })
+
+  it('does not mention the connection once the game has ended', async () => {
+    const live = await open()
+    live.connection(dropped())
+    serve(() => HttpResponse.json(lobby({ state: 'FINISHED', endReason: 'COMPLETED' })))
+    live.connected()
+    expect(await screen.findByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    expect(screen.queryByText(/reconnect/i)).not.toBeInTheDocument()
+  })
+
   it('sends a browser without a seat to join', async () => {
     serve(() => HttpResponse.json({ message: 'no' }, { status: 401 }))
     renderPage()
@@ -130,15 +162,71 @@ describe('PlayerLobbyPage', () => {
     expect(await screen.findByText('Graph basics')).toBeInTheDocument()
   })
 
-  it.each([
+  const noSeat = () => HttpResponse.json({ message: 'Not in a game', errors: [] }, { status: 401 })
+  /** The page asks again a second after hearing that the seat is gone. */
+  const afterCheck = { timeout: 3_000 }
+  const seatIsGone = [
     ['the event', (live: ReturnType<typeof mockLive>) => live.event('PLAYER_REMOVED', { playerId: 1 })],
     ['the refused connection', (live: ReturnType<typeof mockLive>) => live.refuse('You were removed from this game.')],
-  ])('says the host removed me, from %s, and stops listening', async (_, remove) => {
+    ['reading the lobby again', (live: ReturnType<typeof mockLive>) => live.connected()],
+  ] as const
+
+  it.each(seatIsGone)('says the host removed me, from %s, and stops listening', async (_, tell) => {
     const live = await open()
-    remove(live)
-    expect(await screen.findByRole('heading', { name: 'The host removed you from this game' })).toBeInTheDocument()
+    serve(noSeat)
+    tell(live)
+    expect(await screen.findByRole('heading', { name: 'The host removed you from this game' }, afterCheck)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Join a game' })).toHaveAttribute('href', '/join')
     expect(live.deactivate).toHaveBeenCalled()
+  })
+
+  it('says the host removed me when the check cannot reach the server', async () => {
+    const live = await open()
+    serve(() => HttpResponse.error())
+    live.event('PLAYER_REMOVED', { playerId: 1 })
+    expect(await screen.findByRole('heading', { name: 'The host removed you from this game' }, afterCheck)).toBeInTheDocument()
+  })
+
+  const newGame = lobby({
+    sessionId: 11,
+    title: 'Min cuts',
+    me: { playerId: 7, sessionId: 11, nickname: 'Mai', avatar: 'CIRCLE' },
+    players: [{ playerId: 7, nickname: 'Mai', avatar: 'CIRCLE' }],
+  })
+
+  it.each(seatIsGone)('says I joined another game in another tab, after %s, and opens it on request', async (_, tell) => {
+    const live = await open()
+    // The old tab hears it before the browser has the new game's cookie.
+    const cookieArrives = Date.now() + 500
+    serve(() => Date.now() < cookieArrives ? noSeat() : HttpResponse.json(newGame))
+    tell(live)
+    const heading = await screen.findByRole('heading', { name: /another game|removed you/ }, afterCheck)
+    expect(heading).toHaveTextContent('You joined another game')
+    expect(live.games).toEqual([10])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Go to your game' }))
+    expect(await screen.findByText('Min cuts')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /Waiting for the host to start/ })).toBeInTheDocument()
+    expect(live.games).toEqual([10, 11])
+  })
+
+  it('says I joined another game when the lobby read again is already the new one', async () => {
+    const live = await open()
+    serve(() => HttpResponse.json(newGame))
+    live.connected()
+    expect(await screen.findByRole('heading', { name: 'You joined another game' })).toBeInTheDocument()
+    expect(screen.queryByText('Min cuts')).not.toBeInTheDocument()
+  })
+
+  it('still notices being removed from the game it moved to', async () => {
+    const live = await open()
+    serve(() => HttpResponse.json(newGame))
+    live.event('PLAYER_REMOVED', { playerId: 1 })
+    await userEvent.click(await screen.findByRole('button', { name: 'Go to your game' }, afterCheck))
+    await waitFor(() => expect(live.games).toEqual([10, 11]))
+    serve(noSeat)
+    live.event('PLAYER_REMOVED', { playerId: 7 })
+    expect(await screen.findByRole('heading', { name: 'The host removed you from this game' }, afterCheck)).toBeInTheDocument()
   })
 
   it('saves a tapped avatar at once and keeps the picker open', async () => {

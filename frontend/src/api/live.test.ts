@@ -1,23 +1,22 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IMessage, StompSubscription } from '@stomp/stompjs'
-import { buildLiveBrokerUrl, createHostLiveClient, createPlayerLiveClient, parseLiveEvent, type StompClientLike } from './live'
+import {
+  buildLiveBrokerUrl,
+  createHostLiveClient,
+  createPlayerLiveClient,
+  parseLiveEvent,
+  type LiveConnection,
+  type StompClientConfig,
+  type StompClientLike,
+} from './live'
 
 function fakeClientFactory() {
   const subscriptions = new Map<string, (message: IMessage) => void>()
-  let configRef: {
-    brokerURL: string
-    connectHeaders: Record<string, string>
-    heartbeatIncoming: number
-    heartbeatOutgoing: number
-    reconnectDelay: number
-    onConnect: () => void
-    onWebSocketClose: () => void
-    onStompError: (frame: { headers: Record<string, string> }) => void
-  } | null = null
+  let configRef: StompClientConfig | null = null
   const activate = vi.fn()
   const deactivate = vi.fn().mockResolvedValue(undefined)
 
-  const factory = (config: NonNullable<typeof configRef>): StompClientLike => {
+  const factory = (config: StompClientConfig): StompClientLike => {
     configRef = config
     return {
       activate,
@@ -108,11 +107,10 @@ describe('createHostLiveClient', () => {
     expect(fake.getConfig().connectHeaders).toEqual({ 'X-Owner-Id': '7' })
     expect(fake.getConfig().heartbeatIncoming).toBe(10_000)
     expect(fake.getConfig().heartbeatOutgoing).toBe(10_000)
-    expect(fake.getConfig().reconnectDelay).toBe(2_000)
 
     fake.triggerConnect()
     expect(onConnected).toHaveBeenCalledTimes(1)
-    expect(onState).toHaveBeenLastCalledWith('connected')
+    expect(onState).toHaveBeenLastCalledWith({ state: 'connected' })
 
     fake.deliver('/topic/games/10', JSON.stringify({
       type: 'PLAYER_JOINED',
@@ -132,7 +130,7 @@ describe('createHostLiveClient', () => {
     expect(onEvent).toHaveBeenNthCalledWith(2, expect.objectContaining({ type: 'PLAYER_CONNECTION' }))
 
     fake.triggerClose()
-    expect(onState).toHaveBeenLastCalledWith('reconnecting')
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'reconnecting' }))
 
     await handle.deactivate()
     expect(fake.deactivate).toHaveBeenCalledTimes(1)
@@ -183,5 +181,157 @@ describe('createPlayerLiveClient', () => {
     await handle.deactivate()
     fake.deliver('/topic/games/10', JSON.stringify({ type: 'HOST_BACK', gameId: 10, serverTime: '2026-12-22T09:00:00Z', data: {} }))
     expect(onEvent).not.toHaveBeenCalled()
+  })
+})
+
+/** Stands in for the browser's WebSocket, so the real STOMP client runs against it. */
+class FakeSocket {
+  static all: FakeSocket[] = []
+  readonly openedAt = Date.now()
+  private silent = false
+  readyState = 0
+  binaryType = ''
+  onopen: (() => void) | null = null
+  onclose: ((event: object) => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+
+  constructor() {
+    FakeSocket.all.push(this)
+  }
+
+  static get last() {
+    return FakeSocket.all.at(-1)!
+  }
+
+  send() {}
+
+  accept(heartbeat = '0,0') {
+    this.readyState = 1
+    this.onopen?.()
+    this.onmessage?.({ data: `CONNECTED\nversion:1.2\nheart-beat:${heartbeat}\n\n\0` })
+  }
+
+  /** The network is gone: nothing arrives, and closing waits for a goodbye that never comes. */
+  goSilent() {
+    this.silent = true
+  }
+
+  close() {
+    if (this.readyState === 3 || this.silent) return
+    this.readyState = 3
+    this.onclose?.({ code: 1006 })
+  }
+}
+
+describe('a lost live connection', () => {
+  const start = Date.parse('2026-12-22T09:00:00Z')
+  /** Seconds since the page opened. */
+  const seconds = (ms: number) => (ms - start) / 1000
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: start })
+    FakeSocket.all = []
+    vi.stubGlobal('WebSocket', FakeSocket)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  async function open() {
+    const reports: LiveConnection[] = []
+    const onRefused = vi.fn()
+    const handle = createPlayerLiveClient({
+      sessionId: 10, onConnected: vi.fn(), onEvent: vi.fn(), onRefused,
+      onConnectionStateChange: connection => reports.push(connection),
+    })
+    await wait(0)
+    return { handle, reports, onRefused, last: () => reports.at(-1)! }
+  }
+
+  it('is tried again after 1, 2, 4 and 8 seconds, then every 10, and each try comes when it was announced', async () => {
+    const { last } = await open()
+    const announced: number[] = []
+    for (let tries = 0; tries < 6; tries += 1) {
+      FakeSocket.last.close()
+      const connection = last()
+      if (connection.state !== 'reconnecting' || connection.nextTryAt === null) throw new Error('No next try announced')
+      announced.push(seconds(connection.nextTryAt))
+      await wait(connection.nextTryAt - Date.now())
+    }
+    expect(FakeSocket.all.map(socket => seconds(socket.openedAt))).toEqual([0, 1, 3, 7, 15, 25, 35])
+    expect(announced).toEqual([1, 3, 7, 15, 25, 35])
+  })
+
+  it('starts again at 1 second once a connection has worked', async () => {
+    const { last } = await open()
+    FakeSocket.last.close()
+    await wait(1_000)
+    FakeSocket.last.close()
+    await wait(2_000)
+    FakeSocket.last.accept()
+    expect(last()).toEqual({ state: 'connected' })
+    FakeSocket.last.close()
+    expect(last()).toMatchObject({ state: 'reconnecting', nextTryAt: start + 4_000 })
+    await wait(1_000)
+    expect(seconds(FakeSocket.last.openedAt)).toBe(4)
+  })
+
+  it('has no next try while one is running', async () => {
+    const { last } = await open()
+    FakeSocket.last.close()
+    await wait(1_000)
+    expect(last()).toMatchObject({ state: 'reconnecting', nextTryAt: null })
+  })
+
+  it('remembers when the working connection dropped, not when the latest try failed', async () => {
+    const { last } = await open()
+    FakeSocket.last.close()
+    expect(last()).toMatchObject({ lostAt: null })
+    await wait(1_000)
+    FakeSocket.last.accept()
+    await wait(60_000)
+    FakeSocket.last.close()
+    await wait(1_000)
+    FakeSocket.last.close()
+    expect(last()).toMatchObject({ lostAt: start + 61_000, nextTryAt: start + 64_000 })
+  })
+
+  it('is noticed within 30 seconds when the network goes silent, and tried again', async () => {
+    const { last } = await open()
+    FakeSocket.last.accept('10000,10000')
+    FakeSocket.last.goSilent()
+    await wait(30_000)
+    expect(last()).toEqual({ state: 'reconnecting', lostAt: start + 30_000, nextTryAt: start + 31_000 })
+    await wait(1_000)
+    expect(FakeSocket.all).toHaveLength(2)
+  })
+
+  it('gives up a try that gets no answer for 10 seconds', async () => {
+    const { last } = await open()
+    await wait(10_000)
+    expect(last()).toMatchObject({ state: 'reconnecting', nextTryAt: start + 11_000 })
+  })
+
+  it('is not reported when the page closed it', async () => {
+    const { handle, last } = await open()
+    FakeSocket.last.accept()
+    void handle.deactivate()
+    FakeSocket.last.close()
+    await wait(20_000)
+    expect(last()).toEqual({ state: 'connected' })
+    expect(FakeSocket.all).toHaveLength(1)
+  })
+
+  it('is not reported when the player has no seat any more', async () => {
+    const { last, onRefused } = await open()
+    FakeSocket.last.accept()
+    FakeSocket.last.onmessage?.({ data: 'ERROR\nmessage:You were removed from this game.\n\n\0' })
+    FakeSocket.last.close()
+    await wait(20_000)
+    expect(onRefused).toHaveBeenCalledTimes(1)
+    expect(last()).toEqual({ state: 'connected' })
+    expect(FakeSocket.all).toHaveLength(1)
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Play, Square } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -10,6 +10,7 @@ import {
 import type { GameSessionResponse } from '@/api/generated/models'
 import { Button } from '@/components/ui/button'
 import { formatTimer, remainingSeconds, roundPhase } from '@/lib/serverClock'
+import { useNow } from '@/lib/useNow'
 import { HOST_AWAY_LIMIT_MINUTES } from './format'
 
 /**
@@ -26,13 +27,8 @@ export function HostRoundStatusView({
   const queryClient = useQueryClient()
   const startRound = useStartRound()
   const endRound = useEndRound()
-  const [nowMs, setNowMs] = useState(() => Date.now())
+  const nowMs = useNow()
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 250)
-    return () => window.clearInterval(timer)
-  }, [])
 
   const rounds = session.rounds.toSorted((a, b) => a.roundNumber - b.roundNumber)
   const activeRound = rounds.find(round => round.state === 'COUNTDOWN' || round.state === 'ACTIVE')
@@ -61,7 +57,7 @@ export function HostRoundStatusView({
   }
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-3.5rem)] w-full max-w-3xl flex-col items-center justify-center gap-6 px-4 sm:min-h-[calc(100dvh-4rem)] sm:px-6 py-12 text-center">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-6 px-4 py-12 sm:px-6 text-center">
       {activeRound && phase === 'COUNTDOWN' ? (
         <>
           <p className="text-lg font-medium text-muted-foreground sm:text-xl">

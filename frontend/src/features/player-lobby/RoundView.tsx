@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
 import type { PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
 import { formatTimer, remainingSeconds, roundPhase } from '@/lib/serverClock'
+import { useNow } from '@/lib/useNow'
 import { CenteredMessage } from './CenteredMessage'
 
 /** The countdown (FR-039), then the running round. WEB-7 replaces the running part with the game. */
@@ -10,11 +10,7 @@ export function RoundView({ round, me, clockOffsetMs }: {
   me: PlayerLobbyResponse['me']
   clockOffsetMs: number
 }) {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNowMs(Date.now()), 250)
-    return () => window.clearInterval(timer)
-  }, [])
+  const nowMs = useNow()
 
   if (roundPhase(round, clockOffsetMs, nowMs) === 'COUNTDOWN') {
     const seconds = remainingSeconds(round.startedAt, clockOffsetMs, nowMs)

@@ -8,7 +8,6 @@ import {
 } from '@/api/generated/live-sessions/live-sessions'
 import type { ApiErrorResponse, GameSessionResponse, HostLobbyPlayerResponse, HostLobbyPlayerResponseAvatar } from '@/api/generated/models'
 import { ApiError } from '@/api/http'
-import type { LiveConnectionState } from '@/api/live'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
 import { Button } from '@/components/ui/button'
 import { formatJoinCode, joinAddressDisplay, joinLink, LOBBY_CAPACITY } from './format'
@@ -33,11 +32,9 @@ const WAITING_QUIPS = [
 export function HostLobbyView({
   session,
   players,
-  liveStatus,
 }: {
   session: GameSessionResponse
   players: HostLobbyPlayerResponse[]
-  liveStatus: LiveConnectionState
 }) {
   const queryClient = useQueryClient()
   const startRound = useStartRound()
@@ -138,27 +135,24 @@ export function HostLobbyView({
 
         {/* Roster header */}
         <section aria-labelledby="players-heading" className="flex flex-1 flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <h1 id="players-heading" aria-live="polite" className="flex items-center gap-2 text-xl font-semibold text-foreground tabular-nums sm:text-2xl">
-                <Users aria-hidden className="size-5 text-primary sm:size-6" />
-                {players.length} / {LOBBY_CAPACITY} players
-              </h1>
-              {disconnectedCount > 0 ? (
-                <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground tabular-nums sm:text-base">
-                  <WifiOff aria-hidden className="size-4" />
-                  {disconnectedCount} disconnected
-                </p>
-              ) : null}
-              {isFull ? (
-                <p className="flex items-center gap-1.5 rounded-lg border bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">
-                  <Lock aria-hidden className="size-4" />
-                  Game full · No more players can join.
-                </p>
-              ) : null}
-            </div>
-            {liveStatus === 'reconnecting' ? (
-              <p role="status" className="text-sm text-muted-foreground">Reconnecting live updates…</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <h1 id="players-heading" aria-live="polite" className="flex items-center gap-2 text-xl font-semibold text-foreground tabular-nums sm:text-2xl">
+              <Users aria-hidden className="size-5 text-primary sm:size-6" />
+              {players.length} / {LOBBY_CAPACITY} players
+            </h1>
+            {disconnectedCount > 0 ? (
+              <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground tabular-nums sm:text-base">
+                <WifiOff aria-hidden className="size-4" />
+                {disconnectedCount} disconnected
+              </p>
+            ) : null}
+            {isFull ? (
+              <p className="flex items-center gap-1.5 rounded-lg border bg-accent px-3 py-1 text-sm font-semibold text-accent-foreground">
+                <Lock aria-hidden className="size-4" />
+                {disconnectedCount > 0
+                  ? 'Game full · Remove a disconnected player to free a place.'
+                  : 'Game full · No more players can join.'}
+              </p>
             ) : null}
           </div>
 

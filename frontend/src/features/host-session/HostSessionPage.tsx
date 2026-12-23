@@ -2,10 +2,12 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { RotateCw, TriangleAlert } from 'lucide-react'
 import { ApiError } from '@/api/http'
+import { ConnectionBanner } from '@/components/session/ConnectionBanner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ExitGameDialog } from './ExitGameDialog'
 import { sessionMetaSummary } from './format'
+import { HostClosingNotice } from './HostClosingNotice'
 import { HostLobbyView } from './HostLobbyView'
 import { HostRoundStatusView } from './HostRoundStatusView'
 import { ProjectorHeader } from './ProjectorHeader'
@@ -23,7 +25,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
   const sessionId = rawId && /^\d+$/.test(rawId) ? Number(rawId) : null
   const isValidId = sessionId !== null && sessionId > 0
 
-  const { sessionQuery, playersQuery, liveStatus, clockOffsetMs } = useHostSessionLive(
+  const { sessionQuery, playersQuery, connection, clockOffsetMs } = useHostSessionLive(
     isValidId ? sessionId : 0,
     isValidId,
     connectLive,
@@ -50,6 +52,13 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
           setExiting(true)
         } : undefined}
       />
+      {session && session.state !== 'FINISHED' ? (
+        <ConnectionBanner connection={connection}>
+          {connection.state === 'reconnecting' ? (
+            <HostClosingNotice session={session} clockOffsetMs={clockOffsetMs} lostAt={connection.lostAt} />
+          ) : null}
+        </ConnectionBanner>
+      ) : null}
 
       {notFound ? (
         <main className="mx-auto flex flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center">
@@ -60,7 +69,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         </main>
       ) : sessionQuery.isPending || playersQuery.isPending ? (
         <LobbySkeleton />
-      ) : sessionQuery.isError || playersQuery.isError || !session ? (
+      ) : !session || !playersQuery.data ? (
         <main className="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-6 py-16">
           <div role="alert" className="flex w-full flex-wrap items-center gap-3 rounded-lg border border-(--destructive-border) bg-(--destructive-surface) p-4 text-destructive">
             <TriangleAlert aria-hidden className="size-5 shrink-0" />
@@ -82,8 +91,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
       ) : session.state === 'LOBBY' ? (
         <HostLobbyView
           session={session}
-          players={playersQuery.data ?? []}
-          liveStatus={liveStatus}
+          players={playersQuery.data}
         />
       ) : (
         <HostRoundStatusView

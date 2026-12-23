@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameSessionResponse, HostLobbyPlayerResponse } from '@/api/generated/models'
-import type { CreateHostLiveClientOptions, HostLiveEvent } from '@/api/live'
+import type { CreateHostLiveClientOptions, HostLiveEvent, LiveConnection } from '@/api/live'
 import { server } from '@/test/server'
 import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
 import HostSessionPage from './HostSessionPage'
@@ -45,7 +45,7 @@ function createMockLive() {
     deactivate,
     emitConnect: () => latestOptions?.onConnected(),
     emitEvent: (event: HostLiveEvent) => latestOptions?.onEvent(event),
-    emitState: (state: 'connecting' | 'connected' | 'reconnecting') => latestOptions?.onConnectionStateChange?.(state),
+    emitConnection: (connection: LiveConnection) => latestOptions?.onConnectionStateChange?.(connection),
   }
 }
 
@@ -244,22 +244,145 @@ describe('HostSessionPage', () => {
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2))
   })
 
-  it('shows Game full when 25 players have joined', async () => {
-    const fullPlayers: HostLobbyPlayerResponse[] = Array.from({ length: 25 }, (_, index) => ({
+  const inRound = (): GameSessionResponse => ({
+    ...baseSession,
+    state: 'IN_ROUND',
+    serverTime: new Date().toISOString(),
+    rounds: [
+      {
+        ...baseSession.rounds[0],
+        state: 'ACTIVE',
+        startedAt: new Date(Date.now() - 60_000).toISOString(),
+        deadlineAt: new Date(Date.now() + 420_000).toISOString(),
+      },
+      baseSession.rounds[1],
+    ],
+  })
+  const betweenRounds = (): GameSessionResponse => ({
+    ...baseSession, state: 'BETWEEN_ROUNDS', rounds: [{ ...baseSession.rounds[0], state: 'ENDED' }, baseSession.rounds[1]],
+  })
+  const finished = (): GameSessionResponse => ({ ...betweenRounds(), state: 'FINISHED', endReason: 'COMPLETED' })
+  const dropped = (): LiveConnection => ({ state: 'reconnecting', lostAt: Date.now(), nextTryAt: Date.now() + 2_000 })
+
+  async function openSession(session: GameSessionResponse) {
+    const live = createMockLive()
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(session)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+    )
+    renderLobby('/host/sessions/10', live.connectLive)
+    await screen.findAllByText('Graph basics')
+    return live
+  }
+
+  it.each([
+    ['in the lobby', () => baseSession],
+    ['during a round', inRound],
+    ['between rounds', betweenRounds],
+  ])('counts down to the next try when the connection drops %s, then says it is back', async (_, session) => {
+    const live = await openSession(session())
+    act(() => live.emitConnection(dropped()))
+    expect(screen.getByText('Connection lost — reconnecting in 2…')).toBeInTheDocument()
+    act(() => live.emitConnection({ state: 'connected' }))
+    expect(screen.getAllByText('Reconnected')).not.toHaveLength(0)
+  })
+
+  it('does not mention the connection once the game has ended', async () => {
+    const live = await openSession(finished())
+    act(() => live.emitConnection(dropped()))
+    expect(screen.queryByText(/reconnect/i)).not.toBeInTheDocument()
+  })
+
+  const minutes = (count: number) => count * 60_000
+  /** A time on a server whose clock runs an hour ahead of this computer. */
+  const serverTime = (msFromNow: number) => new Date(Date.now() + minutes(60) + msFromNow).toISOString()
+  const awayUntil = (msFromNow: number) => ({
+    serverTime: serverTime(0), hostAwaySince: serverTime(msFromNow - minutes(7)), closesAt: serverTime(msFromNow),
+  })
+  const lostFor = (ms: number): LiveConnection => ({ ...dropped(), lostAt: Date.now() - ms } as LiveConnection)
+  const neverWorked = (): LiveConnection => ({ ...dropped(), lostAt: null } as LiveConnection)
+
+  it.each([
+    ['7 minutes after the connection dropped', () => baseSession, () => lostFor(minutes(1)), '6:00'],
+    ["at the server's time when no connection has worked", () => ({ ...baseSession, ...awayUntil(minutes(5)) }), neverWorked, '5:00'],
+    ["at the server's time when it noticed the drop later", () => ({ ...baseSession, ...awayUntil(minutes(6.5)) }), () => lostFor(minutes(1)), '6:30'],
+    ['not at the time left from an earlier absence', () => ({ ...baseSession, ...awayUntil(minutes(-2)) }), () => lostFor(0), '7:00'],
+  ])('tells the host the game would close %s', async (_, session, connection, time) => {
+    const live = await openSession(session())
+    act(() => live.emitConnection(connection()))
+    expect(screen.getByText(`The game closes in ${time} if the connection doesn't come back.`)).toBeInTheDocument()
+    act(() => live.emitConnection({ state: 'connected' }))
+    expect(screen.queryByText(/The game closes/)).not.toBeInTheDocument()
+  })
+
+  it('names no closing time when the server never saw the host leave', async () => {
+    const live = await openSession(baseSession)
+    act(() => live.emitConnection(neverWorked()))
+    expect(screen.getByText(/reconnecting in/)).toBeInTheDocument()
+    expect(screen.queryByText(/The game/)).not.toBeInTheDocument()
+  })
+
+  it('never tells a connected host that they are away', async () => {
+    const live = await openSession({ ...baseSession, ...awayUntil(minutes(5)) })
+    act(() => live.emitConnection({ state: 'connected' }))
+    expect(screen.queryByText(/The game closes/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['The game may have closed.', () => baseSession, 8],
+    ["The round keeps going. The game closes in 6:00 if the connection doesn't come back.", inRound, 1],
+    ["The round keeps going. The game closes when it ends if the connection doesn't come back.", inRound, 8],
+    // The deadline passed while the connection was lost, so the page can't know more.
+    ['The game may have closed.', () => {
+      const session = inRound()
+      session.rounds[0].deadlineAt = new Date(Date.now() - 1_000).toISOString()
+      return session
+    }, 8],
+  ])('says "%s"', async (message, session, minutesLost) => {
+    const live = await openSession(session())
+    act(() => live.emitConnection(lostFor(minutes(minutesLost))))
+    expect(screen.getByText(message)).toBeInTheDocument()
+  })
+
+  it('keeps the lobby on screen when reading it again fails', async () => {
+    const live = await openSession(baseSession)
+    let reads = 0
+    const fail = () => {
+      reads += 1
+      return new HttpResponse(null, { status: 500 })
+    }
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, fail),
+      http.get(`${testOrigin}/api/sessions/10/players`, fail),
+    )
+    act(() => live.emitConnect())
+    await waitFor(() => expect(reads).toBe(2))
+    // Let both failures reach the page before looking at it.
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+    expect(screen.queryByText("This lobby couldn't be loaded.")).not.toBeInTheDocument()
+    expect(screen.getByText('2 / 25 players')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['everyone is connected', 25, 0, 'Game full · No more players can join.'],
+    ['someone is disconnected', 25, 2, 'Game full · Remove a disconnected player to free a place.'],
+    ['there are places left', 24, 2, null],
+  ])('says how a full lobby gets a free place when %s', async (_, count, disconnected, message) => {
+    const players: HostLobbyPlayerResponse[] = Array.from({ length: count }, (_player, index) => ({
       playerId: index + 1,
       nickname: `Player${index + 1}`,
       avatar: 'CIRCLE',
-      connected: true,
+      connected: index >= disconnected,
     }))
     server.use(
       http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
-      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(fullPlayers)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(players)),
     )
 
     renderLobby()
 
-    expect(await screen.findByText('25 / 25 players')).toBeInTheDocument()
-    expect(screen.getByText(/Game full/)).toBeInTheDocument()
+    expect(await screen.findByText(`${count} / 25 players`)).toBeInTheDocument()
+    expect(screen.queryByText(/Game full/)?.textContent ?? null).toBe(message)
   })
 
   it('asks before removing a player, deletes on confirm, and keeps dialog open on server error', async () => {

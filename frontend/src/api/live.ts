@@ -1,4 +1,4 @@
-import { Client, type IFrame, type IMessage, type StompSubscription } from '@stomp/stompjs'
+import { Client, ReconnectionTimeMode, type IFrame, type IMessage, type StompSubscription } from '@stomp/stompjs'
 import type {
   GameResultsResponse,
   LobbyPlayerResponse,
@@ -8,7 +8,19 @@ import type {
 } from '@/api/generated/models'
 import { getDevOwnerId } from './http'
 
-export type LiveConnectionState = 'connecting' | 'connected' | 'reconnecting'
+export type LiveConnection =
+  | { state: 'connecting' | 'connected' }
+  | {
+    state: 'reconnecting'
+    /** When the last working connection dropped (`Date.now()`), or null when none has worked yet. */
+    lostAt: number | null
+    /** When the next try starts (`Date.now()`), or null while a try is running. */
+    nextTryAt: number | null
+  }
+
+/** A lost connection is tried again after 1, 2, 4 and 8 seconds, then every 10. */
+const FIRST_RETRY_MS = 1_000
+const LONGEST_RETRY_MS = 10_000
 
 export type LiveEventType =
   | 'PLAYER_JOINED'
@@ -51,7 +63,12 @@ export type StompClientConfig = {
   connectHeaders: Record<string, string>
   heartbeatIncoming: number
   heartbeatOutgoing: number
+  reconnectTimeMode: ReconnectionTimeMode
   reconnectDelay: number
+  maxReconnectDelay: number
+  connectionTimeout: number
+  discardWebsocketOnCommFailure: boolean
+  beforeConnect: () => void
   onConnect: () => void
   onWebSocketClose: () => void
   onStompError: (frame: Pick<IFrame, 'headers'>) => void
@@ -71,7 +88,7 @@ type LiveClientOptions<E> = {
   sessionId: number
   onConnected: () => void
   onEvent: (event: E) => void
-  onConnectionStateChange?: (state: LiveConnectionState) => void
+  onConnectionStateChange?: (connection: LiveConnection) => void
   createClient?: (config: StompClientConfig) => StompClientLike
 }
 
@@ -151,7 +168,15 @@ function openLiveClient<E extends HostLiveEvent>(
   onRefused?: (message: string) => void,
 ): LiveClientHandle {
   let stopped = false
-  onConnectionStateChange?.('connecting')
+  let connected = false
+  let lostAt: number | null = null
+  // The client keeps its own delay private, so this follows the same steps to announce the next try.
+  let retryMs = FIRST_RETRY_MS
+  let retrying = false
+  const report = (connection: LiveConnection) => {
+    if (!stopped) onConnectionStateChange?.(connection)
+  }
+  report({ state: 'connecting' })
 
   const handleMessage = (message: IMessage) => {
     if (stopped) return
@@ -164,18 +189,35 @@ function openLiveClient<E extends HostLiveEvent>(
     connectHeaders,
     heartbeatIncoming: 10_000,
     heartbeatOutgoing: 10_000,
-    reconnectDelay: 2_000,
+    reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
+    reconnectDelay: FIRST_RETRY_MS,
+    maxReconnectDelay: LONGEST_RETRY_MS,
+    connectionTimeout: 10_000,
+    // Without a network, a browser can take over a minute to finish closing a dead connection.
+    discardWebsocketOnCommFailure: true,
+    beforeConnect: () => {
+      if (retrying) report({ state: 'reconnecting', lostAt, nextTryAt: null })
+    },
     onConnect: () => {
       for (const topic of topics) client.subscribe(topic, handleMessage)
-      onConnectionStateChange?.('connected')
+      connected = true
+      retrying = false
+      retryMs = FIRST_RETRY_MS
+      report({ state: 'connected' })
       onConnected()
     },
     onWebSocketClose: () => {
-      onConnectionStateChange?.('reconnecting')
+      const now = Date.now()
+      if (connected) lostAt = now
+      connected = false
+      retrying = true
+      report({ state: 'reconnecting', lostAt, nextTryAt: now + retryMs })
+      retryMs = Math.min(retryMs * 2, LONGEST_RETRY_MS)
     },
     onStompError: frame => {
       const message = frame.headers.message
       if (!onRefused || !SEAT_LOST_MESSAGES.includes(message)) return
+      stopped = true
       void client.deactivate()
       onRefused(message)
     },

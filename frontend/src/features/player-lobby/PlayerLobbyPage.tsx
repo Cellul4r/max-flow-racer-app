@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router'
 import type { PlayerLobbyResponse } from '@/api/generated/models'
 import { BrandMark } from '@/components/layout/BrandLogo'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { ConnectionBanner } from '@/components/session/ConnectionBanner'
 import { WaitingDots } from '@/components/session/WaitingDots'
 import { Button } from '@/components/ui/button'
 import { CenteredMessage } from './CenteredMessage'
@@ -12,8 +13,8 @@ import { WaitingRoom } from './WaitingRoom'
 
 /** /lobby: the player's place in their game, found from the seat cookie, until rounds are played here (WEB-7). */
 export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerLiveClientFactory }) {
-  const { lobbyQuery, liveStatus, status, clockOffsetMs } = usePlayerLobbyLive(connectLive)
-  const lobby = lobbyQuery.data
+  const { lobbyQuery, connection, status, openOtherGame, clockOffsetMs } = usePlayerLobbyLive(connectLive)
+  const lobby = status === 'joinedAnother' ? undefined : lobbyQuery.data
 
   if (status === 'noSeat') {
     return <Navigate to="/join" replace state={{ notice: "You're not in this game. Enter the game PIN to join." }} />
@@ -31,14 +32,17 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
         <ThemeToggle />
       </header>
       {playing && lobby.closesAt ? <HostAwayNotice until={lobby.closesAt} inRound={lobby.state === 'IN_ROUND'} /> : null}
-      {playing && liveStatus === 'reconnecting' ? (
-        <p role="status" className="border-b bg-muted px-4 py-2 text-center text-sm text-muted-foreground">Reconnecting…</p>
-      ) : null}
+      {playing ? <ConnectionBanner connection={connection} /> : null}
       <main className="flex flex-1 flex-col">
         {status === 'removed' ? (
           <CenteredMessage>
             <h1 className="text-2xl font-semibold text-balance">The host removed you from this game</h1>
             <Button asChild className="h-12 px-6 text-base"><Link to="/join">Join a game</Link></Button>
+          </CenteredMessage>
+        ) : status === 'joinedAnother' ? (
+          <CenteredMessage>
+            <h1 className="text-2xl font-semibold text-balance">You joined another game</h1>
+            <Button className="h-12 px-6 text-base" onClick={openOtherGame}>Go to your game</Button>
           </CenteredMessage>
         ) : lobby ? (
           <Stage lobby={lobby} clockOffsetMs={clockOffsetMs} />

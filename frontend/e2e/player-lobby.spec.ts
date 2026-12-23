@@ -14,7 +14,7 @@ async function serveLobby(page: Page) {
     lobby: {
       state: 'LOBBY',
       rounds: [{ roundNumber: 1, timeLimitMinutes: 8, state: 'PENDING' }, { roundNumber: 2, timeLimitMinutes: 8, state: 'PENDING' }],
-    } as { state: string; rounds: object[]; hostAwaySince?: string; closesAt?: string },
+    } as { state: string; rounds: object[]; hostAwaySince?: string; closesAt?: string; sessionId?: number; title?: string },
   }
   await page.route('**/api/seats/me', route => state.seated
     ? route.fulfill({
@@ -124,11 +124,61 @@ test('a removed player is told, stops reconnecting, and is not offered the game 
   state.seated = false
   live.refuse('You were removed from this game.')
   await expect(page.getByRole('heading', { name: 'The host removed you from this game' })).toBeVisible()
-  // The client would reconnect after 2 seconds.
+  // The client would try again after 1 second.
   await page.waitForTimeout(2_600)
   expect(connections).toBe(before)
 
   await page.getByRole('link', { name: 'Join a game' }).click()
   await expect(page.getByRole('textbox', { name: 'Game PIN' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
+})
+
+test('a lost connection counts down, stays in view, and catches up once it is back', async ({ page, browserName }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const state = await serveLobby(page)
+  const live = await serveLive(page)
+  await page.goto('/lobby')
+  await expect.poll(live.topics).toEqual([topic])
+  const banner = page.getByTestId('connection-banner')
+  await expect(banner).toBeHidden()
+
+  live.drop()
+  await expect(banner).toContainText(/Connection lost — reconnecting in [1-9]…/)
+  for (const dark of [false, true]) {
+    await theme(page, dark)
+    await settled(page)
+    expect(await contrastFailures(banner.locator('p'))).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`player-lost-${dark ? 'dark' : 'light'}.png`) })
+  }
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await expect(banner).toBeInViewport({ ratio: 1 })
+  const [header, bar] = [(await page.getByRole('banner').boundingBox())!, (await banner.boundingBox())!]
+  expect(Math.round(bar.y)).toBeGreaterThanOrEqual(Math.round(header.y + header.height))
+
+  // Missed while the connection was down, so the page has to read it.
+  Object.assign(state.lobby, { state: 'BETWEEN_ROUNDS', rounds: [{ roundNumber: 1, timeLimitMinutes: 8, state: 'ENDED' }, { roundNumber: 2, timeLimitMinutes: 8, state: 'PENDING' }] })
+  live.restore()
+  await expect(banner).toHaveText('Reconnected', { timeout: 11_000 })
+  await expect(page.getByRole('heading', { name: 'Round 1 finished' })).toBeVisible()
+  expect(live.topics()).toEqual([topic])
+  await expect(banner).toBeHidden()
+})
+
+test('a tab left on the old lobby says the player joined another game and opens it', async ({ page, browserName }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const state = await serveLobby(page)
+  const live = await serveLive(page)
+  await page.goto('/lobby')
+  await expect.poll(live.topics).toEqual([topic])
+
+  Object.assign(state.lobby, { sessionId: 11, title: 'Min cuts' })
+  live.refuse('You were removed from this game.')
+  await expect(page.getByRole('heading', { name: 'You joined another game' })).toBeVisible()
+  if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath('player-other-game.png') })
+  await page.getByRole('button', { name: 'Go to your game' }).click()
+  await expect(page.getByText('Min cuts')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'You' })).toBeVisible()
+  await expect.poll(live.topics).toEqual(['/topic/games/11'])
 })

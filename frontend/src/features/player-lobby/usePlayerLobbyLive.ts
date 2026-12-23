@@ -8,11 +8,17 @@ import {
   type CreatePlayerLiveClientOptions,
   type GameLiveEvent,
   type LiveClientHandle,
-  type LiveConnectionState,
+  type LiveConnection,
 } from '@/api/live'
 import { computeClockOffsetMs } from '@/lib/serverClock'
 
 export type PlayerLiveClientFactory = (options: CreatePlayerLiveClientOptions) => LiveClientHandle
+
+/**
+ * How long to wait before asking why a seat is gone. When the player joins another game in another
+ * tab, the server tells this tab first, before the browser has the new seat cookie.
+ */
+const SEAT_CHECK_DELAY_MS = 1_000
 
 /**
  * The player's own view of their game, kept live over STOMP. The first read finds the game to
@@ -21,18 +27,34 @@ export type PlayerLiveClientFactory = (options: CreatePlayerLiveClientOptions) =
  */
 export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = createPlayerLiveClient) {
   const queryClient = useQueryClient()
-  const [liveStatus, setLiveStatus] = useState<LiveConnectionState>('connecting')
+  const [connection, setConnection] = useState<LiveConnection>({ state: 'connecting' })
+  /** The game this tab shows. The browser has one seat, so another tab can move it to another game. */
+  const [openedGame, setOpenedGame] = useState<number | null>(null)
+  const [toldRemoved, setToldRemoved] = useState(false)
   const [removed, setRemoved] = useState(false)
 
-  const lobbyQuery = useGetMyLobby({ query: { enabled: !removed, retry: false, refetchOnWindowFocus: false } })
-  const lobby = lobbyQuery.data
+  const lobbyQuery = useGetMyLobby({ query: { enabled: !toldRemoved, retry: false, refetchOnWindowFocus: false } })
+  const { data: lobby, refetch } = lobbyQuery
+  if (openedGame === null && lobby) setOpenedGame(lobby.sessionId)
+  const joinedAnother = openedGame !== null && lobby !== undefined && lobby.sessionId !== openedGame
   const seatLost = lobbyQuery.error instanceof ApiError && lobbyQuery.error.status === 401
-  // Losing a seat in a game that isn't over means the host removed the player. After the game, a seat
-  // just expires, and the page keeps showing how the game ended.
-  const wasRemoved = removed || (seatLost && lobby !== undefined && lobby.state !== 'FINISHED')
+  // After a game, a seat just expires, and the page keeps showing how the game ended.
+  const seatGone = !joinedAnother && (toldRemoved || (seatLost && lobby !== undefined && lobby.state !== 'FINISHED'))
+
+  useEffect(() => {
+    if (!seatGone || removed) return
+    const timer = window.setTimeout(() => {
+      void refetch().then(({ data, isSuccess }) => {
+        const stillSeated = isSuccess && !toldRemoved
+        const seatedElsewhere = isSuccess && data.sessionId !== openedGame
+        if (!stillSeated && !seatedElsewhere) setRemoved(true)
+      })
+    }, SEAT_CHECK_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [openedGame, refetch, removed, seatGone, toldRemoved])
 
   const sessionId = lobby?.sessionId
-  const listening = sessionId !== undefined && !wasRemoved && lobby?.state !== 'FINISHED'
+  const listening = sessionId !== undefined && !seatGone && !removed && !joinedAnother && lobby?.state !== 'FINISHED'
 
   useEffect(() => {
     if (!listening) return
@@ -52,7 +74,7 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
           update(previous => withAvatar(previous, event.data.playerId, event.data.avatar))
           break
         case 'PLAYER_REMOVED':
-          if (event.data.playerId === queryClient.getQueryData<PlayerLobbyResponse>(key)?.me.playerId) setRemoved(true)
+          if (event.data.playerId === queryClient.getQueryData<PlayerLobbyResponse>(key)?.me.playerId) setToldRemoved(true)
           else update(previous => ({
             ...previous,
             players: previous.players.filter(player => player.playerId !== event.data.playerId),
@@ -86,10 +108,10 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
 
     const handle = connectLive({
       sessionId,
-      onConnectionStateChange: setLiveStatus,
+      onConnectionStateChange: setConnection,
       onConnected: readAgain,
       onEvent: handleEvent,
-      onRefused: () => setRemoved(true),
+      onRefused: () => setToldRemoved(true),
     })
     return () => {
       void handle.deactivate()
@@ -98,8 +120,15 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
 
   return {
     lobbyQuery,
-    liveStatus,
-    status: wasRemoved ? 'removed' as const : seatLost && !lobby ? 'noSeat' as const : 'seated' as const,
+    connection,
+    status: joinedAnother ? 'joinedAnother' as const
+      : removed ? 'removed' as const
+        : seatLost && !lobby ? 'noSeat' as const : 'seated' as const,
+    openOtherGame: () => {
+      setOpenedGame(null)
+      setToldRemoved(false)
+      setRemoved(false)
+    },
     clockOffsetMs: lobby ? computeClockOffsetMs(lobby.serverTime, lobbyQuery.dataUpdatedAt) : 0,
   }
 }

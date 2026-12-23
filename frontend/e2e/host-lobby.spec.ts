@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import jsQR from 'jsqr'
+import { serveLive } from './live-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
 // Fixture-backed: page.route answers the HTTP API, so these check the Host live launch flow
@@ -119,6 +120,7 @@ async function serveApi(page: Page, initialPlayers = players) {
     }
     return route.fulfill({ json: currentSession })
   })
+  return serveLive(page)
 }
 
 async function settled(page: Page) {
@@ -394,5 +396,39 @@ for (const width of [320, 390, 768, 1440]) {
     await openMenu()
     await page.getByRole('button', { name: 'Turn lobby music on' }).click()
     await expect(slider).toHaveValue(String(pressed - 5))
+  })
+}
+
+for (const { width, height } of [{ width: 390, height: 844 }, { width: 1920, height: 1080 }]) {
+  test(`a host who loses the connection sees when the game closes at ${width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const live = await serveApi(page, players)
+    await page.goto('/host/sessions/10')
+    await expect.poll(live.topics).toEqual(['/topic/games/10', '/topic/games/10/host'])
+    const banner = page.getByTestId('connection-banner')
+    await expect(banner).toBeHidden()
+
+    live.drop()
+    await expect(banner).toContainText(/Connection lost — reconnecting in \d+…/)
+    await expect(banner).toContainText(/The game closes in 6:\d\d if the connection doesn't come back\./)
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await settled(page)
+      expect(await contrastFailures(banner.locator('p'))).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`host-lost-${dark ? 'dark' : 'light'}-${width}.png`) })
+    }
+
+    await page.getByRole('button', { name: 'Start round 1' }).click()
+    await expect(page.getByTestId('round-countdown')).toBeVisible()
+    await expect(banner).toContainText('The round keeps going.')
+    // The banner takes its place from the round's screen instead of making it scroll.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true)
+    if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`host-lost-round-${width}.png`) })
+
+    live.restore()
+    await expect(banner).toHaveText('Reconnected', { timeout: 11_000 })
+    await expect(banner).toBeHidden()
   })
 }

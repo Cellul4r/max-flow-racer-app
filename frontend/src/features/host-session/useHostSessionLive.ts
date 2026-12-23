@@ -12,7 +12,7 @@ import {
   type CreateHostLiveClientOptions,
   type LiveClientHandle,
   type HostLiveEvent,
-  type LiveConnectionState,
+  type LiveConnection,
 } from '@/api/live'
 import { computeClockOffsetMs } from '@/lib/serverClock'
 
@@ -29,7 +29,7 @@ export function useHostSessionLive(
   connectLive: LiveClientFactory = createHostLiveClient,
 ) {
   const queryClient = useQueryClient()
-  const [liveStatus, setLiveStatus] = useState<LiveConnectionState>('connecting')
+  const [connection, setConnection] = useState<LiveConnection>({ state: 'connecting' })
   const [liveClock, setLiveClock] = useState<{ offsetMs: number; atMs: number } | null>(null)
 
   const sessionQuery = useGetGameSession(sessionId, {
@@ -97,7 +97,7 @@ export function useHostSessionLive(
 
     const handle = connectLive({
       sessionId,
-      onConnectionStateChange: setLiveStatus,
+      onConnectionStateChange: setConnection,
       onConnected: () => {
         void queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey(sessionId) })
         void queryClient.invalidateQueries({ queryKey: getListLobbyPlayersQueryKey(sessionId) })
@@ -113,7 +113,7 @@ export function useHostSessionLive(
   return {
     sessionQuery,
     playersQuery,
-    liveStatus,
+    connection,
     clockOffsetMs,
   }
 }
