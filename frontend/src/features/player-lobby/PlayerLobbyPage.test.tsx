@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
+import { getGetMyLobbyQueryKey } from '@/api/generated/live-sessions/live-sessions'
 import type { PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
 import type { CreatePlayerLiveClientOptions, GameLiveEvent, LiveConnection } from '@/api/live'
 import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
@@ -73,7 +74,7 @@ async function open(view: PlayerLobbyResponse = lobby()) {
 }
 
 function renderPage(live = mockLive()) {
-  renderWithProviders(
+  return renderWithProviders(
     <Routes>
       <Route path="/lobby" element={<PlayerLobbyPage connectLive={live.connect} />} />
       <Route path="/join" element={<Join />} />
@@ -300,6 +301,147 @@ describe('PlayerLobbyPage', () => {
     live.event(type, { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [], standings: [] })
     expect(await screen.findByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Join another game' })).toHaveAttribute('href', '/join')
+  })
+
+  describe('leaving the lobby', () => {
+    const leaveButton = () => screen.queryByRole('button', { name: 'Leave' })
+    const askToLeave = async () => {
+      await userEvent.click(leaveButton()!)
+      return screen.findByRole('alertdialog', { name: 'Leave this game?' })
+    }
+    const confirm = (question: HTMLElement) => userEvent.click(within(question).getByRole('button', { name: 'Leave' }))
+    const joinPage = () => screen.findByRole('heading', { name: 'Join page: You left Graph basics.' })
+
+    /** Answers the requests to leave, one after another, and counts them. */
+    function serveLeave(...answers: (() => Response | Promise<Response>)[]) {
+      const requests = { count: 0 }
+      server.use(http.delete(`${testOrigin}/api/seats/me`, () => {
+        const answer = answers[Math.min(requests.count, answers.length - 1)]
+        requests.count += 1
+        return answer()
+      }))
+      return requests
+    }
+    const left = () => new HttpResponse(null, { status: 204 })
+
+    it('asks first, and Cancel changes nothing', async () => {
+      const requests = serveLeave(left)
+      const live = await open()
+      const question = await askToLeave()
+      expect(question).toHaveTextContent('Your place opens up for someone else. To come back, enter the PIN again.')
+      expect(within(question).getAllByRole('button').map(button => button.textContent)).toEqual(['Cancel', 'Leave'])
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(leaveButton()).toHaveFocus()
+      expect(requests.count).toBe(0)
+      expect(live.deactivate).not.toHaveBeenCalled()
+    })
+
+    it('goes to the join page, which says what was left', async () => {
+      const requests = serveLeave(left)
+      const live = await open()
+      await confirm(await askToLeave())
+      expect(await joinPage()).toBeInTheDocument()
+      expect(requests.count).toBe(1)
+      expect(live.deactivate).toHaveBeenCalled()
+    })
+
+    it('forgets the lobby, so nothing can show it again', async () => {
+      serveLeave(left)
+      const live = mockLive()
+      serve(() => HttpResponse.json(lobby()))
+      const { queryClient } = renderPage(live)
+      await screen.findByText('Graph basics')
+      await confirm(await askToLeave())
+      await joinPage()
+      expect(queryClient.getQueryData(getGetMyLobbyQueryKey())).toBeUndefined()
+    })
+
+    it('waits for the answer, and does not blame the host when the live connection hears it first', async () => {
+      let answer = () => {}
+      serveLeave(() => new Promise(resolve => { answer = () => resolve(left()) }))
+      const live = await open()
+      const question = await askToLeave()
+      await confirm(question)
+      expect(await within(question).findByRole('button', { name: 'Leaving…' })).toBeDisabled()
+      expect(within(question).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+      await userEvent.keyboard('{Escape}')
+      expect(question).toBeInTheDocument()
+
+      serve(noSeat)
+      live.refuse('You left this game.')
+      expect(await joinPage()).toBeInTheDocument()
+      answer()
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+      expect(await joinPage()).toBeInTheDocument()
+    })
+
+    it('says the same in another tab of the browser', async () => {
+      const live = await open()
+      serve(noSeat)
+      live.refuse('You left this game.')
+      expect(await joinPage()).toBeInTheDocument()
+    })
+
+    it('says when it did not work, and can be tried again', async () => {
+      serveLeave(() => HttpResponse.json({ message: 'x' }, { status: 500 }), left)
+      await open()
+      const question = await askToLeave()
+      await confirm(question)
+      expect(await within(question).findByRole('alert')).toHaveTextContent("You couldn't leave the game. Try again.")
+      await confirm(question)
+      expect(await joinPage()).toBeInTheDocument()
+    })
+
+    it('forgets an old failure when it is asked again', async () => {
+      serveLeave(() => HttpResponse.json({ message: 'x' }, { status: 500 }))
+      await open()
+      const question = await askToLeave()
+      await confirm(question)
+      await within(question).findByRole('alert')
+      await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(within(await askToLeave()).queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('stops asking when the host starts the round', async () => {
+      const live = await open()
+      await askToLeave()
+      serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(3_000), lobby().rounds[1]] })))
+      live.event('COUNTDOWN_STARTED', round(3_000))
+      expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(leaveButton()).not.toBeInTheDocument()
+    })
+
+    it('shows the round when it started just before leaving, even if the live event is missing', async () => {
+      serveLeave(() => HttpResponse.json({ message: 'You can only leave before the first round starts.' }, { status: 409 }))
+      await open()
+      const question = await askToLeave()
+      serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE'), lobby().rounds[1]] })))
+      await confirm(question)
+      expect(await screen.findByRole('heading', { name: 'Round 1 is running' })).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('stops asking when the host removes the player', async () => {
+      const live = await open()
+      await askToLeave()
+      serve(noSeat)
+      live.refuse('You were removed from this game.')
+      expect(await screen.findByRole('heading', { name: 'The host removed you from this game' }, afterCheck)).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(leaveButton()).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['during a round', { state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE')] }],
+      ['between rounds', { state: 'BETWEEN_ROUNDS', rounds: [round(-480_000, 'ENDED'), lobby().rounds[1]] }],
+      ['after the game', { state: 'FINISHED', endReason: 'COMPLETED' }],
+    ] as const)('is not offered %s', async (_, changes) => {
+      await open(lobby(changes as Partial<PlayerLobbyResponse>))
+      expect(leaveButton()).not.toBeInTheDocument()
+    })
   })
 
   const at = (date: Date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })

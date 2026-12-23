@@ -7,15 +7,19 @@ import { ConnectionBanner } from '@/components/session/ConnectionBanner'
 import { WaitingDots } from '@/components/session/WaitingDots'
 import { Button } from '@/components/ui/button'
 import { CenteredMessage } from './CenteredMessage'
+import { LeaveGame } from './LeaveGame'
 import { RoundView } from './RoundView'
 import { usePlayerLobbyLive, type PlayerLiveClientFactory } from './usePlayerLobbyLive'
 import { WaitingRoom } from './WaitingRoom'
 
 /** /lobby: the player's place in their game, found from the seat cookie, until rounds are played here (WEB-7). */
 export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerLiveClientFactory }) {
-  const { lobbyQuery, connection, status, openOtherGame, clockOffsetMs } = usePlayerLobbyLive(connectLive)
+  const { lobbyQuery, connection, status, leftGame, showLeft, openOtherGame, clockOffsetMs } = usePlayerLobbyLive(connectLive)
   const lobby = status === 'joinedAnother' ? undefined : lobbyQuery.data
 
+  if (status === 'left') {
+    return <Navigate to="/join" replace state={{ notice: `You left ${leftGame}.` }} />
+  }
   if (status === 'noSeat') {
     return <Navigate to="/join" replace state={{ notice: "You're not in this game. Enter the game PIN to join." }} />
   }
@@ -29,7 +33,10 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
           <BrandMark className="h-6 shrink-0 sm:h-8" />
           <p className="truncate text-sm font-semibold sm:text-base">{lobby?.title ?? 'MaxFlow Racer'}</p>
         </div>
-        <ThemeToggle />
+        <div className="flex shrink-0 items-center gap-1">
+          {playing && lobby.state === 'LOBBY' ? <LeaveGame onLeft={showLeft} /> : null}
+          <ThemeToggle />
+        </div>
       </header>
       {playing && lobby.closesAt ? <HostAwayNotice until={lobby.closesAt} inRound={lobby.state === 'IN_ROUND'} /> : null}
       {playing ? <ConnectionBanner connection={connection} /> : null}

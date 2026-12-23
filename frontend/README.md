@@ -23,7 +23,7 @@ Vite prints the development URL, normally `http://localhost:5173`.
 | --- | --- |
 | `/` | Introduction to MaxFlow Racer |
 | `/join` | Join a game with its PIN and a nickname. `/join?pin=042719` fills in the PIN; the QR code in the host lobby opens this link |
-| `/lobby` | The player's lobby, countdown and round status, found from the seat cookie. Rounds can't be played here yet (WEB-7) |
+| `/lobby` | The player's lobby with its Leave button, countdown and round status, found from the seat cookie. Rounds can't be played here yet (WEB-7) |
 | `/playground` | Fixture-backed practice playground |
 | `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
 | `/host/sessions/:sessionId` | The projector lobby and round status, with End game and Exit in the top bar |

@@ -156,7 +156,7 @@ describe('createPlayerLiveClient', () => {
     expect(onConnected).toHaveBeenCalledTimes(1)
   })
 
-  it.each(['You were removed from this game.', "You're not in this game. Enter the game PIN to join."])(
+  it.each(['You were removed from this game.', 'You left this game.', "You're not in this game. Enter the game PIN to join."])(
     'stops instead of reconnecting forever after "%s"', message => {
       const { fake, onRefused } = connect()
       fake.triggerError(message)

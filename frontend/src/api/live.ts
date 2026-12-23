@@ -100,9 +100,13 @@ export type CreatePlayerLiveClientOptions = LiveClientOptions<GameLiveEvent> & {
   onRefused: (message: string) => void
 }
 
+/** The player left the lobby themselves, in this tab or another one (FR-113). */
+export const LEFT_GAME_MESSAGE = 'You left this game.'
+
 /** ERROR frames after which reconnecting can never work (docs/api/live-events.md). */
 const SEAT_LOST_MESSAGES = [
   'You were removed from this game.',
+  LEFT_GAME_MESSAGE,
   "You're not in this game. Enter the game PIN to join.",
 ]
 

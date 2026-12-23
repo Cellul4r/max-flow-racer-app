@@ -1892,7 +1892,8 @@
         "FR-035",
         "FR-094",
         "FR-095",
-        "FR-101"
+        "FR-101",
+        "FR-113"
       ],
       "relatedNonFunctionalRequirements": [
         "NFR-043",
@@ -1920,12 +1921,13 @@
         "Network drawing (owner, 2026-12-19): the API's graphs carry no node positions, so src/components/network/layout.ts places them in columns of two in path order (generated problems are the path S→2→…→T plus forward edges that skip ahead), with S alone first and T alone last. Edges between neighboring columns run among the nodes and bend around any node in their way; edges that skip a column run above or below all the nodes, in nested lanes, so the space between the nodes keeps only short edges. Chosen over one node per column (long and flat) and longest-path layers (which put every generated graph in a single row, with skip edges running through nodes). Edges that partly overlap still cross once on their way between lanes; that is accepted.",
         "Rule errors name their field (owner, 2026-12-19): the game-configuration API answers a rule the host can break with errors[].field and a host sentence identical to the form's own Zod message, so the form puts it under the right input with setError and a host reads one wording whichever side catches it. Only the server can catch a round's problem going out of date (rounds[i].problem), which the round card shows with 'Regenerate'. Implemented in WEB-2c.",
         "Reconnecting (owner, 2026-12-22, from planning LS-7): when a live connection drops, the page shows 'Connection lost — reconnecting in 3… 2… 1' and tries again after 1, 2, 4 seconds and so on, up to 10. Once connected it reads the state again over HTTP and shows 'Reconnected'. The host's banner also counts down to closesAt, when the game would close without them.",
-        "No 'Leave game' button for now (owner, 2026-12-22): the seat survives closing the browser, so the next person on a shared computer can return as the previous player until that game ends. If they join another game instead, they get their own seat, and the old one is freed while its game is still in the lobby.",
+        "'Leave' in the player's top bar, only in the lobby (owner, 2026-12-23; replaces 'No Leave game button for now' of 2026-12-22): after a short question it frees the place and nickname, the browser forgets the seat, and the join page says 'You left Graph basics.' So the next person on a shared computer can't return as that player, who needs the PIN again. From round 1 on the seat stays, so results are kept and a dropped player can come back.",
         "The host's absence in the pages (from LS-7f): a player page takes 'Waiting for the host…' from hostAwaySince and closesAt in GET /api/seats/me when it opens, and from HOST_AWAY and HOST_BACK afterwards. The host's own view shows the absence from its start, so their page uses it only while its live connection is down. endReason tells a closed game (HOST_LEFT) from a finished one (COMPLETED).",
         "A seat stops working 1 hour after its game ends (LS-7e), so a 401 on a player page means 'removed by the host' only if the last known state was not FINISHED.",
         "End game has its own button and question (owner, 2026-12-23): 'End game' sits in the host's top bar beside Exit, inside the menu on a phone, and asks 'End this game for everyone?' with Cancel and End game. It was first a third button in the Exit question, which made that question too full. Exit still only leaves the page. After ending, the host stays on the page and sees 'This game has ended'.",
         "The live connection's heartbeat runs in a background worker (2026-12-23, WEB-9c), because Chrome slows the timers of a hidden tab. Players' pages use the same client. A computer that sleeps still disconnects, and the 7-minute rule covers that.",
-        "The lobby music is remembered in this browser, on or off and its volume (owner, 2026-12-23; localStorage mfr-lobby-music and mfr-lobby-volume), so a refresh or the next game's lobby goes on with it. Chrome plays no sound in a refreshed tab until it is clicked, so there the music starts at the host's first click anywhere, and the button says 'Music off' until then."
+        "The lobby music is remembered in this browser, on or off and its volume (owner, 2026-12-23; localStorage mfr-lobby-music and mfr-lobby-volume), so a refresh or the next game's lobby goes on with it. Chrome plays no sound in a refreshed tab until it is clicked, so there the music starts at the host's first click anywhere, and the button says 'Music off' until then.",
+        "No music button for players (owner, 2026-12-23): the lobby music plays only on the host's page. Many phones in one room would each play it at a slightly different moment."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
@@ -2248,6 +2250,26 @@
                 "frontend/src/api/live.ts"
               ]
             }
+          ]
+        },
+        {
+          "id": "WEB-10",
+          "title": "Leave button for players",
+          "status": "done",
+          "description": "LeaveGame puts 'Leave' and its question (Cancel / Leave) in the player's top bar while the game is in its lobby. A 'left' state in usePlayerLobbyLive sends the tab, and any other open tab of the browser, to /join with 'You left Graph basics.'",
+          "acceptanceCriteria": [
+            "The join page says what was left and offers no 'Return to game'; the host is never blamed, also when the live connection hears it before the answer arrives.",
+            "The question goes away when the first round starts or the host removes the player, and a failure says 'You couldn't leave the game. Try again.'",
+            "There is no Leave button during a round, between rounds, or after the game.",
+            "Known limit: another tab that is offline at that moment still says 'The host removed you from this game' when it reconnects."
+          ],
+          "files": [
+            "frontend/src/features/player-lobby/{LeaveGame, PlayerLobbyPage}.tsx",
+            "frontend/src/features/player-lobby/usePlayerLobbyLive.ts",
+            "frontend/src/api/live.ts"
+          ],
+          "tests": [
+            "PlayerLobbyPage.test.tsx, live.test.ts, e2e/player-lobby.spec.ts"
           ]
         }
       ]

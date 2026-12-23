@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { getGetMyLobbyQueryKey, useGetMyLobby } from '@/api/generated/live-sessions/live-sessions'
 import type { PlayerLobbyResponse } from '@/api/generated/models'
 import { ApiError } from '@/api/http'
 import {
   createPlayerLiveClient,
+  LEFT_GAME_MESSAGE,
   type CreatePlayerLiveClientOptions,
   type GameLiveEvent,
   type LiveClientHandle,
@@ -32,14 +33,16 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
   const [openedGame, setOpenedGame] = useState<number | null>(null)
   const [toldRemoved, setToldRemoved] = useState(false)
   const [removed, setRemoved] = useState(false)
+  /** The title of the game this player left, by their own choice. */
+  const [leftGame, setLeftGame] = useState<string | null>(null)
 
-  const lobbyQuery = useGetMyLobby({ query: { enabled: !toldRemoved, retry: false, refetchOnWindowFocus: false } })
+  const lobbyQuery = useGetMyLobby({ query: { enabled: !toldRemoved && leftGame === null, retry: false, refetchOnWindowFocus: false } })
   const { data: lobby, refetch } = lobbyQuery
   if (openedGame === null && lobby) setOpenedGame(lobby.sessionId)
   const joinedAnother = openedGame !== null && lobby !== undefined && lobby.sessionId !== openedGame
   const seatLost = lobbyQuery.error instanceof ApiError && lobbyQuery.error.status === 401
   // After a game, a seat just expires, and the page keeps showing how the game ended.
-  const seatGone = !joinedAnother && (toldRemoved || (seatLost && lobby !== undefined && lobby.state !== 'FINISHED'))
+  const seatGone = leftGame === null && !joinedAnother && (toldRemoved || (seatLost && lobby !== undefined && lobby.state !== 'FINISHED'))
 
   useEffect(() => {
     if (!seatGone || removed) return
@@ -53,8 +56,17 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
     return () => window.clearTimeout(timer)
   }, [openedGame, refetch, removed, seatGone, toldRemoved])
 
+  /** Told by the server's answer and by the live connection, in either order; the second changes nothing. */
+  const showLeft = useCallback(() => {
+    const queryKey = getGetMyLobbyQueryKey()
+    const left = queryClient.getQueryData<PlayerLobbyResponse>(queryKey)
+    if (!left) return
+    setLeftGame(left.title)
+    queryClient.removeQueries({ queryKey })
+  }, [queryClient])
+
   const sessionId = lobby?.sessionId
-  const listening = sessionId !== undefined && !seatGone && !removed && !joinedAnother && lobby?.state !== 'FINISHED'
+  const listening = sessionId !== undefined && leftGame === null && !seatGone && !removed && !joinedAnother && lobby?.state !== 'FINISHED'
 
   useEffect(() => {
     if (!listening) return
@@ -111,19 +123,22 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
       onConnectionStateChange: setConnection,
       onConnected: readAgain,
       onEvent: handleEvent,
-      onRefused: () => setToldRemoved(true),
+      onRefused: message => message === LEFT_GAME_MESSAGE ? showLeft() : setToldRemoved(true),
     })
     return () => {
       void handle.deactivate()
     }
-  }, [connectLive, listening, queryClient, sessionId])
+  }, [connectLive, listening, queryClient, sessionId, showLeft])
 
   return {
     lobbyQuery,
     connection,
-    status: joinedAnother ? 'joinedAnother' as const
-      : removed ? 'removed' as const
-        : seatLost && !lobby ? 'noSeat' as const : 'seated' as const,
+    status: leftGame !== null ? 'left' as const
+      : joinedAnother ? 'joinedAnother' as const
+        : removed ? 'removed' as const
+          : seatLost && !lobby ? 'noSeat' as const : 'seated' as const,
+    leftGame,
+    showLeft,
     openOtherGame: () => {
       setOpenedGame(null)
       setToldRemoved(false)

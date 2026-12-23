@@ -16,14 +16,19 @@ async function serveLobby(page: Page) {
       rounds: [{ roundNumber: 1, timeLimitMinutes: 8, state: 'PENDING' }, { roundNumber: 2, timeLimitMinutes: 8, state: 'PENDING' }],
     } as { state: string; rounds: object[]; hostAwaySince?: string; closesAt?: string; sessionId?: number; title?: string },
   }
-  await page.route('**/api/seats/me', route => state.seated
-    ? route.fulfill({
+  await page.route('**/api/seats/me', route => {
+    if (route.request().method() === 'DELETE') {
+      state.seated = false
+      return route.fulfill({ status: 204 })
+    }
+    if (!state.seated) return route.fulfill({ status: 401, json: { message: 'Not in a game', errors: [] } })
+    return route.fulfill({
       json: {
         sessionId: 10, title: 'Graph basics', serverTime: new Date().toISOString(), me: seat, ...state.lobby,
         players: names.map((nickname, index) => ({ playerId: index + 1, nickname, avatar: index === 0 ? seat.avatar : avatars[index] })),
       },
     })
-    : route.fulfill({ status: 401, json: { message: 'Not in a game', errors: [] } }))
+  })
   await page.route('**/api/seats/me/avatar', route => {
     seat.avatar = route.request().postDataJSON().avatar
     return route.fulfill({ json: seat })
@@ -89,6 +94,60 @@ for (const width of [320, 390, 1440]) {
     await expect(picker).toBeHidden()
     await expect(page.getByRole('region', { name: 'You' }).getByTestId('player-avatar-SQUARE')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Change avatar' })).toBeFocused()
+  })
+}
+
+for (const width of [320, 390, 1440]) {
+  test(`a player leaves the lobby for good at ${width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 700 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await serveLobby(page)
+    const live = await serveLive(page)
+    let connections = 0
+    page.on('websocket', socket => { if (socket.url().endsWith('/api/live')) connections += 1 })
+    await page.goto('/lobby')
+    await expect.poll(live.topics).toEqual([topic])
+    const connectedBefore = connections
+
+    const check = async (name: string, selector: string) => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      for (const dark of [false, true]) {
+        await theme(page, dark)
+        await settled(page)
+        expect(await contrastFailures(page.locator(selector))).toEqual([])
+        if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`${name}-${dark ? 'dark' : 'light'}-${width}.png`) })
+      }
+      await theme(page, false)
+    }
+    const leave = page.getByRole('banner').getByRole('button', { name: 'Leave' })
+    // The game's title keeps its room beside the button, and the button is big enough for a thumb.
+    expect(await page.getByRole('banner').getByText('Graph basics').evaluate(title => title.scrollWidth <= title.clientWidth)).toBe(true)
+    expect((await leave.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await check('leave-button', 'header p, header button')
+
+    await leave.focus()
+    await page.keyboard.press('Enter')
+    const question = page.getByRole('alertdialog', { name: 'Leave this game?' })
+    await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await check('leave-question', '[role=alertdialog] h2, [role=alertdialog] p, [role=alertdialog] button')
+    await page.keyboard.press('Escape')
+    await expect(question).toBeHidden()
+    await expect(leave).toBeFocused()
+
+    await leave.click()
+    await question.getByRole('button', { name: 'Leave' }).click()
+    await expect(page).toHaveURL(/\/join$/)
+    await expect(page.getByText('You left Graph basics.')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Game PIN' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Return to game' })).toHaveCount(0)
+    if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`left-${width}.png`) })
+
+    // Nothing connects again in the background: the client would try after 1 second.
+    await page.waitForTimeout(1_500)
+    expect(connections).toBe(connectedBefore)
+    // The lobby is not behind the Back button, and opening it by hand asks for the PIN.
+    await page.goto('/lobby')
+    await expect(page.getByText("You're not in this game. Enter the game PIN to join.")).toBeVisible()
   })
 }
 
