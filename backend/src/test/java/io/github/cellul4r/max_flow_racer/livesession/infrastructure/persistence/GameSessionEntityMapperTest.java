@@ -214,6 +214,27 @@ class GameSessionEntityMapperTest {
         assertEquals(closed, GameSessionEntityMapper.toDomain(entity));
     }
 
+    /** Each reason comes back as it was stored; it can't be worked out from the rounds (LS-8b). */
+    @Test
+    void writingBackAGameTheHostEndedOrNobodyPlayedStoresThatReason() {
+        Instant muchLater = DEADLINE.plus(GameSession.IDLE_LIMIT);
+        GameSessionEntity ended = savedEntity(41, 42);
+        GameSession endedByHost = GameSessionEntityMapper.toDomain(ended).closeByHost(CLOSED);
+        GameSessionEntityMapper.writeProgress(endedByHost, ended);
+        GameSessionEntity forgotten = savedEntity(41, 42);
+        GameSession openTooLong = GameSessionEntityMapper.toDomain(forgotten).startRound(1, 3, WHISTLE)
+                .endRound(1, RoundEndReason.TIME_UP, DEADLINE)
+                .closeAfterTooLong(muchLater);
+        GameSessionEntityMapper.writeProgress(openTooLong, forgotten);
+
+        assertEquals(GameEndReason.ENDED_BY_HOST, ended.getEndReason());
+        assertEquals(CLOSED, ended.getEndedAt());
+        assertEquals(endedByHost, GameSessionEntityMapper.toDomain(ended));
+        assertEquals(GameEndReason.OPEN_TOO_LONG, forgotten.getEndReason());
+        assertEquals(muchLater, forgotten.getEndedAt());
+        assertEquals(openTooLong, GameSessionEntityMapper.toDomain(forgotten));
+    }
+
     @Test
     void aStoredReasonThatContradictsTheRoundsIsRefusedOnLoad() {
         GameSessionEntity playedEveryRound = savedEntity(41);

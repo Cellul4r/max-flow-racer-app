@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, and V6 the host's absence and the game's end reason; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, and V7 two more end reasons; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -17,7 +17,7 @@ V1 enforces row checks, unique ordering/directed connections, at most one source
 - Deleting the source configuration sets `source_configuration_id` to NULL and keeps the session and its rounds. Deleting a problem used by a session round, or a session that has rounds, is restricted (FR-108).
 - `host_user_id` holds the temporary `X-Owner-Id` until HOST-AUTH adds its foreign key.
 
-Round timing and the session's `ended_at` came with V5, and the host's absence and the game's end reason with V6 (below). The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
+Round timing and the session's `ended_at` came with V5, the host's absence and the game's end reason with V6, and two more end reasons with V7 (below). The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
 
 [V3](../../backend/src/main/resources/db/migration/V3__create_participants_table.sql) (LIVE-SESSION LS-2) implements `participants`, the racer seats; the overview and DBML below keep the singular `participant` name. Settled here:
 
@@ -44,6 +44,13 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - `game_sessions.end_reason` is `COMPLETED` (the last round ended) or `HOST_LEFT` (the game closed because its host never came back), set exactly when the game is `FINISHED`. A `HOST_LEFT` game had its host away and closed no earlier than they left; its `ended_at` is the closing. Games already `FINISHED` before V6 are `COMPLETED`.
 - A closing never cuts a running round short, so only a `HOST_LEFT` game finishes with rounds it never started. That spans rows, so `GameSession` refuses a stored reason that contradicts the rounds when the game is loaded, and the adapter always writes the reason the domain works out (owner, 2026-12-22).
 - A partial index on `host_disconnected_at` over unfinished games whose host is away serves the closing job (LS-7d).
+
+[V7](../../backend/src/main/resources/db/migration/V7__add_game_closing_reasons.sql) (LIVE-SESSION LS-8b) lets a game finish before its last round for two more reasons. It adds no column:
+
+- `game_sessions.end_reason` may also be `ENDED_BY_HOST` (the host ended the game, FR-101) or `OPEN_TOO_LONG` (no round started for 8 hours). V6's rules hold for them too: a reason exactly when the game is `FINISHED`, and `ended_at` is the closing. Neither needs the host to be away.
+- The 8 hours count from `launched_at` and start again at each round's `ended_at` (owner, 2026-12-23). They are worked out in the domain (`GameSession.IDLE_LIMIT`) and not stored, like the host's 7 minutes.
+- Like `HOST_LEFT`, both finish a game with rounds it never started, and `GameSession` refuses a stored reason that contradicts the rounds.
+- A partial index on `launched_at` over games in `LOBBY` or `BETWEEN_ROUNDS` serves the job that closes forgotten games (LS-8c).
 
 ## Relationship overview
 
@@ -167,7 +174,7 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 ## Open decisions
 
 - Authentication method and account credential schema. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
-- Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, and host recovery by V6.
+- Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, host recovery by V6, and the host's own ending and the 8-hour limit by V7.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.
 - Retention, deletion/anonymization, and historical results visibility. The join-code format and reuse are settled by V2.

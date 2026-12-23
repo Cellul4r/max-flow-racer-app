@@ -79,8 +79,10 @@ public interface LiveUpdatesGateway {
     void hostAway(long sessionId, HostAbsence absence);
 
     /**
-     * The game closed because its host never came back (LS-7d, FR-106,
-     * FR-108); with the results of the rounds played and the standings so far.
+     * The game closed before its last round: its host never came back (LS-7d,
+     * FR-106), its host ended it (LS-8d, FR-101), or no round started for too
+     * long (LS-8c); with the results of the rounds played and the standings so
+     * far (FR-108).
      */
     void gameClosed(GameSession game, List<RoundResults> rounds, SessionStandings standings,
             List<Participant> players);

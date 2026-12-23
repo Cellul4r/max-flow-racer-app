@@ -14,6 +14,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.EndGameByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.game.GameSessionResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.game.LaunchSessionRequest;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
@@ -41,14 +42,17 @@ public class LiveSessionController {
 
     private final LaunchSessionUseCase launchUseCase;
     private final GetGameSessionUseCase getUseCase;
+    private final EndGameByHostUseCase endUseCase;
     private final Clock clock;
 
-    public LiveSessionController(LaunchSessionUseCase launchUseCase, GetGameSessionUseCase getUseCase, Clock clock) {
-        if (launchUseCase == null || getUseCase == null || clock == null) {
+    public LiveSessionController(LaunchSessionUseCase launchUseCase, GetGameSessionUseCase getUseCase,
+            EndGameByHostUseCase endUseCase, Clock clock) {
+        if (launchUseCase == null || getUseCase == null || endUseCase == null || clock == null) {
             throw new IllegalArgumentException("Live session use cases and clock must not be null");
         }
         this.launchUseCase = launchUseCase;
         this.getUseCase = getUseCase;
+        this.endUseCase = endUseCase;
         this.clock = clock;
     }
 
@@ -104,5 +108,32 @@ public class LiveSessionController {
             @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
             @PathVariable long id) {
         return GameSessionResponse.from(getUseCase.execute(hostId, id), clock.instant());
+    }
+
+    @Operation(operationId = "endGame",
+            description = "Ends the game for everyone now (FR-101). A running round ends with it: players still "
+                    + "solving get 0 points and finishers keep theirs. Results are kept and the join code is free "
+                    + "again. If the ended round was the last one, the game is COMPLETED, otherwise ENDED_BY_HOST. "
+                    + "A game that has already finished is returned unchanged.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The finished game, with why it ended",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = GameSessionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid host or session ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Session missing or hosted by someone else",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping(path = "/{id}/end", produces = "application/json")
+    public GameSessionResponse endGame(
+            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
+            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @PathVariable long id) {
+        return GameSessionResponse.from(endUseCase.execute(hostId, id), clock.instant());
     }
 }

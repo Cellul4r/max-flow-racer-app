@@ -3,18 +3,22 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptClosing;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndGameGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndedGame;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
@@ -47,11 +51,14 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * game, and saves only the round, so no two transactions wait for each other
  * in a circle.
  *
+ * <p>The host's end of the whole game (LS-8d) goes the same way: it ends the
+ * running round, if there is one, and closes the game in the same commit.
+ *
  * <p>Not component-scanned: {@code LiveSessionConfiguration} registers it as
- * the single {@code EndRoundGateway} and {@code RoundTimerGateway} bean, like
- * every adapter in this project.
+ * the single {@code EndRoundGateway}, {@code EndGameGateway}, and
+ * {@code RoundTimerGateway} bean, like every adapter in this project.
  */
-public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway, RoundPlaceGateway {
+public class JpaRoundEndingAdapter implements EndRoundGateway, EndGameGateway, RoundTimerGateway, RoundPlaceGateway {
 
     private final GameSessionJpaRepository sessions;
     private final SessionRoundJpaRepository rounds;
@@ -90,6 +97,30 @@ public class JpaRoundEndingAdapter implements EndRoundGateway, RoundTimerGateway
         }
         ShutRound shut = shutTheDoor(entity, roundNumber);
         return new RoundControlResult.Done(end(game, entity, shut, RoundEndReason.HOST, now));
+    }
+
+    @Override
+    @Transactional
+    public Optional<EndedGame> endGameByHost(long sessionId, long hostId, Instant now) {
+        return sessions.findLockedByIdAndHostUserId(sessionId, hostId).map(entity -> endGame(entity, now));
+    }
+
+    /** Ends the running round first, if there is one; after the last round nothing is left to close. */
+    private EndedGame endGame(GameSessionEntity entity, Instant now) {
+        GameSession game = GameSessionEntityMapper.toDomain(entity);
+        OptionalInt running = game.rounds().stream()
+                .filter(SessionRound::isRunning)
+                .mapToInt(SessionRound::roundNumber)
+                .findFirst();
+        if (running.isPresent()) {
+            game = end(game, entity, shutTheDoor(entity, running.getAsInt()), RoundEndReason.HOST, now);
+        }
+        if (game.state() == SessionState.FINISHED) {
+            return new EndedGame(game, running, false);
+        }
+        GameSession closed = game.closeByHost(now);
+        GameSessionEntityMapper.writeProgress(closed, entity);
+        return new EndedGame(closed, running, true);
     }
 
     @Override

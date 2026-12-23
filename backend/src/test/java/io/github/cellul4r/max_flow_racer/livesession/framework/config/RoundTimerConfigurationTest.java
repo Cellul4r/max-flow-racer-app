@@ -17,6 +17,7 @@ import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseIdleGamesUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.framework.scheduling.RoundTimerJob;
 
@@ -26,7 +27,8 @@ class RoundTimerConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(RoundTimerConfiguration.class)
             .withBean(CloseDueRoundsUseCase.class, () -> mock(CloseDueRoundsUseCase.class))
-            .withBean(CloseAbandonedGamesUseCase.class, () -> mock(CloseAbandonedGamesUseCase.class));
+            .withBean(CloseAbandonedGamesUseCase.class, () -> mock(CloseAbandonedGamesUseCase.class))
+            .withBean(CloseIdleGamesUseCase.class, () -> mock(CloseIdleGamesUseCase.class));
 
     @Test
     void theJobTicksEverySecondByDefault() {
@@ -53,12 +55,13 @@ class RoundTimerConfigurationTest {
                 });
     }
 
-    /** LS-7d: games whose host stays away close by default, in dev too (owner, 2026-12-22). */
+    /** LS-7d, LS-8c: abandoned and forgotten games close by default, in dev too (owner, 2026-12-22). */
     @Test
-    void theJobClosesAbandonedGamesByDefault() {
+    void theJobClosesAbandonedAndForgottenGamesByDefault() {
         runner.run(context -> {
             context.getBean(RoundTimerJob.class).tick();
             verify(context.getBean(CloseAbandonedGamesUseCase.class)).execute();
+            verify(context.getBean(CloseIdleGamesUseCase.class)).execute();
         });
     }
 

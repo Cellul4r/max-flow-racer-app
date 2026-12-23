@@ -4,6 +4,7 @@ import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSes
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.OptionalLong;
@@ -30,7 +31,8 @@ class GameSessionResponseTest {
 
         assertEquals(new GameSessionResponse(9, "012345", SessionState.LOBBY, 5L, "Friday race",
                 "Two rounds before lunch", Difficulty.MEDIUM, GameMode.CHALLENGE, true, false, LAUNCHED,
-                List.of(pending(1, 41, 5), pending(2, 42, 10)), null, null, null, SERVER_TIME),
+                List.of(pending(1, 41, 5), pending(2, 42, 10)), null, null, LAUNCHED.plus(Duration.ofHours(8)),
+                null, SERVER_TIME),
                 response);
     }
 
@@ -93,6 +95,18 @@ class GameSessionResponseTest {
         assertNull(left.hostAwaySince());
         assertNull(left.closesAt());
         assertEquals(GameEndReason.COMPLETED, GameSessionResponse.from(played, SERVER_TIME).endReason());
+        assertNull(left.openUntil());
+    }
+
+    /** LS-8d: the host's page warns shortly before; a running round is never cut short, so it has no limit. */
+    @Test
+    void anOpenGameSaysWhenItClosesIfNoRoundStarts() {
+        Instant roundEnd = GO.plusSeconds(60);
+        GameSession running = startedSession(9);
+
+        assertNull(GameSessionResponse.from(running, SERVER_TIME).openUntil());
+        assertEquals(roundEnd.plus(Duration.ofHours(8)), GameSessionResponse
+                .from(running.endRound(1, RoundEndReason.HOST, roundEnd), SERVER_TIME).openUntil());
     }
 
     @Test

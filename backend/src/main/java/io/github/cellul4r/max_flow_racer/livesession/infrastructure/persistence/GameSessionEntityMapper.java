@@ -9,6 +9,7 @@ import java.util.function.Function;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameClosing;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
@@ -58,7 +59,7 @@ public final class GameSessionEntityMapper {
         return new GameSession(entity.getId(), entity.getHostUserId(),
                 source == null ? OptionalLong.empty() : OptionalLong.of(source),
                 new JoinCode(entity.getJoinCode()), settings, entity.getState(), entity.getLaunchedAt(),
-                new RoundSchedule<>(rounds), hostAbsenceOf(entity), closedAtOf(entity));
+                new RoundSchedule<>(rounds), hostAbsenceOf(entity), closingOf(entity));
     }
 
     static HostAbsence hostAbsenceOf(GameSessionEntity entity) {
@@ -67,15 +68,16 @@ public final class GameSessionEntityMapper {
     }
 
     /**
-     * A game closed for its host stores its closing as its end. Whether that
-     * fits the rounds spans rows, which no CHECK can see, so GameSession
+     * A game that closed stores its closing as its end and reason. Whether
+     * that fits the rounds spans rows, which no CHECK can see, so GameSession
      * refuses a stored reason that contradicts them.
      */
-    private static Optional<Instant> closedAtOf(GameSessionEntity entity) {
-        if (entity.getEndReason() != GameEndReason.HOST_LEFT) {
+    private static Optional<GameClosing> closingOf(GameSessionEntity entity) {
+        GameEndReason reason = entity.getEndReason();
+        if (reason == null || reason == GameEndReason.COMPLETED) {
             return Optional.empty();
         }
-        return Optional.ofNullable(entity.getEndedAt());
+        return Optional.of(new GameClosing(entity.getEndedAt(), reason));
     }
 
     /**

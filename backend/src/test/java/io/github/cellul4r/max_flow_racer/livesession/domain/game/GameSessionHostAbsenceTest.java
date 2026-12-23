@@ -45,7 +45,7 @@ class GameSessionHostAbsenceTest {
         GameSession game = lobbyGame(2);
 
         assertEquals(HostAbsence.none(), game.hostAbsence());
-        assertEquals(Optional.empty(), game.closedAt());
+        assertEquals(Optional.empty(), game.closing());
         assertEquals(Optional.empty(), game.endReason());
     }
 
@@ -133,7 +133,7 @@ class GameSessionHostAbsenceTest {
         GameSession closed = between.closeForAbsentHost(closing);
 
         assertEquals(SessionState.FINISHED, closed.state());
-        assertEquals(Optional.of(closing), closed.closedAt());
+        assertEquals(Optional.of(new GameClosing(closing, GameEndReason.HOST_LEFT)), closed.closing());
         assertEquals(Optional.of(closing), closed.endedAt());
         assertEquals(Optional.of(GameEndReason.HOST_LEFT), closed.endReason());
         assertEquals(between.rounds(), closed.rounds());
@@ -164,7 +164,7 @@ class GameSessionHostAbsenceTest {
                 .endRound(1, RoundEndReason.TIME_UP, ROUND_ONE_STOP);
 
         assertEquals(Optional.of(GameEndReason.COMPLETED), finished.endReason());
-        assertEquals(Optional.empty(), finished.closedAt());
+        assertEquals(Optional.empty(), finished.closing());
         assertEquals(Optional.of(ROUND_ONE_STOP), finished.endedAt());
     }
 
@@ -200,7 +200,8 @@ class GameSessionHostAbsenceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> game(SessionState.LOBBY, pendingRounds(2), null, Optional.empty()));
         assertThrows(IllegalArgumentException.class,
-                () -> game(SessionState.LOBBY, pendingRounds(2), HostAbsence.none(), null));
+                () -> new GameSession(1, HOST, OptionalLong.of(CONFIGURATION), CODE, SETTINGS, SessionState.LOBBY, NOW,
+                        pendingRounds(2), HostAbsence.none(), null));
         assertThrows(IllegalArgumentException.class, () -> lobbyGame(2).hostLeft(null));
         assertThrows(IllegalArgumentException.class, () -> lobbyGame(2).isDueToCloseAt(null));
     }
@@ -208,6 +209,6 @@ class GameSessionHostAbsenceTest {
     private static GameSession game(SessionState state, RoundSchedule<SessionRound> rounds, HostAbsence absence,
             Optional<Instant> closedAt) {
         return new GameSession(1, HOST, OptionalLong.of(CONFIGURATION), CODE, SETTINGS, state, NOW, rounds, absence,
-                closedAt);
+                closedAt.map(at -> new GameClosing(at, GameEndReason.HOST_LEFT)));
     }
 }

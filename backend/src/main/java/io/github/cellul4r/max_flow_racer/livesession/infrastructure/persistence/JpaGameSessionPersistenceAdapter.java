@@ -31,8 +31,9 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * ask the domain ({@code GameSession#refusalToStart}) with the active players
  * counted under the lock, and write only what it allows. Joins and removals
  * lock the same row, so they take turns with the start. The host leaving and
- * returning (LS-7c), and the closing for an absent host (LS-7d), lock it the
- * same way, so whichever comes second sees what the first did.
+ * returning (LS-7c), and the closing for an absent host (LS-7d) or after too
+ * long (LS-8c), lock it the same way, so whichever comes second sees what the
+ * first did.
  *
  * <p>Not component-scanned: {@code LiveSessionConfiguration} registers it as
  * the single {@code GameSessionRepository} bean, like every adapter in this
@@ -139,6 +140,28 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
             return false;
         }
         GameSessionEntityMapper.writeProgress(game.closeForAbsentHost(now), entity);
+        return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Long> findGamesIdleSince(Instant latest) {
+        return sessions.findIdleSince(latest);
+    }
+
+    @Override
+    @Transactional
+    public boolean closeIfOpenTooLong(long gameId, Instant now) {
+        Optional<GameSessionEntity> locked = sessions.findLockedById(gameId);
+        if (locked.isEmpty()) {
+            return false;
+        }
+        GameSessionEntity entity = locked.get();
+        GameSession game = GameSessionEntityMapper.toDomain(entity);
+        if (!game.isOpenTooLongAt(now)) {
+            return false;
+        }
+        GameSessionEntityMapper.writeProgress(game.closeAfterTooLong(now), entity);
         return true;
     }
 

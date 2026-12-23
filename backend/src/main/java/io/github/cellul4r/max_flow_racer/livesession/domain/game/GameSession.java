@@ -1,7 +1,9 @@
 package io.github.cellul4r.max_flow_racer.livesession.domain.game;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -27,10 +29,13 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
  * <p>A host who goes away leaves the game running (FR-104): the
  * {@link HostAbsence} only records since when. Once its grace and suspension
  * have passed and no round is running, the game closes gracefully
- * ({@link #closeForAbsentHost}): it is FINISHED at {@code closedAt} with end
- * reason {@link GameEndReason#HOST_LEFT} and keeps the rounds it played
- * (FR-106 to FR-109). Only a closed game finishes with rounds it never
- * started, which is how the end reason is told apart without storing it.
+ * ({@link #closeForAbsentHost}, FR-106 to FR-109).
+ *
+ * <p>A game also closes when its host ends it ({@link #closeByHost}, FR-101),
+ * or when no round has started for {@link #IDLE_LIMIT}
+ * ({@link #closeAfterTooLong}), so a forgotten game gives its join code back.
+ * However it closes, it is FINISHED with a {@link GameClosing} and keeps the
+ * rounds it played, and only a closed game has rounds it never started.
  */
 public record GameSession(
         long id,
@@ -42,7 +47,14 @@ public record GameSession(
         Instant launchedAt,
         RoundSchedule<SessionRound> schedule,
         HostAbsence hostAbsence,
-        Optional<Instant> closedAt) {
+        Optional<GameClosing> closing) {
+
+    /**
+     * How long a game stays open without a round starting (owner, 2026-12-23).
+     * Shorter than the players' 12-hour seat cookie, so nobody loses their
+     * seat while they wait.
+     */
+    public static final Duration IDLE_LIMIT = Duration.ofHours(8);
 
     public GameSession {
         if (id <= 0) {
@@ -58,15 +70,15 @@ public record GameSession(
         if (joinCode == null || settings == null || state == null || launchedAt == null || schedule == null) {
             throw new IllegalArgumentException("Session values must not be null");
         }
-        if (hostAbsence == null || closedAt == null) {
-            throw new IllegalArgumentException("Host absence and closing time must not be null");
+        if (hostAbsence == null || closing == null) {
+            throw new IllegalArgumentException("Host absence and closing must not be null");
         }
         requireRoundsStartInOrder(schedule.rounds());
         requireRunningRoundOnlyInRound(state, schedule.rounds());
-        requireClosingOnlyForUnplayedRounds(state, schedule.rounds(), closedAt, launchedAt);
+        requireClosingOnlyForUnplayedRounds(state, schedule.rounds(), closing, launchedAt);
     }
 
-    /** A game whose host is present and that has not been closed for an absent host. */
+    /** A game whose host is present and that has not been closed. */
     public GameSession(long id, long hostId, OptionalLong sourceConfigurationId, JoinCode joinCode,
             GameSettings settings, SessionState state, Instant launchedAt, RoundSchedule<SessionRound> schedule) {
         this(id, hostId, sourceConfigurationId, joinCode, settings, state, launchedAt, schedule, HostAbsence.none(),
@@ -85,15 +97,15 @@ public record GameSession(
 
     /**
      * When the game finished: the end of its last round, once FINISHED
-     * (FR-047), or when it closed for an absent host. Derived from the
-     * rounds otherwise, so the two can never disagree.
+     * (FR-047), or when it closed. Derived from the rounds otherwise, so the
+     * two can never disagree.
      */
     public Optional<Instant> endedAt() {
         if (state != SessionState.FINISHED) {
             return Optional.empty();
         }
-        if (closedAt.isPresent()) {
-            return closedAt;
+        if (closing.isPresent()) {
+            return closing.map(GameClosing::at);
         }
         return rounds().getLast().ending().map(RoundEnding::endedAt);
     }
@@ -103,7 +115,7 @@ public record GameSession(
         if (state != SessionState.FINISHED) {
             return Optional.empty();
         }
-        return Optional.of(closedAt.isPresent() ? GameEndReason.HOST_LEFT : GameEndReason.COMPLETED);
+        return Optional.of(closing.map(GameClosing::reason).orElse(GameEndReason.COMPLETED));
     }
 
     /**
@@ -149,8 +161,50 @@ public record GameSession(
         if (!isDueToCloseAt(now)) {
             throw new IllegalStateException("This game is not due to close");
         }
-        return new GameSession(id, hostId, sourceConfigurationId, joinCode, settings, SessionState.FINISHED,
-                launchedAt, schedule, hostAbsence, Optional.of(now));
+        return closed(now, GameEndReason.HOST_LEFT);
+    }
+
+    /**
+     * When the game closes if no round starts: {@link #IDLE_LIMIT} after its
+     * last round ended, or after the launch while none has. Empty while a
+     * round is running, which is never cut short, and once FINISHED.
+     */
+    public Optional<Instant> openUntil() {
+        if (state == SessionState.FINISHED || runningRound().isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(idleSince().plus(IDLE_LIMIT));
+    }
+
+    /** True once no round has started for {@link #IDLE_LIMIT}, whether the host is there or not. */
+    public boolean isOpenTooLongAt(Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("Time must not be null");
+        }
+        return openUntil().filter(until -> !now.isBefore(until)).isPresent();
+    }
+
+    /** Closes a game nobody has played for too long: FINISHED now, keeping the rounds played. */
+    public GameSession closeAfterTooLong(Instant now) {
+        if (!isOpenTooLongAt(now)) {
+            throw new IllegalStateException("This game has not been open for too long");
+        }
+        return closed(now, GameEndReason.OPEN_TOO_LONG);
+    }
+
+    /**
+     * The host ends the game before its last round (FR-101): FINISHED now,
+     * keeping the rounds played. A running round has to end first
+     * ({@link #endRound}), so its players are scored.
+     */
+    public GameSession closeByHost(Instant now) {
+        if (now == null) {
+            throw new IllegalArgumentException("Time must not be null");
+        }
+        if (state == SessionState.FINISHED || runningRound().isPresent()) {
+            throw new IllegalStateException("Only an unfinished game without a running round can be ended");
+        }
+        return closed(now, GameEndReason.ENDED_BY_HOST);
     }
 
     /** Why the host may not start this round now; empty when they may (FR-035, FR-047). */
@@ -213,6 +267,20 @@ public record GameSession(
         return with(rounds, roundsLeft ? SessionState.BETWEEN_ROUNDS : SessionState.FINISHED);
     }
 
+    /** Since when nothing has been played: the end of the last round, or the launch. */
+    private Instant idleSince() {
+        return rounds().stream()
+                .flatMap(round -> round.ending().stream())
+                .map(RoundEnding::endedAt)
+                .max(Comparator.naturalOrder())
+                .orElse(launchedAt);
+    }
+
+    private GameSession closed(Instant now, GameEndReason reason) {
+        return new GameSession(id, hostId, sourceConfigurationId, joinCode, settings, SessionState.FINISHED,
+                launchedAt, schedule, hostAbsence, Optional.of(new GameClosing(now, reason)));
+    }
+
     private Optional<SessionRound> findRound(int roundNumber) {
         return rounds().stream().filter(round -> round.roundNumber() == roundNumber).findFirst();
     }
@@ -235,12 +303,12 @@ public record GameSession(
 
     private GameSession with(List<SessionRound> rounds, SessionState newState) {
         return new GameSession(id, hostId, sourceConfigurationId, joinCode, settings, newState, launchedAt,
-                new RoundSchedule<>(rounds), hostAbsence, closedAt);
+                new RoundSchedule<>(rounds), hostAbsence, closing);
     }
 
     private GameSession withHostAbsence(HostAbsence newAbsence) {
         return new GameSession(id, hostId, sourceConfigurationId, joinCode, settings, state, launchedAt, schedule,
-                newAbsence, closedAt);
+                newAbsence, closing);
     }
 
     private static void refuseIfAny(Optional<RoundControlRefusal> refusal) {
@@ -259,19 +327,15 @@ public record GameSession(
         }
     }
 
-    /**
-     * Only a game closed for its absent host is FINISHED with rounds it never
-     * started, and only such a game has a closing time.
-     */
+    /** Only a closed game is FINISHED with rounds it never started, and only such a game has a closing. */
     private static void requireClosingOnlyForUnplayedRounds(SessionState state, List<SessionRound> rounds,
-            Optional<Instant> closedAt, Instant launchedAt) {
+            Optional<GameClosing> closing, Instant launchedAt) {
         boolean unplayedRounds = rounds.stream().anyMatch(round -> !round.isStarted());
         boolean closable = state == SessionState.FINISHED && unplayedRounds;
-        if (closedAt.isPresent() != closable) {
-            throw new IllegalArgumentException(
-                    "Only a finished game with rounds it never started was closed for its host");
+        if (closing.isPresent() != closable) {
+            throw new IllegalArgumentException("Only a finished game with rounds it never started was closed");
         }
-        if (closedAt.isPresent() && closedAt.get().isBefore(launchedAt)) {
+        if (closing.isPresent() && closing.get().at().isBefore(launchedAt)) {
             throw new IllegalArgumentException("A game cannot close before it was launched");
         }
     }

@@ -792,7 +792,77 @@ export function useGetGameSession<TData = Awaited<ReturnType<typeof getGameSessi
 
 
 
-export const getListLobbyPlayersUrl = (sessionId: number,) => {
+export const getEndGameUrl = (id: number,) => {
+
+
+
+
+  return `/api/sessions/${id}/end`
+}
+
+/**
+ * Ends the game for everyone now (FR-101). A running round ends with it: players still solving get 0 points and finishers keep theirs. Results are kept and the join code is free again. If the ended round was the last one, the game is COMPLETED, otherwise ENDED_BY_HOST. A game that has already finished is returned unchanged.
+ */
+export const endGame = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameSessionResponse> => {
+
+  return apiFetch<GameSessionResponse>(getEndGameUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndGameMutationKey = () => ['endGame'] as const;
+
+export const getEndGameMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endGame>>, TError,EndGameMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endGame>>, TError,EndGameMutationVariables, TContext> => {
+
+const mutationKey = getEndGameMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endGame>>, EndGameMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  endGame(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndGameMutationResult = NonNullable<Awaited<ReturnType<typeof endGame>>>
+
+    export type EndGameMutationError = ErrorType<ApiErrorResponse>
+    export type EndGameMutationVariables = {id: number}
+
+    export const useEndGame = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endGame>>, TError,EndGameMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endGame>>,
+        TError,
+        EndGameMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndGameMutationOptions(options), queryClient);
+    }
+    export const getListLobbyPlayersUrl = (sessionId: number,) => {
 
 
 

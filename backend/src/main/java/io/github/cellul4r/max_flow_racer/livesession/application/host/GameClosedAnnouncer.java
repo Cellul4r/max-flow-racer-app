@@ -15,8 +15,8 @@ import io.github.cellul4r.max_flow_racer.livesession.application.results.GetGame
 import io.github.cellul4r.max_flow_racer.livesession.application.results.ResultsReaders;
 
 /**
- * Tells everyone that a game closed because its host never came back
- * (LS-7d), with the standings of the rounds played (FR-108). Like
+ * Tells everyone that a game closed before its last round, for whichever
+ * reason (LS-7d, LS-8), with the standings of the rounds played (FR-108). Like
  * {@code RoundEndAnnouncer}, it reads them the way the results pages do, runs
  * after the closing was committed, and never fails it.
  */

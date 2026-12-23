@@ -7,15 +7,19 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndGameGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndedGame;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
@@ -26,7 +30,8 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
  * kept here: a test says which rounds everyone has finished. Closing the
  * attempts, the locks, and the round door are covered by the JPA adapter tests.
  */
-public final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGateway, RoundPlaceGateway {
+public final class InMemoryRoundEndings implements EndRoundGateway, EndGameGateway, RoundTimerGateway,
+        RoundPlaceGateway {
     private final InMemoryGameSessionRepository sessions;
     private final Map<Long, RoundPlace> roundsById = new HashMap<>();
     private final Set<Long> finishedByEveryone = new HashSet<>();
@@ -65,6 +70,18 @@ public final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGa
         GameSession game = found.get();
         Optional<RoundControlResult> refused = game.refusalToEnd(roundNumber).map(RoundControlResult.Refused::new);
         return refused.orElseGet(() -> new RoundControlResult.Done(end(game, roundNumber, RoundEndReason.HOST, now)));
+    }
+
+    @Override
+    public Optional<EndedGame> endGameByHost(long sessionId, long hostId, Instant now) {
+        return sessions.findByIdAndHostId(sessionId, hostId).map(found -> {
+            Optional<Integer> running = found.runningRound().map(SessionRound::roundNumber);
+            GameSession game = running.map(round -> end(found, round, RoundEndReason.HOST, now)).orElse(found);
+            boolean closes = game.state() != SessionState.FINISHED;
+            GameSession ended = closes ? game.closeByHost(now) : game;
+            sessions.store(ended);
+            return new EndedGame(ended, running.map(OptionalInt::of).orElseGet(OptionalInt::empty), closes);
+        });
     }
 
     @Override
@@ -115,7 +132,7 @@ public final class InMemoryRoundEndings implements EndRoundGateway, RoundTimerGa
                 activated += (int) rounds.stream().filter(round -> !game.rounds().contains(round)).count();
                 sessions.store(new GameSession(game.id(), game.hostId(), game.sourceConfigurationId(),
                         game.joinCode(), game.settings(), game.state(), game.launchedAt(), new RoundSchedule<>(rounds),
-                        game.hostAbsence(), game.closedAt()));
+                        game.hostAbsence(), game.closing()));
             }
         }
         return activated;

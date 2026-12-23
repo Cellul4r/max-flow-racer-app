@@ -40,6 +40,9 @@ public record GameSessionResponse(
         @Schema(description = "When the game closes at the earliest if the host stays away; a running round ends on "
                 + "its own first. Null when hostAwaySince is.")
         Instant closesAt,
+        @Schema(description = "When the game closes if no round starts: 8 hours after its launch, or after its last "
+                + "round ended. Null while a round is running, which is never cut short, and once the game is FINISHED.")
+        Instant openUntil,
         @Schema(description = "Why the game is FINISHED; null until then.") GameEndReason endReason,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant serverTime) {
 
@@ -63,6 +66,7 @@ public record GameSessionResponse(
                 session.rounds().stream().map(round -> SessionRoundResponse.from(round, serverTime)).toList(),
                 absence.since().orElse(null),
                 absence.closesAt().orElse(null),
+                session.openUntil().orElse(null),
                 session.endReason().orElse(null),
                 serverTime);
     }

@@ -120,6 +120,10 @@ public final class LiveGameSteps {
                 .header(OWNER_HEADER, game.host()));
     }
 
+    public ResultActions endGame(Game game) throws Exception {
+        return mvc.perform(post("/api/sessions/%d/end".formatted(game.id())).header(OWNER_HEADER, game.host()));
+    }
+
     /** As if the round had started 6 minutes ago, so its 5 minutes are up. */
     public void moveRoundIntoThePast(Game game, int roundNumber) {
         jdbc.update("""

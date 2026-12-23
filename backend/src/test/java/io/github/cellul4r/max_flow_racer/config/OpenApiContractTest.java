@@ -203,6 +203,7 @@ class OpenApiContractTest extends PostgresContainerTest {
     void documentsSessionLaunchAndReadWithTheOwnerHeaderAndATextJoinCode() throws Exception {
         String launch = "$.paths['/api/sessions'].post";
         String get = "$.paths['/api/sessions/{id}'].get";
+        String end = "$.paths['/api/sessions/{id}/end'].post";
         String json = ".content['application/json'].schema['$ref']";
         String response = "#/components/schemas/GameSessionResponse";
         String error = "#/components/schemas/ApiErrorResponse";
@@ -215,14 +216,18 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath(launch + ".responses['201']" + json).value(response))
                 .andExpect(jsonPath(get + ".operationId").value("getGameSession"))
                 .andExpect(jsonPath(get + ".responses['200']" + json).value(response))
-                .andExpect(jsonPath(get + ".responses['503']").doesNotExist());
+                .andExpect(jsonPath(get + ".responses['503']").doesNotExist())
+                .andExpect(jsonPath(end + ".operationId").value("endGame"))
+                .andExpect(jsonPath(end + ".responses['200']" + json).value(response))
+                .andExpect(jsonPath(end + ".responses['409']").doesNotExist());
         for (String status : new String[] {"400", "404", "503", "500"}) {
             result.andExpect(jsonPath(launch + ".responses['" + status + "']" + json).value(error));
         }
         for (String status : new String[] {"400", "404", "500"}) {
-            result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error));
+            result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error))
+                    .andExpect(jsonPath(end + ".responses['" + status + "']" + json).value(error));
         }
-        for (String operation : new String[] {launch, get}) {
+        for (String operation : new String[] {launch, get, end}) {
             result.andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].in")
                             .value(hasItem("header")))
                     .andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].required")
@@ -255,11 +260,16 @@ class OpenApiContractTest extends PostgresContainerTest {
             result.andExpect(jsonPath(schema + ".properties.hostAwaySince.format").value("date-time"))
                     .andExpect(jsonPath(schema + ".properties.closesAt.format").value("date-time"))
                     .andExpect(jsonPath(schema + ".properties.endReason.enum")
-                            .value(contains("COMPLETED", "HOST_LEFT")))
+                            .value(contains("COMPLETED", "HOST_LEFT", "ENDED_BY_HOST", "OPEN_TOO_LONG")))
                     .andExpect(jsonPath(schema + ".required").value(not(hasItem("hostAwaySince"))))
                     .andExpect(jsonPath(schema + ".required").value(not(hasItem("closesAt"))))
                     .andExpect(jsonPath(schema + ".required").value(not(hasItem("endReason"))));
         }
+        result.andExpect(jsonPath("$.components.schemas.GameSessionResponse.properties.openUntil.format")
+                        .value("date-time"))
+                .andExpect(jsonPath("$.components.schemas.GameSessionResponse.required")
+                        .value(not(hasItem("openUntil"))))
+                .andExpect(jsonPath("$.components.schemas.PlayerLobbyResponse.properties.openUntil").doesNotExist());
     }
 
     /**

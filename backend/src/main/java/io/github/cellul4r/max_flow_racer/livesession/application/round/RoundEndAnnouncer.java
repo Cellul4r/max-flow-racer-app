@@ -22,10 +22,11 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
  * the host's button, the deadline job, and everyone finishing. It reads the
  * round's results the way the results pages do, so the announcement and a
  * later page read always agree, and after the last round it also announces
- * the game's final results. A game closed for its absent host right after the
- * round is not announced here: {@code GameClosedAnnouncer} does that (LS-7d). It runs after the end was committed, and never
- * fails it: a read or send that goes wrong is logged, and browsers can read
- * the results over HTTP.
+ * the game's final results. A game closed right after the round, for its
+ * absent host or by its host, is not announced here:
+ * {@code GameClosedAnnouncer} does that (LS-7d, LS-8d). It runs after the end
+ * was committed, and never fails it: a read or send that goes wrong is
+ * logged, and browsers can read the results over HTTP.
  */
 public final class RoundEndAnnouncer {
     private static final Logger LOG = LoggerFactory.getLogger(RoundEndAnnouncer.class);

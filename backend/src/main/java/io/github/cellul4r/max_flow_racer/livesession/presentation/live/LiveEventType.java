@@ -22,6 +22,6 @@ public enum LiveEventType {
     HOST_BACK,
     /** The host has been away for the grace, so players wait for them (LS-7d); data says since when. */
     HOST_AWAY,
-    /** The game closed because its host never came back (LS-7d); data is the standings so far. */
+    /** The game closed before its last round (LS-7d, LS-8); data is the standings so far, and the game view says why. */
     GAME_CLOSED
 }

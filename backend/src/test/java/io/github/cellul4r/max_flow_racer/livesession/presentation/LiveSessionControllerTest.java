@@ -9,7 +9,6 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -40,6 +39,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.error.game.Join
 import io.github.cellul4r.max_flow_racer.livesession.application.error.game.LaunchConfigurationNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.EndGameByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.ServerClock;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 
@@ -59,6 +59,9 @@ class LiveSessionControllerTest {
 
     @MockitoBean
     private GetGameSessionUseCase get;
+
+    @MockitoBean
+    private EndGameByHostUseCase end;
 
     // --- launch: success ---
 
@@ -88,8 +91,41 @@ class LiveSessionControllerTest {
 
         mvc.perform(get(URL + "/9").header(OWNER_HEADER, HOST))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(16))
+                .andExpect(jsonPath("$.length()").value(17))
                 .andExpect(jsonPath("$.sourceConfigurationId").value(nullValue()));
+    }
+
+    // --- end: LS-8d ---
+
+    @Test
+    void endPassesTheHostAndSessionAndReturnsTheEndedGame() throws Exception {
+        when(end.execute(HOST, 9)).thenReturn(session(9, OptionalLong.of(5)).closeByHost(SERVER_TIME));
+
+        mvc.perform(post(URL + "/9/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(17))
+                .andExpect(jsonPath("$.state").value("FINISHED"))
+                .andExpect(jsonPath("$.endReason").value("ENDED_BY_HOST"))
+                .andExpect(jsonPath("$.openUntil").value(nullValue()))
+                .andExpect(jsonPath("$.serverTime").value(SERVER_TIME.toString()));
+        verify(end).execute(HOST, 9);
+    }
+
+    @Test
+    void endReportsAMissingOrUnownedSessionAs404() throws Exception {
+        when(end.execute(HOST, 9)).thenThrow(new GameSessionNotFoundException());
+
+        mvc.perform(post(URL + "/9/end").header(OWNER_HEADER, HOST))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
+    }
+
+    @Test
+    void endNeedsTheOwnerHeader() throws Exception {
+        mvc.perform(post(URL + "/9/end"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
+        verifyNoInteractions(end);
     }
 
     // --- errors mapped by LiveSessionExceptionHandler ---
@@ -202,11 +238,10 @@ class LiveSessionControllerTest {
     @Test
     void refusesMissingUseCases() {
         Clock clock = Clock.systemUTC();
-        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(null, get, clock));
-        assertThrows(IllegalArgumentException.class,
-                () -> new LiveSessionController(mock(LaunchSessionUseCase.class), null, clock));
-        assertThrows(IllegalArgumentException.class,
-                () -> new LiveSessionController(mock(LaunchSessionUseCase.class), get, null));
+        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(null, get, end, clock));
+        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(launch, null, end, clock));
+        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(launch, get, null, clock));
+        assertThrows(IllegalArgumentException.class, () -> new LiveSessionController(launch, get, end, null));
     }
 
     private ResultActions postLaunch(String body) throws Exception {
@@ -217,7 +252,7 @@ class LiveSessionControllerTest {
     /** Session 9 from the fixtures: code 012345, source 5, two PENDING rounds. */
     private static void expectSessionNine(ResultActions result) throws Exception {
         result.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(16))
+                .andExpect(jsonPath("$.length()").value(17))
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.joinCode").value("012345"))
                 .andExpect(content().string(containsString("\"joinCode\":\"012345\"")))
@@ -233,6 +268,7 @@ class LiveSessionControllerTest {
                 .andExpect(jsonPath("$.rounds.length()").value(2))
                 .andExpect(jsonPath("$.hostAwaySince").value(nullValue()))
                 .andExpect(jsonPath("$.closesAt").value(nullValue()))
+                .andExpect(jsonPath("$.openUntil").value("2026-12-04T17:30:00Z"))
                 .andExpect(jsonPath("$.endReason").value(nullValue()))
                 .andExpect(jsonPath("$.serverTime").value(SERVER_TIME.toString()))
                 .andExpect(jsonPath("$.rounds[0].length()").value(9))

@@ -12,6 +12,8 @@ import java.util.function.LongToIntFunction;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameClosing;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
@@ -65,11 +67,12 @@ public final class InMemoryGameSessionRepository implements GameSessionRepositor
         if (state == SessionState.FINISHED && unplayedRounds) {
             HostAbsence absence = HostAbsence.since(s.launchedAt());
             sessions.put(id, new GameSession(s.id(), s.hostId(), s.sourceConfigurationId(), s.joinCode(),
-                    s.settings(), state, s.launchedAt(), s.schedule(), absence, absence.closesAt()));
+                    s.settings(), state, s.launchedAt(), s.schedule(), absence,
+                    absence.closesAt().map(at -> new GameClosing(at, GameEndReason.HOST_LEFT))));
             return;
         }
         sessions.put(id, new GameSession(s.id(), s.hostId(), s.sourceConfigurationId(), s.joinCode(), s.settings(),
-                state, s.launchedAt(), s.schedule(), s.hostAbsence(), s.closedAt()));
+                state, s.launchedAt(), s.schedule(), s.hostAbsence(), s.closing()));
     }
 
     /** The unfinished stored session using the code. */
@@ -181,6 +184,24 @@ public final class InMemoryGameSessionRepository implements GameSessionRepositor
         }
         Optional<GameSession> due = byId(gameId).filter(game -> game.isDueToCloseAt(now));
         due.ifPresent(game -> sessions.put(gameId, game.closeForAbsentHost(now)));
+        return due.isPresent();
+    }
+
+    @Override
+    public List<Long> findGamesIdleSince(Instant latest) {
+        return sessions.values().stream()
+                .filter(game -> game.isOpenTooLongAt(latest.plus(GameSession.IDLE_LIMIT)))
+                .map(GameSession::id)
+                .toList();
+    }
+
+    @Override
+    public boolean closeIfOpenTooLong(long gameId, Instant now) {
+        if (failingToClose.contains(gameId)) {
+            throw new IllegalStateException("The database is down");
+        }
+        Optional<GameSession> due = byId(gameId).filter(game -> game.isOpenTooLongAt(now));
+        due.ifPresent(game -> sessions.put(gameId, game.closeAfterTooLong(now)));
         return due.isPresent();
     }
 

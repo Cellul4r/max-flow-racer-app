@@ -175,7 +175,7 @@ class JpaGameSessionPersistenceAdapterTest {
         assertEquals(1, deleted);
         assertEquals(Optional.of(new GameSession(created.id(), created.hostId(), OptionalLong.empty(),
                 created.joinCode(), created.settings(), created.state(), created.launchedAt(), created.schedule(),
-                created.hostAbsence(), created.closedAt())),
+                created.hostAbsence(), created.closing())),
                 adapter.findByIdAndHostId(created.id(), HOST));
     }
 
@@ -402,6 +402,74 @@ class JpaGameSessionPersistenceAdapterTest {
         adapter.closeIfDue(id, WHISTLE.plusSeconds(3600));
 
         assertEquals(Optional.empty(), adapter.hostReturned(id, HOST));
+    }
+
+    /** LS-8c: the search for forgotten games: launched, and any round ended, at or before a time. */
+    @Test
+    void findsTheGamesThatHaveWaitedForARoundSinceATime() {
+        GameSession first = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "111111", 1, 2)).orElseThrow();
+        Instant launched = first.launchedAt();
+        long lobby = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "222222", 1)).orElseThrow().id();
+        long betweenRounds = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "333333", 1, 2)).orElseThrow().id();
+        long running = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "444444", 1, 2)).orElseThrow().id();
+        long finished = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "555555", 1)).orElseThrow().id();
+        Instant roundEnd = WHISTLE.plusSeconds(65);
+        change(betweenRounds, game -> game.startRound(1, 3, WHISTLE).endRound(1, RoundEndReason.HOST, roundEnd));
+        change(running, game -> game.startRound(1, 3, WHISTLE));
+        change(finished, game -> game.startRound(1, 3, WHISTLE).endRound(1, RoundEndReason.HOST, roundEnd));
+
+        assertEquals(List.of(), adapter.findGamesIdleSince(launched.minusSeconds(1)));
+        assertEquals(List.of(first.id(), lobby), adapter.findGamesIdleSince(launched));
+        assertEquals(List.of(first.id(), lobby), adapter.findGamesIdleSince(roundEnd.minusSeconds(1)));
+        assertEquals(List.of(first.id(), lobby, betweenRounds), adapter.findGamesIdleSince(roundEnd));
+    }
+
+    @Test
+    void closesAForgottenGameOnceAndFreesItsCode() {
+        GameSession lobby = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow();
+        long id = lobby.id();
+        adapter.hostReturned(id, HOST);
+        Instant tooLong = lobby.openUntil().orElseThrow();
+
+        assertFalse(adapter.closeIfOpenTooLong(id, tooLong.minusSeconds(1)));
+        assertTrue(adapter.closeIfOpenTooLong(id, tooLong));
+        assertFalse(adapter.closeIfOpenTooLong(id, tooLong.plusSeconds(1)));
+        assertFalse(adapter.closeIfOpenTooLong(id + 100, tooLong));
+
+        GameSession closed = adapter.findByIdAndHostId(id, HOST).orElseThrow();
+        assertEquals(lobby.hostReturned().closeAfterTooLong(tooLong), closed);
+        assertTrue(adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).isPresent());
+    }
+
+    /** The host's Start holds the game first: the closing waits, then finds a round running. */
+    @Test
+    void aClosingWaitingBehindARoundStartLeavesTheGameOpen() throws Exception {
+        GameSession lobby = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        Instant tooLong = lobby.openUntil().orElseThrow();
+        var holding = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> starting = threads.submit(() -> new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                        change(lobby.id(), game -> game.startRound(1, 3, tooLong));
+                        holding.countDown();
+                        awaitQuietly(release);
+                    }));
+            assertTrue(holding.await(10, TimeUnit.SECONDS));
+
+            Future<Boolean> closing = threads.submit(() -> adapter.closeIfOpenTooLong(lobby.id(), tooLong));
+
+            assertThrows(TimeoutException.class, () -> closing.get(300, TimeUnit.MILLISECONDS),
+                    "the closing must wait while the start holds the game");
+            release.countDown();
+            starting.get(10, TimeUnit.SECONDS);
+            assertFalse(closing.get(10, TimeUnit.SECONDS));
+        } finally {
+            release.countDown();
+            threads.shutdownNow();
+        }
+        assertEquals(SessionState.IN_ROUND, adapter.findByIdAndHostId(lobby.id(), HOST).orElseThrow().state());
     }
 
     @Test

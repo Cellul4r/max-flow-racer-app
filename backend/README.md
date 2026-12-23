@@ -98,12 +98,13 @@ Hosts' reusable game configurations are served at `/api/game-configurations` (FR
 
 ## Round deadline job
 
-A live round ends in one of three ways (LIVE-SESSION LS-4f): the host's `POST /api/sessions/{sessionId}/rounds/{roundNumber}/end`, the last verified finish, or a scheduled deadline job (`RoundTimerJob`). Each tick of the job does four things, in this order:
+A live round ends in one of three ways (LIVE-SESSION LS-4f): the host's `POST /api/sessions/{sessionId}/rounds/{roundNumber}/end`, the last verified finish, or a scheduled deadline job (`RoundTimerJob`). The host's `POST /api/sessions/{id}/end` ends the whole game, and a running round with it (LS-8d). Each tick of the job does five things, in this order:
 
 - It ends every round past its deadline as `TIME_UP`.
 - It saves `ACTIVE` for rounds whose 5-second countdown is over.
 - It tells players, once, that their host has been away for 2 minutes (`HOST_AWAY`, LS-7d).
 - It closes games whose host has been away for 7 minutes and that have no running round (`GAME_CLOSED`). They finish with end reason `HOST_LEFT`, keep the rounds played, and free their PIN.
+- It closes games in which no round has started for 8 hours, counted from the launch or the last round's end, even if their host is there (`GAME_CLOSED`, end reason `OPEN_TOO_LONG`, LS-8c). A running round is never cut short.
 
 Three settings in `application.properties` control it:
 
@@ -111,7 +112,7 @@ Three settings in `application.properties` control it:
 | --- | --- | --- |
 | `max-flow-racer.round-timer.enabled` | `true` | Runs the job. The full-context tests (`support/PostgresContainerTest`) set it to `false` and call `CloseDueRoundsUseCase` themselves. |
 | `max-flow-racer.round-timer.interval` | `1s` | Delay between the end of one tick and the start of the next. A slow tick is never overtaken. |
-| `max-flow-racer.close-abandoned-games.enabled` | `true` | Tells players about away hosts and closes their games. A host is present only while their page listens to the game's host topic, so with this on, a game played only through Swagger closes 7 minutes after its launch, or when its running round ends. Set it to `false` for that; rounds still end on time. `hostAwaySince` and `closesAt` in the game views stay the same either way, but with `false` nothing closes the game at that time. |
+| `max-flow-racer.close-abandoned-games.enabled` | `true` | Tells players about away hosts and closes their games. A host is present only while their page listens to the game's host topic, so with this on, a game played only through Swagger closes 7 minutes after its launch, or when its running round ends. Set it to `false` for that; rounds still end on time. `hostAwaySince` and `closesAt` in the game views stay the same either way, but with `false` nothing closes the game at that time. The 8-hour limit applies either way. |
 
 The `openapi` profile, which exports the API contract from the dev database, runs no job and doesn't mark hosts away at startup, so an export never changes your dev games.
 

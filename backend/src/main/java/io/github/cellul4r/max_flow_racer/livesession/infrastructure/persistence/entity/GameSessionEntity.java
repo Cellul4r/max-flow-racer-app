@@ -59,9 +59,9 @@ public class GameSessionEntity {
     private SessionState state;
     @Column(nullable = false, updatable = false)
     private Instant launchedAt;
-    /** When the game finished: its last round ended or it closed for its host; set exactly when FINISHED (V5). */
+    /** When the game finished: its last round ended or it closed; set exactly when FINISHED (V5). */
     private Instant endedAt;
-    /** Why the game finished; set exactly when FINISHED (V6). */
+    /** Why the game finished; set exactly when FINISHED (V6, V7). */
     @Enumerated(EnumType.STRING)
     private GameEndReason endReason;
     /** Since when the host is away: the launch, or their last watcher leaving; NULL while they watch (V6). */

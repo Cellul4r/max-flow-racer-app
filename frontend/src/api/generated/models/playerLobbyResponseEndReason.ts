@@ -15,4 +15,6 @@ export type PlayerLobbyResponseEndReason = typeof PlayerLobbyResponseEndReason[k
 export const PlayerLobbyResponseEndReason = {
   COMPLETED: 'COMPLETED',
   HOST_LEFT: 'HOST_LEFT',
+  ENDED_BY_HOST: 'ENDED_BY_HOST',
+  OPEN_TOO_LONG: 'OPEN_TOO_LONG',
 } as const;

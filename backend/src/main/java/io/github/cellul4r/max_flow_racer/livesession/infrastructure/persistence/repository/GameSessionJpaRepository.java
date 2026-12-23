@@ -89,6 +89,22 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
             """)
     List<AwayHost> findHostsAwaySince(@Param("latest") Instant latest);
 
+    /**
+     * Games waiting for a round to start whose launch and every round's end
+     * are at or before a time, in launch order; V7's partial index serves it.
+     */
+    @Query("""
+            SELECT game.id
+            FROM GameSessionEntity game
+            WHERE game.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.LOBBY,
+                                 io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.BETWEEN_ROUNDS)
+              AND game.launchedAt <= :latest
+              AND NOT EXISTS (SELECT 1 FROM SessionRoundEntity round
+                              WHERE round.session = game AND round.endedAt > :latest)
+            ORDER BY game.launchedAt, game.id
+            """)
+    List<Long> findIdleSince(@Param("latest") Instant latest);
+
     /** Whether the game, in any state other than {@code state}, has its host away since exactly this time. */
     boolean existsByIdAndHostDisconnectedAtAndStateNot(long id, Instant hostDisconnectedAt, SessionState state);
 }

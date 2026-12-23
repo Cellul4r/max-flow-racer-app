@@ -25,6 +25,8 @@ export interface GameSessionResponse {
   joinCode: string;
   launchedAt: string;
   mode: GameSessionResponseMode;
+  /** When the game closes if no round starts: 8 hours after its launch, or after its last round ended. Null while a round is running, which is never cut short, and once the game is FINISHED. */
+  openUntil?: string;
   penaltiesEnabled: boolean;
   rounds: SessionRoundResponse[];
   serverTime: string;

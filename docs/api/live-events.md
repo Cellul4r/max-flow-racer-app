@@ -64,7 +64,7 @@ Every event has the same shape:
 | `PLAYER_CONNECTION` | host | A player's first connection opens (`true`) or their last one closes (`false`) (FR-095) | `{playerId, connected}` |
 | `HOST_BACK` | game | The host watches the game's host topic again after being away for at least the 2-minute grace, so players had been told to wait (LS-7c, FR-105). A host back within the grace says nothing. | `{}` |
 | `HOST_AWAY` | game | The host has been away for the 2-minute grace, so players wait for them (LS-7d, FR-106). Sent once per absence; a running round goes on. | `{hostAwaySince, closesAt}`: `closesAt` is 7 minutes after `hostAwaySince`, when the game closes at the earliest |
-| `GAME_CLOSED` | game | The host never came back, so the game closed with end reason `HOST_LEFT` (LS-7d, FR-106 to FR-109). A running round always ends on its own first. | `GameResultsResponse` with the rounds played and the standings so far, with `myPlayerId` always null |
+| `GAME_CLOSED` | game | The game closed before its last round, and the game view's `endReason` says why: the host never came back (`HOST_LEFT`, LS-7d, FR-106 to FR-109), the host ended it (`ENDED_BY_HOST`, LS-8d, FR-101), or no round started for 8 hours (`OPEN_TOO_LONG`, LS-8c). If the host ends the game during a round, that round's `ROUND_ENDED` comes first; the other two never cut a round short. Ending the game during its last round completes it, so `GAME_FINISHED` is sent instead. | `GameResultsResponse` with the rounds played and the standings so far, with `myPlayerId` always null |
 
 Notes:
 
@@ -90,7 +90,7 @@ Events are not stored or replayed. A browser that connects late, reloads, or los
 | `HOST_AWAY`, `HOST_BACK` | `GET /api/sessions/{id}`: `hostAwaySince`, `closesAt` | `GET /api/seats/me`: `hostAwaySince`, `closesAt` |
 | `GAME_CLOSED`'s reason | `GET /api/sessions/{id}`: `endReason` | `GET /api/seats/me`: `endReason` |
 
-Both views have `null` for `hostAwaySince` and `closesAt` while the host is there and once the game is `FINISHED`, and for `endReason` until then (`COMPLETED` or `HOST_LEFT`). They differ on purpose during the 2-minute grace: the host's view shows the absence from its start, while the player's stays `null` until players are told, so it always matches `HOST_AWAY` (LS-7f). A host page reads its game before it subscribes, so it may see its own absence; it should show that only while its live connection is down.
+Both views have `null` for `hostAwaySince` and `closesAt` while the host is there and once the game is `FINISHED`, and for `endReason` until then (`COMPLETED`, `HOST_LEFT`, `ENDED_BY_HOST`, or `OPEN_TOO_LONG`). The host's view also has `openUntil` (LS-8d): when the game closes if no round starts, 8 hours after the launch or after the last round's end. It is `null` while a round runs and once the game is `FINISHED`. No event announces it beforehand. They differ on purpose during the 2-minute grace: the host's view shows the absence from its start, while the player's stays `null` until players are told, so it always matches `HOST_AWAY` (LS-7f). A host page reads its game before it subscribes, so it may see its own absence; it should show that only while its live connection is down.
 
 To avoid missing an event between the GET and the subscription, subscribe first, then fetch. If an event arrives while the fetch is in flight, fetch again or keep the newer state.
 

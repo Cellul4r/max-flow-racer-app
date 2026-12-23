@@ -149,20 +149,21 @@ Table game_session {
   spectating_enabled boolean [not null]
   state text [not null, note: 'LOBBY, IN_ROUND, BETWEEN_ROUNDS, or FINISHED (V2). The host starts and ends rounds (LS-4).']
   launched_at timestamptz [not null]
-  ended_at timestamptz [note: 'When the last round ended, or when the game closed for its absent host; set exactly when state is FINISHED (V5).']
+  ended_at timestamptz [note: 'When the last round ended, or when the game closed before that; set exactly when state is FINISHED (V5).']
   host_disconnected_at timestamptz [note: 'Since when the host is away: the launch until they first watch the game, then whenever their last watcher leaves; NULL while they watch. The 2-minute grace and 5-minute suspension are worked out from it in the domain, not stored (V6).']
-  end_reason text [note: 'COMPLETED (the last round ended) or HOST_LEFT (closed because the host never came back); set exactly when state is FINISHED (V6). Whether it fits the rounds spans rows, so GameSession checks it on load.']
+  end_reason text [note: 'COMPLETED (the last round ended), HOST_LEFT (closed because the host never came back), ENDED_BY_HOST (the host ended the game), or OPEN_TOO_LONG (no round started for 8 hours); set exactly when state is FINISHED (V6, V7). Whether it fits the rounds spans rows, so GameSession checks it on load.']
   indexes {
     source_configuration_id
     host_user_id
     host_disconnected_at [note: 'Partial: unfinished games whose host is away, for the closing job (V6).']
+    launched_at [note: 'Partial: games in LOBBY or BETWEEN_ROUNDS, for closing forgotten games (V7).']
   }
   checks {
     `mode = 'CHALLENGE' OR NOT penalties_enabled`
     `join_code ~ '^[0-9]{6}$'`
     `(state = 'FINISHED') = (ended_at IS NOT NULL)`
     `ended_at >= launched_at`
-    `end_reason IN ('COMPLETED', 'HOST_LEFT')`
+    `end_reason IN ('COMPLETED', 'HOST_LEFT', 'ENDED_BY_HOST', 'OPEN_TOO_LONG')`
     `(state = 'FINISHED') = (end_reason IS NOT NULL)`
     `end_reason <> 'HOST_LEFT' OR (host_disconnected_at IS NOT NULL AND ended_at >= host_disconnected_at)`
     `host_disconnected_at >= launched_at`

@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-22",
+  "updated": "2026-12-23",
   "features": [
     {
       "id": "GC-API",
@@ -792,6 +792,7 @@
         "FR-047",
         "FR-048",
         "FR-049",
+        "FR-101",
         "FR-102",
         "FR-103",
         "FR-104",
@@ -811,7 +812,7 @@
         "NFR-015",
         "NFR-020"
       ],
-      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). A host launches a session from a saved configuration, which freezes a copy of its settings into game_session and session_round (both reference the immutable problems) and creates a join code. Players join the lobby with the code and a nickname. The host starts each round; a server-authoritative deadline ends it. A player's attempt is created on their first action in that round and saved through the GAMEPLAY-CORE gateways with JPA. Live updates use a WebSocket. Split into LS-1 to LS-7; LS-1 to LS-5 make the game playable over plain HTTP. Depends on GAMEPLAY-CORE.",
+      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). A host launches a session from a saved configuration, which freezes a copy of its settings into game_session and session_round (both reference the immutable problems) and creates a join code. Players join the lobby with the code and a nickname. The host starts each round; a server-authoritative deadline ends it. A player's attempt is created on their first action in that round and saved through the GAMEPLAY-CORE gateways with JPA. Live updates use a WebSocket. Split into LS-1 to LS-8; LS-1 to LS-5 make the game playable over plain HTTP. Depends on GAMEPLAY-CORE.",
       "decisions": [
         "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
         "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest.",
@@ -870,7 +871,9 @@
         "Only since when the host is away is stored (owner, 2026-12-22, LS-7b); the ends of the grace and suspension are worked out from it. end_reason is a column guarded by row CHECKs, and GameSession checks it against the rounds.",
         "Closing abandoned games is on in dev too (owner, 2026-12-22, LS-7d). For playing only through Swagger, where no page watches the host topic, set max-flow-racer.close-abandoned-games.enabled=false.",
         "Seat lifetime (owner, 2026-12-22, LS-7e): the cookie lasts 12 hours from joining, and the server accepts a seat while the game is unfinished and for 1 hour after ended_at. Nothing is stored for it and tokens are not rotated. On a shared computer the seat therefore outlives closing the browser until the game ends.",
-        "Backend folders grouped by topic (owner, 2026-12-22): livesession's domain, application (with its gateways and errors), and presentation/dto are split into game, player, round, results, host, and live; problem/domain/generation gained settings and reference, and gameplay/domain/attempt gained history. Classes kept their names, so the paths listed under earlier steps are from before the move: find a class by its name."
+        "Backend folders grouped by topic (owner, 2026-12-22): livesession's domain, application (with its gateways and errors), and presentation/dto are split into game, player, round, results, host, and live; problem/domain/generation gained settings and reference, and gameplay/domain/attempt gained history. Classes kept their names, so the paths listed under earlier steps are from before the move: find a class by its name.",
+        "Ending a game early (owner, 2026-12-23, LS-8): the host can end the game at any moment. During a round, the round and the game end together: players still solving get 0 points for that round, finishers keep theirs, and all results are kept. If it was the last round, the game counts as COMPLETED.",
+        "The 8-hour limit (owner, 2026-12-23, LS-8): a game in which no round has started for 8 hours closes as OPEN_TOO_LONG and frees its PIN, even if its host's page is still open. The 8 hours count from the launch and start again whenever a round ends; a running round is never cut short. The length is a domain constant and is not stored."
       ],
       "openQuestions": [
         "Restart permissions: whether a player may restart an attempt in every round and mode."
@@ -1747,6 +1750,93 @@
               "tests": [
                 "HostAbsenceTest, GameSessionResponseTest, PlayerLobbyResponseTest, PlayerSeatControllerTest, JpaParticipantPersistenceAdapterTest, OpenApiContractTest",
                 "LiveHostRecoveryIntegrationTest (full context; the host returns, and the host never does)"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "LS-8",
+          "title": "Ending a game early",
+          "status": "done",
+          "description": "Two ways a game ends before its last round besides an absent host (LS-7): the host ends it (FR-101), or no round starts for 8 hours. The confirmation, the warning before the 8 hours are over, and the endings' texts are pages (WEB-APP, WEB-9).",
+          "steps": [
+            {
+              "id": "LS-8a",
+              "title": "Rules",
+              "status": "done",
+              "description": "GameEndReason gains ENDED_BY_HOST and OPEN_TOO_LONG. GameClosing (when and why) replaces GameSession.closedAt, because a closing time alone no longer says why. GameSession gains IDLE_LIMIT (8 hours), openUntil, isOpenTooLongAt, closeAfterTooLong, and closeByHost.",
+              "acceptanceCriteria": [
+                "A game is open too long exactly 8 hours after its launch or its last round's end, and not a moment earlier.",
+                "A running round and a FINISHED game have no limit, and a running round is never closed over.",
+                "A GameClosing can't be COMPLETED: only the last round's end completes a game."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/domain/game/{GameClosing, GameEndReason, GameSession}.java"
+              ],
+              "tests": [
+                "GameSessionClosingTest, GameSessionHostAbsenceTest"
+              ]
+            },
+            {
+              "id": "LS-8b",
+              "title": "Saving the reasons (V7)",
+              "status": "done",
+              "description": "V7 allows the two new end reasons and adds a partial index over games that wait for a round. No column is added.",
+              "acceptanceCriteria": [
+                "Rows from before V7 stay valid, and an unknown reason is still refused.",
+                "Each reason is saved and loaded with its closing time."
+              ],
+              "files": [
+                "backend/src/main/resources/db/migration/V7__add_game_closing_reasons.sql",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/GameSessionEntityMapper.java"
+              ],
+              "tests": [
+                "GameClosingReasonsMigrationTest, GameSessionEntityMapperTest"
+              ]
+            },
+            {
+              "id": "LS-8c",
+              "title": "The 8-hour limit",
+              "status": "done",
+              "description": "CloseIdleGamesUseCase finds the games, asks the rule again under the game's lock, and announces GAME_CLOSED. RoundTimerJob runs it last on each tick, also when close-abandoned-games.enabled is false.",
+              "acceptanceCriteria": [
+                "A forgotten lobby closes and frees its PIN although its host's page is still open.",
+                "A round that starts or ends just before the closing keeps the game open.",
+                "A game that fails to close is logged and tried again on the next tick, and the others still close."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/host/CloseIdleGamesUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/host/IdleGamesGateway.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/framework/scheduling/RoundTimerJob.java"
+              ],
+              "tests": [
+                "CloseIdleGamesUseCaseTest, JpaGameSessionPersistenceAdapterTest, RoundTimerJobTest, RoundTimerConfigurationTest"
+              ]
+            },
+            {
+              "id": "LS-8d",
+              "title": "End game over HTTP",
+              "status": "done",
+              "description": "POST /api/sessions/{id}/end ends a running round and the game in one transaction and answers with the game. Players hear ROUND_ENDED, then GAME_CLOSED, or GAME_FINISHED after the last round. The host's game view gains openUntil.",
+              "acceptanceCriteria": [
+                "The host ends a game from the lobby, between rounds, during a countdown or a round, and during the last round (FR-101).",
+                "During a round, finishers keep their points and everyone else gets 0; a finish that is being saved still counts.",
+                "Ending a finished game again returns it unchanged and announces nothing.",
+                "A missing game or another host's game is 404.",
+                "api:sync adds only this operation, openUntil, and the two reasons; api:check and api:test pass."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/host/EndGameByHostUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/gateway/host/{EndGameGateway, EndedGame}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/infrastructure/persistence/JpaRoundEndingAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/LiveSessionController.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/dto/game/GameSessionResponse.java",
+                "frontend/openapi.json, frontend/src/api/generated/*",
+                "docs/api/live-events.md, docs/architecture/*, backend/README.md, AGENTS.md, CLAUDE.md"
+              ],
+              "tests": [
+                "EndGameByHostUseCaseTest, JpaRoundEndingAdapterTest, LiveSessionControllerTest, GameSessionResponseTest, OpenApiContractTest",
+                "LiveGameClosingIntegrationTest (full context; the host ends a game during a round, and a forgotten lobby closes)"
               ]
             }
           ]

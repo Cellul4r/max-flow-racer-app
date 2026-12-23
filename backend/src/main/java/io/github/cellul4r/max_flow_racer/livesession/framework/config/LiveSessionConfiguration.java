@@ -20,8 +20,10 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.Cr
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.GameSessionRepository;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AbandonedGamesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndGameGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostWatchersGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.IdleGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinLobbyGateway;
@@ -35,6 +37,8 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.R
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundTimerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseIdleGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.EndGameByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.GameClosedAnnouncer;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.HostPresenceLocks;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.MarkHostsAwayAtStartupUseCase;
@@ -168,6 +172,13 @@ public class LiveSessionConfiguration {
         return new CloseAbandonedGamesUseCase(games, locks, live, closedAnnouncer, clock);
     }
 
+    /** LS-8c: called by the deadline job last on every tick. */
+    @Bean
+    CloseIdleGamesUseCase closeIdleGamesUseCase(IdleGamesGateway games, GameClosedAnnouncer closedAnnouncer,
+            Clock clock) {
+        return new CloseIdleGamesUseCase(games, closedAnnouncer, clock);
+    }
+
     @Bean
     MarkHostsAwayAtStartupUseCase markHostsAwayAtStartupUseCase(HostPresenceGateway presence, Clock clock) {
         return new MarkHostsAwayAtStartupUseCase(presence, clock);
@@ -240,8 +251,8 @@ public class LiveSessionConfiguration {
     }
 
     /**
-     * One adapter serves the three ways a round ends and the deadline job's
-     * reads. Declared as the class, so a bean that needs only one role finds
+     * One adapter serves the three ways a round ends, the host's end of a
+     * game, and the deadline job's reads. Declared as the class, so a bean that needs only one role finds
      * it even when Spring creates that bean first.
      */
     @Bean
@@ -261,6 +272,13 @@ public class LiveSessionConfiguration {
     EndRoundByHostUseCase endRoundByHostUseCase(EndRoundGateway rounds, Clock clock,
             RoundEndAnnouncer announcer) {
         return new EndRoundByHostUseCase(rounds, clock, announcer);
+    }
+
+    /** LS-8d: the host's "End game", with the running round if there is one. */
+    @Bean
+    EndGameByHostUseCase endGameByHostUseCase(EndGameGateway games, Clock clock, RoundEndAnnouncer roundAnnouncer,
+            GameClosedAnnouncer closedAnnouncer) {
+        return new EndGameByHostUseCase(games, clock, roundAnnouncer, closedAnnouncer);
     }
 
     @Bean
