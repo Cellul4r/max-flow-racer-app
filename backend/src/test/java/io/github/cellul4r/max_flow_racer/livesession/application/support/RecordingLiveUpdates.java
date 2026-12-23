@@ -33,6 +33,9 @@ public final class RecordingLiveUpdates implements LiveUpdatesGateway {
     public record PlayerRemoved(long sessionId, long participantId) {
     }
 
+    public record PlayerLeft(long sessionId, long participantId) {
+    }
+
     public record CountdownStarted(long sessionId, SessionRound round) {
     }
 
@@ -75,6 +78,11 @@ public final class RecordingLiveUpdates implements LiveUpdatesGateway {
     @Override
     public void playerRemoved(long sessionId, long participantId) {
         announced.add(new PlayerRemoved(sessionId, participantId));
+    }
+
+    @Override
+    public void playerLeft(long sessionId, long participantId) {
+        announced.add(new PlayerLeft(sessionId, participantId));
     }
 
     @Override

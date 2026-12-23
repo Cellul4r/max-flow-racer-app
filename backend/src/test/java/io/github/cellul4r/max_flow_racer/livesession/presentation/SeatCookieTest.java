@@ -35,6 +35,21 @@ class SeatCookieTest {
         assertEquals(Duration.ofHours(12), SeatCookie.issue(TOKEN).getMaxAge());
     }
 
+    /** A browser deletes a cookie only when the name, path, and flags are the ones it was set with (FR-113). */
+    @Test
+    void clearingItAsksTheBrowserToDeleteTheVerySameCookie() {
+        ResponseCookie issued = SeatCookie.issue(TOKEN);
+        ResponseCookie cleared = SeatCookie.clear();
+
+        assertEquals("", cleared.getValue());
+        assertEquals(Duration.ZERO, cleared.getMaxAge());
+        assertEquals(issued.getName(), cleared.getName());
+        assertEquals(issued.getPath(), cleared.getPath());
+        assertEquals(issued.isSecure(), cleared.isSecure());
+        assertEquals(issued.isHttpOnly(), cleared.isHttpOnly());
+        assertEquals(issued.getSameSite(), cleared.getSameSite());
+    }
+
     @Test
     void theNameIsTheOneTheControllersRead() {
         assertEquals("mfr_seat", SeatCookie.NAME);

@@ -50,6 +50,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.player.ChangeAv
 import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoinCodeUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinSessionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.LeaveLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.results.GetGameResultsUseCase;
@@ -238,6 +239,12 @@ public class LiveSessionConfiguration {
     ListLobbyPlayersUseCase listLobbyPlayersUseCase(LoadGameSessionGateway sessions, LobbyPlayersGateway players,
             PlayerConnectionsGateway connections) {
         return new ListLobbyPlayersUseCase(sessions, players, connections);
+    }
+
+    @Bean
+    LeaveLobbyUseCase leaveLobbyUseCase(JoinLobbyGateway lobbies, PlayerSeatGateway seats, Clock clock,
+            LiveUpdatesGateway live) {
+        return new LeaveLobbyUseCase(lobbies, seats, clock, live);
     }
 
     @Bean

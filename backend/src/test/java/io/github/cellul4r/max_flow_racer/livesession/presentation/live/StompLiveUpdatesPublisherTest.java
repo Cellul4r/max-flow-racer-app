@@ -103,6 +103,30 @@ class StompLiveUpdatesPublisherTest {
         assertEquals(List.of("tab-1", "tab-2"), closed);
     }
 
+    /** FR-113: everyone else hears a removal, but the player's own tabs hear that they left. */
+    @Test
+    void aPlayerWhoLeftIsToldSoOnEveryConnectionBeforeTheOthersHearIt() {
+        connections.opened(7, "tab-1");
+        connections.opened(7, "tab-2");
+        connections.opened(8, "someone-else");
+
+        publisher.playerLeft(3, 7);
+
+        InOrder order = inOrder(toBrowsers, broker);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Message<?>> frames = ArgumentCaptor.forClass(Message.class);
+        order.verify(toBrowsers, times(2)).handleMessage(frames.capture());
+        order.verify(broker).convertAndSend("/topic/games/3",
+                new LiveEvent<>(LiveEventType.PLAYER_REMOVED, 3, NOW, new RemovedPlayer(7)));
+        List<String> closed = frames.getAllValues().stream().map(frame -> {
+            StompHeaderAccessor headers = StompHeaderAccessor.wrap(frame);
+            assertEquals(StompCommand.ERROR, headers.getCommand());
+            assertEquals("You left this game.", headers.getMessage());
+            return headers.getSessionId();
+        }).sorted().toList();
+        assertEquals(List.of("tab-1", "tab-2"), closed);
+    }
+
     /** LS-6c: the round with its countdown, start, and deadline, so every browser counts down alike. */
     @Test
     void aCountdownGoesToTheGameWithTheRoundsTimes() {

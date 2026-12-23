@@ -110,6 +110,11 @@ public final class LiveGameSteps {
                 .header(OWNER_HEADER, game.host()));
     }
 
+    /** The player leaves the lobby by themselves (LS-9). */
+    public ResultActions leave(Seat seat) throws Exception {
+        return mvc.perform(delete("/api/seats/me").cookie(new Cookie(SEAT_COOKIE, seat.cookie())));
+    }
+
     public ResultActions startRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.id(), roundNumber))
                 .header(OWNER_HEADER, game.host()));

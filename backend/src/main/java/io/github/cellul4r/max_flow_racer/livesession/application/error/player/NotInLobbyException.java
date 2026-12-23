@@ -18,6 +18,11 @@ public final class NotInLobbyException extends ConflictException {
         return new NotInLobbyException("You can only change your avatar before the game starts.");
     }
 
+    /** A player tried to leave after the game started; they stay, so the results keep them (FR-113). */
+    public static NotInLobbyException forLeaving() {
+        return new NotInLobbyException("You can only leave before the first round starts.");
+    }
+
     /** A host tried to remove a player after the game started (FR-034). */
     public static NotInLobbyException forRemoval() {
         return new NotInLobbyException("You can only remove players before the first round starts.");

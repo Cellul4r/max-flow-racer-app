@@ -2131,6 +2131,38 @@
       }
     },
     "/api/seats/me": {
+      "delete": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Frees the player's place and nickname and deletes the seat cookie. Asking again is fine.",
+        "operationId": "leaveLobby",
+        "responses": {
+          "204": {
+            "description": "The player is out, or had no seat to begin with"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has started, so the seat stays"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      },
       "get": {
         "description": "Uses the player's seat cookie, which the browser sends by itself.",
         "operationId": "getMyLobby",

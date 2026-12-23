@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -37,6 +38,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.error.player.InvalidPlayerInputException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.player.JoinRefusedException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.NotInLobbyException;
 import io.github.cellul4r.max_flow_racer.livesession.application.error.player.SeatNotFoundException;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.PlayerSeat;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.ChangeAvatarUseCase;
@@ -44,6 +46,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoi
 import io.github.cellul4r.max_flow_racer.livesession.application.player.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinedSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.LeaveLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.PlayerLobby;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
@@ -84,6 +87,9 @@ class PlayerSeatControllerTest {
 
     @MockitoBean
     private ChangeAvatarUseCase changeAvatar;
+
+    @MockitoBean
+    private LeaveLobbyUseCase leave;
 
     // --- the PIN check ---
 
@@ -242,19 +248,50 @@ class PlayerSeatControllerTest {
         verify(changeAvatar).execute(Optional.empty(), null);
     }
 
+    // --- leaving ---
+
+    /** Page scripts can't touch the cookie, so the answer makes the browser forget it (FR-113). */
+    @Test
+    void leavingAnswers204AndTheBrowserForgetsItsSeat() throws Exception {
+        mvc.perform(delete("/api/seats/me").cookie(new Cookie("mfr_seat", OLD_TOKEN)))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Set-Cookie", startsWith("mfr_seat=; Path=/api; Max-Age=0; Expires=")))
+                .andExpect(header().string("Set-Cookie", endsWith("; Secure; HttpOnly; SameSite=Strict")))
+                .andExpect(content().string(""));
+        verify(leave).execute(Optional.of(OLD_TOKEN));
+    }
+
+    @Test
+    void leavingWithoutASeatAnswers204Too() throws Exception {
+        mvc.perform(delete("/api/seats/me")).andExpect(status().isNoContent());
+        verify(leave).execute(Optional.empty());
+    }
+
+    @Test
+    void leavingAStartedGameAnswers409AndKeepsTheCookie() throws Exception {
+        doThrow(NotInLobbyException.forLeaving()).when(leave).execute(Optional.of(OLD_TOKEN));
+
+        mvc.perform(delete("/api/seats/me").cookie(new Cookie("mfr_seat", OLD_TOKEN)))
+                .andExpect(status().isConflict())
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andExpect(jsonPath("$.message").value("You can only leave before the first round starts."));
+    }
+
     @Test
     void refusesMissingUseCases() {
         var c = mock(CheckJoinCodeUseCase.class);
         var j = mock(JoinSessionUseCase.class);
         var l = mock(GetPlayerLobbyUseCase.class);
         var a = mock(ChangeAvatarUseCase.class);
+        var v = mock(LeaveLobbyUseCase.class);
         var clock = Clock.systemUTC();
 
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(null, j, l, a, clock));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, null, l, a, clock));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, null, a, clock));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, null, clock));
-        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, a, null));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(null, j, l, a, v, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, null, l, a, v, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, null, a, v, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, null, v, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, a, null, clock));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerSeatController(c, j, l, a, v, null));
     }
 
     private ResultActions postJoin(String body, Cookie... cookies) throws Exception {

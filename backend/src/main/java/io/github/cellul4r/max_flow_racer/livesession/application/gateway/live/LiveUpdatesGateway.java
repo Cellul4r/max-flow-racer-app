@@ -33,6 +33,13 @@ public interface LiveUpdatesGateway {
     void playerRemoved(long sessionId, long participantId);
 
     /**
+     * A player left the lobby by themselves (FR-113). Everyone else hears the
+     * same as for a removal; the player's own connections are told that they
+     * left, so their other tabs don't blame the host.
+     */
+    void playerLeft(long sessionId, long participantId);
+
+    /**
      * The host started a round's countdown (FR-038, FR-039). The round carries
      * its countdown, start, and deadline times, so every browser counts down
      * to the same instant by itself.

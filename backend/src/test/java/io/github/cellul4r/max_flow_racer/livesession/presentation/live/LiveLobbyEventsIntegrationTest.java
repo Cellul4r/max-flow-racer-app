@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -32,8 +33,8 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 
 /**
  * LS-6b against the real server: the lobby hears players join, change their
- * avatar, and get removed (FR-033, FR-034, FR-094), and a removed player's
- * own connection is told and then closed.
+ * avatar, get removed, and leave (FR-033, FR-034, FR-094, FR-113), and the
+ * connections of a player who is out are told and then closed.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
@@ -104,6 +105,47 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
         cyTab.awaitClosed();
         host.disconnect();
         alexTab.disconnect();
+    }
+
+    /** FR-113, in a full game: both of the player's tabs are told, and someone else gets the place and the name. */
+    @Test
+    void aPlayerWhoLeavesFreesTheirPlaceAndBothTheirTabsAreTold() throws Exception {
+        Game game = steps.launch(1);
+        Seat alex = steps.join(game, "Alex");
+        for (int other = 2; other <= 25; other++) {
+            steps.join(game, "Player " + other);
+        }
+        Connection host = live.asHost(game.host());
+        BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
+        Connection phone = live.asPlayer(alex.cookie());
+        phone.listen(LiveTopics.game(game.id()));
+        Connection otherTab = live.asPlayer(alex.cookie());
+        otherTab.listen(LiveTopics.game(game.id()));
+
+        steps.leave(alex).andExpect(status().isNoContent());
+
+        assertEquals(alex.playerId(), number(awaitEvent(hostHears, "PLAYER_REMOVED"), "$.data.playerId"));
+        for (Connection tab : List.of(phone, otherTab)) {
+            assertEquals("You left this game.", tab.nextError());
+            tab.awaitClosed();
+        }
+        steps.playerView(alex).andExpect(status().isUnauthorized());
+        steps.leave(alex).andExpect(status().isNoContent());
+
+        Seat newcomer = steps.join(game, "Alex");
+        assertEquals(newcomer.playerId(), number(awaitEvent(hostHears, "PLAYER_JOINED"), "$.data.playerId"));
+        host.disconnect();
+    }
+
+    @Test
+    void aPlayerInAStartedGameCannotLeaveAndKeepsTheirSeat() throws Exception {
+        Game game = steps.launch(1);
+        Seat alex = steps.join(game, "Alex");
+        steps.startRound(game, 1).andExpect(status().isOk());
+
+        steps.leave(alex).andExpect(status().isConflict());
+
+        steps.playerView(alex).andExpect(status().isOk());
     }
 
     @Test

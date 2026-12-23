@@ -39,7 +39,7 @@ import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.Sc
  * and never thrown: the command already succeeded, and browsers catch up
  * with the HTTP reads.
  *
- * <p>A removed player is told first, on each of their open connections, with
+ * <p>A player who was removed or left is told first, on each of their open connections, with
  * an ERROR frame, after which Spring closes the connection. The frame is
  * written on the caller's thread, before the removal is broadcast: sent
  * through the broker's threads instead, it could race the broadcast to the
@@ -49,6 +49,7 @@ import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.Sc
  */
 public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
     static final String REMOVED = "You were removed from this game.";
+    static final String LEFT = "You left this game.";
     private static final Logger LOG = LoggerFactory.getLogger(StompLiveUpdatesPublisher.class);
 
     private final SimpMessageSendingOperations broker;
@@ -83,8 +84,12 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
 
     @Override
     public void playerRemoved(long sessionId, long participantId) {
-        connections.connectionsOf(participantId).forEach(this::closeAsRemoved);
-        toGame(sessionId, LiveEventType.PLAYER_REMOVED, new RemovedPlayer(participantId));
+        playerIsOut(sessionId, participantId, REMOVED);
+    }
+
+    @Override
+    public void playerLeft(long sessionId, long participantId) {
+        playerIsOut(sessionId, participantId, LEFT);
     }
 
     @Override
@@ -150,15 +155,20 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
         }
     }
 
-    private void closeAsRemoved(String connectionId) {
+    private void playerIsOut(long sessionId, long participantId, String toldToThem) {
+        connections.connectionsOf(participantId).forEach(connectionId -> tellAndClose(connectionId, toldToThem));
+        toGame(sessionId, LiveEventType.PLAYER_REMOVED, new RemovedPlayer(participantId));
+    }
+
+    private void tellAndClose(String connectionId, String message) {
         StompHeaderAccessor error = StompHeaderAccessor.create(StompCommand.ERROR);
-        error.setMessage(REMOVED);
+        error.setMessage(message);
         error.setSessionId(connectionId);
         error.setLeaveMutable(true);
         try {
             toBrowsers.handleMessage(MessageBuilder.createMessage(new byte[0], error.getMessageHeaders()));
         } catch (MessagingException failed) {
-            LOG.warn("Removed player's live connection {} was not told", connectionId, failed);
+            LOG.warn("Live connection {} was not told \"{}\"", connectionId, message, failed);
         }
     }
 }

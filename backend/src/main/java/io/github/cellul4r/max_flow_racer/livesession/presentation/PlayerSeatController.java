@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoi
 import io.github.cellul4r.max_flow_racer.livesession.application.player.GetPlayerLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinedSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.player.LeaveLobbyUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.ChangeAvatarRequest;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.JoinSessionRequest;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.PlayerLobbyResponse;
@@ -52,12 +54,14 @@ public class PlayerSeatController {
     private final JoinSessionUseCase joinUseCase;
     private final GetPlayerLobbyUseCase lobbyUseCase;
     private final ChangeAvatarUseCase changeAvatarUseCase;
+    private final LeaveLobbyUseCase leaveUseCase;
     private final Clock clock;
 
     public PlayerSeatController(CheckJoinCodeUseCase checkUseCase, JoinSessionUseCase joinUseCase,
-            GetPlayerLobbyUseCase lobbyUseCase, ChangeAvatarUseCase changeAvatarUseCase, Clock clock) {
+            GetPlayerLobbyUseCase lobbyUseCase, ChangeAvatarUseCase changeAvatarUseCase,
+            LeaveLobbyUseCase leaveUseCase, Clock clock) {
         if (checkUseCase == null || joinUseCase == null || lobbyUseCase == null || changeAvatarUseCase == null
-                || clock == null) {
+                || leaveUseCase == null || clock == null) {
             throw new IllegalArgumentException("Player seat use cases and clock must not be null");
         }
         this.clock = clock;
@@ -65,6 +69,7 @@ public class PlayerSeatController {
         this.joinUseCase = joinUseCase;
         this.lobbyUseCase = lobbyUseCase;
         this.changeAvatarUseCase = changeAvatarUseCase;
+        this.leaveUseCase = leaveUseCase;
     }
 
     @Operation(operationId = "checkJoinCode",
@@ -168,5 +173,25 @@ public class PlayerSeatController {
     public SeatResponse changeMyAvatar(@RequestBody ChangeAvatarRequest request,
             @Parameter(hidden = true) @CookieValue(name = SeatCookie.NAME) Optional<String> seatToken) {
         return SeatResponse.from(changeAvatarUseCase.execute(seatToken, request.avatar()));
+    }
+
+    @Operation(operationId = "leaveLobby", description = SeatCookie.DESCRIPTION
+            + " Frees the player's place and nickname and deletes the seat cookie. Asking again is fine.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "The player is out, or had no seat to begin with"),
+            @ApiResponse(responseCode = "409", description = "The game has started, so the seat stays",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @DeleteMapping(path = "/seats/me", produces = "application/json")
+    public ResponseEntity<Void> leaveLobby(
+            @Parameter(hidden = true) @CookieValue(name = SeatCookie.NAME) Optional<String> seatToken) {
+        leaveUseCase.execute(seatToken);
+        return ResponseEntity.noContent()
+                .header(HttpHeaders.SET_COOKIE, SeatCookie.clear().toString())
+                .build();
     }
 }

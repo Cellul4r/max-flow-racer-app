@@ -285,13 +285,14 @@ class OpenApiContractTest extends PostgresContainerTest {
         String join = "$.paths['/api/seats'].post";
         String me = "$.paths['/api/seats/me'].get";
         String avatar = "$.paths['/api/seats/me/avatar'].put";
+        String leave = "$.paths['/api/seats/me'].delete";
         String list = "$.paths['/api/sessions/{sessionId}/players'].get";
         String remove = "$.paths['/api/sessions/{sessionId}/players/{playerId}'].delete";
         String json = ".content['application/json'].schema['$ref']";
         String schemas = "#/components/schemas/";
 
         Map<String, String> operationIds = Map.of(check, "checkJoinCode", join, "joinSession", me, "getMyLobby",
-                avatar, "changeMyAvatar", list, "listLobbyPlayers", remove, "removeLobbyPlayer");
+                avatar, "changeMyAvatar", leave, "leaveLobby", list, "listLobbyPlayers", remove, "removeLobbyPlayer");
         operationIds.forEach((operation, id) -> {
             assertEquals(id, JsonPath.read(docs, operation + ".operationId"));
             assertEquals(List.of("live-sessions"), JsonPath.read(docs, operation + ".tags"));
@@ -301,6 +302,8 @@ class OpenApiContractTest extends PostgresContainerTest {
         assertEquals(schemas + "SeatResponse", JsonPath.read(docs, join + ".responses['200']" + json));
         assertEquals(schemas + "PlayerLobbyResponse", JsonPath.read(docs, me + ".responses['200']" + json));
         assertEquals(schemas + "SeatResponse", JsonPath.read(docs, avatar + ".responses['200']" + json));
+        assertEquals(Set.of("204", "409", "500"),
+                JsonPath.<Map<String, Object>>read(docs, leave + ".responses").keySet());
         assertEquals(schemas + "HostLobbyPlayerResponse", JsonPath.read(docs,
                 list + ".responses['200'].content['application/json'].schema.items['$ref']"));
         // LS-6e: only the host's rows say who is connected; players' rows never do.
@@ -314,7 +317,7 @@ class OpenApiContractTest extends PostgresContainerTest {
         Map<String, List<String>> errors = Map.of(
                 check, List.of("400", "404", "409", "500"), join, List.of("400", "404", "409", "500"),
                 me, List.of("401", "500"), avatar, List.of("400", "401", "409", "500"),
-                list, List.of("400", "404", "500"), remove, List.of("400", "404", "409", "500"));
+                leave, List.of("409", "500"), list, List.of("400", "404", "500"), remove, List.of("400", "404", "409", "500"));
         errors.forEach((operation, statuses) -> statuses.forEach(code -> assertEquals(
                 schemas + "ApiErrorResponse", JsonPath.read(docs, operation + ".responses['" + code + "']" + json),
                 operation + " " + code)));

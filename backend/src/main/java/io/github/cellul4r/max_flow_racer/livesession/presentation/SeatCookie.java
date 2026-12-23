@@ -33,9 +33,18 @@ final class SeatCookie {
     }
 
     static ResponseCookie issue(SeatToken token) {
-        return ResponseCookie.from(NAME, token.value())
+        return cookie(token.value(), MAX_AGE);
+    }
+
+    /** Makes the browser forget its seat (FR-113). Same name, path, and flags, or it would keep the old cookie. */
+    static ResponseCookie clear() {
+        return cookie("", Duration.ZERO);
+    }
+
+    private static ResponseCookie cookie(String value, Duration maxAge) {
+        return ResponseCookie.from(NAME, value)
                 .path("/api")
-                .maxAge(MAX_AGE)
+                .maxAge(maxAge)
                 .secure(true)
                 .httpOnly(true)
                 .sameSite("Strict")

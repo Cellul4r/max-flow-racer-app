@@ -87,6 +87,8 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-037** — The system shall prevent new participants from joining as racers after the first round has started, while permitting valid reconnections.
 
+- **FR-113** — A player shall be able to leave the lobby through a confirmed action, which frees their place and nickname.
+
 - **FR-038** — All participants shall receive synchronized session and round-state updates.
 
 ## Game Session and Round Lifecycle

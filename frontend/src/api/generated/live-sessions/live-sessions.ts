@@ -242,6 +242,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getJoinSessionMutationOptions(options), queryClient);
     }
+    export const getLeaveLobbyUrl = () => {
+
+
+
+
+  return `/api/seats/me`
+}
+
+/**
+ * Uses the player's seat cookie, which the browser sends by itself. Frees the player's place and nickname and deletes the seat cookie. Asking again is fine.
+ */
+export const leaveLobby = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getLeaveLobbyUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveLobbyMutationKey = () => ['leaveLobby'] as const;
+
+export const getLeaveLobbyMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveLobby>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveLobby>>, TError,void, TContext> => {
+
+const mutationKey = getLeaveLobbyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveLobby>>, void> = () => {
+
+
+          return  leaveLobby(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveLobbyMutationResult = NonNullable<Awaited<ReturnType<typeof leaveLobby>>>
+
+    export type LeaveLobbyMutationError = ErrorType<ApiErrorResponse>
+
+
+    export const useLeaveLobby = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveLobby>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof leaveLobby>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLeaveLobbyMutationOptions(options), queryClient);
+    }
     export const getGetMyLobbyUrl = () => {
 
 

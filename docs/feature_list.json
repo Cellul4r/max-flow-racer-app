@@ -803,7 +803,8 @@
         "FR-109",
         "FR-110",
         "FR-111",
-        "FR-112"
+        "FR-112",
+        "FR-113"
       ],
       "relatedNonFunctionalRequirements": [
         "NFR-012",
@@ -812,7 +813,7 @@
         "NFR-015",
         "NFR-020"
       ],
-      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). A host launches a session from a saved configuration, which freezes a copy of its settings into game_session and session_round (both reference the immutable problems) and creates a join code. Players join the lobby with the code and a nickname. The host starts each round; a server-authoritative deadline ends it. A player's attempt is created on their first action in that round and saved through the GAMEPLAY-CORE gateways with JPA. Live updates use a WebSocket. Split into LS-1 to LS-8; LS-1 to LS-5 make the game playable over plain HTTP. Depends on GAMEPLAY-CORE.",
+      "description": "Planned next after GAMEPLAY-CORE and before HOST-AUTH (owner, 2026-12-02). A host launches a session from a saved configuration, which freezes a copy of its settings into game_session and session_round (both reference the immutable problems) and creates a join code. Players join the lobby with the code and a nickname. The host starts each round; a server-authoritative deadline ends it. A player's attempt is created on their first action in that round and saved through the GAMEPLAY-CORE gateways with JPA. Live updates use a WebSocket. Split into LS-1 to LS-9; LS-1 to LS-5 make the game playable over plain HTTP. Depends on GAMEPLAY-CORE.",
       "decisions": [
         "Deleting a configuration must keep working while a session uses it: the session's source link becomes NULL and its problems remain (see GC-API open questions).",
         "Handover from GAMEPLAY-CORE GP-5 (2026-12-02): implement PlayerAttemptRepository with JPA (this needs restore factories on PlayerAttempt, AttemptHistory, and CommandReceipts, and a decision on whether PlayerAttempt carries its attempt, round, and participant IDs) and ActiveRoundGateway from session_round's deadline; then add gameplay/framework/config/GameplayConfiguration registering MoveValidations, FinalAnswerChecker, AttemptActionRunner, and the six use cases, with an ApplicationContextRunner wiring test like GameConfigurationConfigurationTest.",
@@ -1839,6 +1840,26 @@
                 "LiveGameClosingIntegrationTest (full context; the host ends a game during a round, and a forgotten lobby closes)"
               ]
             }
+          ]
+        },
+        {
+          "id": "LS-9",
+          "title": "Leaving the lobby",
+          "status": "done",
+          "description": "A player leaves the lobby by themselves (FR-113, owner 2026-12-23). DELETE /api/seats/me frees their place and nickname with the same locked step that joining another game uses (JoinLobbyGateway.leaveLobby) and deletes the seat cookie. The page is WEB-10.",
+          "acceptanceCriteria": [
+            "Leaving answers 204, the seat cookie is deleted in the browser and stops working on the server, and someone else can take the place and the nickname, also in a full game.",
+            "Leaving again, or without a seat, answers 204 and announces nothing.",
+            "Once the first round has started it answers 409 and the seat stays, also when that start gets the game's lock a moment earlier.",
+            "The host and the other players hear PLAYER_REMOVED; the player's own connections are told 'You left this game.' and closed."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/player/LeaveLobbyUseCase.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/{PlayerSeatController, SeatCookie}.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/StompLiveUpdatesPublisher.java"
+          ],
+          "tests": [
+            "LeaveLobbyUseCaseTest, PlayerSeatControllerTest, SeatCookieTest, StompLiveUpdatesPublisherTest, LiveLobbyEventsIntegrationTest, OpenApiContractTest"
           ]
         }
       ]
