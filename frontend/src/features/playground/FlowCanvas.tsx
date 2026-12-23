@@ -2,14 +2,18 @@ import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { Background, BaseEdge, Controls, EdgeLabelRenderer, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
 import type { Edge, EdgeProps, Node, NodeProps, ReactFlowInstance } from '@xyflow/react'
 import { useTouchViewport } from './useTouchViewport'
-import { arcs, availableArcs, pathNodes } from './model'
-import type { Arc, Capacities, Network, Session } from './model'
+import type { Graph } from '@/api/generated/models'
+import { nextEdges, pathNodes } from '@/features/gameplay/path'
+import { edgeKey, nodeName, oppositeEdge, residualEdges } from '@/features/gameplay/residual'
+import type { Snapshot } from '@/features/gameplay/residual'
+import { isFinished } from './session'
+import type { Session } from './session'
 
 export type CanvasMode = 'augment' | 'flow' | 'reachable' | 'cut'
 type VertexData = { label: string; kind: string; chosen: boolean; current: boolean; available: boolean; disabled: boolean; mode: CanvasMode }
 type VertexNode = Node<VertexData, 'vertex'>
-type ArcData = { arc: Arc; capacity: number; bend: number; sourceCenter: [number, number]; targetCenter: [number, number]; available: boolean; chosen: boolean; original: boolean; disabled: boolean; activate: () => void }
-type ResidualEdge = Edge<ArcData, 'residual'>
+type EdgeData = { backward: boolean; from: string; to: string; capacity: number; bend: number; sourceCenter: [number, number]; targetCenter: [number, number]; available: boolean; chosen: boolean; original: boolean; disabled: boolean; activate: () => void }
+type DrawnEdge = Edge<EdgeData, 'residual'>
 const sides = { top: Position.Top, bottom: Position.Bottom, left: Position.Left, right: Position.Right }
 
 const Vertex = memo(function Vertex({ data }: NodeProps<VertexNode>) {
@@ -27,7 +31,7 @@ const Vertex = memo(function Vertex({ data }: NodeProps<VertexNode>) {
   </>
 })
 
-const Residual = memo(function Residual({ id, sourceX, sourceY, targetX, targetY, markerEnd, style, data }: EdgeProps<ResidualEdge>) {
+const Residual = memo(function Residual({ id, sourceX, sourceY, targetX, targetY, markerEnd, style, data }: EdgeProps<DrawnEdge>) {
   if (!data) return null
   const dx = targetX - sourceX
   const dy = targetY - sourceY
@@ -52,10 +56,10 @@ const Residual = memo(function Residual({ id, sourceX, sourceY, targetX, targetY
     <BaseEdge id={id} path={`M ${startX},${startY} Q ${cx},${cy} ${endX},${endY}`}
       markerEnd={markerEnd} style={style} interactionWidth={28} />
     <EdgeLabelRenderer>
-      <button type="button" className={`arc-label nodrag ${data.arc.reverse ? 'reverse' : ''} ${data.available ? 'available' : ''} ${data.chosen ? 'chosen' : ''}`}
-        data-testid={`${data.original ? 'edge' : 'arc'}-${id}`} data-available={data.available} aria-pressed={data.chosen} disabled={data.disabled}
-        aria-description={data.available ? 'Available next arc in your displayed graph' : undefined} aria-label={`${data.original ? 'Select cut edge' : 'Select arc'} ${data.arc.source} to ${data.arc.target}, ${data.arc.reverse ? 'backward edge' : 'forward edge'}, ${data.original ? 'original capacity' : 'residual'} ${data.capacity}, edge ${data.arc.edgeId}`}
-        title={`${data.arc.source} → ${data.arc.target}: ${data.capacity}${data.arc.reverse ? ' (backward edge)' : ''}`}
+      <button type="button" className={`edge-label nodrag ${data.backward ? 'backward' : ''} ${data.available ? 'available' : ''} ${data.chosen ? 'chosen' : ''}`}
+        data-testid={`${data.original ? 'edge' : 'residual'}-${id}`} data-available={data.available} aria-pressed={data.chosen} disabled={data.disabled}
+        aria-description={data.available ? 'Available next edge in your displayed graph' : undefined} aria-label={`${data.original ? 'Select cut edge' : 'Select edge'} ${data.from} to ${data.to}, ${data.backward ? 'backward edge' : 'forward edge'}, ${data.original ? 'original capacity' : 'residual'} ${data.capacity}`}
+        title={`${data.from} → ${data.to}: ${data.capacity}${data.backward ? ' (backward edge)' : ''}`}
         style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
         onClick={event => { event.stopPropagation(); data.activate() }}>
         <span>{data.capacity}</span>
@@ -67,10 +71,12 @@ const Residual = memo(function Residual({ id, sourceX, sourceY, targetX, targetY
 const nodeTypes = { vertex: Vertex }
 const edgeTypes = { residual: Residual }
 
-export function FlowCanvas({ graph, session, snapshot, showZero, mode = 'augment', selectedNodes = [], selectedEdges = [], onNode, onArc }: {
-  graph: Network; session: Session; snapshot: Capacities; showZero: boolean
-  mode?: CanvasMode; selectedNodes?: string[]; selectedEdges?: string[]
-  onNode: (id: string) => void; onArc: (id: string) => void
+export function FlowCanvas({ graph, session, snapshot, showZero, mode = 'augment', selectedNodes = [], selectedEdges = [], onNode, onEdge }: {
+  graph: Graph; session: Session; snapshot: Snapshot; showZero: boolean
+  mode?: CanvasMode; selectedNodes?: number[]; selectedEdges?: number[]
+  onNode: (id: number) => void
+  /** The residual edge's key, or the original edge's ID while the original network shows. */
+  onEdge: (id: string) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
   const flow = useRef<Pick<ReactFlowInstance, 'getViewport' | 'setViewport'> | null>(null)
@@ -88,60 +94,62 @@ export function FlowCanvas({ graph, session, snapshot, showZero, mode = 'augment
   const { width: w, height: fullHeight } = size
   const vertical = w < 580
   const h = vertical ? fullHeight - 58 : fullHeight
-  const positions: Record<string, [number, number]> = vertical ? {
-    S: [w / 2, 39], A: [w * .24, h * .35], B: [w * .76, h * .35],
-    C: [w * .24, h * .67], D: [w * .76, h * .67], T: [w / 2, h - 39],
+  // Fixed places for this network's S, A, B, C, D and T, until layoutNetwork draws any network (WEB-7b).
+  const positions: Record<number, [number, number]> = vertical ? {
+    1: [w / 2, 39], 2: [w * .24, h * .35], 3: [w * .76, h * .35],
+    4: [w * .24, h * .67], 5: [w * .76, h * .67], 6: [w / 2, h - 39],
   } : {
-    S: [50, h / 2], A: [w * .34, h * .25], B: [w * .34, h * .75],
-    C: [w * .65, h * .25], D: [w * .65, h * .75], T: [w - 50, h / 2],
+    1: [50, h / 2], 2: [w * .34, h * .25], 3: [w * .34, h * .75],
+    4: [w * .65, h * .25], 5: [w * .65, h * .75], 6: [w - 50, h / 2],
   }
   const originalView = mode === 'cut'
-  const selected = mode === 'augment' ? (session.started ? pathNodes(session.path, graph) : []) : selectedNodes
-  const next = mode === 'augment' ? availableArcs(session, graph) : []
-  const nextIds = new Set(next.map(arc => arc.id))
-  const nextNodes = new Set(next.map(arc => arc.target))
+  const finished = isFinished(session)
+  const selected = mode === 'augment' ? (session.started ? pathNodes(graph, session.path) : []) : selectedNodes
+  const next = mode === 'augment' && session.started && !finished ? nextEdges(graph, snapshot, session.path) : []
+  const nextKeys = new Set(next.map(edge => edge.key))
+  const nextNodes = new Set(next.map(edge => edge.to))
   const nodes: VertexNode[] = graph.nodes.map(node => ({
-    id: node.id, type: 'vertex', position: { x: positions[node.id][0] - 24, y: positions[node.id][1] - 24 },
+    id: String(node.id), type: 'vertex', position: { x: positions[node.id][0] - 24, y: positions[node.id][1] - 24 },
     data: { label: node.label, kind: node.id === graph.source ? 'source' : node.id === graph.sink ? 'sink' : '',
       chosen: selected.includes(node.id), current: mode === 'augment' && selected.at(-1) === node.id, available: nextNodes.has(node.id), mode,
-      disabled: session.finished || (mode !== 'augment' && (mode !== 'reachable' || node.id === graph.source)) },
+      disabled: finished || (mode !== 'augment' && (mode !== 'reachable' || node.id === graph.source)) },
     draggable: false, selectable: false,
   }))
-  const edges: ResidualEdge[] = arcs(graph).filter(arc => originalView ? !arc.reverse : showZero || snapshot[arc.id] > 0).map(arc => {
-    const [sx, sy] = positions[arc.source]
-    const [tx, ty] = positions[arc.target]
+  const edges: DrawnEdge[] = residualEdges(graph).filter(edge => originalView ? edge.direction === 'FORWARD' : showZero || snapshot[edge.key] > 0).map(edge => {
+    const backward = edge.direction === 'BACKWARD'
+    const [sx, sy] = positions[edge.from]
+    const [tx, ty] = positions[edge.to]
     const horizontal = Math.abs(tx - sx) > Math.abs(ty - sy)
     const from = horizontal ? (tx > sx ? 'right' : 'left') : (ty > sy ? 'bottom' : 'top')
     const to = horizontal ? (tx > sx ? 'left' : 'right') : (ty > sy ? 'top' : 'bottom')
-    const chosen = originalView ? selectedEdges.includes(arc.edgeId) : mode === 'augment' && session.path.includes(arc.id)
-    const available = nextIds.has(arc.id)
-    const original = graph.edges.find(edge => edge.id === arc.edgeId)!
+    const chosen = originalView ? selectedEdges.includes(edge.edge) : mode === 'augment' && session.path.some(({ key }) => key === edge.key)
+    const available = nextKeys.has(edge.key)
+    const original = graph.edges.find(({ id }) => id === edge.edge)!
     // In portrait, bow a lower horizontal link upward into the open middle,
-    // leaving space for the two arcs approaching the sink below it.
-    const lowerLink = vertical && positions[original.source][1] === positions[original.target][1]
-      && positions[original.source][1] > h / 2
-    const bend = (!originalView && (showZero || snapshot[`${arc.edgeId}:${arc.reverse ? 'f' : 'r'}`] > 0) ? 56 : 18) * (lowerLink ? -1 : 1)
-    const capacity = originalView ? original.capacity : snapshot[arc.id]
-    const id = originalView ? arc.edgeId : arc.id
-    const color = originalView && chosen ? 'var(--graph-selected)' : capacity === 0 ? 'var(--graph-arc-zero)' : arc.reverse
+    // leaving space for the two edges approaching the sink below it.
+    const lowerLink = vertical && sy === ty && sy > h / 2
+    const bend = (!originalView && (showZero || snapshot[edgeKey(oppositeEdge(edge))] > 0) ? 56 : 18) * (lowerLink ? -1 : 1)
+    const capacity = originalView ? original.capacity : snapshot[edge.key]
+    const id = originalView ? String(edge.edge) : edge.key
+    const color = originalView && chosen ? 'var(--graph-selected)' : capacity === 0 ? 'var(--graph-arc-zero)' : backward
       ? 'var(--residual-reverse)' : chosen || available ? 'var(--graph-selected)' : 'var(--graph-arc)'
     return {
-      id, source: arc.source, target: arc.target, type: 'residual',
+      id, source: String(edge.from), target: String(edge.to), type: 'residual',
       sourceHandle: `out-${from}`, targetHandle: `in-${to}`,
-      data: { arc, capacity, bend, sourceCenter: positions[arc.source], targetCenter: positions[arc.target], available, chosen, original: originalView, disabled: session.finished || (mode !== 'augment' && mode !== 'cut'), activate: () => onArc(id) },
-      style: { stroke: color, strokeWidth: chosen ? 3.5 : available ? 2.8 : 1.8, strokeDasharray: available ? '1 7' : arc.reverse ? '6 5' : undefined, strokeLinecap: 'round' },
+      data: { backward, from: nodeName(graph, edge.from), to: nodeName(graph, edge.to), capacity, bend, sourceCenter: [sx, sy], targetCenter: [tx, ty], available, chosen, original: originalView, disabled: finished || (mode !== 'augment' && mode !== 'cut'), activate: () => onEdge(id) },
+      style: { stroke: color, strokeWidth: chosen ? 3.5 : available ? 2.8 : 1.8, strokeDasharray: available ? '1 7' : backward ? '6 5' : undefined, strokeLinecap: 'round' },
       markerEnd: { type: MarkerType.ArrowClosed, color, width: 30, height: 30, markerUnits: 'userSpaceOnUse' },
       selectable: false, focusable: false, deletable: false,
     }
   })
   return <div className="graph-canvas" ref={container} aria-label={originalView ? 'Interactive original network' : 'Interactive residual network'}>
-    <ReactFlow<VertexNode, ResidualEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+    <ReactFlow<VertexNode, DrawnEdge> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
       onInit={instance => { flow.current = instance }}
       nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false}
       elementsSelectable={false} deleteKeyCode={null} zoomOnDoubleClick={false} zoomOnScroll={false}
       panOnDrag panOnScroll={false} paneClickDistance={6} nodeClickDistance={6}
       zoomOnPinch preventScrolling={false} minZoom={.6} maxZoom={2}
-      onNodeClick={(_, node) => onNode(node.id)} onEdgeClick={(_, edge) => onArc(edge.id)}>
+      onNodeClick={(_, node) => onNode(Number(node.id))} onEdgeClick={(_, edge) => onEdge(edge.id)}>
       <Background color="var(--graph-grid)" gap={24} size={1} />
       <Controls showInteractive={false} position="bottom-right" orientation={vertical ? 'horizontal' : 'vertical'} />
     </ReactFlow>

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { residual, targets } from './board'
 import { enterFinalAnswer } from './final-answer'
 
 async function selectPath(page: Page, nodes = ['S', 'A', 'B', 'D', 'T']) {
@@ -27,17 +28,17 @@ test('Guided rejects a wrong completed move, then records manually entered value
   await residualStep(page)
   await expect(page.getByLabel('New residual S to A', { exact: true })).toHaveValue('8')
   await page.getByRole('button', { name: 'Check & record move' }).click()
-  await expect(page.getByRole('alert')).toContainText('Check the residual pair')
+  await expect(page.getByRole('alert')).toContainText('Edge S->A is on the path: subtract the bottleneck (3) from its capacity.')
   await expect(page.getByLabel('Recorded move count')).toHaveText('0')
   await firstResiduals(page)
   await page.getByRole('button', { name: 'Check & record move' }).click()
   await expect(page.getByLabel('Recorded move count')).toHaveText('1')
-  await expect(page.getByTestId('arc-sa:f')).toHaveText('5')
-  await expect(page.getByTestId('arc-ab:r')).toHaveText('3')
+  await expect(page.getByTestId(residual('S->A'))).toHaveText('5')
+  await expect(page.getByTestId(residual('B->A'))).toHaveText('3')
   await page.getByRole('button', { name: 'Undo last move', exact: true }).click()
   await expect(page.getByLabel('Recorded move count')).toHaveText('0')
-  await expect(page.getByTestId('arc-sa:f')).toHaveText('8')
-  await expect(page.getByTestId('arc-ab:r')).toHaveCount(0)
+  await expect(page.getByTestId(residual('S->A'))).toHaveText('8')
+  await expect(page.getByTestId(residual('B->A'))).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -49,25 +50,25 @@ test('Challenge records incorrect values without correctness feedback, and check
   await firstResiduals(page, '99')
   await page.getByRole('button', { name: 'Record draft move' }).click()
   await expect(page.getByLabel('Recorded move count')).toHaveText('1')
-  await expect(page.getByTestId('arc-sa:f')).toHaveText('99')
+  await expect(page.getByTestId(residual('S->A'))).toHaveText('99')
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('status')).toContainText('Draft recorded locally')
   await enterFinalAnswer(page, '99')
   await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByText('Solution not verified.', { exact: false })).toBeVisible()
+  await expect(page.getByText('One of your moves is incorrect.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Undo last move', exact: true }).click()
-  await expect(page.getByTestId('arc-sa:f')).toHaveText('8')
+  await expect(page.getByTestId(residual('S->A'))).toHaveText('8')
 })
 
-test('reverse arcs can be selected and manually augmented without conflating directions', async ({ page }) => {
+test('backward edges can be selected and manually augmented without conflating directions', async ({ page }) => {
   await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await firstResiduals(page)
   await page.getByRole('button', { name: 'Check & record move' }).click()
   await page.getByTestId('node-S').click()
-  await page.getByTestId('arc-sb:f').click()
-  await page.getByTestId('arc-ab:r').click()
+  await page.getByTestId(residual('S->B')).click()
+  await page.getByTestId(residual('B->A')).click()
   await page.getByTestId('node-C').click()
   await page.getByTestId('node-T').click()
   await page.getByRole('button', { name: 'Enter bottleneck' }).click()
@@ -78,10 +79,10 @@ test('reverse arcs can be selected and manually augmented without conflating dir
   ]) await page.getByLabel(`New residual ${from} to ${to}`, { exact: true }).fill(value)
   await page.getByRole('button', { name: 'Check & record move' }).click()
   await expect(page.getByLabel('Recorded move count')).toHaveText('2')
-  await expect(page.getByTestId('arc-ab:f')).toHaveText('3')
-  await expect(page.getByTestId('arc-ab:r')).toHaveCount(0)
+  await expect(page.getByTestId(residual('A->B'))).toHaveText('3')
+  await expect(page.getByTestId(residual('B->A'))).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo last move', exact: true }).click()
-  await expect(page.getByTestId('arc-ab:r')).toHaveText('3')
+  await expect(page.getByTestId(residual('B->A'))).toHaveText('3')
 })
 
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
@@ -90,7 +91,7 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     await page.goto('/playground')
     await expect(page.getByTestId('node-S')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.getByTestId('arc-ct:f').waitFor()
+    await page.getByTestId(residual('C->T')).waitFor()
     await expect.poll(() => page.locator('.network-node').evaluateAll(nodes => {
       const controls = document.querySelector('.react-flow__controls')!.getBoundingClientRect()
       return nodes.every(node => {
@@ -151,80 +152,96 @@ test('phone touch targets support a complete manual move', async ({ browser, bro
     }
     await page.getByRole('button', { name: 'Check & record move' }).tap()
     await expect(page.getByLabel('Recorded move count')).toHaveText('1')
-    await expect(page.getByTestId('arc-sa:f')).toHaveText('4')
+    await expect(page.getByTestId(residual('S->A'))).toHaveText('4')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   } finally { await context.close() }
 })
 
-test('a complete Challenge solution is verified only after an explicit flow and cut submission', async ({ page }) => {
-  await page.goto('/playground')
-  await page.getByRole('button', { name: 'Challenge', exact: true }).click()
-  const moves = [
-    { nodes: ['S', 'A', 'C', 'T'], amount: '4', edits: [['S','A','4'],['A','S','4'],['A','C','1'],['C','A','4'],['C','T','0'],['T','C','4']] },
-    { nodes: ['S', 'B', 'D', 'T'], amount: '5', edits: [['S','B','0'],['B','S','5'],['B','D','1'],['D','B','5'],['D','T','2'],['T','D','5']] },
-    { nodes: ['S', 'A', 'C', 'D', 'T'], amount: '1', edits: [['S','A','3'],['A','S','5'],['A','C','0'],['C','A','5'],['C','D','2'],['D','C','1'],['D','T','1'],['T','D','6']] },
-    { nodes: ['S', 'A', 'B', 'D', 'T'], amount: '1', edits: [['S','A','2'],['A','S','6'],['A','B','2'],['B','A','1'],['B','D','0'],['D','B','6'],['D','T','0'],['T','D','7']] },
-  ]
-  for (const move of moves) {
+// Four moves that reach the maximum flow, 11.
+const solution = [
+  { nodes: ['S', 'A', 'C', 'T'], amount: '4', edits: [['S','A','4'],['A','S','4'],['A','C','1'],['C','A','4'],['C','T','0'],['T','C','4']] },
+  { nodes: ['S', 'B', 'D', 'T'], amount: '5', edits: [['S','B','0'],['B','S','5'],['B','D','1'],['D','B','5'],['D','T','2'],['T','D','5']] },
+  { nodes: ['S', 'A', 'C', 'D', 'T'], amount: '1', edits: [['S','A','3'],['A','S','5'],['A','C','0'],['C','A','5'],['C','D','2'],['D','C','1'],['D','T','1'],['T','D','6']] },
+  { nodes: ['S', 'A', 'B', 'D', 'T'], amount: '1', edits: [['S','A','2'],['A','S','6'],['A','B','2'],['B','A','1'],['B','D','0'],['D','B','6'],['D','T','0'],['T','D','7']] },
+]
+
+async function solve(page: Page, submit: 'Check & record move' | 'Record draft move') {
+  for (const [index, move] of solution.entries()) {
     await selectPath(page, move.nodes)
     await residualStep(page, move.amount)
     for (const [a, b, value] of move.edits) await page.getByLabel(`New residual ${a} to ${b}`, { exact: true }).fill(value)
-    await page.getByRole('button', { name: 'Record draft move' }).click()
-    await expect(page.getByRole('status')).toContainText('Draft recorded locally')
+    await page.getByRole('button', { name: submit }).click()
+    await expect(page.getByLabel('Recorded move count')).toHaveText(String(index + 1))
   }
+}
+
+test('a complete Challenge solution is verified only after an explicit flow and cut submission', async ({ page }) => {
+  await page.goto('/playground')
+  await page.getByRole('button', { name: 'Challenge', exact: true }).click()
+  await solve(page, 'Record draft move')
+  await expect(page.getByRole('status')).toContainText('Draft recorded locally')
   await expect(page.getByText('Practice complete.', { exact: false })).toHaveCount(0)
-  await enterFinalAnswer(page, '11', ['A', 'B'], ['ac', 'bd'])
+  await enterFinalAnswer(page, '11', ['A', 'B'], ['A->C', 'B->D'])
   await page.getByRole('button', { name: 'Submit final answer' }).click()
   await expect(page.getByText('Solution verified locally.', { exact: false })).toBeVisible()
   await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Undo last move', exact: true })).toBeDisabled()
 })
 
-test('recorded forward and reverse labels retain separate hit targets at every screen size', async ({ page }) => {
+test('any minimum cut finishes the game, not only the one next to S', async ({ page }) => {
+  await page.goto('/playground')
+  await solve(page, 'Check & record move')
+  await enterFinalAnswer(page, '11', ['A', 'B', 'C', 'D'], ['C->T'])
+  await page.getByRole('button', { name: 'Submit final answer' }).click()
+  await expect(page.getByRole('alert')).toContainText('The cut is not a minimum cut.')
+  await page.getByRole('checkbox', { name: 'Cut edge D to T', exact: true }).check()
+  await page.getByRole('button', { name: 'Submit final answer' }).click()
+  await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
+})
+
+test('forward and backward labels of a recorded move retain separate hit targets at every screen size', async ({ page }) => {
   await page.goto('/playground')
   await selectPath(page)
   await residualStep(page)
   await firstResiduals(page)
   await page.getByRole('button', { name: 'Check & record move' }).click()
-  await expect(page.getByTestId('arc-sa:r')).toHaveText('3')
+  await expect(page.getByTestId(residual('A->S'))).toHaveText('3')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.locator('.graph-canvas').scrollIntoViewIfNeeded()
-    await expect.poll(async () => page.locator('.arc-label').evaluateAll(elements => elements.flatMap(element => {
+    await expect.poll(async () => page.locator('.edge-label').evaluateAll(elements => elements.flatMap(element => {
       const rectangle = element.getBoundingClientRect()
       const hit = document.elementFromPoint(rectangle.x + rectangle.width / 2, rectangle.y + rectangle.height / 2)?.closest('button')
       return hit === element ? [] : [element.getAttribute('data-testid')]
     }))).toEqual([])
     await page.getByTestId('node-S').click()
-    await page.getByTestId('arc-sa:f').click()
+    await page.getByTestId(residual('S->A')).click()
     await expect(page.getByLabel('Selected path')).toHaveText('SA')
     await page.getByRole('button', { name: 'Clear draft path' }).click()
   }
 })
 
 
-test('eligible arcs follow the displayed path and arrow tips stay outside circular nodes', async ({ page }) => {
+test('available edges follow the displayed path and arrow tips stay outside circular nodes', async ({ page }) => {
   await page.goto('/playground')
   await page.getByTestId('node-S').click()
-  await expect(page.getByTestId('arc-sa:f')).toHaveAttribute('data-available', 'true')
-  await expect(page.getByTestId('arc-sb:f')).toHaveAttribute('data-available', 'true')
-  await expect(page.getByTestId('arc-ac:f')).toHaveAttribute('data-available', 'false')
+  await expect(page.getByTestId(residual('S->A'))).toHaveAttribute('data-available', 'true')
+  await expect(page.getByTestId(residual('S->B'))).toHaveAttribute('data-available', 'true')
+  await expect(page.getByTestId(residual('A->C'))).toHaveAttribute('data-available', 'false')
   await expect(page.getByTestId('node-A')).toHaveAttribute('data-available', 'true')
   await page.getByTestId('node-A').click()
-  await expect(page.getByTestId('arc-sa:f')).toHaveAttribute('data-available', 'false')
-  await expect(page.getByTestId('arc-ab:f')).toHaveAttribute('data-available', 'true')
-  await expect(page.getByTestId('arc-ac:f')).toHaveAttribute('data-available', 'true')
+  await expect(page.getByTestId(residual('S->A'))).toHaveAttribute('data-available', 'false')
+  await expect(page.getByTestId(residual('A->B'))).toHaveAttribute('data-available', 'true')
+  await expect(page.getByTestId(residual('A->C'))).toHaveAttribute('data-available', 'true')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect.poll(() => page.locator('.react-flow__edge').evaluateAll(edges => edges.every(edge => {
+    await expect.poll(() => page.locator('.react-flow__edge').evaluateAll((edges, nodes) => edges.every(edge => {
       const path = edge.querySelector<SVGPathElement>('.react-flow__edge-path')!
       const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM()!)
-      const id = edge.getAttribute('data-id')!
-      const target = id.startsWith('sa') ? 'A' : id.startsWith('sb') || id.startsWith('ab') ? 'B'
-        : id.startsWith('ac') ? 'C' : id.startsWith('bd') || id.startsWith('cd') ? 'D' : 'T'
+      const target = nodes[edge.getAttribute('data-id')!]
       const node = document.querySelector(`[data-testid="node-${target}"]`)!.getBoundingClientRect()
       return Math.hypot(end.x - node.x - node.width / 2, end.y - node.y - node.height / 2) > node.width / 2 + 7
-    }))).toBe(true)
+    }), targets)).toBe(true)
   }
 })
 
@@ -244,7 +261,7 @@ test('Guided errors appear above the graph, point to the field, and keep the ent
   await page.getByLabel('Bottleneck value').fill('99')
   await page.getByRole('button', { name: 'Residuals', exact: true }).click()
   await page.getByRole('button', { name: 'Check & record move' }).click()
-  await expect(alert).toContainText('Check your bottleneck')
+  await expect(alert).toContainText('Bottleneck 99 is more than Edge S->A can carry.')
   await page.getByRole('button', { name: 'Review this field' }).click()
   await expect(page.getByLabel('Bottleneck value')).toBeFocused()
   await expect(page.getByLabel('Bottleneck value')).toHaveValue('99')
@@ -276,7 +293,7 @@ test('final entries survive recorded changes, current moves block checking, and 
   await page.goto('/playground')
   await enterFinalAnswer(page, '11', ['A'])
   await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByText('Solution not verified.', { exact: false })).toBeVisible()
+  await expect(page.getByText('The flow is not maximum.', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Back to solving' }).click()
   await selectPath(page)
   await expect(page.getByRole('button', { name: 'Submit solution', exact: true })).toBeDisabled()
@@ -286,19 +303,19 @@ test('final entries survive recorded changes, current moves block checking, and 
   await page.getByRole('button', { name: 'Check & record move' }).click()
   await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
   await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
-  await expect(page.getByText('Solution not verified.', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('The flow is not maximum.', { exact: false })).toHaveCount(0)
   await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: 'Reachable node A', exact: true })).toBeChecked()
   await page.getByRole('button', { name: 'Undo last move', exact: true }).click()
   await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
   await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
-  await page.getByRole('checkbox', { name: 'Show zero arcs' }).check()
+  await page.getByRole('checkbox', { name: 'Show edges with capacity 0' }).check()
   for (let reset = 0; reset < 2; reset++) {
     await page.getByRole('button', { name: 'Reset playground' }).click()
     await page.getByRole('button', { name: 'Start fresh', exact: true }).click()
     await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
     await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('')
-    await expect(page.getByRole('checkbox', { name: 'Show zero arcs' })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Show edges with capacity 0' })).toBeChecked()
     await page.getByLabel('Your maximum-flow value').fill('7')
   }
 })
@@ -341,7 +358,7 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
     await drag(canvas.x + 25, canvas.y + 180)
     await expect(viewport).not.toHaveAttribute('style', initial!)
     const panned = await viewport.getAttribute('style')
-    const label = (await page.getByTestId('arc-sa:f').boundingBox())!
+    const label = (await page.getByTestId(residual('S->A')).boundingBox())!
     await drag(label.x + label.width / 2, label.y + label.height / 2)
     await expect(viewport).not.toHaveAttribute('style', panned!)
     await expect(page.getByLabel('Selected path')).toContainText('Tap S')
@@ -391,7 +408,7 @@ test('tapping a selected graph node or path chip unselects its suffix without cl
   for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
   await page.getByTestId('node-T').click()
   await expect(page.getByLabel('Selected path')).toHaveText('SAC')
-  await expect(page.getByTestId('arc-ct:f')).toHaveAttribute('data-available', 'true')
+  await expect(page.getByTestId(residual('C->T'))).toHaveAttribute('data-available', 'true')
   await page.getByTestId('node-T').click()
   await page.getByTestId('node-C').click()
   await expect(page.getByLabel('Selected path')).toHaveText('SA')

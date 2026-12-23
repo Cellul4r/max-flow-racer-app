@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { edgeId, original, residual } from './board'
 
 async function recordMove(page: Page, nodes: string[], amount: string, edits: string[][]) {
   for (const node of nodes) await page.getByTestId(`node-${node}`).click()
@@ -10,8 +11,8 @@ async function recordMove(page: Page, nodes: string[], amount: string, edits: st
   await page.getByRole('button', { name: 'Check & record move' }).click()
 }
 
-async function dash(page: Page, id: string) {
-  return page.locator(`[data-id="${id}"] .react-flow__edge-path`).evaluate(element =>
+async function dash(page: Page, edge: string) {
+  return page.locator(`[data-id="${edgeId(edge)}"] .react-flow__edge-path`).evaluate(element =>
     getComputedStyle(element).strokeDasharray.match(/[\d.]+/g)?.map(Number) ?? [],
   )
 }
@@ -29,11 +30,11 @@ test('candidate edges are dotted, selected directions remain distinct, and path 
   expect(legend.find(item => item.kind === 'backward')!.head).toContain('M 1 6')
   expect(legend.find(item => item.kind === 'available')!.line).toBe('1 7')
   await page.getByTestId('node-S').click()
-  expect(await dash(page, 'sa:f')).toEqual([1, 7])
-  await expect(page.locator('[data-id="sa:f"] .react-flow__edge-path')).toHaveCSS('stroke-linecap', 'round')
+  expect(await dash(page, 'S->A')).toEqual([1, 7])
+  await expect(page.locator(`[data-id="${edgeId('S->A')}"] .react-flow__edge-path`)).toHaveCSS('stroke-linecap', 'round')
   await page.getByTestId('node-A').click()
-  expect(await dash(page, 'sa:f')).toEqual([])
-  expect(await dash(page, 'ab:f')).toEqual([1, 7])
+  expect(await dash(page, 'S->A')).toEqual([])
+  expect(await dash(page, 'A->B')).toEqual([1, 7])
   await page.getByTestId('node-B').click()
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
@@ -52,9 +53,9 @@ test('candidate edges are dotted, selected directions remain distinct, and path 
   ])
   await page.getByTestId('node-S').click()
   await page.getByTestId('node-B').click()
-  expect(await dash(page, 'ab:r')).toEqual([1, 7])
-  await page.getByTestId('arc-ab:r').click()
-  expect(await dash(page, 'ab:r')).toEqual([6, 5])
+  expect(await dash(page, 'B->A')).toEqual([1, 7])
+  await page.getByTestId(residual('B->A')).click()
+  expect(await dash(page, 'B->A')).toEqual([6, 5])
 })
 
 test('final steps use manual selections and restore the exact residual view on returning to solving', async ({ page }) => {
@@ -64,7 +65,7 @@ test('final steps use manual selections and restore the exact residual view on r
   await recordMove(page, ['S', 'A', 'C', 'T'], '4', [
     ['S','A','4'], ['A','S','4'], ['A','C','1'], ['C','A','4'], ['C','T','0'], ['T','C','4'],
   ])
-  await expect(page.getByTestId('arc-ct:f')).toHaveCount(0)
+  await expect(page.getByTestId(residual('C->T'))).toHaveCount(0)
   const editor = (await page.getByRole('complementary', { name: 'Move editor' }).boundingBox())!
   const launch = page.getByRole('button', { name: 'Submit solution', exact: true })
   expect((await launch.boundingBox())!.y).toBeGreaterThanOrEqual(editor.y + editor.height)
@@ -72,7 +73,7 @@ test('final steps use manual selections and restore the exact residual view on r
   await expect(page.getByRole('complementary', { name: 'Move editor' })).toHaveCount(0)
   await page.getByLabel('Your maximum-flow value').fill('-1')
   await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('non-negative whole number')
+  await expect(page.getByRole('alert')).toContainText('The flow must be between 0 and 9,999.')
   await page.getByLabel('Your maximum-flow value').fill('4')
   await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: 'Reachable node S', exact: true })).toBeChecked()
@@ -85,27 +86,27 @@ test('final steps use manual selections and restore the exact residual view on r
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'Select minimum-cut edges', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Original network', exact: true })).toBeVisible()
-  await expect(page.getByTestId('edge-ct')).toHaveText('4')
-  await expect(page.locator('.arc-label')).toHaveCount(8)
-  await expect(page.getByRole('checkbox', { name: 'Cut edge C to T, edge ct', exact: true })).not.toBeChecked()
-  await page.getByTestId('edge-ct').focus()
+  await expect(page.getByTestId(original('C->T'))).toHaveText('4')
+  await expect(page.locator('.edge-label')).toHaveCount(8)
+  await expect(page.getByRole('checkbox', { name: 'Cut edge C to T', exact: true })).not.toBeChecked()
+  await page.getByTestId(original('C->T')).focus()
   await page.keyboard.press('Space')
-  await expect(page.getByRole('checkbox', { name: 'Cut edge C to T, edge ct', exact: true })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Cut edge C to T', exact: true })).toBeChecked()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByRole('alert')).toContainText('Solution not verified.')
+  await expect(page.getByRole('alert')).toContainText('The flow is not maximum.')
   await page.getByRole('button', { name: 'Back to reachable nodes' }).click()
   await expect(page.getByRole('checkbox', { name: 'Reachable node T', exact: true })).toBeChecked()
   await page.getByRole('button', { name: 'Back to solving' }).click()
   await expect(page.getByRole('heading', { name: 'Residual network', exact: true })).toBeVisible()
-  await expect(page.getByTestId('arc-ct:f')).toHaveCount(0)
-  await expect(page.getByTestId('arc-ct:r')).toHaveText('4')
+  await expect(page.getByTestId(residual('C->T'))).toHaveCount(0)
+  await expect(page.getByTestId(residual('T->C'))).toHaveText('4')
   await expect(page.getByLabel('Recorded move count')).toHaveText('1')
   await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
   await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('4')
   await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
   await page.getByRole('button', { name: 'Select minimum-cut edges', exact: true }).click()
-  await expect(page.getByTestId('edge-ct')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId(original('C->T'))).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })
 
@@ -115,7 +116,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     for (const dark of [false, true]) {
       await page.goto('/playground')
-      await page.getByTestId('arc-ct:f').waitFor()
+      await page.getByTestId(residual('C->T')).waitFor()
       await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark)
       await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
       await page.getByLabel('Your maximum-flow value').fill('11')
@@ -123,8 +124,8 @@ for (const width of [320, 390, 768, 1440]) {
       await page.getByTestId('node-B').click()
       await expect(page.getByRole('checkbox', { name: 'Reachable node B', exact: true })).toBeChecked()
       await page.getByRole('button', { name: 'Select minimum-cut edges', exact: true }).click()
-      await page.getByTestId('edge-ac').click()
-      await expect(page.getByRole('checkbox', { name: 'Cut edge A to C, edge ac', exact: true })).toBeChecked()
+      await page.getByTestId(original('A->C')).click()
+      await expect(page.getByRole('checkbox', { name: 'Cut edge A to C', exact: true })).toBeChecked()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (browserName === 'chromium' && (width === 390 || width === 1440)) {
         await page.screenshot({ path: testInfo.outputPath(`cut-${dark ? 'dark' : 'light'}-${width}.png`), fullPage: true })
@@ -149,12 +150,12 @@ test('touch can select reachable nodes and original cut edges without changing a
     await page.getByTestId('node-T').tap()
     await expect(page.getByRole('checkbox', { name: 'Reachable node T', exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'Select minimum-cut edges', exact: true }).tap()
-    await page.getByTestId('edge-ac').tap()
-    await expect(page.getByRole('checkbox', { name: 'Cut edge A to C, edge ac', exact: true })).toBeChecked()
-    await page.getByTestId('edge-ac').tap()
-    await expect(page.getByRole('checkbox', { name: 'Cut edge A to C, edge ac', exact: true })).not.toBeChecked()
+    await page.getByTestId(original('A->C')).tap()
+    await expect(page.getByRole('checkbox', { name: 'Cut edge A to C', exact: true })).toBeChecked()
+    await page.getByTestId(original('A->C')).tap()
+    await expect(page.getByRole('checkbox', { name: 'Cut edge A to C', exact: true })).not.toBeChecked()
     await page.getByRole('button', { name: 'Back to solving' }).tap()
     await expect(page.getByLabel('Recorded move count')).toHaveText('0')
-    await expect(page.getByTestId('arc-ac:f')).toHaveText('5')
+    await expect(page.getByTestId(residual('A->C'))).toHaveText('5')
   } finally { await context.close() }
 })

@@ -3,13 +3,17 @@ import { ArrowLeft, ArrowRight, Check, Flag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { Network, Session } from './model'
+import type { Graph } from '@/api/generated/models'
+import { nodeName } from '@/features/gameplay/residual'
+import { isFinished } from './session'
+import type { Session } from './session'
 import type { FinalSubmission } from './useFinalSubmission'
 
 const steps = ['Maximum flow', 'Reachable nodes', 'Minimum-cut edges']
 
-export function FinalCheck({ session, graph, submission }: { session: Session; graph: Network; submission: FinalSubmission }) {
+export function FinalCheck({ session, graph, submission }: { session: Session; graph: Graph; submission: FinalSubmission }) {
   const { stage, form, nodes, edges, feedback } = submission
+  const finished = isFinished(session)
   const heading = useRef<HTMLHeadingElement>(null)
   const message = useRef<HTMLDivElement>(null)
   useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [stage])
@@ -30,27 +34,27 @@ export function FinalCheck({ session, graph, submission }: { session: Session; g
       {stage === 'flow' ? <>
         <p>Enter the maximum-flow value you found. Your answer is checked after all three steps.</p>
         <Label htmlFor="final-flow">Your maximum-flow value</Label>
-        <Input id="final-flow" inputMode="numeric" autoComplete="off" disabled={session.finished} {...form.register('flow')}
+        <Input id="final-flow" inputMode="numeric" autoComplete="off" disabled={finished} {...form.register('flow')}
           aria-invalid={!!form.formState.errors.flow} aria-describedby="final-flow-error" />
         <span id="final-flow-error" className="field-error" role={form.formState.errors.flow ? 'alert' : undefined}>{form.formState.errors.flow?.message}</span>
       </> : stage === 'reachable' ? <>
         <p>Select every node you believe is reachable from S through positive residual capacities. Tap the graph or use this list.</p>
         <fieldset className="answer-options"><legend>Reachable nodes · {nodes.length} selected</legend>
-          {graph.nodes.map(node => <label key={node.id}><input type="checkbox" aria-label={`Reachable node ${node.label}`} checked={nodes.includes(node.id)} disabled={node.id === graph.source || session.finished}
+          {graph.nodes.map(node => <label key={node.id}><input type="checkbox" aria-label={`Reachable node ${node.label}`} checked={nodes.includes(node.id)} disabled={node.id === graph.source || finished}
             onChange={() => submission.toggleNode(node.id)} />{node.label}{node.id === graph.source ? <small>Source · included</small> : null}</label>)}
         </fieldset>
       </> : <>
         <p>The graph now shows original edges and original capacities. Select the edges you believe form the minimum cut.</p>
         <p className="answer-recap">Your reachable nodes: {graph.nodes.filter(node => nodes.includes(node.id)).map(node => node.label).join(', ')}</p>
         <fieldset className="answer-options"><legend>Minimum-cut edges · {edges.length} selected</legend>
-          {graph.edges.map(edge => <label key={edge.id}><input type="checkbox" aria-label={`Cut edge ${edge.source} to ${edge.target}, edge ${edge.id}`} checked={edges.includes(edge.id)} disabled={session.finished}
-            onChange={() => submission.toggleEdge(edge.id)} />{edge.source} → {edge.target}<small>Capacity {edge.capacity} · {edge.id}</small></label>)}
+          {graph.edges.map(edge => <label key={edge.id}><input type="checkbox" aria-label={`Cut edge ${nodeName(graph, edge.from)} to ${nodeName(graph, edge.to)}`} checked={edges.includes(edge.id)} disabled={finished}
+            onChange={() => submission.toggleEdge(edge.id)} />{nodeName(graph, edge.from)} → {nodeName(graph, edge.to)}<small>Capacity {edge.capacity}</small></label>)}
         </fieldset>
       </>}
-      {stage === 'cut' ? <Button type="submit" className="primary-action" disabled={session.finished}>Submit final answer <Check size={16} /></Button>
-        : <Button type="submit" className="primary-action" disabled={session.finished}>{stage === 'flow' ? 'Select reachable nodes' : 'Select minimum-cut edges'} <ArrowRight size={16} /></Button>}
-      {stage !== 'flow' ? <button type="button" className="text-action" disabled={session.finished} onClick={submission.back}><ArrowLeft size={15} />Back to {stage === 'cut' ? 'reachable nodes' : 'maximum flow'}</button> : null}
-      <button type="button" className="text-action" disabled={session.finished} onClick={submission.close}><ArrowLeft size={15} />Back to solving</button>
+      {stage === 'cut' ? <Button type="submit" className="primary-action" disabled={finished}>Submit final answer <Check size={16} /></Button>
+        : <Button type="submit" className="primary-action" disabled={finished}>{stage === 'flow' ? 'Select reachable nodes' : 'Select minimum-cut edges'} <ArrowRight size={16} /></Button>}
+      {stage !== 'flow' ? <button type="button" className="text-action" disabled={finished} onClick={submission.back}><ArrowLeft size={15} />Back to {stage === 'cut' ? 'reachable nodes' : 'maximum flow'}</button> : null}
+      <button type="button" className="text-action" disabled={finished} onClick={submission.close}><ArrowLeft size={15} />Back to solving</button>
     </form>
     <p className="mode-note">All answers are checked locally only when you submit the final answer.</p>
   </aside>

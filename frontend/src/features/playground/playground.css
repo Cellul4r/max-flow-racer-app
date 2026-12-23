@@ -26,10 +26,10 @@
 .graph-canvas .react-flow__controls-button { width: 44px; height: 44px; border-color: var(--border); color: var(--foreground); background: var(--card); }
 .graph-canvas .react-flow__attribution { font-size: 9px; background: var(--card); }
 .graph-canvas .react-flow__attribution a { color: var(--muted-foreground); }
-.arc-label { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; pointer-events: all; cursor: pointer; color: var(--foreground); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 8px; }
-.arc-label > span { min-width: 24px; padding: 1px 4px; border-radius: 5px; background: var(--card); border: 1px solid var(--border); line-height: 20px; }
-.arc-label.reverse { color: var(--residual-reverse); }
-.arc-label.reverse > span { border-color: var(--reverse-border); background: var(--warning-surface); }
+.edge-label { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; pointer-events: all; cursor: pointer; color: var(--foreground); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 8px; }
+.edge-label > span { min-width: 24px; padding: 1px 4px; border-radius: 5px; background: var(--card); border: 1px solid var(--border); line-height: 20px; }
+.edge-label.backward { color: var(--residual-reverse); }
+.edge-label.backward > span { border-color: var(--reverse-border); background: var(--warning-surface); }
 .graph-caption { display: flex; align-items: center; gap: 13px; padding: 6px 20px 11px; color: var(--muted-foreground); font-size: 11px; }
 .graph-caption > span { display: inline-flex; align-items: center; gap: 5px; }
 .source-chip, .sink-chip { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; font-weight: 650; border: 1px solid var(--primary); color: var(--primary); }
@@ -38,7 +38,7 @@
 .graph-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 20px; font-size: 11px; color: var(--muted-foreground); border-top: 1px solid var(--border); }
 .graph-legend > span { display: flex; align-items: center; gap: 7px; }
 .legend-line { width: 26px; height: 12px; flex: 0 0 26px; color: var(--graph-arc); }
-.reverse-line { color: var(--residual-reverse); }
+.backward-line { color: var(--residual-reverse); }
 .graph-legend label { margin-left: auto; display: flex; align-items: center; gap: 7px; cursor: pointer; min-height: 44px; }
 .playground-page input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; }
 .path-strip { display: flex; gap: 14px; align-items: center; padding: 10px 20px; background: var(--muted); border-top: 1px solid var(--border); min-height: 66px; }
@@ -81,13 +81,13 @@
 .capacity-field label { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .capacity-field label > span { font-size: 13px; font-weight: 600; }
 .capacity-field small { font-size: 10px; font-weight: 400; color: var(--muted-foreground); }
-.reverse-field label > span { color: var(--residual-reverse); }
+.backward-field label > span { color: var(--residual-reverse); }
 .capacity-input { display: flex; align-items: center; gap: 9px; }
 .capacity-input input { width: 64px; text-align: center; }
 .old-capacity { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .capacity-field .field-error { grid-column: 1 / -1; margin: 0; }
-.arc-choices { display: grid; gap: 7px; margin-bottom: 12px; font-size: 12px; }
-.arc-choices button { border: 1px solid var(--border); padding: 10px; text-align: left; border-radius: 8px; min-height: 44px; cursor: pointer; }
+.edge-choices { display: grid; gap: 7px; margin-bottom: 12px; font-size: 12px; }
+.edge-choices button { border: 1px solid var(--border); padding: 10px; text-align: left; border-radius: 8px; min-height: 44px; cursor: pointer; }
 .notice { color: var(--accent-foreground); margin-bottom: 18px; display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; font-size: 13px; line-height: 1.5; border: 1px solid var(--primary); background: var(--accent); border-radius: 10px; }
 .notice svg { flex-shrink: 0; margin-top: 1px; }
 .notice.success { color: var(--success); border-color: var(--success-border); background: var(--success-surface); }
@@ -134,7 +134,7 @@
 .answer-options small { margin-left: auto; font-size: 11px; color: var(--muted-foreground); }
 .final-check .notice { font-size: 13px; }
 .final-check .answer-recap { padding: 10px; border-radius: 8px; background: var(--muted); color: var(--foreground); }
-.network-node:disabled, .arc-label:disabled { cursor: default; }
+.network-node:disabled, .edge-label:disabled { cursor: default; }
 .selected-line { color: var(--primary); }
 .playground-footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 16px; color: var(--muted-foreground); font-size: 10px; line-height: 1.5; }
 .dialog-overlay { position: fixed; inset: 0; z-index: 50; background: var(--overlay); backdrop-filter: blur(3px); }
@@ -200,14 +200,14 @@
 
 /* Keep touch gestures on the canvas, including labels, in the graph viewport.
    Page scrolling remains native everywhere outside this region. */
-.graph-canvas, .graph-canvas .react-flow__renderer, .graph-canvas .arc-label, .graph-canvas .network-node { touch-action: none; }
+.graph-canvas, .graph-canvas .react-flow__renderer, .graph-canvas .edge-label, .graph-canvas .network-node { touch-action: none; }
 .network-node.available { outline: 2px dashed var(--primary); outline-offset: 4px; }
-.arc-label.available > span { border: 2px dashed currentColor; background: var(--accent); font-weight: 750; }
-.arc-label.reverse.available > span { background: var(--warning-surface); }
-.arc-label.available, .arc-label.chosen { color: var(--primary); }
-.arc-label.chosen > span { border: 2px solid currentColor; background: var(--accent); }
-.arc-label.reverse.available, .arc-label.reverse.chosen { color: var(--residual-reverse); }
-.arc-label.reverse.chosen > span { background: var(--warning-surface); }
+.edge-label.available > span { border: 2px dashed currentColor; background: var(--accent); font-weight: 750; }
+.edge-label.backward.available > span { background: var(--warning-surface); }
+.edge-label.available, .edge-label.chosen { color: var(--primary); }
+.edge-label.chosen > span { border: 2px solid currentColor; background: var(--accent); }
+.edge-label.backward.available, .edge-label.backward.chosen { color: var(--residual-reverse); }
+.edge-label.backward.chosen > span { background: var(--warning-surface); }
 .available-line { color: var(--primary); }
 
 .step-tabs li > button { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 44px; cursor: pointer; }
@@ -224,22 +224,22 @@
 /* Subtle hover feedback; selection and keyboard focus keep their own cues. */
 .playground-page button:not(:disabled) { cursor: pointer; }
 .playground-page button:disabled { cursor: not-allowed; }
-.network-node:disabled, .arc-label:disabled { cursor: default; }
+.network-node:disabled, .edge-label:disabled { cursor: default; }
 @media (hover: hover) {
   .brand:hover { color: var(--primary); }
   .mode-switch button:not([aria-pressed=true]):hover,
   .icon-button:not(:disabled):hover,
   .editor-heading:hover,
   .graph-canvas .react-flow__controls-button:hover,
-  .arc-choices button:hover { background: var(--interactive-hover); }
+  .edge-choices button:hover { background: var(--interactive-hover); }
   .mode-switch button[aria-pressed=true]:hover { color: var(--primary-hover); }
   .path-chips button:hover { background: var(--interactive-hover); color: var(--accent-foreground); }
   .text-action:not(:disabled):hover,
   .step-tabs button:not(:disabled):hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
   .network-node:not(:disabled):hover { background: var(--accent); border-color: var(--primary); }
   .network-node.current:not(:disabled):hover { background: var(--primary-hover); color: var(--primary-foreground); }
-  .arc-label:not(:disabled):hover > span { background: var(--accent); border-color: var(--primary); }
-  .arc-label.reverse:not(:disabled):hover > span { background: var(--warning-hover); border-color: var(--residual-reverse); }
+  .edge-label:not(:disabled):hover > span { background: var(--accent); border-color: var(--primary); }
+  .edge-label.backward:not(:disabled):hover > span { background: var(--warning-hover); border-color: var(--residual-reverse); }
   .answer-options label:has(input:not(:disabled)):hover { background: var(--interactive-hover); }
   .answer-options label:has(input:disabled) { cursor: default; }
   .error-link:hover { text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -249,5 +249,5 @@
 .icon-button:not(:disabled):active,
 .editor-heading:active,
 .path-chips button:active,
-.arc-choices button:active { background: var(--interactive-pressed); }
+.edge-choices button:active { background: var(--interactive-pressed); }
 .network-node.current:not(:disabled):active { background: var(--primary-pressed); color: var(--primary-foreground); }

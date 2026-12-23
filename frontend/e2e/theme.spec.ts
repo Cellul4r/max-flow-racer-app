@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { edgeId, residual } from './board'
 import { contrastFailures, theme, tokenColor } from './theme-helpers'
 
 async function expectArrowColors(page: Page) {
@@ -19,24 +20,24 @@ for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
       await page.goto('/playground')
-      await page.getByTestId('arc-ct:f').waitFor()
+      await page.getByTestId(residual('C->T')).waitFor()
       // OS dark preference must not opt the user in before the theme feature exists.
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
       await theme(page, dark)
       await expect(page.locator('.graph-canvas')).toHaveCSS('background-color', await tokenColor(page, '--card'))
       await page.getByTestId('node-S').click()
-      await expect(page.getByTestId('arc-sa:f')).toHaveAttribute('data-available', 'true')
+      await expect(page.getByTestId(residual('S->A'))).toHaveAttribute('data-available', 'true')
       await expectArrowColors(page)
       await expect(page.locator('.react-flow__edge-path').first()).toHaveCSS('opacity', '1')
-      expect(await contrastFailures(page.locator('.brand, .section-label, .mode-switch button, .network-heading span, .network-node, .arc-label > span, .graph-caption, .graph-legend, .path-label, .path-chips button, .editor-heading, .step-tabs li, .editor-content p, .selection-summary, .history-empty, .playground-footer'))).toEqual([])
+      expect(await contrastFailures(page.locator('.brand, .section-label, .mode-switch button, .network-heading span, .network-node, .edge-label > span, .graph-caption, .graph-legend, .path-label, .path-chips button, .editor-heading, .step-tabs li, .editor-content p, .selection-summary, .history-empty, .playground-footer'))).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (browserName === 'chromium' && (width === 390 || width === 1440)) {
         await page.screenshot({ path: testInfo.outputPath(`${dark ? 'dark' : 'light'}-${width}.png`), fullPage: true })
       }
-      await page.getByRole('checkbox', { name: 'Show zero arcs' }).check()
-      await expect(page.getByTestId('arc-sa:r')).toHaveText('0')
+      await page.getByRole('checkbox', { name: 'Show edges with capacity 0' }).check()
+      await expect(page.getByTestId(residual('A->S'))).toHaveText('0')
       await expectArrowColors(page)
-      expect(await contrastFailures(page.locator('.arc-label > span'))).toEqual([])
+      expect(await contrastFailures(page.locator('.edge-label > span'))).toEqual([])
     })
   }
 }
@@ -45,7 +46,7 @@ test('primary states, red validation, focus and modal surfaces retain contrast i
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
     await page.goto('/playground')
-    await page.getByTestId('arc-ct:f').waitFor()
+    await page.getByTestId(residual('C->T')).waitFor()
     await theme(page, dark)
     for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
     const button = page.getByRole('button', { name: 'Enter bottleneck' })
@@ -76,7 +77,7 @@ test('primary states, red validation, focus and modal surfaces retain contrast i
   }
 })
 
-test('live theme changes preserve incorrect Challenge entries, history and final answers while keeping selected reverse arcs amber', async ({ page }) => {
+test('live theme changes preserve incorrect Challenge entries, history and final answers while keeping selected backward edges amber', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/playground')
   await page.getByRole('button', { name: 'Challenge', exact: true }).click()
@@ -111,10 +112,10 @@ test('live theme changes preserve incorrect Challenge entries, history and final
     await page.getByRole('button', { name: 'Residuals', exact: true }).click()
     await expect(page.getByLabel('New residual B to A', { exact: true })).toHaveValue('77')
     await expect(page.getByRole('alert')).toHaveCount(0)
-    const label = page.getByTestId('arc-ab:r').locator('span')
+    const label = page.getByTestId(residual('B->A')).locator('span')
     await expect(label).toHaveCSS('color', await tokenColor(page, '--residual-reverse'))
     await expect(label).toHaveCSS('border-top-style', 'solid')
-    await expect(page.locator('[data-id="ab:r"] .react-flow__edge-path')).toHaveCSS('stroke', await tokenColor(page, '--residual-reverse'))
+    await expect(page.locator(`[data-id="${edgeId('B->A')}"] .react-flow__edge-path`)).toHaveCSS('stroke', await tokenColor(page, '--residual-reverse'))
     await expectArrowColors(page)
   }
   await page.getByRole('button', { name: 'Record draft move' }).click()
@@ -130,7 +131,7 @@ test('hover feedback is subtle and visible without added boxes or movement', asy
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
     await page.goto('/playground')
-    await page.getByTestId('arc-ct:f').waitFor()
+    await page.getByTestId(residual('C->T')).waitFor()
     await theme(page, dark)
     const button = page.getByRole('button', { name: 'Submit solution', exact: true })
     const before = await button.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, box: element.getBoundingClientRect().toJSON(), shadow: getComputedStyle(element).boxShadow }))

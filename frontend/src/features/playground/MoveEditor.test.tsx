@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { MoveEditor } from './MoveEditor'
-import { initialCapacities, initialSession, network } from './model'
-import type { Stage } from './model'
+import { residualEdges, startingSnapshot } from '@/features/gameplay/residual'
+import { network } from './network'
+import { newSession } from './session'
+import type { Stage } from './session'
 
 describe('manual move editor', () => {
   it('requires a bottleneck and keeps both residual fields unchanged until the player edits them', async () => {
@@ -12,13 +14,13 @@ describe('manual move editor', () => {
     const onSave = vi.fn()
     const props = {
       graph: network,
-      session: { ...initialSession(), started: true, path: ['sa:f', 'ab:f', 'bd:f', 'dt:f'] },
-      snapshot: initialCapacities(network), expanded: true, choices: [],
-      onExpand: vi.fn(), onClear: vi.fn(), onArc: vi.fn(), onStage, onSave, onInvalid: vi.fn(), onDirtyChange: vi.fn(), onBackNode: vi.fn(),
+      session: { ...newSession(), started: true, path: ['1:FORWARD', '3:FORWARD', '5:FORWARD', '8:FORWARD'].map(key => residualEdges(network).find(edge => edge.key === key)!) },
+      snapshot: startingSnapshot(network), expanded: true, choices: [],
+      onExpand: vi.fn(), onClear: vi.fn(), onEdge: vi.fn(), onStage, onSave, onInvalid: vi.fn(), onDirtyChange: vi.fn(), onBackNode: vi.fn(),
     }
     const { rerender } = render(<MoveEditor {...props} stage={1} />)
     await user.click(screen.getByRole('button', { name: /Edit residual capacities/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a positive whole number.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The bottleneck must be a whole number from 1 to 9,999.')
     expect(onStage).not.toHaveBeenCalled()
     await user.type(screen.getByLabelText('Bottleneck value'), '3')
     await user.click(screen.getByRole('button', { name: /Edit residual capacities/ }))
@@ -31,6 +33,27 @@ describe('manual move editor', () => {
     // Editing one direction never silently changes its paired value.
     expect(screen.getByLabelText('New residual A to S')).toHaveValue('0')
     await user.click(screen.getByRole('button', { name: /Check & record move/ }))
-    expect(onSave).toHaveBeenCalledWith(3, expect.objectContaining({ 'sa:f': '5', 'sa:r': '0' }))
+    // Only what the player changed is sent, as the API expects.
+    expect(onSave).toHaveBeenCalledWith({
+      path: [1, 3, 5, 8].map(edge => ({ edge, direction: 'FORWARD' })), bottleneck: 3,
+      edits: [{ edge: 1, direction: 'FORWARD', capacity: 5 }],
+    })
+  })
+
+  it('says which number is not allowed, with its limit', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const onInvalid = vi.fn()
+    render(<MoveEditor graph={network} snapshot={startingSnapshot(network)} stage={2} expanded choices={[]}
+      session={{ ...newSession(), started: true, path: residualEdges(network).filter(edge => ['1:FORWARD', '4:FORWARD', '7:FORWARD'].includes(edge.key)) }}
+      onExpand={vi.fn()} onStage={vi.fn()} onClear={vi.fn()} onEdge={vi.fn()} onSave={onSave} onInvalid={onInvalid} onDirtyChange={vi.fn()} onBackNode={vi.fn()} />)
+
+    await user.clear(screen.getByLabelText('New residual A to S'))
+    await user.type(screen.getByLabelText('New residual A to S'), '10000')
+    await user.click(screen.getByRole('button', { name: /Check & record move/ }))
+
+    expect(await screen.findByText('Edge A->S must be a whole number from 0 to 9,999.')).toBeInTheDocument()
+    expect(onInvalid).toHaveBeenCalledWith('The bottleneck must be a whole number from 1 to 9,999.', 'bottleneck')
+    expect(onSave).not.toHaveBeenCalled()
   })
 })

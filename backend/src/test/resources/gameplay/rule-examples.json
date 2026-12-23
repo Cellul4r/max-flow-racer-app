@@ -1,0 +1,433 @@
+{
+  "about": [
+    "The rules of a move, a final answer and the move history, as examples.",
+    "Read by the backend (RuleExamplesTest) and the frontend (src/features/gameplay), so both give the same answer in the same words. Change a rule in both places and here.",
+    "malformed: the backend refuses the move before it checks any number, without naming its step; only the frontend checks the step.",
+    "histories: line and head are step numbers (null is the start); refused is the answer to the last action."
+  ],
+  "graph": {
+    "nodes": [{"id": 1, "label": "S"}, {"id": 2, "label": "2"}, {"id": 3, "label": "3"}, {"id": 4, "label": "T"}],
+    "edges": [
+      {"id": 1, "from": 1, "to": 2, "capacity": 3},
+      {"id": 2, "from": 1, "to": 3, "capacity": 2},
+      {"id": 3, "from": 2, "to": 3, "capacity": 1},
+      {"id": 4, "from": 2, "to": 4, "capacity": 2},
+      {"id": 5, "from": 3, "to": 4, "capacity": 3}
+    ],
+    "source": 1,
+    "sink": 4
+  },
+  "moves": {
+    "S-2-T": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}]},
+    "S-3-T": {"path": [{"edge": 2, "direction": "FORWARD"}, {"edge": 5, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 2, "direction": "FORWARD", "capacity": 0}, {"edge": 2, "direction": "BACKWARD", "capacity": 2}, {"edge": 5, "direction": "FORWARD", "capacity": 1}, {"edge": 5, "direction": "BACKWARD", "capacity": 2}]},
+    "S-2-3-T last": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 3, "direction": "FORWARD"}, {"edge": 5, "direction": "FORWARD"}], "bottleneck": 1, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 0}, {"edge": 1, "direction": "BACKWARD", "capacity": 3}, {"edge": 3, "direction": "FORWARD", "capacity": 0}, {"edge": 3, "direction": "BACKWARD", "capacity": 1}, {"edge": 5, "direction": "FORWARD", "capacity": 0}, {"edge": 5, "direction": "BACKWARD", "capacity": 3}]},
+    "S-2-3-T first": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 3, "direction": "FORWARD"}, {"edge": 5, "direction": "FORWARD"}], "bottleneck": 1, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 2}, {"edge": 1, "direction": "BACKWARD", "capacity": 1}, {"edge": 3, "direction": "FORWARD", "capacity": 0}, {"edge": 3, "direction": "BACKWARD", "capacity": 1}, {"edge": 5, "direction": "FORWARD", "capacity": 2}, {"edge": 5, "direction": "BACKWARD", "capacity": 1}]},
+    "S-3-2-T through a backward edge": {"path": [{"edge": 2, "direction": "FORWARD"}, {"edge": 3, "direction": "BACKWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 1, "edits": [{"edge": 2, "direction": "FORWARD", "capacity": 1}, {"edge": 2, "direction": "BACKWARD", "capacity": 1}, {"edge": 3, "direction": "BACKWARD", "capacity": 0}, {"edge": 3, "direction": "FORWARD", "capacity": 1}, {"edge": 4, "direction": "FORWARD", "capacity": 1}, {"edge": 4, "direction": "BACKWARD", "capacity": 1}]},
+    "S-2-T with a wrong number": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 9}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}]}
+  },
+  "moveExamples": [
+    {
+      "name": "a right move",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}]},
+      "problem": null
+    },
+    {
+      "name": "a right move through a backward edge",
+      "mode": "GUIDED",
+      "after": ["S-2-3-T first"],
+      "move": {"path": [{"edge": 2, "direction": "FORWARD"}, {"edge": 3, "direction": "BACKWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 1, "edits": [{"edge": 2, "direction": "FORWARD", "capacity": 1}, {"edge": 2, "direction": "BACKWARD", "capacity": 1}, {"edge": 3, "direction": "BACKWARD", "capacity": 0}, {"edge": 3, "direction": "FORWARD", "capacity": 1}, {"edge": 4, "direction": "FORWARD", "capacity": 1}, {"edge": 4, "direction": "BACKWARD", "capacity": 1}]},
+      "problem": null
+    },
+    {
+      "name": "typing an unchanged number off the path",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}, {"edge": 5, "direction": "FORWARD", "capacity": 3}]},
+      "problem": null
+    },
+    {
+      "name": "no path",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "Select a path from S to T.", "malformed": true}
+    },
+    {
+      "name": "an edge from another problem",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 9, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "The move uses an edge that is not part of this problem.", "malformed": true}
+    },
+    {
+      "name": "a path that starts somewhere else",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 4, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "The path must start at S.", "malformed": true}
+    },
+    {
+      "name": "a path with a gap",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 5, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "Edge 3->T does not continue from 2.", "malformed": true}
+    },
+    {
+      "name": "a path that comes back to a node",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 3, "direction": "FORWARD"}, {"edge": 3, "direction": "BACKWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "The path visits 2 more than once.", "malformed": true}
+    },
+    {
+      "name": "a path that stops before T",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "The path must end at T.", "malformed": true}
+    },
+    {
+      "name": "a bottleneck of 0",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 0, "edits": []},
+      "problem": {"step": "BOTTLENECK", "message": "The bottleneck must be a whole number from 1 to 9,999.", "malformed": true}
+    },
+    {
+      "name": "a bottleneck above the limit",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 10000, "edits": []},
+      "problem": {"step": "BOTTLENECK", "message": "The bottleneck must be a whole number from 1 to 9,999.", "malformed": true}
+    },
+    {
+      "name": "a capacity below 0",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": -1}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge S->2 must be a whole number from 0 to 9,999.", "malformed": true}
+    },
+    {
+      "name": "a capacity above the limit",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 1, "direction": "BACKWARD", "capacity": 10000}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge 2->S must be a whole number from 0 to 9,999.", "malformed": true}
+    },
+    {
+      "name": "one edge typed twice",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge 2->S is edited more than once.", "malformed": true}
+    },
+    {
+      "name": "a path over an edge without capacity",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 2, "direction": "FORWARD"}, {"edge": 3, "direction": "BACKWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "Edge 3->2 has no capacity left, so it cannot be on the path.", "edge": {"edge": 3, "direction": "BACKWARD"}}
+    },
+    {
+      "name": "a bottleneck that is too big",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 3, "edits": []},
+      "problem": {"step": "BOTTLENECK", "message": "Bottleneck 3 is more than Edge 2->T can carry.", "edge": {"edge": 4, "direction": "FORWARD"}}
+    },
+    {
+      "name": "a bottleneck that is too small",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "BOTTLENECK", "message": "Bottleneck 1 is less than the smallest capacity on the path."}
+    },
+    {
+      "name": "a path edge that was not lowered",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge S->2 is on the path: subtract the bottleneck (2) from its capacity.", "edge": {"edge": 1, "direction": "FORWARD"}}
+    },
+    {
+      "name": "a backward edge that was not raised",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge 2->S is the backward edge of a path edge: add the bottleneck (2) to its capacity.", "edge": {"edge": 1, "direction": "BACKWARD"}}
+    },
+    {
+      "name": "a forward edge that was not raised, on a path through its backward edge",
+      "mode": "GUIDED",
+      "after": ["S-2-3-T first"],
+      "move": {"path": [{"edge": 2, "direction": "FORWARD"}, {"edge": 3, "direction": "BACKWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 1, "edits": [{"edge": 2, "direction": "FORWARD", "capacity": 1}, {"edge": 2, "direction": "BACKWARD", "capacity": 1}, {"edge": 3, "direction": "BACKWARD", "capacity": 0}, {"edge": 4, "direction": "FORWARD", "capacity": 1}, {"edge": 4, "direction": "BACKWARD", "capacity": 1}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge 2->3 is the forward edge of a path edge: add the bottleneck (1) to its capacity.", "edge": {"edge": 3, "direction": "FORWARD"}}
+    },
+    {
+      "name": "a change to an edge off the path",
+      "mode": "GUIDED",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}, {"edge": 5, "direction": "FORWARD", "capacity": 1}]},
+      "problem": {"step": "RESIDUALS", "message": "Edge 3->T is not on the path: keep its capacity unchanged.", "edge": {"edge": 5, "direction": "FORWARD"}}
+    },
+    {
+      "name": "wrong numbers in Challenge Mode",
+      "mode": "CHALLENGE",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 2, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 9}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 4, "direction": "FORWARD", "capacity": 0}, {"edge": 4, "direction": "BACKWARD", "capacity": 2}]},
+      "problem": null
+    },
+    {
+      "name": "the largest numbers allowed, in Challenge Mode",
+      "mode": "CHALLENGE",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 9999, "edits": [{"edge": 1, "direction": "FORWARD", "capacity": 9999}]},
+      "problem": null
+    },
+    {
+      "name": "a path over an edge without capacity in Challenge Mode",
+      "mode": "CHALLENGE",
+      "after": [],
+      "move": {"path": [{"edge": 2, "direction": "FORWARD"}, {"edge": 3, "direction": "BACKWARD"}, {"edge": 4, "direction": "FORWARD"}], "bottleneck": 7, "edits": []},
+      "problem": null
+    },
+    {
+      "name": "a path that stops before T in Challenge Mode",
+      "mode": "CHALLENGE",
+      "after": [],
+      "move": {"path": [{"edge": 1, "direction": "FORWARD"}], "bottleneck": 1, "edits": []},
+      "problem": {"step": "PATH", "message": "The path must end at T.", "malformed": true}
+    }
+  ],
+  "finalAnswers": [
+    {
+      "name": "the minimum cut next to S",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1], "cutEdges": [1, 2]},
+      "failure": null,
+      "message": null
+    },
+    {
+      "name": "another minimum cut, in the middle",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1, 2], "cutEdges": [2, 3, 4]},
+      "failure": null,
+      "message": null
+    },
+    {
+      "name": "another minimum cut, next to T",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [2, 1, 3], "cutEdges": [5, 4]},
+      "failure": null,
+      "message": null
+    },
+    {
+      "name": "a wrong earlier move",
+      "moves": ["S-2-T with a wrong number", "S-3-T"],
+      "answer": {"flow": 4, "sourceSide": [1], "cutEdges": [1, 2]},
+      "failure": "MOVES",
+      "message": "One of your moves is incorrect."
+    },
+    {
+      "name": "a wrong move, flow and cut: only the moves are named",
+      "moves": ["S-2-T with a wrong number"],
+      "answer": {"flow": 99, "sourceSide": [4], "cutEdges": [3]},
+      "failure": "MOVES",
+      "message": "One of your moves is incorrect."
+    },
+    {
+      "name": "a path is still left",
+      "moves": ["S-2-T"],
+      "answer": {"flow": 2, "sourceSide": [1], "cutEdges": [1, 2]},
+      "failure": "FLOW",
+      "message": "The flow is not maximum."
+    },
+    {
+      "name": "no moves at all",
+      "moves": [],
+      "answer": {"flow": 0, "sourceSide": [1], "cutEdges": [1, 2]},
+      "failure": "FLOW",
+      "message": "The flow is not maximum."
+    },
+    {
+      "name": "a flow that is not the total of the bottlenecks",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 4, "sourceSide": [1], "cutEdges": [1, 2]},
+      "failure": "FLOW",
+      "message": "The flow is not maximum."
+    },
+    {
+      "name": "a wrong flow and cut: only the flow is named",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 4, "sourceSide": [1, 3], "cutEdges": [1, 5]},
+      "failure": "FLOW",
+      "message": "The flow is not maximum."
+    },
+    {
+      "name": "a cut that is not minimum",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1, 3], "cutEdges": [1, 5]},
+      "failure": "CUT",
+      "message": "The cut is not a minimum cut."
+    },
+    {
+      "name": "a cut with an edge missing",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1], "cutEdges": [1]},
+      "failure": "CUT",
+      "message": "The cut is not a minimum cut."
+    },
+    {
+      "name": "a cut with an edge too many",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1], "cutEdges": [1, 2, 3]},
+      "failure": "CUT",
+      "message": "The cut is not a minimum cut."
+    },
+    {
+      "name": "an edge that comes back into the S side",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1, 3], "cutEdges": [1, 3, 5]},
+      "failure": "CUT",
+      "message": "The cut is not a minimum cut."
+    },
+    {
+      "name": "an S side without S",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [2], "cutEdges": [3, 4]},
+      "failure": "CUT",
+      "message": "The cut is not a minimum cut."
+    },
+    {
+      "name": "an S side with T",
+      "moves": ["S-2-T", "S-3-T", "S-2-3-T last"],
+      "answer": {"flow": 5, "sourceSide": [1, 2, 3, 4], "cutEdges": []},
+      "failure": "CUT",
+      "message": "The cut is not a minimum cut."
+    }
+  ],
+  "histories": [
+    {
+      "name": "undo keeps the move in the list",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, "undo"],
+      "refused": null,
+      "head": null,
+      "line": [1],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 3}, {"edge": 1, "direction": "BACKWARD", "capacity": 0}, {"edge": 4, "direction": "FORWARD", "capacity": 2}, {"edge": 4, "direction": "BACKWARD", "capacity": 0}]
+    },
+    {
+      "name": "redo makes the undone move again",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"submit": "S-3-T"}, "undo", "undo", "redo"],
+      "refused": null,
+      "head": 1,
+      "line": [1, 2],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 2, "direction": "FORWARD", "capacity": 2}]
+    },
+    {
+      "name": "going back to an earlier move",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"submit": "S-3-T"}, {"goTo": 1}],
+      "refused": null,
+      "head": 1,
+      "line": [1, 2],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 2, "direction": "FORWARD", "capacity": 2}]
+    },
+    {
+      "name": "going back to the start",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"submit": "S-3-T"}, {"goTo": null}],
+      "refused": null,
+      "head": null,
+      "line": [1, 2],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 3}, {"edge": 2, "direction": "FORWARD", "capacity": 2}]
+    },
+    {
+      "name": "going forward again",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"submit": "S-3-T"}, {"goTo": null}, {"goTo": 2}],
+      "refused": null,
+      "head": 2,
+      "line": [1, 2],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 1}, {"edge": 2, "direction": "FORWARD", "capacity": 0}]
+    },
+    {
+      "name": "a new move drops the undone ones",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"submit": "S-3-T"}, "undo", {"submit": "S-3-T"}],
+      "refused": null,
+      "head": 3,
+      "line": [1, 3]
+    },
+    {
+      "name": "a dropped move can't be reached",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"submit": "S-3-T"}, "undo", {"submit": "S-3-T"}, {"goTo": 2}],
+      "refused": "That move is not in your history.",
+      "head": 3,
+      "line": [1, 3]
+    },
+    {
+      "name": "undo brings back a wrong Challenge number exactly",
+      "mode": "CHALLENGE",
+      "actions": [{"submit": "S-2-T with a wrong number"}, {"submit": "S-3-T"}, "undo"],
+      "refused": null,
+      "head": 1,
+      "line": [1, 2],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 9}, {"edge": 1, "direction": "BACKWARD", "capacity": 2}, {"edge": 2, "direction": "FORWARD", "capacity": 2}]
+    },
+    {
+      "name": "restart clears the list",
+      "mode": "CHALLENGE",
+      "actions": [{"submit": "S-2-T with a wrong number"}, {"submit": "S-3-T"}, "undo", "restart"],
+      "refused": null,
+      "head": null,
+      "line": [],
+      "capacities": [{"edge": 1, "direction": "FORWARD", "capacity": 3}, {"edge": 1, "direction": "BACKWARD", "capacity": 0}]
+    },
+    {
+      "name": "nothing to undo",
+      "mode": "GUIDED",
+      "actions": ["undo"],
+      "refused": "Nothing to undo.",
+      "head": null,
+      "line": []
+    },
+    {
+      "name": "nothing to redo",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, "redo"],
+      "refused": "Nothing to redo.",
+      "head": 1,
+      "line": [1]
+    },
+    {
+      "name": "already at that move",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, {"goTo": 1}],
+      "refused": "You are already at that move.",
+      "head": 1,
+      "line": [1]
+    },
+    {
+      "name": "nothing to restart",
+      "mode": "CHALLENGE",
+      "actions": ["restart"],
+      "refused": "Nothing to restart.",
+      "head": null,
+      "line": []
+    },
+    {
+      "name": "restart in Guided Mode",
+      "mode": "GUIDED",
+      "actions": [{"submit": "S-2-T"}, "restart"],
+      "refused": "Restart is only available in Challenge Mode.",
+      "head": 1,
+      "line": [1]
+    }
+  ]
+}
