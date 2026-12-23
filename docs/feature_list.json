@@ -2251,7 +2251,11 @@
       "openQuestions": [
         "Idle timeout and absolute session lifetime, and whether a host's open WebSocket is closed when their session expires or they log out.",
         "Credential storage and account schema.",
-        "What happens to development rows whose owner_user_id has no matching user."
+        "What happens to development rows whose owner_user_id has no matching user.",
+        "Proposed, not decided (2026-12-23): the order of the work. Password login first, then hosting without login, then Google, then Microsoft or GitHub, and two-factor login last. Spring Security has Google and GitHub built in, and Microsoft with extra settings; a code or link by email, or a passkey, can be the second factor, while an authenticator app needs a library.",
+        "Proposed, not decided (2026-12-23): hosting without login. A guest host is recognized by a cookie and keeps their games if they sign up later. It needs a small change to NFR-019, which asks for authentication for host commands, plus limits on guest games and a cleanup of old ones.",
+        "Proposed, not decided (2026-12-23): each login type can be switched on or off for the whole site, and two-factor login per host.",
+        "Proposed, not decided (2026-12-23): once Google login exists, the login cookie needs SameSite=Lax instead of the decided Strict, because the browser comes back from Google's site."
       ],
       "userStories": [],
       "tasks": []
