@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { createLobbyMusicPlayer, type LobbyMusicPlayer } from './lobbyMusic'
+import { useCallback, useEffect, useState } from 'react'
+import { createLobbyMusicPlayer } from './lobbyMusic'
 
 export type LobbyMusic = {
   on: boolean
@@ -9,56 +9,87 @@ export type LobbyMusic = {
   changeVolume: (volume: number) => void
 }
 
+const MUSIC_STORAGE_KEY = 'mfr-lobby-music'
 const VOLUME_STORAGE_KEY = 'mfr-lobby-volume'
 
 /** Quiet background music: the track is mastered loud, and the host still has to be heard over it. */
 const NORMAL_VOLUME = 35
 
-/** The host's lobby music: off until they turn it on, and only while the lobby is open. */
+/**
+ * The host's lobby music, only while the lobby is open. It is off until they turn it on, and this
+ * browser remembers their choice and volume, so a refresh doesn't end it.
+ */
 export function useLobbyMusic(inLobby: boolean): LobbyMusic {
-  const playerRef = useRef<LobbyMusicPlayer | null>(null)
-  const [on, setOn] = useState(false)
+  const [player] = useState(() => createLobbyMusicPlayer(rememberedVolume()))
+  const [on, setOn] = useState(rememberedOn)
+  const [blocked, setBlocked] = useState(false)
   const [volume, setVolume] = useState(rememberedVolume)
 
-  useEffect(() => {
-    if (!inLobby) playerRef.current?.stop()
-  }, [inLobby])
+  const start = useCallback(() => {
+    void player.start().then(result => {
+      if (result === 'playing') return
+      setOn(false)
+      setBlocked(result === 'blocked')
+    })
+  }, [player])
 
-  useEffect(() => () => playerRef.current?.stop(), [])
+  useEffect(() => {
+    if (!inLobby) return
+    if (rememberedOn()) start()
+    return () => player.stop()
+  }, [inLobby, player, start])
+
+  // Many browsers play no sound after a refresh until the page is clicked. Any click will do; on the
+  // music button it starts the same track, so it doesn't matter which of the two comes first.
+  useEffect(() => {
+    if (!blocked || !inLobby) return
+    const startAgain = () => {
+      setBlocked(false)
+      setOn(true)
+      start()
+    }
+    document.addEventListener('click', startAgain, { once: true })
+    return () => document.removeEventListener('click', startAgain)
+  }, [blocked, inLobby, start])
 
   return {
     on: inLobby && on,
     toggle: () => {
-      playerRef.current ??= createLobbyMusicPlayer(volume)
-      if (on) {
-        playerRef.current.stop()
-        setOn(false)
-        return
-      }
-      setOn(true)
-      void playerRef.current.start().then(playing => {
-        if (!playing) setOn(false)
-      })
+      setOn(!on)
+      remember(MUSIC_STORAGE_KEY, on ? 'off' : 'on')
+      if (on) player.stop()
+      else start()
     },
     volume,
     changeVolume: next => {
-      playerRef.current?.setVolume(next)
+      player.setVolume(next)
       setVolume(next)
-      try {
-        localStorage.setItem(VOLUME_STORAGE_KEY, String(next))
-      } catch {
-        // Storage may be blocked; the volume still changes, it just isn't remembered.
-      }
+      remember(VOLUME_STORAGE_KEY, String(next))
     },
   }
 }
 
+function rememberedOn(): boolean {
+  return remembered(MUSIC_STORAGE_KEY) === 'on'
+}
+
 function rememberedVolume(): number {
+  const stored = remembered(VOLUME_STORAGE_KEY)
+  return /^\d{1,3}$/.test(stored) && Number(stored) <= 100 ? Number(stored) : NORMAL_VOLUME
+}
+
+function remembered(key: string): string {
   try {
-    const stored = localStorage.getItem(VOLUME_STORAGE_KEY) ?? ''
-    if (/^\d{1,3}$/.test(stored) && Number(stored) <= 100) return Number(stored)
+    return localStorage.getItem(key) ?? ''
   } catch {
-    // Storage may be blocked.
+    return '' // Storage may be blocked.
   }
-  return NORMAL_VOLUME
+}
+
+function remember(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Storage may be blocked; the change still counts, it just isn't remembered.
+  }
 }

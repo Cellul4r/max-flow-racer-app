@@ -1,6 +1,6 @@
 export type LobbyMusicPlayer = {
-  /** Plays the lobby track on a loop. Resolves to `false` if the browser can't play it. */
-  start: () => Promise<boolean>
+  /** Plays the lobby track on a loop. `blocked`: the browser plays no sound until the page is clicked. */
+  start: () => Promise<'playing' | 'blocked' | 'failed'>
   stop: () => void
   /** From 0 (quietest, but still heard) to 100 (loudest). */
   setVolume: (volume: number) => void
@@ -34,10 +34,12 @@ export function createLobbyMusicPlayer(initialVolume: number): LobbyMusicPlayer 
       }
       try {
         await audio.play()
-        return true
+        return 'playing'
       } catch (error) {
+        const reason = error instanceof DOMException ? error.name : ''
+        if (reason === 'NotAllowedError') return 'blocked'
         // Stopping before the track has loaded interrupts play(), which isn't a failure.
-        return error instanceof DOMException && error.name === 'AbortError'
+        return reason === 'AbortError' ? 'playing' : 'failed'
       }
     },
     stop() {

@@ -376,6 +376,18 @@ for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await serveApi(page, [])
+    // The track isn't on the page itself, so keep hold of it to see whether it really plays.
+    await page.addInitScript(() => {
+      const tracks: HTMLAudioElement[] = []
+      window.Audio = class extends Audio {
+        constructor(source?: string) {
+          super(source)
+          tracks.push(this)
+        }
+      }
+      Object.assign(window, { isPlaying: () => tracks.some(track => !track.paused && track.currentTime > 0) })
+    })
+    const playing = async () => await page.evaluate(() => (window as unknown as { isPlaying: () => boolean }).isPlaying()) ? 'playing' : 'silent'
     await page.goto('/host/sessions/10')
     const openMenu = async () => {
       await expect(page.getByTestId('game-pin')).toBeVisible()
@@ -403,10 +415,22 @@ for (const width of [320, 390, 768, 1440]) {
       if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`music-${dark ? 'dark' : 'light'}-${width}.png`), clip: { x: 0, y: 0, width, height: 330 } })
     }
 
+    // The music goes on after a refresh, at the first click if the browser wants one before any sound.
     await page.reload()
+    await expect(page.getByTestId('game-pin')).toBeVisible()
+    testInfo.annotations.push({ type: 'music right after the refresh', description: await playing() })
+    await page.getByTestId('game-pin').click()
+    await expect.poll(playing).toBe('playing')
     await openMenu()
-    await page.getByRole('button', { name: 'Turn lobby music on' }).click()
     await expect(slider).toHaveValue(String(pressed - 5))
+
+    await page.getByRole('button', { name: 'Turn lobby music off' }).click()
+    await expect.poll(playing).toBe('silent')
+    await page.reload()
+    await page.getByTestId('game-pin').click()
+    await openMenu()
+    await expect(page.getByRole('button', { name: 'Turn lobby music on' })).toBeVisible()
+    expect(await playing()).toBe('silent')
   })
 }
 

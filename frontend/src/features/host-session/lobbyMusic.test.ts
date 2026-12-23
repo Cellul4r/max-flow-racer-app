@@ -27,7 +27,7 @@ describe('createLobbyMusicPlayer', () => {
     player.stop()
     expect(created).toHaveLength(0)
 
-    expect(await player.start()).toBe(true)
+    expect(await player.start()).toBe('playing')
     expect(created).toHaveLength(1)
     expect(created[0]).toMatchObject({ src: '/sound/music/game_lobby_music.mp3', loop: true })
     expect(created[0].volume).toBeCloseTo(0.052, 3)
@@ -46,12 +46,17 @@ describe('createLobbyMusicPlayer', () => {
 
   it('reports a track the browser cannot play', async () => {
     stubAudio(() => Promise.reject(new DOMException('No supported source', 'NotSupportedError')))
-    expect(await createLobbyMusicPlayer(35).start()).toBe(false)
+    expect(await createLobbyMusicPlayer(35).start()).toBe('failed')
+  })
+
+  it('reports a browser that wants a click before it plays sound', async () => {
+    stubAudio(() => Promise.reject(new DOMException('play() failed because the user has not interacted', 'NotAllowedError')))
+    expect(await createLobbyMusicPlayer(35).start()).toBe('blocked')
   })
 
   it('does not count being turned off while loading as a failure', async () => {
     stubAudio(() => Promise.reject(new DOMException('Interrupted by pause()', 'AbortError')))
-    expect(await createLobbyMusicPlayer(35).start()).toBe(true)
+    expect(await createLobbyMusicPlayer(35).start()).toBe('playing')
   })
 
   it('changes the volume before and while the track plays', async () => {

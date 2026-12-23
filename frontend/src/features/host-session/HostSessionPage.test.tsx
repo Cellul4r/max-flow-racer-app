@@ -62,6 +62,7 @@ function renderLobby(route = '/host/sessions/10', connectLive = createMockLive()
 afterEach(() => {
   vi.restoreAllMocks()
   localStorage.removeItem('mfr-lobby-volume')
+  localStorage.removeItem('mfr-lobby-music')
 })
 
 describe('HostSessionPage', () => {
@@ -166,8 +167,65 @@ describe('HostSessionPage', () => {
 
     unmount()
     renderLobby()
+    expect(await screen.findByRole('slider', { name: 'Music volume' })).toHaveValue('60')
+    expect((play.mock.contexts.at(-1) as HTMLAudioElement).volume).toBeCloseTo(0.087, 3)
+  })
+
+  /** The lobby's music with a browser that plays sound, or refuses it until `allow()`. */
+  function serveMusic({ blocked = false } = {}) {
+    let refuses = blocked
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => refuses
+      ? Promise.reject(new DOMException('The user has not interacted with the page', 'NotAllowedError'))
+      : Promise.resolve())
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
+    return { play, allow: () => { refuses = false } }
+  }
+
+  it('keeps the music on after a refresh, until the host turns it off', async () => {
+    const { play } = serveMusic()
+    serveSession(baseSession)
+    let page = renderLobby()
     await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
-    expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveValue('60')
+    expect(play).toHaveBeenCalledTimes(1)
+
+    page.unmount()
+    page = renderLobby()
+    const turnOff = await screen.findByRole('button', { name: 'Turn lobby music off' })
+    expect(play).toHaveBeenCalledTimes(2)
+    await userEvent.click(turnOff)
+
+    page.unmount()
+    renderLobby()
+    expect(await screen.findByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(screen.getByText('Graph basics'))
+    expect(play).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['anywhere on the page', () => screen.getByText('Graph basics')],
+    ['on the music button', () => screen.getByRole('button', { name: 'Turn lobby music on' })],
+  ])('starts the music again at the first click %s when the browser blocks sound after a refresh', async (_, target) => {
+    localStorage.setItem('mfr-lobby-music', 'on')
+    const { play, allow } = serveMusic({ blocked: true })
+    serveSession(baseSession)
+    renderLobby()
+    // Nothing is heard yet, so the button doesn't claim it.
+    expect(await screen.findByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
+    expect(play).toHaveBeenCalledTimes(1)
+
+    allow()
+    await userEvent.click(target())
+    expect(await screen.findByRole('button', { name: 'Turn lobby music off' })).toHaveAttribute('aria-pressed', 'true')
+    expect(localStorage.getItem('mfr-lobby-music')).toBe('on')
+  })
+
+  it('stays silent when the page is refreshed during a round', async () => {
+    localStorage.setItem('mfr-lobby-music', 'on')
+    const { play } = serveMusic()
+    serveSession(inRound())
+    renderLobby()
+    await userEvent.click(await screen.findByText('Round 1 in progress'))
+    expect(play).not.toHaveBeenCalled()
   })
 
   it.each(['loud', '-5', '900', ''])('starts at the normal volume when the remembered one is "%s"', async stored => {
