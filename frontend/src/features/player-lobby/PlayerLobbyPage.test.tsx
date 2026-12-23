@@ -337,6 +337,8 @@ describe('PlayerLobbyPage', () => {
 
   it.each([
     ['HOST_LEFT', "The host didn't come back, so the game closed."],
+    ['ENDED_BY_HOST', 'The host ended the game. Thanks for playing, Mai.'],
+    ['OPEN_TOO_LONG', 'This game was open for too long, so it closed.'],
     ['COMPLETED', 'Thanks for playing, Mai.'],
   ] as const)('says why a game ended as %s', async (endReason, reason) => {
     await open(lobby({ state: 'FINISHED', endReason }))

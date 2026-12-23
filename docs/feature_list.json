@@ -1870,7 +1870,8 @@
         "FR-034",
         "FR-035",
         "FR-094",
-        "FR-095"
+        "FR-095",
+        "FR-101"
       ],
       "relatedNonFunctionalRequirements": [
         "NFR-043",
@@ -1900,7 +1901,9 @@
         "Reconnecting (owner, 2026-12-22, from planning LS-7): when a live connection drops, the page shows 'Connection lost — reconnecting in 3… 2… 1' and tries again after 1, 2, 4 seconds and so on, up to 10. Once connected it reads the state again over HTTP and shows 'Reconnected'. The host's banner also counts down to closesAt, when the game would close without them.",
         "No 'Leave game' button for now (owner, 2026-12-22): the seat survives closing the browser, so the next person on a shared computer can return as the previous player until that game ends. If they join another game instead, they get their own seat, and the old one is freed while its game is still in the lobby.",
         "The host's absence in the pages (from LS-7f): a player page takes 'Waiting for the host…' from hostAwaySince and closesAt in GET /api/seats/me when it opens, and from HOST_AWAY and HOST_BACK afterwards. The host's own view shows the absence from its start, so their page uses it only while its live connection is down. endReason tells a closed game (HOST_LEFT) from a finished one (COMPLETED).",
-        "A seat stops working 1 hour after its game ends (LS-7e), so a 401 on a player page means 'removed by the host' only if the last known state was not FINISHED."
+        "A seat stops working 1 hour after its game ends (LS-7e), so a 401 on a player page means 'removed by the host' only if the last known state was not FINISHED.",
+        "End game has its own button and question (owner, 2026-12-23): 'End game' sits in the host's top bar beside Exit, inside the menu on a phone, and asks 'End this game for everyone?' with Cancel and End game. It was first a third button in the Exit question, which made that question too full. Exit still only leaves the page. After ending, the host stays on the page and sees 'This game has ended'.",
+        "The live connection's heartbeat runs in a background worker (2026-12-23, WEB-9c), because Chrome slows the timers of a hidden tab. Players' pages use the same client. A computer that sleeps still disconnects, and the 7-minute rule covers that."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
@@ -2175,6 +2178,55 @@
             "A tab still showing the old lobby after the player joined another game in the same browser says 'You joined another game' with a 'Go to your game' button that opens the new lobby (owner, 2026-12-22), not 'The host removed you from this game'. It gets the same PLAYER_REMOVED event and ERROR frame as a removed player, and can tell the two apart by reading GET /api/seats/me again: the answer is now a different game.",
             "When the lobby is full and at least one player is disconnected, the host sees 'Game full · Remove a disconnected player to free a place.' (owner, 2026-12-22), because disconnected players count toward the 25. When everyone is connected it stays 'Game full · No more players can join.', and with places left only the number of disconnected players shows, because they may still come back."
           ]
+        },
+        {
+          "id": "WEB-9",
+          "title": "Ending a game, and hidden host tabs",
+          "status": "done",
+          "description": "The page side of LS-8, and keeping a hidden host tab connected.",
+          "steps": [
+            {
+              "id": "WEB-9a",
+              "title": "End game and why a game ended",
+              "status": "done",
+              "description": "The host's top bar has 'End game' beside Exit, with its own question (EndGameDialog). Both live pages say why a game ended.",
+              "acceptanceCriteria": [
+                "The question says that a running round ends too and that players still solving get 0 points; otherwise that the game closes now. It can't be answered twice, and an error keeps it open with 'The game couldn't be ended. Try again.'",
+                "The host then sees 'You ended Graph basics.' on the same page, with 'Finished rounds are kept.' when there are some, and players see 'The host ended the game. Thanks for playing, Mai.'",
+                "A game closed after 8 hours says 'No round started for 8 hours, so Graph basics closed.' to the host and 'This game was open for too long, so it closed.' to players.",
+                "The Exit question keeps two buttons, and both questions close by themselves if the game ends meanwhile."
+              ],
+              "files": [
+                "frontend/src/features/host-session/{EndGameDialog, ExitGameDialog, ProjectorHeader, HostRoundStatusView, HostSessionPage}.tsx",
+                "frontend/src/features/player-lobby/PlayerLobbyPage.tsx"
+              ]
+            },
+            {
+              "id": "WEB-9b",
+              "title": "The 10-minute warning",
+              "status": "done",
+              "description": "IdleClosingNotice counts down under the host's bar from openUntil, on the server's clock.",
+              "acceptanceCriteria": [
+                "In the last 10 minutes a connected host sees 'No round has started for almost 8 hours. This game closes in 9:59.', in the lobby and between rounds. Players see nothing.",
+                "It is hidden during a round and while the connection is lost, when the connection banner has its own closing time. Screen readers hear the closing time once."
+              ],
+              "files": [
+                "frontend/src/features/host-session/IdleClosingNotice.tsx"
+              ]
+            },
+            {
+              "id": "WEB-9c",
+              "title": "Hidden tabs stay connected",
+              "status": "done",
+              "description": "Measured on 2026-12-23 in Chrome 157 (headless) with both tabs hidden and a real backend, for 440 seconds each. With the page's own timer the server lost the host 3 times, first after 99 seconds, and the player once, after 340 seconds; each came back within 3 seconds, so no game closed, but the host missed live events meanwhile and players flickered as disconnected. With the STOMP client's worker timer (heartbeatStrategy) neither dropped, and a heartbeat went out every 10 seconds, while Chrome still slowed the same page's other timers to once a minute. Firefox and Safari were not measured.",
+              "acceptanceCriteria": [
+                "With the page hidden and Chrome's normal timing, neither the host's nor a player's connection drops for 7 minutes."
+              ],
+              "files": [
+                "frontend/src/api/live.ts"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -2269,7 +2321,7 @@
           "id": "SEC-3",
           "title": "Cookie and response headers",
           "status": "todo",
-          "description": "Review the Secure, HttpOnly, SameSite, Path, and lifetime of every cookie; add Content-Security-Policy, HSTS, X-Content-Type-Options, and frame-ancestors; HTTPS and wss:// in production (NFR-022)."
+          "description": "Review the Secure, HttpOnly, SameSite, Path, and lifetime of every cookie; add Content-Security-Policy, HSTS, X-Content-Type-Options, and frame-ancestors; HTTPS and wss:// in production (NFR-022). The Content-Security-Policy must allow worker-src blob:, because the live connection's heartbeat runs in a worker made from a blob (WEB-9c)."
         },
         {
           "id": "SEC-4",

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { Play, Square } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -11,7 +11,7 @@ import type { GameSessionResponse } from '@/api/generated/models'
 import { Button } from '@/components/ui/button'
 import { formatTimer, remainingSeconds, roundPhase } from '@/lib/serverClock'
 import { useNow } from '@/lib/useNow'
-import { HOST_AWAY_LIMIT_MINUTES } from './format'
+import { HOST_AWAY_LIMIT_MINUTES, IDLE_LIMIT_HOURS } from './format'
 
 /**
  * Transitional host view once round 1 starts (countdown, running timer, between rounds, finished).
@@ -20,9 +20,12 @@ import { HOST_AWAY_LIMIT_MINUTES } from './format'
 export function HostRoundStatusView({
   session,
   clockOffsetMs,
+  endedHeadingRef,
 }: {
   session: GameSessionResponse
   clockOffsetMs: number
+  /** The heading once the game has ended, to move the focus to it. */
+  endedHeadingRef?: Ref<HTMLHeadingElement>
 }) {
   const queryClient = useQueryClient()
   const startRound = useStartRound()
@@ -116,12 +119,8 @@ export function HostRoundStatusView({
         </>
       ) : (
         <>
-          <h1 className="text-3xl font-semibold text-foreground">This game has ended</h1>
-          <p className="text-base text-muted-foreground">
-            {session.endReason === 'HOST_LEFT'
-              ? `You were away for ${HOST_AWAY_LIMIT_MINUTES} minutes, so ${session.title} closed.${lastEnded ? ' Finished rounds are kept.' : ''}`
-              : `${session.title} is over, and its PIN no longer works.`}
-          </p>
+          <h1 ref={endedHeadingRef} tabIndex={-1} className="text-3xl font-semibold text-foreground outline-none">This game has ended</h1>
+          <p className="text-base text-pretty text-muted-foreground">{whyItEnded(session)}</p>
           <Button asChild className="h-11 px-5">
             <Link to="/host/games">Back to My games</Link>
           </Button>
@@ -135,4 +134,18 @@ export function HostRoundStatusView({
       ) : null}
     </main>
   )
+}
+
+function whyItEnded({ title, endReason, rounds }: GameSessionResponse): string {
+  const kept = rounds.some(round => round.state === 'ENDED') ? ' Finished rounds are kept.' : ''
+  switch (endReason) {
+    case 'HOST_LEFT':
+      return `You were away for ${HOST_AWAY_LIMIT_MINUTES} minutes, so ${title} closed.${kept}`
+    case 'ENDED_BY_HOST':
+      return `You ended ${title}.${kept}`
+    case 'OPEN_TOO_LONG':
+      return `No round started for ${IDLE_LIMIT_HOURS} hours, so ${title} closed.${kept}`
+    default:
+      return `${title} is over, and its PIN no longer works.`
+  }
 }

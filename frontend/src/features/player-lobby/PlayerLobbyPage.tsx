@@ -73,7 +73,7 @@ function Stage({ lobby, clockOffsetMs }: { lobby: PlayerLobbyResponse; clockOffs
       <CenteredMessage>
         <h1 className="text-3xl font-semibold tracking-tight">This game has ended</h1>
         <p className="text-base text-pretty text-muted-foreground">
-          {lobby.endReason === 'HOST_LEFT' ? "The host didn't come back, so the game closed." : `Thanks for playing, ${lobby.me.nickname}.`}
+          {whyItEnded(lobby)}
         </p>
         <Button asChild className="h-12 px-6 text-base"><Link to="/join">Join another game</Link></Button>
       </CenteredMessage>
@@ -89,6 +89,20 @@ function Stage({ lobby, clockOffsetMs }: { lobby: PlayerLobbyResponse; clockOffs
       ) : null}
     </CenteredMessage>
   )
+}
+
+function whyItEnded({ endReason, me }: PlayerLobbyResponse): string {
+  const thanks = `Thanks for playing, ${me.nickname}.`
+  switch (endReason) {
+    case 'HOST_LEFT':
+      return "The host didn't come back, so the game closed."
+    case 'ENDED_BY_HOST':
+      return `The host ended the game. ${thanks}`
+    case 'OPEN_TOO_LONG':
+      return 'This game was open for too long, so it closed.'
+    default:
+      return thanks
+  }
 }
 
 /** The server closes a game whose host stays away, but never cuts a running round short (FR-106, FR-109). */

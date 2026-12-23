@@ -10,12 +10,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useDialogClose } from '@/components/ui/useDialogClose'
+import { useLastValue } from '@/lib/useLastValue'
 import { formatJoinCode, HOST_AWAY_LIMIT_MINUTES } from './format'
 
 /**
  * Asked before the host leaves an unfinished game (FR-104, FR-107). Leaving only closes this page:
- * nothing is sent to the server, which notices the host is away. The 7-minute limit is the agreed
- * rule (FR-109); the server job that closes the game arrives with LS-7d.
+ * nothing is sent to the server, which notices the host is away and closes the game after 7 minutes
+ * (FR-109). Ending the game at once is `EndGameDialog`.
  */
 export function ExitGameDialog({ session, onStay, onExit }: {
   session: GameSessionResponse
@@ -24,7 +25,11 @@ export function ExitGameDialog({ session, onStay, onExit }: {
   onExit: () => void
 }) {
   const { open, close, onCloseAutoFocus } = useDialogClose(onStay)
-  const { title, ending, facts } = whatHappens(session)
+
+  // The game may end while the question is open. It keeps its words while it closes.
+  const finished = session.state === 'FINISHED'
+  if (finished && open) close()
+  const { title, ending, facts } = whatHappens(useLastValue(finished ? null : session) ?? session)
 
   return (
     <AlertDialog open={open} onOpenChange={isOpen => { if (!isOpen) close() }}>

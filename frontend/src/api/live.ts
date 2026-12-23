@@ -1,4 +1,4 @@
-import { Client, ReconnectionTimeMode, type IFrame, type IMessage, type StompSubscription } from '@stomp/stompjs'
+import { Client, ReconnectionTimeMode, TickerStrategy, type IFrame, type IMessage, type StompSubscription } from '@stomp/stompjs'
 import type {
   GameResultsResponse,
   LobbyPlayerResponse,
@@ -63,6 +63,7 @@ export type StompClientConfig = {
   connectHeaders: Record<string, string>
   heartbeatIncoming: number
   heartbeatOutgoing: number
+  heartbeatStrategy: TickerStrategy
   reconnectTimeMode: ReconnectionTimeMode
   reconnectDelay: number
   maxReconnectDelay: number
@@ -189,6 +190,9 @@ function openLiveClient<E extends HostLiveEvent>(
     connectHeaders,
     heartbeatIncoming: 10_000,
     heartbeatOutgoing: 10_000,
+    // Chrome slows a hidden tab's own timers to one tick a minute, and the server gives up after 30
+    // seconds without a heartbeat. A worker's timer keeps its pace (measured 2026-12-23, WEB-9c).
+    heartbeatStrategy: TickerStrategy.Worker,
     reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
     reconnectDelay: FIRST_RETRY_MS,
     maxReconnectDelay: LONGEST_RETRY_MS,

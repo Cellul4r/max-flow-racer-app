@@ -56,9 +56,9 @@ const players = nicknames.map((nickname, index) => ({
   connected: index !== 3,
 }))
 
-async function serveApi(page: Page, initialPlayers = players) {
+async function serveApi(page: Page, initialPlayers = players, changes: object = {}) {
   let currentPlayers = [...initialPlayers]
-  let currentSession = { ...lobbySession, serverTime: new Date().toISOString() }
+  let currentSession: typeof lobbySession & { openUntil?: string } = { ...lobbySession, serverTime: new Date().toISOString(), ...changes }
 
   await page.route('**/api/game-configurations', route => route.fulfill({ json: [gameConfig] }))
   await page.route('**/api/problems/*', route => {
@@ -106,6 +106,8 @@ async function serveApi(page: Page, initialPlayers = players) {
   await page.route('**/api/sessions/10/rounds/1/start', route => {
     currentSession = {
       ...currentSession,
+      // A running round has no closing time.
+      openUntil: undefined,
       state: 'IN_ROUND',
       serverTime: new Date().toISOString(),
       rounds: [
@@ -118,6 +120,15 @@ async function serveApi(page: Page, initialPlayers = players) {
         currentSession.rounds[1],
       ],
     }
+    return route.fulfill({ json: currentSession })
+  })
+  await page.route('**/api/sessions/10/end', route => {
+    currentSession = {
+      ...currentSession,
+      state: 'FINISHED',
+      endReason: 'ENDED_BY_HOST',
+      rounds: currentSession.rounds.map(round => round.state === 'PENDING' ? round : { ...round, state: 'ENDED' }),
+    } as typeof currentSession
     return route.fulfill({ json: currentSession })
   })
   return serveLive(page)
@@ -244,7 +255,7 @@ for (const { place, url, dialogs } of [
       ['Delete Graph basics', 'Cancel'],
     ],
   },
-  { place: 'the lobby', url: '/host/sessions/10', dialogs: [['Remove Mai', 'Cancel'], ['Exit', 'Stay here']] },
+  { place: 'the lobby', url: '/host/sessions/10', dialogs: [['Remove Mai', 'Cancel'], ['End game', 'Cancel'], ['Exit', 'Stay here']] },
 ]) {
   test(`dialogs animate open and closed on ${place}`, async ({ page }) => {
     await serveApi(page)
@@ -430,5 +441,88 @@ for (const { width, height } of [{ width: 390, height: 844 }, { width: 1920, hei
     live.restore()
     await expect(banner).toHaveText('Reconnected', { timeout: 11_000 })
     await expect(banner).toBeHidden()
+  })
+}
+
+for (const { width, height } of [{ width: 320, height: 640 }, { width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1920, height: 1080 }]) {
+  test(`the host ends the game for everyone during a round at ${width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await serveApi(page)
+    await page.goto('/host/sessions/10')
+    const bar = page.getByRole('banner')
+    const endGame = bar.getByRole('button', { name: 'End game' })
+    const shot = async (name: string) => {
+      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) })
+    }
+
+    // The bar is fullest in the lobby with the music on.
+    if (width < 768) await page.getByRole('button', { name: 'Open game menu' }).click()
+    await bar.getByRole('button', { name: 'Turn lobby music on' }).click()
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await settled(page)
+      expect(await contrastFailures(endGame)).toEqual([])
+      await shot(`bar-${dark ? 'dark' : 'light'}`)
+    }
+    expect((await endGame.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    // The title keeps its room beside the buttons, and the menu's labels line up.
+    expect(await bar.getByText('Graph basics').evaluate(title => title.scrollWidth <= title.clientWidth)).toBe(true)
+    if (width < 768) {
+      const labels = await page.getByTestId('projector-menu').getByRole('button').evaluateAll(buttons => buttons.map(button => {
+        const range = document.createRange()
+        range.selectNodeContents([...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE) ?? button.querySelector('span') ?? button)
+        return Math.round(range.getBoundingClientRect().left)
+      }))
+      expect(new Set(labels).size, `label positions ${labels}`).toBe(1)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    if (width < 768) await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Start round 1' }).click()
+    await expect(page.getByTestId('round-countdown')).toBeVisible()
+    if (width < 768) await page.getByRole('button', { name: 'Open game menu' }).click()
+    await endGame.click()
+
+    const dialog = page.getByRole('alertdialog', { name: 'End this game for everyone?' })
+    await expect(dialog).toContainText('Round 1 ends now too, and players still solving get 0 points for it.')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await settled(page)
+      expect(await contrastFailures(dialog.locator('h2, p, button'))).toEqual([])
+      await shot(`end-game-${dark ? 'dark' : 'light'}`)
+    }
+    for (const button of await dialog.getByRole('button').all()) {
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect(button).toBeInViewport({ ratio: 1 })
+    }
+
+    await dialog.getByRole('button', { name: 'End game' }).click()
+    await expect(page.getByRole('heading', { name: 'This game has ended' })).toBeFocused()
+    await expect(page.getByText('You ended Graph basics. Finished rounds are kept.')).toBeVisible()
+    await expect(dialog).toBeHidden()
+    await expect(endGame).toHaveCount(0)
+    await expect(page).toHaveURL(/\/host\/sessions\/10$/)
+    await shot('ended')
+  })
+
+  test(`the host is warned before a game closes after 8 hours at ${width}px`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await serveApi(page, players, { openUntil: new Date(Date.now() + 9.5 * 60_000).toISOString() })
+    await page.goto('/host/sessions/10')
+    const notice = page.getByTestId('idle-closing-notice')
+    await expect(notice).toHaveText(/^No round has started for almost 8 hours\. This game closes in 9:\d\d\.$/)
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await settled(page)
+      expect(await contrastFailures(notice.locator('p'))).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`idle-${dark ? 'dark' : 'light'}-${width}.png`) })
+    }
+    await page.getByRole('button', { name: 'Start round 1' }).click()
+    await expect(page.getByTestId('round-countdown')).toBeVisible()
+    await expect(notice).toBeHidden()
   })
 }

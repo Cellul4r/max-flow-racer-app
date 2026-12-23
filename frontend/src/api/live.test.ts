@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { IMessage, StompSubscription } from '@stomp/stompjs'
+import { TickerStrategy, type IMessage, type StompSubscription } from '@stomp/stompjs'
 import {
   buildLiveBrokerUrl,
   createHostLiveClient,
@@ -107,6 +107,8 @@ describe('createHostLiveClient', () => {
     expect(fake.getConfig().connectHeaders).toEqual({ 'X-Owner-Id': '7' })
     expect(fake.getConfig().heartbeatIncoming).toBe(10_000)
     expect(fake.getConfig().heartbeatOutgoing).toBe(10_000)
+    // Chrome slows a hidden tab's own timers to one tick a minute, too rare for the server.
+    expect(fake.getConfig().heartbeatStrategy).toBe(TickerStrategy.Worker)
 
     fake.triggerConnect()
     expect(onConnected).toHaveBeenCalledTimes(1)

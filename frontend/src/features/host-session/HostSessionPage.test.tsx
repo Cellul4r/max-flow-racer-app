@@ -344,6 +344,49 @@ describe('HostSessionPage', () => {
     expect(screen.getByText(message)).toBeInTheDocument()
   })
 
+  const openFor = (ms: number) => ({ serverTime: serverTime(0), openUntil: serverTime(ms) })
+  const closingSoon = /No round has started for almost 8 hours/
+
+  it.each([
+    ['in the lobby', () => baseSession],
+    ['between rounds', betweenRounds],
+  ])('warns the host %s when the 8 hours are almost over', async (_, session) => {
+    const live = await openSession({ ...session(), ...openFor(minutes(10) - 1_000) })
+    act(() => live.emitConnection({ state: 'connected' }))
+    expect(screen.getByTestId('idle-closing-notice')).toHaveTextContent('No round has started for almost 8 hours. This game closes in 9:59.')
+  })
+
+  it('starts warning 10 minutes before the game closes, not earlier', async () => {
+    const live = await openSession({ ...baseSession, ...openFor(minutes(10) + 900) })
+    act(() => live.emitConnection({ state: 'connected' }))
+    expect(screen.queryByText(closingSoon)).not.toBeInTheDocument()
+    expect(await screen.findByTestId('idle-closing-notice', undefined, { timeout: 3_000 }))
+      .toHaveTextContent('No round has started for almost 8 hours. This game closes in 10:00.')
+  })
+
+  it('tells screen readers once when the game closes, instead of every second', async () => {
+    const closes = new Date(Date.now() + minutes(9))
+    const live = await openSession({ ...baseSession, ...openFor(minutes(9)) })
+    act(() => live.emitConnection({ state: 'connected' }))
+    const time = closes.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    expect(screen.getAllByRole('status').map(status => status.textContent))
+      .toContain(`No round has started for almost 8 hours. This game closes at ${time}.`)
+    expect(screen.getByText(/This game closes in 9:00/).closest('[aria-hidden=true]')).not.toBeNull()
+  })
+
+  it('leaves the closing time to the connection message while the connection is lost', async () => {
+    const live = await openSession({ ...baseSession, ...openFor(minutes(5)) })
+    act(() => live.emitConnection(dropped()))
+    expect(screen.queryByText(closingSoon)).not.toBeInTheDocument()
+  })
+
+  it('does not warn during a round, which has no time limit of its own', async () => {
+    const live = await openSession(inRound())
+    act(() => live.emitConnection({ state: 'connected' }))
+    expect(screen.getByText('Round 1 in progress')).toBeInTheDocument()
+    expect(screen.queryByText(closingSoon)).not.toBeInTheDocument()
+  })
+
   it('keeps the lobby on screen when reading it again fails', async () => {
     const live = await openSession(baseSession)
     let reads = 0
@@ -510,6 +553,123 @@ describe('HostSessionPage', () => {
     expect(dialog).toHaveTextContent("Round 2 won't start until you come back")
   })
 
+  const endedByHost = (session: GameSessionResponse): GameSessionResponse => ({
+    ...session,
+    state: 'FINISHED',
+    endReason: 'ENDED_BY_HOST',
+    rounds: session.rounds.map(round => round.state === 'ACTIVE' ? { ...round, state: 'ENDED', endReason: 'HOST' } : round),
+  })
+
+  /** Presses `button` in the top bar; the server ends the game with `end`. */
+  async function ask(button: 'Exit' | 'End game', session: GameSessionResponse, end: () => Response | Promise<Response> = () => HttpResponse.json({})) {
+    const live = createMockLive()
+    const user = userEvent.setup()
+    serveSession(session)
+    server.use(http.post(`${testOrigin}/api/sessions/10/end`, end))
+    renderLobby('/host/sessions/10', live.connectLive)
+    await user.click(await screen.findByRole('button', { name: button }))
+    return { live, user, dialog: await screen.findByRole('alertdialog') }
+  }
+
+  it.each([
+    ['in the lobby', () => baseSession, "The game closes now. This can't be undone."],
+    ['between rounds', betweenRounds, "The game closes now. This can't be undone."],
+    ['during a round', inRound, "Round 1 ends now too, and players still solving get 0 points for it. This can't be undone."],
+  ])('asks before ending the game %s, and leaves it alone on Cancel', async (_, session, text) => {
+    let calls = 0
+    const { user, dialog } = await ask('End game', session(), () => {
+      calls += 1
+      return HttpResponse.json({})
+    })
+    expect(dialog).toHaveAccessibleName('End this game for everyone?')
+    expect(dialog).toHaveTextContent(text)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'End game' })).toHaveFocus()
+    expect(calls).toBe(0)
+  })
+
+  it.each([
+    ['the lobby', () => baseSession, 'You ended Graph basics.'],
+    ['a running round', inRound, 'You ended Graph basics. Finished rounds are kept.'],
+  ])('ends the game for everyone from %s and says so on the same page', async (_, session, text) => {
+    const { user, dialog } = await ask('End game', session(), () => HttpResponse.json(endedByHost(session())))
+
+    await user.click(within(dialog).getByRole('button', { name: 'End game' }))
+
+    const heading = await screen.findByRole('heading', { name: 'This game has ended' })
+    expect(screen.getByText(text)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    // The button that opened the question is gone, so the keyboard continues at the news.
+    expect(heading).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'End game' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Exit' })).toHaveAttribute('href', '/host/games')
+  })
+
+  it('waits for the server before the question can be closed, and asks it only once', async () => {
+    let answer = () => {}
+    let calls = 0
+    const { user, dialog } = await ask('End game', baseSession, () => {
+      calls += 1
+      return new Promise(resolve => { answer = () => resolve(HttpResponse.json(endedByHost(baseSession))) })
+    })
+
+    await user.click(within(dialog).getByRole('button', { name: 'End game' }))
+    expect(await within(dialog).findByRole('button', { name: 'Ending…' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    expect(dialog).toBeInTheDocument()
+
+    await waitFor(() => expect(calls).toBe(1))
+    answer()
+    expect(await screen.findByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    expect(calls).toBe(1)
+  })
+
+  it('keeps the question open when the game could not be ended, and ends it on another try', async () => {
+    let works = false
+    const { user, dialog } = await ask('End game', baseSession, () => works
+      ? HttpResponse.json(endedByHost(baseSession))
+      : HttpResponse.json({ message: 'Unexpected server error' }, { status: 500 }))
+
+    await user.click(within(dialog).getByRole('button', { name: 'End game' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The game couldn't be ended. Try again.")
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+
+    works = true
+    await user.click(within(dialog).getByRole('button', { name: 'End game' }))
+    expect(await screen.findByText('You ended Graph basics.')).toBeInTheDocument()
+  })
+
+  it.each(['Exit', 'End game'] as const)('closes the %s question when the game ends meanwhile', async button => {
+    const { live } = await ask(button, baseSession)
+    serveSession({ ...baseSession, state: 'FINISHED', endReason: 'OPEN_TOO_LONG' })
+    act(() => live.emitEvent({
+      type: 'GAME_CLOSED', gameId: 10, serverTime: '2026-12-22T17:00:00Z',
+      data: { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [], standings: [] },
+    }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(screen.getByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+  })
+
+  it('asks only about leaving when the host presses Exit', async () => {
+    const { dialog } = await ask('Exit', baseSession)
+    expect(within(dialog).getAllByRole('button').map(button => button.textContent)).toEqual(['Stay here', 'Exit to My games'])
+    expect(dialog).not.toHaveTextContent('End game')
+  })
+
+  it.each([
+    ['OPEN_TOO_LONG', 'PENDING', 'No round started for 8 hours, so Graph basics closed.'],
+    ['OPEN_TOO_LONG', 'ENDED', 'No round started for 8 hours, so Graph basics closed. Finished rounds are kept.'],
+    ['ENDED_BY_HOST', 'PENDING', 'You ended Graph basics.'],
+    ['COMPLETED', 'ENDED', 'Graph basics is over, and its PIN no longer works.'],
+  ] as const)('says why a game ended as %s with round 1 %s', async (endReason, state, text) => {
+    serveSession({ ...baseSession, state: 'FINISHED', endReason, rounds: [{ ...baseSession.rounds[0], state }] })
+    renderLobby()
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
   it('exits a finished game without asking', async () => {
     serveSession({ ...baseSession, state: 'FINISHED', rounds: baseSession.rounds.map(round => ({ ...round, state: 'ENDED' })) })
     renderLobby()
@@ -539,10 +699,14 @@ describe('HostSessionPage', () => {
     await user.click(screen.getByTestId('header-menu-scrim'))
     expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
 
-    await user.click(menuButton)
-    await user.click(within(screen.getByTestId('projector-menu')).getByRole('button', { name: 'Exit' }))
-    expect(await screen.findByRole('alertdialog', { name: 'Exit this lobby?' })).toBeInTheDocument()
-    expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
+    for (const [button, question, no] of [['End game', 'End this game for everyone?', 'Cancel'], ['Exit', 'Exit this lobby?', 'Stay here']]) {
+      await user.click(menuButton)
+      await user.click(within(screen.getByTestId('projector-menu')).getByRole('button', { name: button }))
+      const dialog = await screen.findByRole('alertdialog', { name: question })
+      expect(screen.queryByTestId('projector-menu')).not.toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: no }))
+      await waitFor(() => expect(menuButton).toHaveFocus())
+    }
   })
 
   it('moves from the countdown to the running timer by itself', async () => {

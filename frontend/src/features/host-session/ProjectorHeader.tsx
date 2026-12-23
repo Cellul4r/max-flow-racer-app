@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { ArrowLeft, Maximize2, Menu, Minimize2, Volume1, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, CircleStop, Maximize2, Menu, Minimize2, Volume1, Volume2, VolumeX, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { BrandMark } from '@/components/layout/BrandLogo'
 import { HeaderMenu } from '@/components/layout/HeaderMenu'
@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { LobbyMusic } from './useLobbyMusic'
 
-const MENU_ITEM = 'h-11 w-full justify-start gap-3 px-3 text-sm font-medium'
+const MENU_ITEM = "h-11 w-full justify-start gap-3 px-3 text-sm font-medium [&_svg:not([class*='size-'])]:size-5"
+const END_GAME_TONE = 'text-destructive hover:bg-(--destructive-surface) hover:text-destructive'
 
 /**
  * Minimal Kahoot-style projector bar with no dashboard navigation links. Its controls sit in a
@@ -19,13 +20,16 @@ export function ProjectorHeader({
   title,
   meta,
   music,
+  onEndGame,
   onExit,
 }: {
   title?: string
   meta?: string
   /** The lobby music's controls; left out once there is no lobby. */
   music?: LobbyMusic
-  /** Asks before leaving; gets the button to return focus to. Without it, Exit leaves at once. */
+  /** Asks before ending the game for everyone; left out once it has ended. Gets the button to return focus to. */
+  onEndGame?: (trigger: HTMLElement | null) => void
+  /** Asks before leaving, like `onEndGame`. Without it, Exit leaves at once. */
   onExit?: (trigger: HTMLElement | null) => void
 }) {
   const { open: menuOpen, menuId, buttonRef, toggle, close } = useCollapsibleMenu()
@@ -36,6 +40,11 @@ export function ProjectorHeader({
   const musicTone = musicOn
     ? 'bg-accent font-semibold text-accent-foreground hover:bg-accent hover:text-accent-foreground'
     : 'text-muted-foreground hover:text-foreground'
+  /** The menu's buttons go away with it, so focus comes back to the button that opens it. */
+  const askFromMenu = (ask: (trigger: HTMLElement | null) => void) => {
+    close()
+    ask(buttonRef.current)
+  }
 
   return (
     <header className="sticky top-0 z-20 border-b bg-card">
@@ -64,7 +73,8 @@ export function ProjectorHeader({
             >
               <MusicIcon aria-hidden className="size-4" />
               {musicOn ? <MusicBars /> : null}
-              <span className="text-sm">{musicOn ? 'Music on' : 'Music off'}</span>
+              {/* While the volume slider is there, a narrower bar needs the room for the game's title. */}
+              <span className={cn('text-sm', musicOn && 'hidden lg:inline')}>{musicOn ? 'Music on' : 'Music off'}</span>
             </Button>
           ) : null}
           {music?.on ? <VolumeSlider music={music} className="mr-2 w-24 lg:w-32" /> : null}
@@ -81,6 +91,12 @@ export function ProjectorHeader({
             </Button>
           ) : null}
           <ThemeToggle />
+          {onEndGame ? (
+            <Button type="button" variant="ghost" className={cn('h-11 px-3', END_GAME_TONE)} onClick={event => onEndGame(event.currentTarget)}>
+              <CircleStop aria-hidden />
+              End game
+            </Button>
+          ) : null}
           <ExitButton
             className="h-11 px-3 text-muted-foreground hover:text-foreground"
             onClick={onExit && (event => onExit(event.currentTarget))}
@@ -138,13 +154,15 @@ export function ProjectorHeader({
               </Button>
             ) : null}
             <ThemeToggle showLabel className={cn(MENU_ITEM, 'text-muted-foreground hover:text-foreground')} />
+            {onEndGame ? (
+              <Button type="button" variant="ghost" className={cn(MENU_ITEM, END_GAME_TONE)} onClick={() => askFromMenu(onEndGame)}>
+                <CircleStop aria-hidden />
+                End game
+              </Button>
+            ) : null}
             <ExitButton
               className={cn(MENU_ITEM, 'text-muted-foreground hover:text-foreground')}
-              onClick={onExit && (() => {
-                // This button goes away with the menu, so focus comes back to the menu's own button.
-                close()
-                onExit(buttonRef.current)
-              })}
+              onClick={onExit && (() => askFromMenu(onExit))}
             />
           </div>
         </HeaderMenu>

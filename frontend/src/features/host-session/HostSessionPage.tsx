@@ -5,11 +5,13 @@ import { ApiError } from '@/api/http'
 import { ConnectionBanner } from '@/components/session/ConnectionBanner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EndGameDialog } from './EndGameDialog'
 import { ExitGameDialog } from './ExitGameDialog'
 import { sessionMetaSummary } from './format'
 import { HostClosingNotice } from './HostClosingNotice'
 import { HostLobbyView } from './HostLobbyView'
 import { HostRoundStatusView } from './HostRoundStatusView'
+import { IdleClosingNotice } from './IdleClosingNotice'
 import { ProjectorHeader } from './ProjectorHeader'
 import { useHostSessionLive, type LiveClientFactory } from './useHostSessionLive'
 import { useLobbyMusic } from './useLobbyMusic'
@@ -31,14 +33,27 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
     connectLive,
   )
 
-  const [exiting, setExiting] = useState(false)
-  const exitTriggerRef = useRef<HTMLElement | null>(null)
+  const [question, setQuestion] = useState<'exit' | 'endGame' | null>(null)
+  const questionTriggerRef = useRef<HTMLElement | null>(null)
+  const endedHeadingRef = useRef<HTMLHeadingElement | null>(null)
 
   const session = sessionQuery.data
   const inLobby = session?.state === 'LOBBY'
   const notFound = !isValidId || (sessionQuery.error instanceof ApiError && sessionQuery.error.status === 404)
 
   const music = useLobbyMusic(inLobby)
+
+  const unfinished = session !== undefined && session.state !== 'FINISHED'
+  const ask = (next: 'exit' | 'endGame', trigger: HTMLElement | null) => {
+    questionTriggerRef.current = trigger
+    setQuestion(next)
+  }
+  const questionClosed = () => {
+    setQuestion(null)
+    // Once the game has ended, the button that opened the question is gone.
+    const next = endedHeadingRef.current ?? questionTriggerRef.current
+    next?.focus()
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -47,17 +62,18 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         title={session?.title}
         meta={session ? sessionMetaSummary(session) : undefined}
         music={inLobby ? music : undefined}
-        onExit={session && session.state !== 'FINISHED' ? trigger => {
-          exitTriggerRef.current = trigger
-          setExiting(true)
-        } : undefined}
+        onEndGame={unfinished ? trigger => ask('endGame', trigger) : undefined}
+        onExit={unfinished ? trigger => ask('exit', trigger) : undefined}
       />
-      {session && session.state !== 'FINISHED' ? (
+      {unfinished ? (
         <ConnectionBanner connection={connection}>
           {connection.state === 'reconnecting' ? (
             <HostClosingNotice session={session} clockOffsetMs={clockOffsetMs} lostAt={connection.lostAt} />
           ) : null}
         </ConnectionBanner>
+      ) : null}
+      {session && connection.state === 'connected' ? (
+        <IdleClosingNotice session={session} clockOffsetMs={clockOffsetMs} />
       ) : null}
 
       {notFound ? (
@@ -97,19 +113,14 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         <HostRoundStatusView
           session={session}
           clockOffsetMs={clockOffsetMs}
+          endedHeadingRef={endedHeadingRef}
         />
       )}
 
-      {exiting && session ? (
-        <ExitGameDialog
-          session={session}
-          onStay={() => {
-            setExiting(false)
-            exitTriggerRef.current?.focus()
-          }}
-          onExit={() => navigate('/host/games')}
-        />
+      {question === 'exit' && session ? (
+        <ExitGameDialog session={session} onStay={questionClosed} onExit={() => navigate('/host/games')} />
       ) : null}
+      {question === 'endGame' && session ? <EndGameDialog session={session} onClosed={questionClosed} /> : null}
     </div>
   )
 }
