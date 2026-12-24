@@ -1,0 +1,170 @@
+import { useDeferredValue, useEffect, useMemo, useState, type RefObject } from 'react'
+import { Pause, Play } from 'lucide-react'
+import { useGetGameResults, useGetRoundResults } from '@/api/generated/live-sessions/live-sessions'
+import type { GameSessionResponse, RoundResultRowResponse, SessionRoundResponse, StandingResponse } from '@/api/generated/models'
+import { PlayerAvatar } from '@/components/session/PlayerAvatar'
+import { formatTimeTaken, movesInRound, rankingAfter, solversByTime, standingsBefore } from '@/features/results/board'
+import { RankingTable } from '@/features/results/RankingTable'
+import { usePageVisible } from '@/lib/usePageVisible'
+import { RankingSkeleton } from './LiveRound'
+import { Stage, StageButton, StageLoadError } from './Stage'
+import { useAutoStart } from './useAutoStart'
+import { useStartNextRound } from './useStartNextRound'
+
+/** As many players as Kahoot shows between questions; the others see their place on their phone. */
+const TOP = 5
+/** Long enough to find the old order before it changes. */
+const OLD_ORDER_MS = 1_500
+
+const loadOnce = { query: { retry: false, refetchOnWindowFocus: false } } as const
+
+/**
+ * The host's big screen between rounds: who was fastest in the round that just ended, and how it
+ * changed the ranking (FR-046, FR-099). Like Kahoot's autoplay, it moves on to the next round by
+ * itself; the host may pause it, or go on at once (FR-047).
+ */
+export function RoundSummary({ session, endedRound, nextRound, mayMoveOn, headingRef }: {
+  session: GameSessionResponse
+  endedRound: number
+  nextRound: SessionRoundResponse
+  mayMoveOn: boolean
+  headingRef: RefObject<HTMLHeadingElement | null>
+}) {
+  const { start, starting, error } = useStartNextRound(session.id, nextRound)
+  const results = useGetGameResults(session.id, loadOnce)
+  // Only for what the class hears about the round; without it, the ranking says enough.
+  const round = useGetRoundResults(session.id, endedRound, loadOnce)
+  const roundNumbers = useMemo(() => session.rounds.map(each => each.roundNumber).toSorted((a, b) => a - b), [session.rounds])
+  // An answer kept from an earlier round doesn't know this one yet.
+  const standings = results.data?.endedRounds.includes(endedRound) ? results.data.standings : undefined
+  const moves = useMemo(() => movesInRound(standings ?? [], endedRound), [standings, endedRound])
+  const changed = useAfterOldOrder(standings !== undefined)
+
+  const [paused, setPaused] = useState(false)
+  const pageVisible = usePageVisible()
+  // A class that hasn't seen the ranking isn't ready, and a round the server refused needs the host.
+  const autoStarts = standings !== undefined && !starting && error === null
+  const secondsLeft = useAutoStart(autoStarts && mayMoveOn && pageVisible && !paused, start)
+
+  return (
+    <Stage className="justify-center gap-4 py-3 2xl:gap-8">
+      <div className="flex flex-col items-center gap-4 lg:min-h-24 lg:flex-row lg:justify-between lg:gap-8 2xl:min-h-32">
+        <div className="grid gap-1 text-center lg:gap-2 lg:text-left">
+          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none lg:text-5xl 2xl:text-7xl">
+            Round {endedRound} finished
+          </h1>
+          {round.data ? <p className="text-lg text-stage-muted lg:text-2xl 2xl:text-3xl">{howManySolved(round.data.rows)}</p> : null}
+        </div>
+        {round.data ? <Fastest rows={round.data.rows} /> : null}
+      </div>
+
+      {standings ? (
+        <ChangingRanking standings={standings} moves={moves} changed={changed} roundNumbers={roundNumbers} endedRound={endedRound} />
+      ) : results.isError ? (
+        <StageLoadError message="The ranking couldn't be loaded." retrying={results.isFetching} onRetry={() => void results.refetch()} />
+      ) : (
+        <RankingSkeleton rows={TOP} />
+      )}
+
+      <div className="flex flex-col items-center gap-4 lg:min-h-14 lg:flex-row lg:justify-between lg:gap-8">
+        <div aria-live="polite" className="text-center text-lg font-medium text-pretty lg:text-left lg:text-xl 2xl:text-3xl">
+          {standings && changed ? rankingNews(standings, moves).map(sentence => <p key={sentence}>{sentence}</p>) : null}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 lg:shrink-0">
+          {error ? (
+            <p role="alert" className="rounded-lg bg-(--destructive-surface) px-4 py-2 text-base font-medium text-destructive">{error}</p>
+          ) : null}
+          {autoStarts && secondsLeft > 0 ? (
+            <>
+              <p role="timer" className="text-xl font-medium tabular-nums lg:text-2xl 2xl:text-3xl">
+                {paused ? 'Paused' : <>Next round in <span className="inline-block min-w-[2ch] font-bold text-stage-gold">{secondsLeft}</span></>}
+              </p>
+              <StageButton onClick={() => setPaused(!paused)}>
+                {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+                {paused ? 'Continue' : 'Pause'}
+              </StageButton>
+            </>
+          ) : null}
+          <StageButton main disabled={starting} onClick={start}>
+            <Play aria-hidden />
+            {starting ? 'Starting…' : `Start round ${nextRound.roundNumber}`}
+          </StageButton>
+        </div>
+      </div>
+    </Stage>
+  )
+}
+
+/** Whether the class has seen the order from before the round for long enough. */
+function useAfterOldOrder(shown: boolean): boolean {
+  const [over, setOver] = useState(false)
+  useEffect(() => {
+    if (!shown) return
+    const timer = window.setTimeout(() => setOver(true), OLD_ORDER_MS)
+    return () => window.clearTimeout(timer)
+  }, [shown])
+  return over
+}
+
+/** The round's star: the one player everybody hears about. */
+function Fastest({ rows }: { rows: RoundResultRowResponse[] }) {
+  const [fastest, ...others] = solversByTime(rows)
+  if (!fastest) return null
+  const { nickname, avatar, timeTakenMillis } = fastest
+  return (
+    <div className="flex max-w-full min-w-0 items-center gap-4 motion-safe:animate-tile-pop 2xl:gap-6">
+      <PlayerAvatar avatar={avatar} className="size-20 rounded-2xl lg:size-24 2xl:size-32" />
+      <div className="grid min-w-0 gap-1">
+        <p className="text-xl font-bold wrap-anywhere lg:text-3xl 2xl:text-4xl">
+          {others.length > 0 ? `${nickname} was the fastest!` : `Only ${nickname} solved it!`}
+        </p>
+        <p className="text-5xl leading-none font-bold text-stage-gold tabular-nums lg:text-6xl 2xl:text-7xl">{formatTimeTaken(timeTakenMillis)}</p>
+      </div>
+    </div>
+  )
+}
+
+/** The top players before the round, who then slide to the place they won or lost in it. */
+function ChangingRanking({ standings, moves, changed, roundNumbers, endedRound }: {
+  standings: StandingResponse[]
+  /** Places won or lost in the round, by player ID. */
+  moves: Map<number, number>
+  /** Whether to show the order after the round. */
+  changed: boolean
+  roundNumbers: number[]
+  endedRound: number
+}) {
+  const board = useMemo(() => {
+    // Without points before the round there was no order to change.
+    const old = !changed && moves.size > 0
+    return {
+      rows: rankingAfter(old ? standingsBefore(standings, endedRound) : standings, roundNumbers).slice(0, TOP),
+      changes: new Map(old ? [] : [...moves].map(([playerId, moved]) => [playerId, { moved }])),
+    }
+  }, [changed, endedRound, moves, roundNumbers, standings])
+  // Deferred, so React shows the new order in a transition and the rows slide to their places.
+  const shown = useDeferredValue(board)
+
+  return <RankingTable rows={shown.rows} roundNumbers={roundNumbers} currentRound={endedRound} changes={shown.changes} />
+}
+
+function howManySolved(rows: RoundResultRowResponse[]): string {
+  const solved = solversByTime(rows).length
+  if (solved === 0) return 'Nobody solved it this time'
+  return solved === rows.length ? 'Everyone solved it' : `${solved} of ${rows.length} players solved it`
+}
+
+/** Who leads now, and who won the most places, also outside the top. Nobody is named if several did. */
+function rankingNews(standings: StandingResponse[], moves: Map<number, number>): string[] {
+  if (moves.size === 0) return []
+  const news: string[] = []
+  const [leader, ...otherLeaders] = standings.filter(({ rank }) => rank === 1)
+  if (otherLeaders.length === 0) news.push(moves.get(leader.playerId)! > 0 ? `${leader.nickname} takes the lead!` : `${leader.nickname} stays on top.`)
+
+  const places = Math.max(...moves.values())
+  const [climber, ...otherClimbers] = standings.filter(({ playerId }) => moves.get(playerId) === places)
+  if (places > 0 && otherClimbers.length === 0 && climber !== leader) {
+    news.push(`${climber.nickname} climbed the most: up ${places} ${places === 1 ? 'place' : 'places'}.`)
+  }
+  return news
+}

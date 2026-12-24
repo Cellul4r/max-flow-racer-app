@@ -47,7 +47,7 @@ export function ProjectorHeader({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b bg-card">
+    <header className="sticky top-0 z-20 border-b bg-card [view-transition-name:projector-header]">
       <div className="relative z-10 flex h-14 w-full bg-card items-center justify-between gap-3 px-3 sm:h-16 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark className="h-6 shrink-0 sm:h-8" />

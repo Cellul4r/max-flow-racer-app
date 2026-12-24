@@ -289,10 +289,22 @@ describe('PlayerLobbyPage', () => {
     expect(screen.getByRole('timer')).toHaveTextContent(/^[78]:\d\d$/)
   })
 
+  it('stops counting down as soon as the host starts the round without waiting', async () => {
+    const live = await open()
+    serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(5_000), lobby().rounds[1]] })))
+    live.event('COUNTDOWN_STARTED', round(5_000))
+    expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
+
+    // The event alone is enough: reading the seat again takes longer than the rest of the countdown.
+    server.use(http.get(`${testOrigin}/api/seats/me`, () => new Promise(() => {})))
+    live.event('COUNTDOWN_SKIPPED', round(0, 'ACTIVE'))
+    expect(await screen.findByRole('heading', { name: 'Round 1 is running' }, { timeout: 500 })).toBeInTheDocument()
+  })
+
   it('waits between rounds', async () => {
     await open(lobby({ state: 'BETWEEN_ROUNDS', rounds: [round(-480_000, 'ENDED'), lobby().rounds[1]] }))
     expect(screen.getByRole('heading', { name: 'Round 1 finished' })).toBeInTheDocument()
-    expect(screen.getByText(/Waiting for the host to start round 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Round 2 starts soon/)).toBeInTheDocument()
   })
 
   it.each(['GAME_FINISHED', 'GAME_CLOSED'] as const)('ends on %s', async type => {

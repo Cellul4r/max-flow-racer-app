@@ -1,18 +1,13 @@
 import { Fragment, useEffect, useState } from 'react'
 import { Check, Copy, Lock, Play, Users, WifiOff } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
-import {
-  getGetGameSessionQueryKey,
-  useStartRound,
-} from '@/api/generated/live-sessions/live-sessions'
-import type { ApiErrorResponse, GameSessionResponse, HostLobbyPlayerResponse, HostLobbyPlayerResponseAvatar } from '@/api/generated/models'
-import { ApiError } from '@/api/http'
+import type { GameSessionResponse, HostLobbyPlayerResponse, HostLobbyPlayerResponseAvatar, SessionRoundResponse } from '@/api/generated/models'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
 import { Button } from '@/components/ui/button'
 import { formatJoinCode, joinAddressDisplay, joinLink, LOBBY_CAPACITY } from './format'
 import { PlayerTile } from './PlayerTile'
 import { RemovePlayerDialog } from './RemovePlayerDialog'
+import { useStartNextRound } from './useStartNextRound'
 import { WaitingDots } from '@/components/session/WaitingDots'
 
 const WAITING_AVATARS: HostLobbyPlayerResponseAvatar[] = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'PENTAGON', 'STAR']
@@ -32,15 +27,15 @@ const WAITING_QUIPS = [
 export function HostLobbyView({
   session,
   players,
+  firstRound,
 }: {
   session: GameSessionResponse
   players: HostLobbyPlayerResponse[]
+  firstRound: SessionRoundResponse
 }) {
-  const queryClient = useQueryClient()
-  const startRound = useStartRound()
+  const { start, starting, error } = useStartNextRound(session.id, firstRound)
   const [removing, setRemoving] = useState<HostLobbyPlayerResponse | null>(null)
   const [copied, setCopied] = useState(false)
-  const [startError, setStartError] = useState<string | null>(null)
   const [quipIndex, setQuipIndex] = useState(0)
 
   useEffect(() => {
@@ -55,7 +50,6 @@ export function HostLobbyView({
   const formattedPin = formatJoinCode(session.joinCode)
   const disconnectedCount = players.filter(player => !player.connected).length
   const isFull = players.length >= LOBBY_CAPACITY
-  const canStart = players.length > 0 && !startRound.isPending
 
   const copyPin = async () => {
     try {
@@ -64,22 +58,6 @@ export function HostLobbyView({
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
       // Clipboard may be unavailable in restricted contexts.
-    }
-  }
-
-  const handleStart = async () => {
-    setStartError(null)
-    try {
-      const updated = await startRound.mutateAsync({ sessionId: session.id, roundNumber: 1 })
-      queryClient.setQueryData(getGetGameSessionQueryKey(session.id), updated)
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.status === 409) {
-        const message = (caught.body as ApiErrorResponse | undefined)?.message
-        setStartError(message || 'Round 1 could not be started.')
-        void queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey(session.id) })
-        return
-      }
-      setStartError("Round 1 couldn't be started. Try again.")
     }
   }
 
@@ -213,8 +191,8 @@ export function HostLobbyView({
       <footer className="sticky bottom-0 z-10 border-t bg-card px-4 py-3 sm:px-6 sm:py-4">
         <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            {startError ? (
-              <p role="alert" className="text-sm font-medium text-destructive">{startError}</p>
+            {error ? (
+              <p role="alert" className="text-sm font-medium text-destructive">{error}</p>
             ) : (
               <p className="text-sm text-muted-foreground sm:text-base">
                 {players.length === 0 ? (
@@ -228,11 +206,11 @@ export function HostLobbyView({
           <Button
             type="button"
             className="h-12 shrink-0 px-6 text-base"
-            disabled={!canStart}
-            onClick={() => void handleStart()}
+            disabled={players.length === 0 || starting}
+            onClick={start}
           >
             <Play aria-hidden />
-            {startRound.isPending ? 'Starting…' : 'Start round 1'}
+            {starting ? 'Starting…' : 'Start round 1'}
           </Button>
         </div>
       </footer>

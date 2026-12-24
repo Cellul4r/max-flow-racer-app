@@ -223,7 +223,7 @@ for (const { width, height, label } of [
       await expect(page.getByText('14 / 25 players')).toBeVisible()
 
       await page.getByRole('button', { name: 'Start round 1' }).click()
-      await expect(page.getByText('Round 1 starting in')).toBeVisible()
+      await expect(page.getByText('Round 1 starts in')).toBeVisible()
       await expect(page.getByTestId('round-countdown')).toBeVisible()
     }
   })

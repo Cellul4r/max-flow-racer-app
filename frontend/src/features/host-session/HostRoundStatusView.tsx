@@ -1,139 +1,116 @@
-import { useState, type Ref } from 'react'
-import { Play, Square } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react'
 import { Link } from 'react-router'
-import {
-  getGetGameSessionQueryKey,
-  useEndRound,
-  useStartRound,
-} from '@/api/generated/live-sessions/live-sessions'
-import type { GameSessionResponse } from '@/api/generated/models'
+import { useGetScoreboard } from '@/api/generated/live-sessions/live-sessions'
+import type { GameSessionResponse, HostLobbyPlayerResponse, ScoreboardResponse } from '@/api/generated/models'
 import { Button } from '@/components/ui/button'
-import { formatTimer, remainingSeconds, roundPhase } from '@/lib/serverClock'
+import { roundPhase, roundSecondsLeft } from '@/lib/serverClock'
 import { useNow } from '@/lib/useNow'
+import { EndRoundDialog } from './EndRoundDialog'
 import { HOST_AWAY_LIMIT_MINUTES, IDLE_LIMIT_HOURS } from './format'
+import { LiveRound } from './LiveRound'
+import { RoundCountdown } from './RoundCountdown'
+import { RoundSummary } from './RoundSummary'
 
 /**
- * Transitional host view once round 1 starts (countdown, running timer, between rounds, finished).
- * WEB-7 replaces this with the full live scoreboard and round/final results projector screens.
+ * The host's big screen once round 1 starts: the countdown over the round's network, the live round,
+ * how a round changed the ranking, and the end of the game, where WEB-11d adds the podium.
  */
 export function HostRoundStatusView({
   session,
+  players,
   clockOffsetMs,
+  mayMoveOn,
   endedHeadingRef,
 }: {
   session: GameSessionResponse
+  players: HostLobbyPlayerResponse[]
   clockOffsetMs: number
+  /** Whether the next round may start by itself: the host is asked nothing and is connected. */
+  mayMoveOn: boolean
   /** The heading once the game has ended, to move the focus to it. */
-  endedHeadingRef?: Ref<HTMLHeadingElement>
+  endedHeadingRef: RefObject<HTMLHeadingElement | null>
 }) {
-  const queryClient = useQueryClient()
-  const startRound = useStartRound()
-  const endRound = useEndRound()
   const nowMs = useNow()
-  const [error, setError] = useState<string | null>(null)
+  /** The round the host is asked about ending, and the button that asked. */
+  const [ending, setEnding] = useState<{ roundNumber: number; trigger: HTMLElement } | null>(null)
+  const finishedHeadingRef = useRef<HTMLHeadingElement | null>(null)
 
-  const rounds = session.rounds.toSorted((a, b) => a.roundNumber - b.roundNumber)
+  const rounds = useMemo(() => session.rounds.toSorted((a, b) => a.roundNumber - b.roundNumber), [session.rounds])
   const activeRound = rounds.find(round => round.state === 'COUNTDOWN' || round.state === 'ACTIVE')
   const phase = activeRound && roundPhase(activeRound, clockOffsetMs, nowMs)
   const nextRound = rounds.find(round => round.state === 'PENDING')
   const lastEnded = rounds.toReversed().find(round => round.state === 'ENDED')
 
-  const handleStart = async (roundNumber: number) => {
-    setError(null)
-    try {
-      const updated = await startRound.mutateAsync({ sessionId: session.id, roundNumber })
-      queryClient.setQueryData(getGetGameSessionQueryKey(session.id), updated)
-    } catch {
-      setError(`Round ${roundNumber} couldn't be started. Try again.`)
-    }
-  }
+  // Kept up to date by SCOREBOARD_CHANGED and read again after a reconnect (useHostSessionLive).
+  const board = useGetScoreboard(session.id, activeRound?.roundNumber ?? 0, {
+    query: { enabled: phase === 'ACTIVE', retry: false, refetchOnWindowFocus: false },
+  })
 
-  const handleEnd = async (roundNumber: number) => {
-    setError(null)
-    try {
-      const updated = await endRound.mutateAsync({ sessionId: session.id, roundNumber })
-      queryClient.setQueryData(getGetGameSessionQueryKey(session.id), updated)
-    } catch {
-      setError(`Round ${roundNumber} couldn't be ended. Try again.`)
-    }
+  const askToEnd = (roundNumber: number) => (event: MouseEvent<HTMLButtonElement>) =>
+    setEnding({ roundNumber, trigger: event.currentTarget })
+  const questionClosed = () => {
+    // Once the round has ended, the button that opened the question is gone.
+    const next = finishedHeadingRef.current ?? endedHeadingRef.current ?? ending?.trigger
+    setEnding(null)
+    next?.focus()
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-6 px-4 py-12 sm:px-6 text-center">
-      {activeRound && phase === 'COUNTDOWN' ? (
-        <>
-          <p className="text-lg font-medium text-muted-foreground sm:text-xl">
-            Round {activeRound.roundNumber} starting in
-          </p>
-          <p data-testid="round-countdown" className="text-8xl font-bold leading-none text-primary tabular-nums sm:text-9xl">
-            {remainingSeconds(activeRound.startedAt, clockOffsetMs, nowMs)}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 px-5"
-            disabled={endRound.isPending}
-            onClick={() => void handleEnd(activeRound.roundNumber)}
-          >
-            <Square aria-hidden />
-            End round {activeRound.roundNumber}
-          </Button>
-        </>
+    <>
+      {activeRound && phase === 'ACTIVE' ? (
+        <LiveRound
+          key={activeRound.roundNumber}
+          round={activeRound}
+          rounds={rounds}
+          players={players}
+          board={board}
+          secondsLeft={roundSecondsLeft(activeRound, clockOffsetMs, nowMs)}
+          nowMs={nowMs}
+          onEndRound={askToEnd(activeRound.roundNumber)}
+        />
       ) : activeRound ? (
-        <>
-          <p className="text-lg font-medium text-muted-foreground sm:text-xl">
-            Round {activeRound.roundNumber} in progress
-          </p>
-          <p data-testid="round-timer" className="text-7xl font-bold leading-none text-foreground tabular-nums sm:text-8xl">
-            {formatTimer(remainingSeconds(activeRound.deadlineAt, clockOffsetMs, nowMs))}
-          </p>
-          <Button
-            type="button"
-            variant="destructive"
-            className="h-11 px-5"
-            disabled={endRound.isPending}
-            onClick={() => void handleEnd(activeRound.roundNumber)}
-          >
-            <Square aria-hidden />
-            {endRound.isPending ? 'Ending…' : `End round ${activeRound.roundNumber}`}
-          </Button>
-        </>
+        <RoundCountdown
+          key={activeRound.roundNumber}
+          sessionId={session.id}
+          round={activeRound}
+          secondsLeft={roundSecondsLeft(activeRound, clockOffsetMs, nowMs)}
+          onEndRound={askToEnd(activeRound.roundNumber)}
+        />
       ) : session.state === 'BETWEEN_ROUNDS' && nextRound ? (
-        <>
-          <h1 className="text-3xl font-semibold text-foreground">
-            Round {lastEnded?.roundNumber ?? nextRound.roundNumber - 1} finished
-          </h1>
-          <p className="text-base text-muted-foreground">
-            Ready to start round {nextRound.roundNumber} ({nextRound.timeLimitMinutes} min).
-          </p>
-          <Button
-            type="button"
-            className="h-12 px-6 text-base"
-            disabled={startRound.isPending}
-            onClick={() => void handleStart(nextRound.roundNumber)}
-          >
-            <Play aria-hidden />
-            {startRound.isPending ? 'Starting…' : `Start round ${nextRound.roundNumber}`}
-          </Button>
-        </>
+        <RoundSummary
+          session={session}
+          endedRound={lastEnded?.roundNumber ?? nextRound.roundNumber - 1}
+          nextRound={nextRound}
+          mayMoveOn={mayMoveOn}
+          headingRef={finishedHeadingRef}
+        />
       ) : (
-        <>
+        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-6 px-4 py-12 text-center sm:px-6">
           <h1 ref={endedHeadingRef} tabIndex={-1} className="text-3xl font-semibold text-foreground outline-none">This game has ended</h1>
           <p className="text-base text-pretty text-muted-foreground">{whyItEnded(session)}</p>
           <Button asChild className="h-11 px-5">
             <Link to="/host/games">Back to My games</Link>
           </Button>
-        </>
+        </main>
       )}
-
-      {error ? (
-        <p role="alert" className="rounded-lg border border-(--destructive-border) bg-(--destructive-surface) px-4 py-2 text-sm text-destructive">
-          {error}
-        </p>
+      {ending ? (
+        <EndRoundDialog
+          sessionId={session.id}
+          roundNumber={ending.roundNumber}
+          ended={activeRound?.roundNumber !== ending.roundNumber}
+          consequence={whatEndingDoes(phase === 'COUNTDOWN', board.data)}
+          onClosed={questionClosed}
+        />
       ) : null}
-    </main>
+    </>
   )
+}
+
+function whatEndingDoes(countingDown: boolean, board: ScoreboardResponse | undefined): string {
+  if (countingDown) return 'Everyone gets 0 points for this round.'
+  const solving = board?.rows.filter(row => row.status === 'RACING').length
+  if (!solving) return 'Players still solving get 0 points for this round.'
+  return `${solving === 1 ? '1 player is' : `${solving} players are`} still solving. They get 0 points for this round.`
 }
 
 function whyItEnded({ title, endReason, rounds }: GameSessionResponse): string {

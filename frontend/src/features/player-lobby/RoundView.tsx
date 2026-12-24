@@ -1,6 +1,6 @@
 import type { PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
-import { formatTimer, remainingSeconds, roundPhase } from '@/lib/serverClock'
+import { formatTimer, roundPhase, roundSecondsLeft } from '@/lib/serverClock'
 import { useNow } from '@/lib/useNow'
 import { CenteredMessage } from './CenteredMessage'
 
@@ -11,9 +11,9 @@ export function RoundView({ round, me, clockOffsetMs }: {
   clockOffsetMs: number
 }) {
   const nowMs = useNow()
+  const seconds = roundSecondsLeft(round, clockOffsetMs, nowMs)
 
   if (roundPhase(round, clockOffsetMs, nowMs) === 'COUNTDOWN') {
-    const seconds = remainingSeconds(round.startedAt, clockOffsetMs, nowMs)
     return (
       <CenteredMessage>
         <PlayerAvatar avatar={me.avatar} className="size-20 rounded-2xl" />
@@ -33,7 +33,7 @@ export function RoundView({ round, me, clockOffsetMs }: {
     <CenteredMessage>
       <h1 className="text-3xl font-semibold tracking-tight">Round {round.roundNumber} is running</h1>
       <p role="timer" className="text-7xl leading-none font-bold tabular-nums">
-        {formatTimer(remainingSeconds(round.deadlineAt, clockOffsetMs, nowMs))}
+        {formatTimer(seconds)}
       </p>
       <p className="text-base text-pretty text-muted-foreground">Playing the round on this page is coming soon.</p>
     </CenteredMessage>

@@ -93,6 +93,7 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
           }))
           break
         case 'COUNTDOWN_STARTED':
+        case 'COUNTDOWN_SKIPPED':
           // Shown from the event itself: the countdown is only 5 seconds long.
           update(previous => ({
             ...previous,

@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-23",
+  "updated": "2026-12-24",
   "features": [
     {
       "id": "GC-API",
@@ -1890,6 +1890,9 @@
         "FR-033",
         "FR-034",
         "FR-035",
+        "FR-046",
+        "FR-047",
+        "FR-048",
         "FR-050",
         "FR-051",
         "FR-052",
@@ -1913,9 +1916,16 @@
         "FR-073",
         "FR-074",
         "FR-075",
+        "FR-081",
+        "FR-082",
         "FR-083",
         "FR-094",
         "FR-095",
+        "FR-096",
+        "FR-097",
+        "FR-098",
+        "FR-099",
+        "FR-100",
         "FR-101",
         "FR-103",
         "FR-113"
@@ -1959,7 +1969,19 @@
         "Replay (owner, 2026-12-23): 'Watch replay' on the result plays the player's own moves, so they can look back at their solution and be proud of it. The playground offers it after a right final answer; a real round offers it only once the round has ended, to every player who made at least one move, finished or not. It shows the moves as the player entered them, with no right or wrong marks.",
         "Frontend skills for WEB-7 (owner, 2026-12-23: a great design without spending much context): each step loads only the skills named in it. WEB-7c is the one full design pass, and WEB-7d and WEB-7e follow it; the owner checks its screenshots (light and dark, phone and desktop) before WEB-7d starts. test-driven-development applies to every step.",
         "The lobby music is remembered in this browser, on or off and its volume (owner, 2026-12-23; localStorage mfr-lobby-music and mfr-lobby-volume), so a refresh or the next game's lobby goes on with it. Chrome plays no sound in a refreshed tab until it is clicked, so there the music starts at the host's first click anywhere, and the button says 'Music off' until then.",
-        "No music button for players (owner, 2026-12-23): the lobby music plays only on the host's page. Many phones in one room would each play it at a slightly different moment."
+        "No music button for players (owner, 2026-12-23): the lobby music plays only on the host's page. Many phones in one room would each play it at a slightly different moment.",
+        "Live board on the host's big screen (owner, 2026-12-23, WEB-11): like an IOI scoreboard, one column per round and a total, sorted by total, for every player, while the round runs. A player still solving shows 'Solving' in the running round's column and has 0 points for it so far, so the order changes with each finish. 'End round' asks first.",
+        "The big screen looks like a game show, not a dashboard (owner, 2026-12-23, WEB-11a): the ranking is the main thing, in large text in the middle, with the timer on top of it. It doesn't have to fit the screen; people can scroll. Players move up and down, and right and wrong answers are shown live with the player's name.",
+        "A round's network is shown to the whole class on the big screen once, under the countdown, and the host can show or hide it during the ranking (owner, 2026-12-23, WEB-11a, FR-027). Everyone sees it at the same moment, at most 5 seconds before the round's time runs.",
+        "The countdown runs by itself (owner, 2026-12-23, WEB-11a, FR-039): 'Start round 2' starts the 5 seconds at once, with no page or button in between, and 'Start now' skips the rest for everyone. Skipping is a server command (POST /api/sessions/{id}/rounds/{n}/skip-countdown), because the server decides when a round begins: the round starts at the server time with its whole time limit, and phones hear COUNTDOWN_SKIPPED.",
+        "After a round the big screen shows how the ranking changed (owner, 2026-12-23, WEB-11a).",
+        "Between rounds the big screen shows only the top 5, like Kahoot (owner, 2026-12-23). It was planned as this round's top 5 first, then the game's; since the page moves on by itself, it is one page with the game's top 5 and what stood out in the round. Each player's phone shows their own place, with the full ranking under it (LS-4g).",
+        "The game moves on by itself between rounds (owner, 2026-12-23, WEB-11b, FR-047): a round ends, the big screen shows the new ranking and who was fastest for 10 seconds, then the next round's network for the 5 seconds of its countdown, then the round starts. The host may pause the 10 seconds or press 'Start round 3' at once. The host's page counts them, not the server, so no round starts while nobody has that page open and connected; it also waits while the tab is hidden, while the host is asked something, and until the ranking is shown. A start that fails is not tried again by itself.",
+        "After the last round (owner, 2026-12-23) the big screen shows that round's results first, and the host starts the podium with 'Show final results'. Phones get the final results at the same moment the round ends, so they show the round's results, 'Look at the big screen for the winners' and a 'See final results' button. The server doesn't tell phones when the podium starts.",
+        "A game that closed early (owner, 2026-12-23): if the host ended it, the podium is offered as usual. If it closed because the host was away or no round started for 8 hours, the pages show the reason and the ranking without a podium. If no round was played, only the reason.",
+        "Podium (2026-12-23): 3rd, then 2nd, then 1st place, then the full ranking. Players with 0 points are never on it, tied players share a step, and a refresh keeps it open without playing it again.",
+        "Rows that change places are animated with React's own <ViewTransition> (stable in React 19.3), so the motion package isn't needed (2026-12-23, WEB-11a).",
+        "No search box for players (owner, 2026-12-23): a game has at most 25 players, who all fit on the live board (FR-098)."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
@@ -2219,7 +2241,7 @@
           "id": "WEB-7",
           "title": "One game board: playground and real rounds",
           "status": "in_progress",
-          "description": "One phone-first board for solving a round, used by the playground (/playground) and by a real round (/lobby, on the LS-5 endpoints), with a stopwatch for practice and a replay at the end. Built in steps WEB-7a to WEB-7i, one at a time; the playground keeps working after each one, and each ends with lint, build, the Vitest suite and its Playwright journeys. WEB-7a to WEB-7f don't touch host-session or player-lobby; WEB-7h and WEB-7i do. Not part of WEB-7: the host's live round page and the round and final results pages (LS-4g, LS-6), which still need their own tasks.",
+          "description": "One phone-first board for solving a round, used by the playground (/playground) and by a real round (/lobby, on the LS-5 endpoints), with a stopwatch for practice and a replay at the end. Built in steps WEB-7a to WEB-7i, one at a time; the playground keeps working after each one, and each ends with lint, build, the Vitest suite and its Playwright journeys. WEB-7a to WEB-7f don't touch host-session or player-lobby; WEB-7h and WEB-7i do. Not part of WEB-7: the host's live round page and the round and final results pages (LS-4g, LS-6), which are WEB-11.",
           "steps": [
             {
               "id": "WEB-7a",
@@ -2422,6 +2444,95 @@
           ],
           "tests": [
             "PlayerLobbyPage.test.tsx, live.test.ts, e2e/player-lobby.spec.ts"
+          ]
+        },
+        {
+          "id": "WEB-11",
+          "title": "Scoreboard and results pages",
+          "status": "in_progress",
+          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except that WEB-11a also announces wrong answers to the host. Built test-first in steps WEB-11a to WEB-11e; the owner checks screenshots of WEB-11a (light and dark, projector and phone) before the others start. The first version of WEB-11a looked like an admin dashboard, so it was designed again (owner, 2026-12-23). Shared tables and rules are in src/features/results/. Until WEB-7h nobody can play a real round in the browser, so these pages are tested with fixtures, and WEB-11e checks a whole game on the real backend with a temporary script that plays over HTTP.",
+          "steps": [
+            {
+              "id": "WEB-11a",
+              "title": "A round on the big screen",
+              "status": "done",
+              "description": "HostSessionPage from a round's network to how the round changed the ranking (FR-027, FR-048, FR-081, FR-096, FR-097, FR-098). The full design pass of WEB-11: the page turns cobalt when a round begins, the timer is large and on top, the time runs along an edge from S to T, and the ranking is a list of large rows, largest for 1st place. Skills: frontend-design, ui-ux-pro-max, and modern-web-guidance on list transitions.",
+              "acceptanceCriteria": [
+                "Every player is listed with their place, points for each round and total, sorted by total as the server ranks them. The running round shows 'Solving', or the points and time of a finish; a round not played yet shows a dash. A game with one round has no Total column, and no places are shown while everyone has 0 points.",
+                "SCOREBOARD_CHANGED changes the board without a request, and an older answer still on its way never replaces it. The board is read again over HTTP when the page opens and after every reconnect.",
+                "'Start round 2' starts the 5-second countdown at once. The number stands where the timer will be, over the round's network and its time limit; at 0 the ranking takes over by itself. During the ranking the network is hidden until the host presses 'Show network'. If it can't be loaded, the rest still works. A start the server refuses says so beside the button.",
+                "'Start now' starts the round at once on every screen, with its whole time limit. Pressed when the countdown is already over, it changes nothing; if it fails, the countdown goes on. Only a running round's own host may skip.",
+                "The countdown never shows more than 5, and the timer never more than the time limit, also on phones.",
+                "A right answer turns the player's row green and a wrong one turns it red and shakes it, for 4.5 seconds, with places won or lost beside it. The bottom of the screen says 'Mai solved it in 3:12' or 'An gave a wrong answer' (the latest two), also when the row is scrolled out of view. Answers from before the page was opened are no news.",
+                "The server sends SCOREBOARD_CHANGED to the host after a wrong final answer too, through gameplay's WrongFinalAnswerGateway; nothing else changes and players don't hear it.",
+                "The page counts solving, finished and disconnected players.",
+                "Between rounds the top 5 shows in the order from before the round, then slides to the new one with the places each player won or lost, and names the player who climbed the most, if only one did.",
+                "'End round 2' asks 'End round 2 now?' and says how many players are still solving. It closes by itself if the round ends meanwhile, and a failure keeps it open with a sentence.",
+                "The ranking may be longer than the screen; the time stays in view while it scrolls. The network, countdown and changes fit without scrolling at 1920 x 1080 and 1280 x 720. Columns don't shift when a player finishes. Everything works at 390px, in light and dark. Rows slide to their new place, and nothing moves under reduced motion."
+              ],
+              "files": [
+                "frontend/src/features/results/{board.ts, RankingTable.tsx}",
+                "frontend/src/features/host-session/{Stage, RoundCountdown, RoundNetwork, LiveRound, TimeEdge, AnswerNewsLines, RoundSummary, EndRoundDialog, HostRoundStatusView, HostLobbyView, HostSessionPage}.tsx, {useBoardNews, useHostSessionLive, useStartNextRound, networkQuery}.ts, frontend/src/lib/serverClock.ts",
+                "frontend/src/index.css (--stage tokens, answer animations, ::view-transition)",
+                "backend: gameplay/application/{SubmitFinalAnswerUseCase, gateway/WrongFinalAnswerGateway}.java, livesession/application/round/{AnnounceWrongAnswerUseCase, SkipCountdownUseCase}.java, livesession/domain/round/{RoundTiming, SessionRound}.java, livesession/presentation/RoundControlController.java, both framework/config classes"
+              ],
+              "tests": [
+                "board.test.ts, serverClock.test.ts, LiveRound.test.tsx, BetweenRounds.test.tsx, HostSessionPage.test.tsx, PlayerLobbyPage.test.tsx, e2e/live-board.spec.ts (fixture-backed)",
+                "SubmitFinalAnswerUseCaseTest, AnnounceWrongAnswerUseCaseTest, LiveSessionConfigurationTest, LiveScoreboardIntegrationTest (a wrong answer over the real WebSocket)",
+                "SessionRoundTest, GameSessionRoundsTest, SkipCountdownUseCaseTest, RoundControlControllerTest, JpaGameSessionPersistenceAdapterTest, StompLiveUpdatesPublisherTest, LiveRoundEventsIntegrationTest (a skipped countdown over the real WebSocket)"
+              ]
+            },
+            {
+              "id": "WEB-11b",
+              "title": "Round results on the big screen",
+              "status": "in_progress",
+              "description": "What the host's page shows between rounds, and first after the last round (FR-046, FR-047, FR-099, FR-100). WEB-11a already shows how the round changed the game's top 5. Built: who was fastest, how many solved it, who leads, and moving on to the next round by itself. Still to do: the page after the last round.",
+              "acceptanceCriteria": [
+                "The page names the fastest player with their time ('Mai was the fastest!', or 'Only Mai solved it!'), says how many players solved the round, and once the new order shows, who takes the lead or stays on top. If the round's results can't be loaded, the ranking still shows.",
+                "10 seconds after the ranking shows, the next round's countdown starts by itself, once. 'Pause' stops the seconds and 'Continue' goes on from there; 'Start round 3' starts at once, also while paused.",
+                "The seconds stand still while the tab is hidden, the connection is lost, or the host is asked about End game or Exit. They don't begin until the ranking is shown. If the start fails, the page says so and waits for the host.",
+                "Phones say 'Round 3 starts soon' between rounds.",
+                "After the last round the page shows that round's results the same way, and the button is 'Show final results'."
+              ],
+              "files": [
+                "frontend/src/features/host-session/{RoundSummary, HostRoundStatusView, HostSessionPage}.tsx, useAutoStart.ts, frontend/src/lib/usePageVisible.ts, frontend/src/features/results/board.ts, frontend/src/features/player-lobby/PlayerLobbyPage.tsx"
+              ],
+              "tests": [
+                "BetweenRounds.test.tsx, PlayerLobbyPage.test.tsx, e2e/live-board.spec.ts (fixture-backed)"
+              ]
+            },
+            {
+              "id": "WEB-11c",
+              "title": "Round results on players' phones",
+              "status": "todo",
+              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083).",
+              "acceptanceCriteria": [
+                "The player's own place, points and time come first in large text, then the full ranking with their line marked.",
+                "Results come from ROUND_ENDED and, after a reload, from GET /api/seats/me/rounds/{n}/results. Results of another game played in the same tab are never shown.",
+                "After the last round it says 'Look at the big screen for the winners' and has a 'See final results' button."
+              ]
+            },
+            {
+              "id": "WEB-11d",
+              "title": "Podium and final ranking on the big screen",
+              "status": "todo",
+              "description": "After 'Show final results', and for games that closed early (FR-047, FR-099, FR-108).",
+              "acceptanceCriteria": [
+                "The podium shows 3rd, 2nd, then 1st place, then the full ranking with a column per round. Under reduced motion everything shows at once.",
+                "Ties share a step, players with 0 points are left out, and it works with fewer than 3 players.",
+                "A game that closed by itself shows the reason and the ranking without a podium; without a finished round, only the reason."
+              ]
+            },
+            {
+              "id": "WEB-11e",
+              "title": "Final results on phones, and a whole game",
+              "status": "todo",
+              "description": "The player's final place and the full ranking (FR-047), then a check on the real backend and the docs.",
+              "acceptanceCriteria": [
+                "The player sees their final place and total, then the full ranking with their line marked; the page keeps it after the seat stops working, until it is closed.",
+                "A whole game with several players, played by a script over HTTP on the real backend, shows the same points on the big screen and on a phone."
+              ]
+            }
           ]
         }
       ]

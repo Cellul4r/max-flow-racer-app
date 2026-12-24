@@ -92,7 +92,7 @@ function Stage({ lobby, clockOffsetMs }: { lobby: PlayerLobbyResponse; clockOffs
     <CenteredMessage>
       <h1 className="text-3xl font-semibold tracking-tight">Round {Math.max(1, ...ended)} finished</h1>
       {next ? (
-        <p className="text-base text-muted-foreground">Waiting for the host to start round {next.roundNumber}<WaitingDots /></p>
+        <p className="text-base text-muted-foreground">Round {next.roundNumber} starts soon<WaitingDots /></p>
       ) : null}
     </CenteredMessage>
   )

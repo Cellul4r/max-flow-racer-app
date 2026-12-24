@@ -27,6 +27,7 @@ export type LiveEventType =
   | 'AVATAR_CHANGED'
   | 'PLAYER_REMOVED'
   | 'COUNTDOWN_STARTED'
+  | 'COUNTDOWN_SKIPPED'
   | 'ROUND_ENDED'
   | 'GAME_FINISHED'
   | 'SCOREBOARD_CHANGED'
@@ -46,7 +47,7 @@ export type LiveEvent<T = unknown> = {
 export type GameLiveEvent =
   | LiveEvent<LobbyPlayerResponse> & { type: 'PLAYER_JOINED' | 'AVATAR_CHANGED' }
   | LiveEvent<{ playerId: number }> & { type: 'PLAYER_REMOVED' }
-  | LiveEvent<RoundProgressResponse> & { type: 'COUNTDOWN_STARTED' }
+  | LiveEvent<RoundProgressResponse> & { type: 'COUNTDOWN_STARTED' | 'COUNTDOWN_SKIPPED' }
   | LiveEvent<RoundResultsResponse> & { type: 'ROUND_ENDED' }
   | LiveEvent<GameResultsResponse> & { type: 'GAME_FINISHED' | 'GAME_CLOSED' }
   | LiveEvent<{ hostAwaySince: string; closesAt: string }> & { type: 'HOST_AWAY' }

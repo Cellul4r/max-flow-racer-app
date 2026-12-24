@@ -18,8 +18,8 @@ import { useLobbyMusic } from './useLobbyMusic'
 
 /**
  * /host/sessions/:sessionId: Kahoot-style projector host screen (outside HostLayout).
- * Shows the live lobby while waiting for players, and a transitional countdown/timer view
- * once rounds begin (WEB-7 replaces the active-round view with the live scoreboard).
+ * Shows the live lobby while waiting for players, then each round's countdown over its network, its
+ * live board, and how it changed the ranking.
  */
 export default function HostSessionPage({ connectLive }: { connectLive?: LiveClientFactory }) {
   const navigate = useNavigate()
@@ -38,6 +38,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
   const endedHeadingRef = useRef<HTMLHeadingElement | null>(null)
 
   const session = sessionQuery.data
+  const firstRound = session?.rounds.find(round => round.roundNumber === 1)
   const inLobby = session?.state === 'LOBBY'
   const notFound = !isValidId || (sessionQuery.error instanceof ApiError && sessionQuery.error.status === 404)
 
@@ -104,15 +105,14 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
             </Button>
           </div>
         </main>
-      ) : session.state === 'LOBBY' ? (
-        <HostLobbyView
-          session={session}
-          players={playersQuery.data}
-        />
+      ) : session.state === 'LOBBY' && firstRound ? (
+        <HostLobbyView session={session} players={playersQuery.data} firstRound={firstRound} />
       ) : (
         <HostRoundStatusView
           session={session}
+          players={playersQuery.data}
           clockOffsetMs={clockOffsetMs}
+          mayMoveOn={question === null && connection.state === 'connected'}
           endedHeadingRef={endedHeadingRef}
         />
       )}

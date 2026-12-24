@@ -1,63 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameSessionResponse, HostLobbyPlayerResponse } from '@/api/generated/models'
-import type { CreateHostLiveClientOptions, HostLiveEvent, LiveConnection } from '@/api/live'
+import type { LiveConnection } from '@/api/live'
 import { server } from '@/test/server'
-import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
-import HostSessionPage from './HostSessionPage'
-
-const baseSession: GameSessionResponse = {
-  id: 10,
-  joinCode: '042719',
-  title: 'Graph basics',
-  description: 'Warm-up for week 3',
-  difficulty: 'MEDIUM',
-  mode: 'CHALLENGE',
-  penaltiesEnabled: true,
-  spectatingEnabled: false,
-  state: 'LOBBY',
-  launchedAt: '2026-12-22T09:00:00Z',
-  serverTime: '2026-12-22T09:00:00Z',
-  sourceConfigurationId: 42,
-  rounds: [
-    { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'PENDING' },
-    { roundNumber: 2, timeLimitMinutes: 10, problemId: 2, state: 'PENDING' },
-  ],
-}
-
-const samplePlayers: HostLobbyPlayerResponse[] = [
-  { playerId: 1, nickname: 'Mai', avatar: 'CIRCLE', connected: true },
-  { playerId: 2, nickname: 'Alex', avatar: 'STAR', connected: false },
-]
-
-function createMockLive() {
-  let latestOptions: CreateHostLiveClientOptions | null = null
-  const deactivate = vi.fn().mockResolvedValue(undefined)
-  const connectLive = (options: CreateHostLiveClientOptions) => {
-    latestOptions = options
-    return { deactivate }
-  }
-  return {
-    connectLive,
-    deactivate,
-    emitConnect: () => latestOptions?.onConnected(),
-    emitEvent: (event: HostLiveEvent) => latestOptions?.onEvent(event),
-    emitConnection: (connection: LiveConnection) => latestOptions?.onConnectionStateChange?.(connection),
-  }
-}
-
-function renderLobby(route = '/host/sessions/10', connectLive = createMockLive().connectLive) {
-  return renderWithProviders(
-    <Routes>
-      <Route path="/host/sessions/:sessionId" element={<HostSessionPage connectLive={connectLive} />} />
-      <Route path="/host/games" element={<h1>My games</h1>} />
-    </Routes>,
-    { route },
-  )
-}
+import { testOrigin, useTestApiOrigin } from '@/test/render'
+import { baseSession, createMockLive, renderLobby, samplePlayers, serveNetworks } from './hostSessionTestHelpers'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -67,6 +16,7 @@ afterEach(() => {
 
 describe('HostSessionPage', () => {
   useTestApiOrigin()
+  serveNetworks()
 
   it('shows a loading skeleton while the lobby loads', () => {
     server.use(
@@ -141,7 +91,7 @@ describe('HostSessionPage', () => {
     expect(pause).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Start round 1' }))
-    expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
+    expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /lobby music/i })).not.toBeInTheDocument()
     expect(pause).toHaveBeenCalled()
   })
@@ -224,7 +174,7 @@ describe('HostSessionPage', () => {
     const { play } = serveMusic()
     serveSession(inRound())
     renderLobby()
-    await userEvent.click(await screen.findByText('Round 1 in progress'))
+    await userEvent.click(await screen.findByRole('heading', { name: 'Round 1' }))
     expect(play).not.toHaveBeenCalled()
   })
 
@@ -441,7 +391,7 @@ describe('HostSessionPage', () => {
   it('does not warn during a round, which has no time limit of its own', async () => {
     const live = await openSession(inRound())
     act(() => live.emitConnection({ state: 'connected' }))
-    expect(screen.getByText('Round 1 in progress')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Round 1' })).toBeInTheDocument()
     expect(screen.queryByText(closingSoon)).not.toBeInTheDocument()
   })
 
@@ -538,7 +488,7 @@ describe('HostSessionPage', () => {
     renderLobby()
 
     await user.click(await screen.findByRole('button', { name: 'Start round 1' }))
-    expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
+    expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
     expect(screen.getByTestId('round-countdown')).toBeInTheDocument()
   })
 
@@ -602,7 +552,7 @@ describe('HostSessionPage', () => {
     serveSession(activeSession)
     const user = userEvent.setup()
     renderLobby()
-    await screen.findByText('Round 1 in progress')
+    await screen.findByRole('heading', { name: 'Round 1' })
 
     await user.click(screen.getByRole('button', { name: 'Exit' }))
     const dialog = await screen.findByRole('alertdialog', { name: 'Exit while round 1 is running?' })
@@ -779,8 +729,8 @@ describe('HostSessionPage', () => {
       }],
     })
     renderLobby()
-    expect(await screen.findByText('Round 1 starting in')).toBeInTheDocument()
-    expect(await screen.findByText('Round 1 in progress', undefined, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Round 1' }, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('says the game has ended when the server closes it for an absent host', async () => {

@@ -26,7 +26,7 @@ Vite prints the development URL, normally `http://localhost:5173`.
 | `/lobby` | The player's lobby with its Leave button, countdown and round status, found from the seat cookie. Rounds can't be played here yet (WEB-7) |
 | `/playground` | Fixture-backed practice playground |
 | `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
-| `/host/sessions/:sessionId` | The projector lobby and round status, with End game and Exit in the top bar |
+| `/host/sessions/:sessionId` | The projector lobby, then each round's network, countdown, live ranking, and the fastest player and changes in the top 5, after which the next round starts by itself, with End game and Exit in the top bar |
 
 ## Joining from a phone
 

@@ -58,7 +58,7 @@ Every event has the same shape:
 | `PLAYER_JOINED` | game | A player takes a seat (FR-033) | `LobbyPlayerResponse` `{playerId, nickname, avatar}` |
 | `AVATAR_CHANGED` | game | A player picks another avatar | `LobbyPlayerResponse` |
 | `PLAYER_REMOVED` | game | The host removes a player, or a player leaves the lobby, by themselves (LS-9) or by joining another game from the same browser. That player first gets the ERROR frame above on each of their connections. | `{playerId}` |
-| `COUNTDOWN_STARTED` | game | The host starts a round's 5-second countdown (FR-038, FR-039) | `RoundProgressResponse` `{roundNumber, timeLimitMinutes, state, countdownStartedAt, startedAt, deadlineAt, endedAt, endReason}` |
+| `COUNTDOWN_STARTED` | game | The host, or their page by itself 10 seconds after the last round's results (FR-047), starts a round's 5-second countdown (FR-038, FR-039) | `RoundProgressResponse` `{roundNumber, timeLimitMinutes, state, countdownStartedAt, startedAt, deadlineAt, endedAt, endReason}` |
 | `COUNTDOWN_SKIPPED` | game | The host starts the round without waiting for the rest of its countdown (WEB-11a, FR-039). Its start is now, and its deadline a whole time limit later. | `RoundProgressResponse`, with state `ACTIVE` |
 | `ROUND_ENDED` | game | A round ends: by the host (`HOST`), on time (`TIME_UP`), or once everyone has finished (`ALL_FINISHED`) (FR-043, FR-044, FR-048) | `RoundResultsResponse` `{sessionId, roundNumber, timeLimitMinutes, endReason, endedAt, myPlayerId, rows}`, with `myPlayerId` always null |
 | `GAME_FINISHED` | game | The last round ends, right after its `ROUND_ENDED` (FR-047) | `GameResultsResponse` `{sessionId, title, state, myPlayerId, endedRounds, standings}`, with `myPlayerId` always null |

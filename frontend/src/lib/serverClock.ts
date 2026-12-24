@@ -35,3 +35,20 @@ export function roundPhase(
   if (round.state !== 'COUNTDOWN') return round.state
   return remainingSeconds(round.startedAt, clockOffsetMs, nowMs) > 0 ? 'COUNTDOWN' : 'ACTIVE'
 }
+
+/**
+ * The seconds a started round shows: until its start while it counts down, then until its deadline.
+ * A page's clock may be a moment behind (useNow), so this is never more than the whole countdown or
+ * time limit; otherwise a countdown of 5 would begin with a 6.
+ */
+export function roundSecondsLeft(
+  round: Pick<RoundProgressResponse, 'state' | 'timeLimitMinutes' | 'countdownStartedAt' | 'startedAt' | 'deadlineAt'>,
+  clockOffsetMs: number,
+  nowMs = Date.now(),
+): number {
+  if (roundPhase(round, clockOffsetMs, nowMs) !== 'COUNTDOWN') {
+    return Math.min(round.timeLimitMinutes * 60, remainingSeconds(round.deadlineAt, clockOffsetMs, nowMs))
+  }
+  const left = remainingSeconds(round.startedAt, clockOffsetMs, nowMs)
+  return round.countdownStartedAt ? Math.min(remainingSeconds(round.startedAt, 0, Date.parse(round.countdownStartedAt)), left) : left
+}

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   getGetGameSessionQueryKey,
+  getGetScoreboardQueryKey,
   getListLobbyPlayersQueryKey,
   useGetGameSession,
   useListLobbyPlayers,
 } from '@/api/generated/live-sessions/live-sessions'
-import type { HostLobbyPlayerResponse } from '@/api/generated/models'
+import type { GameSessionResponse, HostLobbyPlayerResponse } from '@/api/generated/models'
 import {
   createHostLiveClient,
   type CreateHostLiveClientOptions,
@@ -83,12 +84,19 @@ export function useHostSessionLive(
           )
           break
         case 'COUNTDOWN_STARTED':
+        case 'COUNTDOWN_SKIPPED':
         case 'ROUND_ENDED':
         case 'GAME_FINISHED':
         case 'GAME_CLOSED':
           void queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey(sessionId) })
           break
-        case 'SCOREBOARD_CHANGED':
+        case 'SCOREBOARD_CHANGED': {
+          const boardKey = getGetScoreboardQueryKey(sessionId, event.data.roundNumber)
+          // A read still on its way would bring an older board, so it is stopped first.
+          void queryClient.cancelQueries({ queryKey: boardKey })
+            .then(() => queryClient.setQueryData(boardKey, event.data))
+          break
+        }
         case 'HOST_AWAY':
         case 'HOST_BACK':
           break
@@ -101,6 +109,10 @@ export function useHostSessionLive(
       onConnected: () => {
         void queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey(sessionId) })
         void queryClient.invalidateQueries({ queryKey: getListLobbyPlayersQueryKey(sessionId) })
+        const session = queryClient.getQueryData<GameSessionResponse>(getGetGameSessionQueryKey(sessionId))
+        for (const { roundNumber } of session?.rounds ?? []) {
+          void queryClient.invalidateQueries({ queryKey: getGetScoreboardQueryKey(sessionId, roundNumber) })
+        }
       },
       onEvent: handleEvent,
     })

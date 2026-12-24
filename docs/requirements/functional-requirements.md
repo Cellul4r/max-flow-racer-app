@@ -63,7 +63,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-026** — The system shall reject unsuitable generated problems and use a prevalidated fallback if generation repeatedly fails.
 
-- **FR-027** — All players in the same round shall receive the identical, previously selected graph; later round graphs shall remain hidden from racers until their round starts.
+- **FR-027** — All players in the same round shall receive the identical, previously selected graph; later round graphs shall remain hidden from racers until their round starts. The one exception is the host's big screen, which shows a round's graph to the whole class at once, during that round's countdown (owner, 2026-12-23).
 
 - **FR-028** — Manually reviewed graph selection is optional for the host; the system shall automatically validate each generated graph.
 
@@ -109,7 +109,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-046** — The system shall display round results before transitioning to the next round.
 
-- **FR-047** — The host shall control when to start the next round, and the system shall display final results after the last round.
+- **FR-047** — The next round shall start by itself, 10 seconds after the host's page shows the results of the round before it. The host may pause this or start the round at once, and no round starts by itself while the host's page is closed, hidden or disconnected (owner, 2026-12-23). The system shall display final results after the last round.
 
 - **FR-048** — The host shall be able to end an active round manually; unfinished racers shall receive a non-completion result, distinct from a timer-driven `TIMEOUT`.
 
@@ -221,7 +221,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-097** — The host shall see aggregated numbers of solving, finished, timed-out, and disconnected players.
 
-- **FR-098** — The host shall have access to a full searchable participant list with scores and status.
+- **FR-098** — The host shall have access to a full searchable participant list with scores and status. A session has at most 25 racers (FR-032), who are all listed on the live board, so there is no search box (owner, 2026-12-23).
 
 - **FR-099** — The host shall be able to display a presentation-friendly results screen with top players and round statistics.
 
