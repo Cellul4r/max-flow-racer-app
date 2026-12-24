@@ -87,7 +87,7 @@ test('final steps use manual selections and restore the exact residual view on r
   await page.getByRole('button', { name: 'Select minimum-cut edges', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Original network', exact: true })).toBeVisible()
   await expect(page.getByTestId(original('C->T'))).toHaveText('4')
-  await expect(page.locator('.edge-label')).toHaveCount(8)
+  await expect(page.getByTestId(/^edge-/)).toHaveCount(8)
   await expect(page.getByRole('checkbox', { name: 'Cut edge C to T', exact: true })).not.toBeChecked()
   await page.getByTestId(original('C->T')).focus()
   await page.keyboard.press('Space')

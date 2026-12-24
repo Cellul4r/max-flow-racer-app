@@ -114,7 +114,7 @@ function Edge({ reached = false, capacity }: { reached?: boolean; capacity?: num
         // The zero edge is longer than the reached one: its label needs line on both sides to read as an edge.
         'relative w-12 shrink-0 sm:h-12 sm:w-auto sm:flex-1',
         reached ? 'h-14 sm:min-w-16' : 'h-20 sm:min-w-28',
-        reached ? 'text-primary' : 'text-(--graph-arc-zero) motion-safe:animate-zero-edge',
+        reached ? 'text-primary' : 'text-(--edge-zero) motion-safe:animate-zero-edge',
       )}
     >
       <span

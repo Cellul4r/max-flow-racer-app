@@ -1,10 +1,9 @@
-import type { MoveRequest } from '@/api/generated/models'
+import type { Graph, MoveRequest } from '@/api/generated/models'
 import { startAttempt, submitMove, undo } from '@/features/gameplay/attempt'
 import type { Attempt, Problem } from '@/features/gameplay/attempt'
 import type { Mode } from '@/features/gameplay/moves'
 import { edgeKey } from '@/features/gameplay/residual'
 import type { ResidualEdge } from '@/features/gameplay/residual'
-import { network } from './network'
 
 export type Stage = 0 | 1 | 2
 export type Notice = { kind: 'info' | 'success' | 'error'; text: string; field?: string }
@@ -17,8 +16,8 @@ export type Session = {
   notice: Notice | null
 }
 
-export function newSession(mode: Mode = 'GUIDED'): Session {
-  return { attempt: startAttempt(network, mode), path: [], started: false, notice: null }
+export function newSession(graph: Graph, mode: Mode = 'GUIDED'): Session {
+  return { attempt: startAttempt(graph, mode), path: [], started: false, notice: null }
 }
 
 export function isFinished(session: Session): boolean {

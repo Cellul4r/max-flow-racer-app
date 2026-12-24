@@ -1,7 +1,11 @@
 import { useEffect } from 'react'
 import type { RefObject } from 'react'
-import type { ReactFlowInstance, Viewport } from '@xyflow/react'
+import type { Viewport } from '@xyflow/react'
 
+/** What this needs from React Flow's instance. */
+type Flow = { getViewport: () => Viewport; setViewport: (viewport: Viewport) => Promise<boolean> }
+/** How far the board can be zoomed out and in. */
+export const ZOOM = { min: 0.6, max: 2 }
 type Point = { x: number; y: number }
 type Gesture = { points: Point[]; viewport: Viewport; moved: boolean }
 const pointsOf = (touches: TouchList): Point[] => Array.from(touches).slice(0, 2).map(touch => ({ x: touch.clientX, y: touch.clientY }))
@@ -13,23 +17,25 @@ const distance = (points: Point[]) => Math.hypot(points[1].x - points[0].x, poin
 // XYFlow's underlying gesture library detects touch when it first mounts.
 // Native listeners also support touch enabled later through browser device mode.
 // Handle touch here; keep XYFlow's normal mouse, keyboard and control behavior.
-export function useTouchViewport(container: RefObject<HTMLDivElement | null>, flow: RefObject<Pick<ReactFlowInstance, 'getViewport' | 'setViewport'> | null>) {
+export function useTouchViewport(container: RefObject<HTMLDivElement | null>, flow: Flow | null) {
   useEffect(() => {
+    if (!flow) return
     const element = container.current!
     let gesture: Gesture | null = null
     let suppressClickUntil = 0
     function begin(touches: TouchList, moved = false) {
-      if (!flow.current || !touches.length) return
-      gesture = { points: pointsOf(touches), viewport: flow.current.getViewport(), moved }
+      if (!flow || !touches.length) return
+      gesture = { points: pointsOf(touches), viewport: flow.getViewport(), moved }
     }
     function start(event: TouchEvent) {
-      if ((event.target as Element).closest('.react-flow__controls, .react-flow__attribution')) return
       if (!gesture) suppressClickUntil = 0
+      // The board's own buttons, and React Flow's link.
+      if ((event.target as Element).closest('.react-flow__panel')) return
       event.stopPropagation()
       begin(event.touches, !!gesture?.moved || event.touches.length > 1)
     }
     function move(event: TouchEvent) {
-      if (!gesture || !flow.current) return
+      if (!gesture || !flow) return
       event.stopPropagation()
       if (event.cancelable) event.preventDefault()
       const points = pointsOf(event.touches)
@@ -40,10 +46,10 @@ export function useTouchViewport(container: RefObject<HTMLDivElement | null>, fl
       gesture.moved = true
       const rect = element.getBoundingClientRect()
       const zoom = points.length === 2
-        ? Math.max(.6, Math.min(2, gesture.viewport.zoom * distance(points) / Math.max(1, distance(gesture.points))))
+        ? Math.max(ZOOM.min, Math.min(ZOOM.max, gesture.viewport.zoom * distance(points) / Math.max(1, distance(gesture.points))))
         : gesture.viewport.zoom
       const ratio = zoom / gesture.viewport.zoom
-      void flow.current.setViewport({
+      void flow.setViewport({
         x: to.x - rect.left - (from.x - rect.left - gesture.viewport.x) * ratio,
         y: to.y - rect.top - (from.y - rect.top - gesture.viewport.y) * ratio,
         zoom,

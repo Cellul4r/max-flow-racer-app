@@ -12,7 +12,7 @@ Run from the repository root:
 
 ```bash
 # Frontend (Vitest): filter by file path and/or test name
-npm --prefix frontend run test:run -- src/features/playground/model.test.ts
+npm --prefix frontend run test:run -- src/features/gameplay/moves.test.ts
 npm --prefix frontend run test:run -- -t "undo"
 
 # Frontend (Playwright): one spec, one browser

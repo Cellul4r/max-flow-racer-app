@@ -1,8 +1,11 @@
 import type { Edge, Graph } from '@/api/generated/models'
+import { asCubic, pointOn, round } from './curve'
+import type { Curve, Point } from './curve'
 
 export type NodeRole = 'source' | 'sink' | 'inner'
 
-type Point = { x: number; y: number }
+/** Which way a drawing runs from S to T. */
+export type Direction = 'right' | 'down'
 
 /** A node placed for drawing: its center in the layout's own units. */
 export type PlacedNode = Point & { id: number; label: string; role: NodeRole }
@@ -14,8 +17,6 @@ export type PlacedNode = Point & { id: number; label: string; role: NodeRole }
  */
 export type PlacedEdge = Edge & { controls: [Point, Point]; label: Point }
 
-type Curve = { from: Point; controls: [Point, Point]; to: Point }
-
 export type NetworkLayout = {
   nodes: PlacedNode[]
   edges: PlacedEdge[]
@@ -25,30 +26,46 @@ export type NetworkLayout = {
   labelSize: { width: number; height: number }
 }
 
-const COLUMN_GAP = 140
-const ROW_GAP = 100
-const NODE_RADIUS = 24
+/** The distances in a drawing, along the way from S to T and across it. */
+export type Spacing = {
+  /** From one column to the next, and between the two nodes of a column. */
+  along: number
+  across: number
+  /** Edges that skip a column run this far outside the rows of nodes, then a lane further out each. */
+  outside: number
+  lane: number
+  /** How far along from each end an outside curve's controls sit (how gently it leaves and arrives), and how much closer in each lane further out. */
+  reach: number
+  reachStep: number
+  leastReach: number
+  /** How far an outside curve keeps from the center of every node it passes. */
+  clearance: number
+}
+
+export const NODE_RADIUS = 24
+/** The read-only pictures: one line per edge. */
+const PICTURE: Spacing = { along: 140, across: 100, outside: 22, lane: 30, reach: 70, reachStep: 30, leastReach: 30, clearance: NODE_RADIUS }
 // Room around the outermost circles, so halos and strokes are never cut off.
 const MARGIN = NODE_RADIUS + 12
-// How far a curve keeps from the circles it passes, and how far a control point may move to get there.
-const CLEARANCE = NODE_RADIUS + 8
+// Curves among the nodes keep this much further from them than outside curves, and how far a control point may move to get there.
+const EXTRA_CLEARANCE = 8
 const BEND_STEP = 15
 const MAX_BEND = 20 * BEND_STEP
 // A capacity label's pill, and room around each curve's midpoint for half of it plus a little air.
 const LABEL_WIDTH = 26
 const LABEL_HEIGHT = 22
 const LABEL_ROOM = LABEL_HEIGHT / 2 + 5
-// Edges that skip a column run this far outside the rows of nodes, then a lane further out each.
-const OUTSIDE_GAP = 22
-const LANE_GAP = 30
-// How far along from each end an outside curve's controls sit (how gently it leaves and arrives),
-// and how much closer they sit in each lane further out.
-const OUTSIDE_REACH = COLUMN_GAP / 2
-const OUTSIDE_REACH_STEP = 30
 // Room beyond a curve for its stroke and arrowhead.
 const CURVE_ROOM = 8
 // Points along a curve, at which it is checked against nodes and measured.
 const SAMPLES = Array.from({ length: 41 }, (_, step) => step / 40)
+
+export type Placement = {
+  /** Each node's center, by ID. */
+  centers: Map<number, Point>
+  /** Each edge's line from center to center, by ID, and whether it runs outside the rows of nodes. */
+  lines: Map<number, { curve: Curve; outside: boolean }>
+}
 
 /**
  * Places a flow network in columns of two, like a textbook drawing. Generated problems are the path
@@ -56,9 +73,10 @@ const SAMPLES = Array.from({ length: 41 }, (_, step) => step / 40)
  * column, T alone in the last, and the nodes between them paired, the earlier one on top. Every
  * edge then points right, or straight down inside a column. Edges between neighboring columns run
  * among the nodes, bending around any in their way; edges that skip a column run above or below
- * them all. Each capacity label sits on its own edge, clear of nodes, other labels and other edges.
+ * them all. From top to bottom it is the same drawing turned a quarter: the columns become rows,
+ * with the earlier node of a pair on the left.
  */
-export function layoutNetwork(graph: Graph): NetworkLayout {
+export function placeNetwork(graph: Graph, spacing: Spacing, direction: Direction): Placement {
   const inner = pathOrder(graph).filter(id => id !== graph.source && id !== graph.sink)
   const columns = [[graph.source]]
   for (let index = 0; index < inner.length; index += 2) columns.push(inner.slice(index, index + 2))
@@ -69,29 +87,56 @@ export function layoutNetwork(graph: Graph): NetworkLayout {
   columns.forEach((column, columnIndex) => column.forEach((id, row) => {
     // A column shorter than the tallest is shifted down by half the rows it lacks, so it is centered.
     const centeredRow = row + (tallest - column.length) / 2
-    placed.set(id, { x: MARGIN + columnIndex * COLUMN_GAP, y: MARGIN + centeredRow * ROW_GAP })
+    placed.set(id, { x: MARGIN + columnIndex * spacing.along, y: MARGIN + centeredRow * spacing.across })
   }))
 
-  const middleY = MARGIN + ((tallest - 1) * ROW_GAP) / 2
-  const outside = curvesAroundOutside(graph, columns, placed)
-  const curves = graph.edges.map(edge => {
+  const middleY = MARGIN + ((tallest - 1) * spacing.across) / 2
+  const outside = curvesAroundOutside(graph, columns, placed, spacing)
+  const lines = new Map(graph.edges.map(edge => {
     const around = outside.get(edge.id)
-    if (around) return around
+    if (around) return [edge.id, { curve: around, outside: true }]
     const from = placed.get(edge.from)!
     const to = placed.get(edge.to)!
-    const others = [...placed.entries()].filter(([id]) => id !== edge.from && id !== edge.to).map(([, point]) => point)
-    return asCubic(from, controlAround(from, to, others, middleY), to)
-  })
-  const labels = placeLabels(curves, [...placed.values()])
+    const others = othersThan(edge, placed)
+    return [edge.id, { curve: asCubic(from, controlAround(from, to, others, middleY, spacing.clearance + EXTRA_CLEARANCE), to), outside: false }]
+  }))
+  if (direction === 'right') return { centers: placed, lines }
+  return {
+    centers: new Map([...placed].map(([id, center]) => [id, turned(center)])),
+    lines: new Map([...lines].map(([id, { curve, outside }]) => [id, {
+      curve: { from: turned(curve.from), controls: [turned(curve.controls[0]), turned(curve.controls[1])], to: turned(curve.to) }, outside,
+    }])),
+  }
+}
+
+/** From left to right becomes from top to bottom, and from top to bottom becomes from left to right. */
+function turned({ x, y }: Point): Point {
+  return { x: y, y: x }
+}
+
+function othersThan(edge: Edge, placed: Map<number, Point>): Point[] {
+  return [...placed].filter(([id]) => id !== edge.from && id !== edge.to).map(([, point]) => point)
+}
+
+/**
+ * The read-only picture of a network, from left to right. Each capacity label sits on its own edge,
+ * clear of nodes, other labels and other edges.
+ */
+export function layoutNetwork(graph: Graph): NetworkLayout {
+  const { centers, lines } = placeNetwork(graph, PICTURE, 'right')
+  const placed = [...centers.values()]
+  const curves = graph.edges.map(edge => lines.get(edge.id)!.curve)
+  const labels = placeLabels(curves, placed)
 
   // Curves bent outward may reach past the margin: grow the drawing to hold them and their labels.
-  const nodesHeight = 2 * MARGIN + (tallest - 1) * ROW_GAP
+  const nodesWidth = Math.max(...placed.map(point => point.x)) + MARGIN
+  const nodesHeight = Math.max(...placed.map(point => point.y)) + MARGIN
   const curveYs = curves.flatMap(curve => SAMPLES.map(t => pointOn(curve, t).y))
   const top = Math.min(0, ...curveYs.map(y => y - CURVE_ROOM), ...labels.map(label => label.y - LABEL_ROOM))
   const bottom = Math.max(nodesHeight, ...curveYs.map(y => y + CURVE_ROOM), ...labels.map(label => label.y + LABEL_ROOM))
 
   const shift = (point: Point) => round({ x: point.x, y: point.y - top })
-  const nodes = graph.nodes.map(node => ({ id: node.id, label: node.label, role: roleOf(node.id, graph), ...shift(placed.get(node.id)!) }))
+  const nodes = graph.nodes.map(node => ({ id: node.id, label: node.label, role: roleOf(node.id, graph), ...shift(centers.get(node.id)!) }))
   const edges = graph.edges.map((edge, index) => ({
     ...edge,
     controls: [shift(curves[index].controls[0]), shift(curves[index].controls[1])] as [Point, Point],
@@ -100,7 +145,7 @@ export function layoutNetwork(graph: Graph): NetworkLayout {
   return {
     nodes,
     edges,
-    width: 2 * MARGIN + (columns.length - 1) * COLUMN_GAP,
+    width: nodesWidth,
     height: round({ x: 0, y: bottom - top }).y,
     nodeRadius: NODE_RADIUS,
     labelSize: { width: LABEL_WIDTH, height: LABEL_HEIGHT },
@@ -117,7 +162,7 @@ type Row = 'top' | 'bottom' | 'single'
  * node, or on the less used side when both its nodes are single. Shorter edges run nearest the nodes,
  * and an edge that spans columns another edge on its side already spans runs a lane further out.
  */
-function curvesAroundOutside(graph: Graph, columns: number[][], placed: Map<number, Point>): Map<number, Curve> {
+function curvesAroundOutside(graph: Graph, columns: number[][], placed: Map<number, Point>, spacing: Spacing): Map<number, Curve> {
   const columnOf = new Map<number, number>()
   const rowOf = new Map<number, Row>()
   columns.forEach((column, index) => column.forEach((id, row) => {
@@ -140,17 +185,35 @@ function curvesAroundOutside(graph: Graph, columns: number[][], placed: Map<numb
     if (lane === -1) lane = lanes[side].push([]) - 1
     lanes[side][lane].push(columnsSpanned)
 
-    const distance = OUTSIDE_GAP + lane * LANE_GAP
-    const peak = side === 'above' ? edgeOfRows.above - distance : edgeOfRows.below + distance
     const from = placed.get(edge.from)!
     const to = placed.get(edge.to)!
-    // A cubic curve whose two controls are at height h passes (y0 + y1) / 8 + 3h / 4 at its middle.
-    const height = ((peak - (from.y + to.y) / 8) * 4) / 3
     // Outer lanes leave and arrive more steeply, so curves sharing a node fan apart at once.
-    const reach = Math.max(OUTSIDE_REACH - lane * OUTSIDE_REACH_STEP, OUTSIDE_REACH_STEP)
-    curves.set(edge.id, { from, controls: [{ x: from.x + reach, y: height }, { x: to.x - reach, y: height }], to })
+    const reach = Math.max(spacing.reach - lane * spacing.reachStep, spacing.leastReach)
+    const around = (push: number, slide: number): Curve => {
+      const distance = spacing.outside + lane * spacing.lane + push
+      const peak = side === 'above' ? edgeOfRows.above - distance : edgeOfRows.below + distance
+      // A cubic curve whose two controls are at height h passes (y0 + y1) / 8 + 3h / 4 at its middle.
+      const height = ((peak - (from.y + to.y) / 8) * 4) / 3
+      return { from, controls: [{ x: from.x + reach + slide, y: height }, { x: to.x - reach - slide, y: height }], to }
+    }
+    curves.set(edge.id, firstClear(around, othersThan(edge, placed), spacing.clearance))
   }
   return curves
+}
+
+// How an outside curve gets out of a node's way: further out, and with its bends moved along.
+const PUSHES = Array.from({ length: 11 }, (_, step) => step * 4)
+const SLIDES = [0, -10, -20, 15, 30, 45, 60]
+
+/** The curve that moves least and keeps clear of these nodes; the unmoved one if none does. */
+function firstClear(around: (push: number, slide: number) => Curve, nodes: Point[], clearance: number): Curve {
+  for (const push of PUSHES) {
+    for (const slide of SLIDES) {
+      const curve = around(push, slide)
+      if (clears(curve, nodes, clearance)) return curve
+    }
+  }
+  return around(0, 0)
 }
 
 function sideFor(from: Row, to: Row, lanes: Record<Side, [number, number][][]>): Side {
@@ -167,7 +230,7 @@ function sideFor(from: Row, to: Row, lanes: Record<Side, [number, number][][]>):
  * otherwise pushed sideways in steps until the curve clears every other node. An edge in the upper
  * half tries bending up first and one in the lower half down, so curves leave the drawing's middle.
  */
-function controlAround(from: Point, to: Point, others: Point[], middleY: number): Point {
+function controlAround(from: Point, to: Point, others: Point[], middleY: number, clearance: number): Point {
   const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }
   const length = Math.hypot(to.x - from.x, to.y - from.y)
   let normal = { x: -(to.y - from.y) / length, y: (to.x - from.x) / length }
@@ -177,7 +240,7 @@ function controlAround(from: Point, to: Point, others: Point[], middleY: number)
   for (let bend = 0; bend <= MAX_BEND; bend += BEND_STEP) {
     for (const side of bend === 0 ? [1] : [1, -1]) {
       const control = { x: middle.x + normal.x * bend * side, y: middle.y + normal.y * bend * side }
-      if (others.every(point => clears(asCubic(from, control, to), point))) return control
+      if (clears(asCubic(from, control, to), others, clearance)) return control
     }
   }
   return middle
@@ -217,35 +280,15 @@ function boxClearsCircle(center: Point, node: Point): boolean {
   return Math.hypot(dx, dy) > NODE_RADIUS
 }
 
-/** The cubic curve that traces exactly the quadratic curve from → control → to. */
-function asCubic(from: Point, control: Point, to: Point): Curve {
-  const twoThirdsTo = (end: Point) => ({ x: end.x + (2 * (control.x - end.x)) / 3, y: end.y + (2 * (control.y - end.y)) / 3 })
-  return { from, controls: [twoThirdsTo(from), twoThirdsTo(to)], to }
-}
-
-function pointOn({ from, controls: [first, second], to }: Curve, t: number): Point {
-  const weights = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3]
-  const points = [from, first, second, to]
-  return {
-    x: points.reduce((sum, point, index) => sum + weights[index] * point.x, 0),
-    y: points.reduce((sum, point, index) => sum + weights[index] * point.y, 0),
-  }
-}
-
-/** Whether a curve stays CLEARANCE away from a node's center along its whole length. */
-function clears(curve: Curve, point: Point): boolean {
+/** Whether a curve stays `clearance` away from the center of each of these nodes along its whole length. */
+function clears(curve: Curve, nodes: Point[], clearance: number): boolean {
   return SAMPLES.every(t => {
     const { x, y } = pointOn(curve, t)
-    return Math.hypot(x - point.x, y - point.y) >= CLEARANCE
+    return nodes.every(node => Math.hypot(x - node.x, y - node.y) >= clearance)
   })
 }
 
-/** One decimal place is plenty for SVG and keeps the markup small. */
-function round(point: Point): Point {
-  return { x: Math.round(point.x * 10) / 10, y: Math.round(point.y * 10) / 10 }
-}
-
-function roleOf(id: number, graph: Graph): NodeRole {
+export function roleOf(id: number, graph: Graph): NodeRole {
   return id === graph.source ? 'source' : id === graph.sink ? 'sink' : 'inner'
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { MoveRequest } from '@/api/generated/models'
 import { currentSnapshot, visibleHistory } from '@/features/gameplay/attempt'
-import { residualEdges } from '@/features/gameplay/residual'
+import { residualEdges, startingSnapshot } from '@/features/gameplay/residual'
+import { easyGraph } from '@/test/networks'
 import { network } from './network'
 import { newSession, recordMove, undoMove } from './session'
 
@@ -13,9 +14,16 @@ const right: MoveRequest = {
   edits: [{ ...F(1), capacity: 4 }, { ...B(1), capacity: 4 }, { ...F(4), capacity: 1 }, { ...B(4), capacity: 4 }, { ...F(7), capacity: 0 }, { ...B(7), capacity: 4 }],
 }
 const picked = residualEdges(network).filter(edge => ['1:FORWARD', '4:FORWARD', '7:FORWARD'].includes(edge.key))
-const withPath = (mode: 'GUIDED' | 'CHALLENGE') => ({ ...newSession(mode), started: true, path: picked })
+const withPath = (mode: 'GUIDED' | 'CHALLENGE') => ({ ...newSession(network, mode), started: true, path: picked })
 
 describe('a practice session', () => {
+  it('starts on the network it is given', () => {
+    const { attempt } = newSession(easyGraph)
+
+    expect(attempt).toMatchObject({ graph: easyGraph, mode: 'GUIDED' })
+    expect(currentSnapshot(attempt)).toEqual(startingSnapshot(easyGraph))
+  })
+
   it('records a move, says so, and is ready for the next path', () => {
     const session = recordMove(withPath('GUIDED'), right)
 
@@ -44,7 +52,7 @@ describe('a practice session', () => {
     const recorded = recordMove(withPath('GUIDED'), right)
     const undone = undoMove({ ...recorded, started: true, path: picked.slice(0, 1) })
 
-    expect(currentSnapshot(undone.attempt)).toEqual(currentSnapshot(newSession('GUIDED').attempt))
+    expect(currentSnapshot(undone.attempt)).toEqual(currentSnapshot(newSession(network, 'GUIDED').attempt))
     expect(undone).toMatchObject({ path: [], started: false, notice: { kind: 'info' } })
   })
 })

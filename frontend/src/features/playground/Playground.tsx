@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { AlertCircle, ArrowRight, CheckCircle2, Flag, CircleHelp, GitBranch, RotateCcw, Undo2 } from 'lucide-react'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { Dialog } from 'radix-ui'
@@ -8,28 +9,29 @@ import { MoveEditor } from './MoveEditor'
 import { FinalCheck } from './FinalCheck'
 import { LegendEdge } from './LegendEdge'
 import { useFinalSubmission } from './useFinalSubmission'
-import type { MoveRequest, ResidualEdgeRequest } from '@/api/generated/models'
+import type { Graph, MoveRequest, ResidualEdgeRequest } from '@/api/generated/models'
 import { currentSnapshot, visibleHistory } from '@/features/gameplay/attempt'
 import type { Attempt } from '@/features/gameplay/attempt'
 import type { Mode } from '@/features/gameplay/moves'
 import { nextEdges, pathNodes, reachedSink } from '@/features/gameplay/path'
 import { nodeName, residualEdges } from '@/features/gameplay/residual'
 import type { ResidualEdge } from '@/features/gameplay/residual'
-import { network } from './network'
+import { openedNetwork } from './exampleNetwork'
 import { isFinished, newSession, recordMove, undoMove } from './session'
 import type { Session, Stage } from './session'
 import './playground.css'
 
-const FlowCanvas = lazy(() => import('./FlowCanvas').then(module => ({ default: module.FlowCanvas })))
+const FlowCanvas = lazy(() => import('@/features/gameplay/FlowCanvas').then(module => ({ default: module.FlowCanvas })))
 
 /** A recorded move's nodes, such as 'S → A → T'. */
-function movePath(path: ResidualEdgeRequest[]): string {
-  const edges = path.map(id => residualEdges(network).find(edge => edge.edge === id.edge && edge.direction === id.direction)!)
-  return pathNodes(network, edges).map(id => nodeName(network, id)).join(' → ')
+function movePath(graph: Graph, path: ResidualEdgeRequest[]): string {
+  const edges = path.map(id => residualEdges(graph).find(edge => edge.edge === id.edge && edge.direction === id.direction)!)
+  return pathNodes(graph, edges).map(id => nodeName(graph, id)).join(' → ')
 }
 
 export function Playground() {
-  const [session, setSession] = useState<Session>(() => newSession())
+  const [search] = useSearchParams()
+  const [session, setSession] = useState<Session>(() => newSession(openedNetwork(search.get('network'))))
   const [stage, setStage] = useState<Stage>(0)
   const [expanded, setExpanded] = useState(true)
   const [showZero, setShowZero] = useState(false)
@@ -41,7 +43,8 @@ export function Playground() {
   const moveDirty = useRef(false)
   const markMoveDirty = useCallback((dirty: boolean) => { moveDirty.current = dirty }, [])
   const finish = useCallback((attempt: Attempt) => setSession({ attempt, path: [], started: false, notice: null }), [])
-  const submission = useFinalSubmission(network, session, finish)
+  const { graph, mode, revision } = session.attempt
+  const submission = useFinalSubmission(graph, session, finish)
   const canvasMode = submission.stage ?? 'augment'
   const updatePath = useCallback((path: ResidualEdge[], started: boolean) => {
     if (moveDirty.current) {
@@ -60,24 +63,24 @@ export function Playground() {
       errorSummary.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
     }
   }, [session.notice])
-  const { mode, revision } = session.attempt
   const finished = isFinished(session)
   const snapshot = currentSnapshot(session.attempt)
   const history = visibleHistory(session.attempt).filter(entry => !entry.undone)
-  const selected = session.started ? pathNodes(network, session.path) : []
+  const selected = session.started ? pathNodes(graph, session.path) : []
 
   const clearDraft = useCallback(() => updatePath([], false), [updatePath])
 
   const selectEdge = useCallback((key: string) => {
     if (isFinished(session)) return
-    const last = pathNodes(network, session.path).at(-1)!
-    const edge = session.started ? nextEdges(network, currentSnapshot(session.attempt), session.path).find(next => next.key === key) : undefined
+    const { graph } = session.attempt
+    const last = pathNodes(graph, session.path).at(-1)!
+    const edge = session.started ? nextEdges(graph, currentSnapshot(session.attempt), session.path).find(next => next.key === key) : undefined
     if (!edge) {
       setSession(previous => ({ ...previous, notice: { kind: 'error', text: !session.started
         ? 'Tap S to start your path.'
-        : reachedSink(network, session.path)
+        : reachedSink(graph, session.path)
           ? 'Your path already reaches T.'
-          : `Choose an edge that starts at ${nodeName(network, last)} and has capacity left.` } }))
+          : `Choose an edge that starts at ${nodeName(graph, last)} and has capacity left.` } }))
       return
     }
     updatePath([...session.path, edge], true)
@@ -85,23 +88,24 @@ export function Playground() {
 
   const selectNode = useCallback((id: number) => {
     if (isFinished(session)) return
+    const { graph } = session.attempt
     if (!session.started) {
-      if (id === network.source) updatePath([], true)
+      if (id === graph.source) updatePath([], true)
       else setSession(previous => ({ ...previous, notice: { kind: 'error', text: 'Start your augmenting path at source S.' } }))
       return
     }
-    const nodes = pathNodes(network, session.path)
+    const nodes = pathNodes(graph, session.path)
     const earlier = nodes.indexOf(id)
     if (earlier >= 0) {
       updatePath(session.path.slice(0, Math.max(0, earlier - 1)), earlier > 0)
       return
     }
-    const candidates = nextEdges(network, currentSnapshot(session.attempt), session.path).filter(edge => edge.to === id)
+    const candidates = nextEdges(graph, currentSnapshot(session.attempt), session.path).filter(edge => edge.to === id)
     if (candidates.length === 1) selectEdge(candidates[0].key)
     else if (candidates.length > 1) { setChoices(candidates); setExpanded(true); setStage(0) }
-    else setSession(previous => ({ ...previous, notice: { kind: 'error', text: reachedSink(network, session.path)
+    else setSession(previous => ({ ...previous, notice: { kind: 'error', text: reachedSink(graph, session.path)
       ? 'Your path already reaches T.'
-      : `No edge with capacity left goes from ${nodeName(network, nodes.at(-1)!)} to ${nodeName(network, id)}.` } }))
+      : `No edge with capacity left goes from ${nodeName(graph, nodes.at(-1)!)} to ${nodeName(graph, id)}.` } }))
   }, [session, selectEdge, updatePath])
 
   function save(move: MoveRequest) {
@@ -123,7 +127,7 @@ export function Playground() {
   function changeMode(next: Mode) {
     if (next === mode) return
     if (session.attempt.steps.length || session.started || submission.dirty) setConfirmation(next)
-    else { submission.reset(); setSession(newSession(next)); setAttempt(value => value + 1); setStage(0); setChoices([]) }
+    else { submission.reset(); setSession(newSession(graph, next)); setAttempt(value => value + 1); setStage(0); setChoices([]) }
   }
 
   function confirmAction() {
@@ -133,7 +137,7 @@ export function Playground() {
     } else if (confirmation === 'undo') setSession(previous => undoMove(previous))
     else {
       submission.reset()
-      setSession(newSession(confirmation === 'GUIDED' || confirmation === 'CHALLENGE' ? confirmation : mode))
+      setSession(newSession(graph, confirmation === 'GUIDED' || confirmation === 'CHALLENGE' ? confirmation : mode))
       setAttempt(value => value + 1)
     }
     setStage(0)
@@ -176,11 +180,11 @@ export function Playground() {
       </div> : null}
       <div className="workspace">
         <section className="network-panel" aria-labelledby="network-title">
-          <div className="network-heading"><div><h2 id="network-title">{canvasMode === 'cut' ? 'Original network' : 'Residual network'}</h2><span>{canvasMode === 'cut' ? 'Original capacities · select minimum-cut edges' : 'Source S to sink T · 6 nodes · 8 original edges'}</span></div>
+          <div className="network-heading"><div><h2 id="network-title">{canvasMode === 'cut' ? 'Original network' : 'Residual network'}</h2><span>{canvasMode === 'cut' ? 'Original capacities · select minimum-cut edges' : `Source S to sink T · ${graph.nodes.length} nodes · ${graph.edges.length} original edges`}</span></div>
             <button type="button" className="icon-button" aria-label="Reset playground" title="Reset playground" onClick={() => setConfirmation('reset')}><RotateCcw size={18} /></button>
           </div>
-          <Suspense fallback={<div className="graph-canvas graph-loading" role="status">Opening your graph…</div>}>
-            <FlowCanvas graph={network} session={session} snapshot={snapshot} showZero={showZero} mode={canvasMode} selectedNodes={submission.nodes} selectedEdges={submission.edges}
+          <Suspense fallback={<div className="grid h-[24rem] place-items-center text-sm text-muted-foreground" role="status">Opening your graph…</div>}>
+            <FlowCanvas graph={graph} snapshot={snapshot} showZero={showZero} mode={canvasMode} path={session.started ? session.path : null} locked={finished} selectedNodes={submission.nodes} selectedEdges={submission.edges}
               onNode={canvasMode === 'augment' ? selectNode : submission.toggleNode} onEdge={canvasMode === 'augment' ? selectEdge : id => submission.toggleEdge(Number(id))} />
           </Suspense>
           <div className="graph-caption"><span><span className="source-chip">S</span> Source</span><span><span className="sink-chip">T</span> Sink</span><span className="gesture-hint">Drag to pan. Pinch to zoom.</span></div>
@@ -189,19 +193,19 @@ export function Playground() {
           </> : <>
             <span><LegendEdge kind="forward" />Forward edge</span><span title="Backward edge: lets you undo flow you sent earlier."><LegendEdge kind="backward" />Backward edge</span>
             {canvasMode === 'augment' ? <span><LegendEdge kind="available" />Available next</span> : null}
-            <label><input type="checkbox" checked={showZero} onChange={event => setShowZero(event.target.checked)} /> Show edges with capacity 0</label>
+            <label><input type="checkbox" checked={showZero} onChange={event => setShowZero(event.target.checked)} /><LegendEdge kind="empty" />Show edges with capacity 0</label>
           </>}</div>
           {canvasMode === 'augment' ? <div className="path-strip"><span className="path-label">Your path</span>
             <div className="path-chips" aria-label="Selected path">{selected.length ? selected.map((id, index) => <span key={`${id}-${index}`}>
               {index > 0 ? <ArrowRight className="path-arrow" size={14} aria-hidden="true" /> : null}
-              <button type="button" onClick={() => selectNode(id)} aria-label={`Remove ${nodeName(network, id)} and following nodes from path`}>{nodeName(network, id)}</button>
+              <button type="button" onClick={() => selectNode(id)} aria-label={`Remove ${nodeName(graph, id)} and following nodes from path`}>{nodeName(graph, id)}</button>
             </span>) : <span className="path-placeholder">Tap S, then choose your next node.</span>}</div>
           </div> : null}
         </section>
         <div className="editor-column">
-        {submission.stage ? <FinalCheck session={session} graph={network} submission={submission} /> : <>
+        {submission.stage ? <FinalCheck session={session} graph={graph} submission={submission} /> : <>
         <MoveEditor key={`${attempt}-${mode}-${revision}-${session.started}-${session.path.map(edge => edge.key).join(',')}`}
-          graph={network} session={session} snapshot={snapshot} stage={stage} expanded={expanded} choices={choices}
+          graph={graph} session={session} snapshot={snapshot} stage={stage} expanded={expanded} choices={choices}
           onExpand={() => setExpanded(value => !value)} onStage={next => { setStage(next); setExpanded(true) }}
           onClear={clearDraft} onEdge={selectEdge} onSave={save} onDirtyChange={markMoveDirty}
           onBackNode={() => { if (selected.length > 1) selectNode(selected[selected.length - 1]) }}
@@ -225,7 +229,7 @@ export function Playground() {
           </Button>
         </div>
         {history.length ? <ol className="move-history">{history.map(({ step, number, move }) => <li key={step}>
-          <span className="move-number">{number}</span><div><strong>{movePath(move.path)}</strong><small>{mode === 'GUIDED' ? 'Checked locally' : 'Draft recorded'}</small></div>
+          <span className="move-number">{number}</span><div><strong>{movePath(graph, move.path)}</strong><small>{mode === 'GUIDED' ? 'Checked locally' : 'Draft recorded'}</small></div>
           <span className="bottleneck-tag">Bottleneck <strong>{move.bottleneck}</strong></span>
         </li>)}</ol> : <p className="history-empty">Your recorded augmentations will appear here. One thoughtful move at a time.</p>}
       </section>

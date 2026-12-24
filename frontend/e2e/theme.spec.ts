@@ -1,16 +1,18 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { edgeId, residual } from './board'
+import { board, edgeId, numbersOf, residual } from './board'
 import { contrastFailures, theme, tokenColor } from './theme-helpers'
 
+/** Each arrowhead has its line's color, and is filled with it unless the capacity is 0. */
 async function expectArrowColors(page: Page) {
-  const arrows = await page.locator('.react-flow__edge-path').evaluateAll(paths => paths.map(path => {
-    const markerId = path.getAttribute('marker-end')!.match(/#(.*)['"]\)$/)![1]
-    const symbol = document.getElementById(markerId)?.querySelector('polyline')
-    return { stroke: getComputedStyle(path).stroke, fill: symbol ? getComputedStyle(symbol).fill : null }
+  const canvas = await board(page).evaluate(element => getComputedStyle(element).backgroundColor)
+  const arrows = await page.locator('.react-flow__edge').evaluateAll(edges => edges.map(edge => {
+    const number = document.querySelector(`[data-testid="residual-${edge.getAttribute('data-id')}"]`)!.textContent
+    const [line, head] = [edge.querySelector('.react-flow__edge-path')!, edge.querySelector('polygon')!].map(part => getComputedStyle(part))
+    return { empty: number === '0', line: line.stroke, outline: head.stroke, fill: head.fill }
   }))
   expect(arrows.length).toBeGreaterThan(0)
-  for (const arrow of arrows) expect(arrow.fill).toBe(arrow.stroke)
+  for (const { empty, line, outline, fill } of arrows) expect({ outline, fill }).toEqual({ outline: line, fill: empty ? canvas : line })
   expect(await contrastFailures(page.locator('.react-flow__edge-path'), 'stroke', 3)).toEqual([])
 }
 
@@ -24,12 +26,12 @@ for (const width of [320, 390, 768, 1440]) {
       // OS dark preference must not opt the user in before the theme feature exists.
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
       await theme(page, dark)
-      await expect(page.locator('.graph-canvas')).toHaveCSS('background-color', await tokenColor(page, '--card'))
+      await expect(board(page)).toHaveCSS('background-color', await tokenColor(page, '--card'))
       await page.getByTestId('node-S').click()
       await expect(page.getByTestId(residual('S->A'))).toHaveAttribute('data-available', 'true')
       await expectArrowColors(page)
       await expect(page.locator('.react-flow__edge-path').first()).toHaveCSS('opacity', '1')
-      expect(await contrastFailures(page.locator('.brand, .section-label, .mode-switch button, .network-heading span, .network-node, .edge-label > span, .graph-caption, .graph-legend, .path-label, .path-chips button, .editor-heading, .step-tabs li, .editor-content p, .selection-summary, .history-empty, .playground-footer'))).toEqual([])
+      expect(await contrastFailures(page.locator('.brand, .section-label, .mode-switch button, .network-heading span, [data-testid^="node-"] > span, [data-testid^="residual-"] > span, .graph-caption, .graph-legend, .path-label, .path-chips button, .editor-heading, .step-tabs li, .editor-content p, .selection-summary, .history-empty, .playground-footer'))).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (browserName === 'chromium' && (width === 390 || width === 1440)) {
         await page.screenshot({ path: testInfo.outputPath(`${dark ? 'dark' : 'light'}-${width}.png`), fullPage: true })
@@ -37,7 +39,7 @@ for (const width of [320, 390, 768, 1440]) {
       await page.getByRole('checkbox', { name: 'Show edges with capacity 0' }).check()
       await expect(page.getByTestId(residual('A->S'))).toHaveText('0')
       await expectArrowColors(page)
-      expect(await contrastFailures(page.locator('.edge-label > span'))).toEqual([])
+      expect(await contrastFailures(numbersOf(page).locator('span'))).toEqual([])
     })
   }
 }
@@ -113,9 +115,9 @@ test('live theme changes preserve incorrect Challenge entries, history and final
     await expect(page.getByLabel('New residual B to A', { exact: true })).toHaveValue('77')
     await expect(page.getByRole('alert')).toHaveCount(0)
     const label = page.getByTestId(residual('B->A')).locator('span')
-    await expect(label).toHaveCSS('color', await tokenColor(page, '--residual-reverse'))
+    await expect(label).toHaveCSS('color', await tokenColor(page, '--edge-backward'))
     await expect(label).toHaveCSS('border-top-style', 'solid')
-    await expect(page.locator(`[data-id="${edgeId('B->A')}"] .react-flow__edge-path`)).toHaveCSS('stroke', await tokenColor(page, '--residual-reverse'))
+    await expect(page.locator(`[data-id="${edgeId('B->A')}"] .react-flow__edge-path`)).toHaveCSS('stroke', await tokenColor(page, '--edge-backward'))
     await expectArrowColors(page)
   }
   await page.getByRole('button', { name: 'Record draft move' }).click()

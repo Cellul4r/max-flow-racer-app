@@ -14,22 +14,6 @@
 .network-heading h2 { font-size: 16px; font-weight: 650; margin: 0 0 3px; letter-spacing: -.3px; }
 .network-heading span { font-size: 12px; color: var(--muted-foreground); }
 .icon-button { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--card); cursor: pointer; }
-.graph-canvas { height: 390px; width: 100%; position: relative; background: var(--graph-canvas); }
-.graph-loading { display: grid; place-items: center; font-size: 14px; color: var(--muted-foreground); }
-.network-node { position: relative; width: 48px; height: 48px; display: grid; place-items: center; border: 1.5px solid var(--input); border-radius: 50%; color: var(--foreground); background: var(--card); font-size: 18px; font-weight: 650; box-shadow: 0 2px 7px var(--shadow-soft); cursor: pointer; transition: background-color .12s, border-color .12s; }
-.network-node.source { border: 2px solid var(--primary); box-shadow: 0 0 0 4px var(--node-halo); color: var(--primary); }
-.network-node.sink { border: 2px solid var(--foreground); box-shadow: 0 0 0 4px var(--muted); background: var(--foreground); color: var(--card); }
-.network-node.chosen { border-color: var(--primary); background: var(--accent); color: var(--accent-foreground); }
-.network-node.current { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); box-shadow: 0 0 0 5px var(--selection-halo); }
-.graph-canvas .react-flow__handle { opacity: 0; pointer-events: none; width: 1px; height: 1px; min-width: 1px; min-height: 1px; border: 0; }
-.graph-canvas .react-flow__controls { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px var(--shadow-soft); }
-.graph-canvas .react-flow__controls-button { width: 44px; height: 44px; border-color: var(--border); color: var(--foreground); background: var(--card); }
-.graph-canvas .react-flow__attribution { font-size: 9px; background: var(--card); }
-.graph-canvas .react-flow__attribution a { color: var(--muted-foreground); }
-.edge-label { position: absolute; width: 44px; height: 44px; display: grid; place-items: center; pointer-events: all; cursor: pointer; color: var(--foreground); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 8px; }
-.edge-label > span { min-width: 24px; padding: 1px 4px; border-radius: 5px; background: var(--card); border: 1px solid var(--border); line-height: 20px; }
-.edge-label.backward { color: var(--residual-reverse); }
-.edge-label.backward > span { border-color: var(--reverse-border); background: var(--warning-surface); }
 .graph-caption { display: flex; align-items: center; gap: 13px; padding: 6px 20px 11px; color: var(--muted-foreground); font-size: 11px; }
 .graph-caption > span { display: inline-flex; align-items: center; gap: 5px; }
 .source-chip, .sink-chip { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 10px; font-weight: 650; border: 1px solid var(--primary); color: var(--primary); }
@@ -37,8 +21,6 @@
 .graph-caption .gesture-hint { margin-left: auto; }
 .graph-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 12px 20px; font-size: 11px; color: var(--muted-foreground); border-top: 1px solid var(--border); }
 .graph-legend > span { display: flex; align-items: center; gap: 7px; }
-.legend-line { width: 26px; height: 12px; flex: 0 0 26px; color: var(--graph-arc); }
-.backward-line { color: var(--residual-reverse); }
 .graph-legend label { margin-left: auto; display: flex; align-items: center; gap: 7px; cursor: pointer; min-height: 44px; }
 .playground-page input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; }
 .path-strip { display: flex; gap: 14px; align-items: center; padding: 10px 20px; background: var(--muted); border-top: 1px solid var(--border); min-height: 66px; }
@@ -81,7 +63,7 @@
 .capacity-field label { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .capacity-field label > span { font-size: 13px; font-weight: 600; }
 .capacity-field small { font-size: 10px; font-weight: 400; color: var(--muted-foreground); }
-.backward-field label > span { color: var(--residual-reverse); }
+.backward-field label > span { color: var(--edge-backward); }
 .capacity-input { display: flex; align-items: center; gap: 9px; }
 .capacity-input input { width: 64px; text-align: center; }
 .old-capacity { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
@@ -134,8 +116,6 @@
 .answer-options small { margin-left: auto; font-size: 11px; color: var(--muted-foreground); }
 .final-check .notice { font-size: 13px; }
 .final-check .answer-recap { padding: 10px; border-radius: 8px; background: var(--muted); color: var(--foreground); }
-.network-node:disabled, .edge-label:disabled { cursor: default; }
-.selected-line { color: var(--primary); }
 .playground-footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 16px; color: var(--muted-foreground); font-size: 10px; line-height: 1.5; }
 .dialog-overlay { position: fixed; inset: 0; z-index: 50; background: var(--overlay); backdrop-filter: blur(3px); }
 .confirm-dialog { position: fixed; z-index: 51; left: 50%; top: 50%; translate: -50% -50%; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 16px; width: min(440px, calc(100vw - 32px)); padding: 26px; color: var(--foreground); box-shadow: 0 12px 50px var(--shadow-dialog); }
@@ -143,7 +123,6 @@
 .confirm-dialog p { font-size: 14px; line-height: 1.6; color: var(--muted-foreground); }
 .dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .dialog-actions button { min-height: 44px; }
-@media (min-width: 1200px) { .graph-canvas { height: 416px; } }
 @media (max-width: 959px) {
   .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .move-editor { width: 100%; }
@@ -168,7 +147,6 @@
   .network-heading { padding: 13px 14px 6px; }
   .network-heading h2 { font-size: 14px; }
   .network-heading span { font-size: 10px; }
-  .graph-canvas { height: clamp(358px, calc(42svh + 58px), 413px); }
   .graph-caption { padding: 3px 12px 8px; gap: 10px; font-size: 10px; }
   .gesture-hint { max-width: 120px; text-align: right; }
   .graph-legend { padding: 7px 12px; gap: 5px 10px; font-size: 10px; }
@@ -198,18 +176,6 @@
   .playground-page *, .playground-page *::before, .playground-page *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
 
-/* Keep touch gestures on the canvas, including labels, in the graph viewport.
-   Page scrolling remains native everywhere outside this region. */
-.graph-canvas, .graph-canvas .react-flow__renderer, .graph-canvas .edge-label, .graph-canvas .network-node { touch-action: none; }
-.network-node.available { outline: 2px dashed var(--primary); outline-offset: 4px; }
-.edge-label.available > span { border: 2px dashed currentColor; background: var(--accent); font-weight: 750; }
-.edge-label.backward.available > span { background: var(--warning-surface); }
-.edge-label.available, .edge-label.chosen { color: var(--primary); }
-.edge-label.chosen > span { border: 2px solid currentColor; background: var(--accent); }
-.edge-label.backward.available, .edge-label.backward.chosen { color: var(--residual-reverse); }
-.edge-label.backward.chosen > span { background: var(--warning-surface); }
-.available-line { color: var(--primary); }
-
 .step-tabs li > button { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 44px; cursor: pointer; }
 .step-tabs li > button:disabled { cursor: default; }
 .step-tabs li > button > span:first-child { width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: var(--muted); font-size: 11px; }
@@ -217,29 +183,21 @@
 .step-tabs li.done > button > span:first-child { background: var(--accent); color: var(--accent-foreground); }
 .dead-end, .final-draft-warning { margin: 12px 0; padding: 12px; border: 1px solid var(--border); background: var(--muted); border-radius: 8px; font-size: 13px; }
 .dead-end p { margin: 6px 0; }
-
-.graph-canvas .react-flow { --xy-background-color: var(--graph-canvas); }
 .playground-page input[type=checkbox]:disabled { cursor: default; }
 
 /* Subtle hover feedback; selection and keyboard focus keep their own cues. */
 .playground-page button:not(:disabled) { cursor: pointer; }
 .playground-page button:disabled { cursor: not-allowed; }
-.network-node:disabled, .edge-label:disabled { cursor: default; }
 @media (hover: hover) {
   .brand:hover { color: var(--primary); }
   .mode-switch button:not([aria-pressed=true]):hover,
   .icon-button:not(:disabled):hover,
   .editor-heading:hover,
-  .graph-canvas .react-flow__controls-button:hover,
   .edge-choices button:hover { background: var(--interactive-hover); }
   .mode-switch button[aria-pressed=true]:hover { color: var(--primary-hover); }
   .path-chips button:hover { background: var(--interactive-hover); color: var(--accent-foreground); }
   .text-action:not(:disabled):hover,
   .step-tabs button:not(:disabled):hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
-  .network-node:not(:disabled):hover { background: var(--accent); border-color: var(--primary); }
-  .network-node.current:not(:disabled):hover { background: var(--primary-hover); color: var(--primary-foreground); }
-  .edge-label:not(:disabled):hover > span { background: var(--accent); border-color: var(--primary); }
-  .edge-label.backward:not(:disabled):hover > span { background: var(--warning-hover); border-color: var(--residual-reverse); }
   .answer-options label:has(input:not(:disabled)):hover { background: var(--interactive-hover); }
   .answer-options label:has(input:disabled) { cursor: default; }
   .error-link:hover { text-decoration-thickness: 2px; text-underline-offset: 3px; }
@@ -250,4 +208,3 @@
 .editor-heading:active,
 .path-chips button:active,
 .edge-choices button:active { background: var(--interactive-pressed); }
-.network-node.current:not(:disabled):active { background: var(--primary-pressed); color: var(--primary-foreground); }

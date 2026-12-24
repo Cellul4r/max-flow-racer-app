@@ -26,3 +26,32 @@ export const hardGraph = graphFrom(9, [
   [1, 2, 6], [2, 3, 6], [3, 4, 2], [4, 5, 11], [5, 6, 14], [6, 7, 17], [7, 8, 9], [8, 9, 17],
   [1, 3, 6], [2, 9, 6], [3, 9, 6], [2, 7, 4], [1, 7, 4], [4, 8, 1], [1, 5, 20],
 ])
+
+const sizes = { easy: [5, 6], medium: [7, 10], hard: [9, 15] } as const
+
+/**
+ * Every shape the backend's generator (SeededDagGenerator) can give a network of this difficulty:
+ * the path from S to T, Hard's three fixed edges, and every choice of further edges that skip ahead,
+ * never straight from S to T. There are 10 Easy, 1,001 Medium and 10,626 Hard ones.
+ */
+export function* shapes(difficulty: keyof typeof sizes): Generator<Graph> {
+  const [nodeCount, edgeCount] = sizes[difficulty]
+  const path = Array.from({ length: nodeCount - 1 }, (_, index) => [index + 1, index + 2])
+  const always = difficulty === 'hard' ? [...path, [1, 3], [2, nodeCount], [3, nodeCount]] : path
+  const further: number[][] = []
+  for (let from = 1; from < nodeCount; from++) {
+    for (let to = from + 1; to <= nodeCount; to++) {
+      const taken = always.some(edge => edge[0] === from && edge[1] === to)
+      if (!taken && !(from === 1 && to === nodeCount)) further.push([from, to])
+    }
+  }
+  function* choose(count: number, start: number): Generator<number[][]> {
+    if (count === 0) yield []
+    else for (let index = start; index < further.length; index++) {
+      for (const rest of choose(count - 1, index + 1)) yield [further[index], ...rest]
+    }
+  }
+  for (const chosen of choose(edgeCount - always.length, 0)) {
+    yield graphFrom(nodeCount, [...always, ...chosen].map(([from, to], index) => [from, to, 1 + (index * 7) % 20]))
+  }
+}

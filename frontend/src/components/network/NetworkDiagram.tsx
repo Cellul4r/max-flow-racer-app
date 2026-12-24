@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import type { Graph } from '@/api/generated/models'
 import { cn } from '@/lib/utils'
+import { arrowhead, curvePath, unit } from './curve'
 import { layoutNetwork, type NodeRole, type PlacedEdge, type PlacedNode } from './layout'
 
-// The playground's node look (playground.css .network-node): S outlined in cobalt, T filled.
+// The same look as the board's nodes (BoardNode.tsx): S outlined in cobalt, T filled.
 const nodeStyle: Record<NodeRole, { circle: string; text: string }> = {
   source: { circle: 'fill-card stroke-primary stroke-2', text: 'fill-primary' },
   sink: { circle: 'fill-foreground stroke-foreground stroke-2', text: 'fill-card' },
@@ -54,8 +55,6 @@ export function NetworkDiagram({ graph, size = 'thumbnail', flow, className }: P
 
 type EdgeProps = { edge: PlacedEdge; from: PlacedNode; to: PlacedNode }
 
-const ARROW_LENGTH = 10
-const ARROW_HALF_WIDTH = 5
 // Air between an arrow's tip and the circle it points at.
 const TIP_GAP = 1
 
@@ -65,17 +64,17 @@ const TIP_GAP = 1
  */
 function EdgeLine({ edge, from, to, radius, flowing }: EdgeProps & { radius: number; flowing: boolean }) {
   const [first, second] = edge.controls
-  const out = unit(first.x - from.x, first.y - from.y)
-  const into = unit(to.x - second.x, to.y - second.y)
-  const start = { x: from.x + out.x * radius, y: from.y + out.y * radius }
-  const tip = { x: to.x - into.x * (radius + TIP_GAP), y: to.y - into.y * (radius + TIP_GAP) }
-  const base = { x: tip.x - into.x * ARROW_LENGTH, y: tip.y - into.y * ARROW_LENGTH }
-  const side = { x: -into.y * ARROW_HALF_WIDTH, y: into.x * ARROW_HALF_WIDTH }
-
-  const curve = `M${fixed(start.x)} ${fixed(start.y)} C${first.x} ${first.y} ${second.x} ${second.y} ${fixed(tip.x)} ${fixed(tip.y)}`
+  const out = unit(from, first)
+  const into = unit(second, to)
+  const line = {
+    from: { x: from.x + out.x * radius, y: from.y + out.y * radius },
+    controls: edge.controls,
+    to: { x: to.x - into.x * (radius + TIP_GAP), y: to.y - into.y * (radius + TIP_GAP) },
+  }
+  const curve = curvePath(line)
 
   return (
-    <g className="text-(--graph-arc)">
+    <g className="text-(--edge-forward)">
       <path d={curve} className="fill-none stroke-current stroke-[1.8]" />
       {flowing ? (
         <path
@@ -84,23 +83,9 @@ function EdgeLine({ edge, from, to, radius, flowing }: EdgeProps & { radius: num
           className="fill-none stroke-primary stroke-[6] [stroke-dasharray:0_18] [stroke-linecap:round] motion-safe:animate-network-flow"
         />
       ) : null}
-      <polygon
-        points={[tip, { x: base.x + side.x, y: base.y + side.y }, { x: base.x - side.x, y: base.y - side.y }]
-          .map(point => `${fixed(point.x)},${fixed(point.y)}`).join(' ')}
-        className="fill-current"
-      />
+      <polygon points={arrowhead(line)} className="fill-current" />
     </g>
   )
-}
-
-function unit(x: number, y: number) {
-  const length = Math.hypot(x, y)
-  return { x: x / length, y: y / length }
-}
-
-/** One decimal place: plenty for SVG, and short markup. */
-function fixed(value: number) {
-  return Math.round(value * 10) / 10
 }
 
 /** The capacity on an opaque pill where the layout placed it, readable whatever runs beneath it. */

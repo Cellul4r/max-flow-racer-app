@@ -14,7 +14,7 @@ describe('manual move editor', () => {
     const onSave = vi.fn()
     const props = {
       graph: network,
-      session: { ...newSession(), started: true, path: ['1:FORWARD', '3:FORWARD', '5:FORWARD', '8:FORWARD'].map(key => residualEdges(network).find(edge => edge.key === key)!) },
+      session: { ...newSession(network), started: true, path: ['1:FORWARD', '3:FORWARD', '5:FORWARD', '8:FORWARD'].map(key => residualEdges(network).find(edge => edge.key === key)!) },
       snapshot: startingSnapshot(network), expanded: true, choices: [],
       onExpand: vi.fn(), onClear: vi.fn(), onEdge: vi.fn(), onStage, onSave, onInvalid: vi.fn(), onDirtyChange: vi.fn(), onBackNode: vi.fn(),
     }
@@ -45,7 +45,7 @@ describe('manual move editor', () => {
     const onSave = vi.fn()
     const onInvalid = vi.fn()
     render(<MoveEditor graph={network} snapshot={startingSnapshot(network)} stage={2} expanded choices={[]}
-      session={{ ...newSession(), started: true, path: residualEdges(network).filter(edge => ['1:FORWARD', '4:FORWARD', '7:FORWARD'].includes(edge.key)) }}
+      session={{ ...newSession(network), started: true, path: residualEdges(network).filter(edge => ['1:FORWARD', '4:FORWARD', '7:FORWARD'].includes(edge.key)) }}
       onExpand={vi.fn()} onStage={vi.fn()} onClear={vi.fn()} onEdge={vi.fn()} onSave={onSave} onInvalid={onInvalid} onDirtyChange={vi.fn()} onBackNode={vi.fn()} />)
 
     await user.clear(screen.getByLabelText('New residual A to S'))

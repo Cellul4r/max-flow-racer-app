@@ -105,9 +105,9 @@
   --border: #d6deeb;
   --input: #64748b;
   --ring: #2563eb;
-  --graph-arc: #64748b;
-  --graph-arc-zero: #7b879a;
-  --residual-reverse: #b45309;
+  --edge-forward: #64748b;
+  --edge-zero: #7b879a;
+  --edge-backward: #b45309;
   --success: #15803d;
   --success-surface: #f0fdf4;
   --warning: #92400e;
@@ -139,10 +139,10 @@
   --graph-grid: var(--border);
   --node-halo: color-mix(in srgb, var(--primary) 14%, var(--card));
   --selection-halo: color-mix(in srgb, var(--primary) 20%, var(--card));
-  --reverse-border: color-mix(in srgb, var(--residual-reverse) 40%, var(--card));
+  --edge-backward-border: color-mix(in srgb, var(--edge-backward) 40%, var(--card));
   --success-border: color-mix(in srgb, var(--success) 40%, var(--card));
   --chart-1: var(--primary);
-  --chart-2: var(--residual-reverse);
+  --chart-2: var(--edge-backward);
   --chart-3: var(--success);
   --chart-4: var(--warning);
   --chart-5: var(--muted-foreground);
@@ -177,9 +177,9 @@
   --border: #2b3b52;
   --input: #64748b;
   --ring: #93c5fd;
-  --graph-arc: #94a3b8;
-  --graph-arc-zero: #64748b;
-  --residual-reverse: #fbbf24;
+  --edge-forward: #94a3b8;
+  --edge-zero: #64748b;
+  --edge-backward: #fbbf24;
   --success: #4ade80;
   --success-surface: #102a20;
   --warning: #fcd34d;

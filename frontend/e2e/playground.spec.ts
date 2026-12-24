@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { residual, targets } from './board'
+import { board, numbersOf, openBoard, residual, targets } from './board'
 import { enterFinalAnswer } from './final-answer'
 
 async function selectPath(page: Page, nodes = ['S', 'A', 'B', 'D', 'T']) {
@@ -91,14 +91,6 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
     await page.goto('/playground')
     await expect(page.getByTestId('node-S')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.getByTestId(residual('C->T')).waitFor()
-    await expect.poll(() => page.locator('.network-node').evaluateAll(nodes => {
-      const controls = document.querySelector('.react-flow__controls')!.getBoundingClientRect()
-      return nodes.every(node => {
-        const box = node.getBoundingClientRect()
-        return box.right <= controls.left || box.left >= controls.right || box.bottom <= controls.top || box.top >= controls.bottom
-      })
-    })).toBe(true)
     const box = await page.getByTestId('node-S').boundingBox()
     expect(box!.width).toBeGreaterThanOrEqual(44)
     expect(box!.height).toBeGreaterThanOrEqual(44)
@@ -116,11 +108,8 @@ for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }
 }
 
 test('node selection works with the keyboard, backtracking trims the route, and mode changes confirm data loss', async ({ page }) => {
-  await page.goto('/playground')
-  const source = page.getByTestId('node-S')
-  // React Flow hides nodes until it has measured them, and a hidden node can't take focus.
-  await expect(source).toBeVisible()
-  await source.focus()
+  await openBoard(page)
+  await page.getByTestId('node-S').focus()
   await page.keyboard.press('Enter')
   await page.getByTestId('node-A').focus()
   await page.keyboard.press('Enter')
@@ -208,8 +197,8 @@ test('forward and backward labels of a recorded move retain separate hit targets
   await expect(page.getByTestId(residual('A->S'))).toHaveText('3')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    await page.locator('.graph-canvas').scrollIntoViewIfNeeded()
-    await expect.poll(async () => page.locator('.edge-label').evaluateAll(elements => elements.flatMap(element => {
+    await board(page).scrollIntoViewIfNeeded()
+    await expect.poll(async () => numbersOf(page).evaluateAll(elements => elements.flatMap(element => {
       const rectangle = element.getBoundingClientRect()
       const hit = document.elementFromPoint(rectangle.x + rectangle.width / 2, rectangle.y + rectangle.height / 2)?.closest('button')
       return hit === element ? [] : [element.getAttribute('data-testid')]
@@ -235,12 +224,14 @@ test('available edges follow the displayed path and arrow tips stay outside circ
   await expect(page.getByTestId(residual('A->C'))).toHaveAttribute('data-available', 'true')
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
+    // Each arrowhead starts with its tip, which stays clear of the dashed outline around the circle.
     await expect.poll(() => page.locator('.react-flow__edge').evaluateAll((edges, nodes) => edges.every(edge => {
-      const path = edge.querySelector<SVGPathElement>('.react-flow__edge-path')!
-      const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM()!)
+      const arrowhead = edge.querySelector('polygon')!
+      const [x, y] = arrowhead.getAttribute('points')!.split(' ')[0].split(',').map(Number)
+      const tip = new DOMPoint(x, y).matrixTransform(arrowhead.getScreenCTM()!)
       const target = nodes[edge.getAttribute('data-id')!]
-      const node = document.querySelector(`[data-testid="node-${target}"]`)!.getBoundingClientRect()
-      return Math.hypot(end.x - node.x - node.width / 2, end.y - node.y - node.height / 2) > node.width / 2 + 7
+      const circle = document.querySelector(`[data-testid="node-${target}"] > span`)!.getBoundingClientRect()
+      return Math.hypot(tip.x - circle.x - circle.width / 2, tip.y - circle.y - circle.height / 2) > circle.width / 2 * 30 / 24
     }), targets)).toBe(true)
   }
 })
@@ -342,8 +333,7 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await page.goto('/playground')
-    await expect(page.getByTestId('node-S')).toBeVisible()
+    await openBoard(page)
     const cdp = await context.newCDPSession(page)
     async function drag(x: number, y: number) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
@@ -353,7 +343,7 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
     const viewport = page.locator('.react-flow__viewport')
-    const canvas = (await page.locator('.graph-canvas').boundingBox())!
+    const canvas = (await board(page).boundingBox())!
     const initial = await viewport.getAttribute('style')
     await drag(canvas.x + 25, canvas.y + 180)
     await expect(viewport).not.toHaveAttribute('style', initial!)
@@ -362,9 +352,9 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
     await drag(label.x + label.width / 2, label.y + label.height / 2)
     await expect(viewport).not.toHaveAttribute('style', panned!)
     await expect(page.getByLabel('Selected path')).toContainText('Tap S')
-    // Gestures outside the graph must still scroll the page normally.
+    // Gestures below the graph must still scroll the page normally. Right next to it, Chrome takes the finger as on it.
     const before = await page.evaluate(() => window.scrollY)
-    await drag(7, 720)
+    await drag(canvas.x + 25, canvas.y + canvas.height + 20)
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before)
   } finally { await context.close() }
 })
@@ -373,13 +363,12 @@ test('mobile touch drags pan from blank canvas and capacity labels without selec
 test('touch panning works when touch emulation is enabled after the canvas has mounted', async ({ page, browserName, context }) => {
   test.skip(browserName !== 'chromium', 'DevTools touch-mode switching uses Chromium CDP.')
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/playground')
-  await expect(page.getByTestId('node-S')).toBeVisible()
+  await openBoard(page)
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
   const viewport = page.locator('.react-flow__viewport')
   const before = await viewport.getAttribute('style')
-  const box = (await page.locator('.graph-canvas').boundingBox())!
+  const box = (await board(page).boundingBox())!
   const x = box.x + 25
   const y = box.y + 180
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })

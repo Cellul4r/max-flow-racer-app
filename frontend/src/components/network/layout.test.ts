@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { easyGraph, graphFrom, hardGraph, mediumGraph } from '@/test/networks'
-import { layoutNetwork } from './layout'
+import { pointOn } from './curve'
+import { layoutNetwork, placeNetwork } from './layout'
 
 type Layout = ReturnType<typeof layoutNetwork>
 
@@ -235,6 +236,55 @@ describe('layoutNetwork', () => {
         const { y } = pointOnEdge(layout, edge, step / 40)
         expect(y, `edge ${edge.from}->${edge.to}`).toBeGreaterThan(0)
         expect(y, `edge ${edge.from}->${edge.to}`).toBeLessThan(layout.height)
+      }
+    }
+  })
+})
+
+describe('placeNetwork', () => {
+  const spacing = { along: 112, across: 136, outside: 20, lane: 28, reach: 60, reachStep: 20, leastReach: 20, clearance: 36 }
+
+  it.each(generated)('draws a generated %s problem from top to bottom as the same drawing turned a quarter', (_, graph) => {
+    const right = placeNetwork(graph, spacing, 'right')
+    const down = placeNetwork(graph, spacing, 'down')
+
+    const turned = ({ x, y }: { x: number; y: number }) => ({ x: y, y: x })
+    for (const { id } of graph.nodes) expect(down.centers.get(id)).toEqual(turned(right.centers.get(id)!))
+    for (const { id } of graph.edges) {
+      const { curve, outside } = right.lines.get(id)!
+      expect(down.lines.get(id)).toEqual({
+        curve: { from: turned(curve.from), controls: curve.controls.map(turned), to: turned(curve.to) }, outside,
+      })
+    }
+  })
+
+  it('puts S at the top, T at the bottom and the earlier node of a pair on the left', () => {
+    const { centers } = placeNetwork(hardGraph, spacing, 'down')
+
+    const at = hardGraph.nodes.map(node => ({ label: node.label, ...centers.get(node.id)! }))
+    const rows = [...new Set(at.map(node => node.y))].toSorted((a, b) => a - b)
+      .map(y => at.filter(node => node.y === y).toSorted((a, b) => a.x - b.x).map(node => node.label))
+    expect(rows).toEqual([['S'], ['2', '3'], ['4', '5'], ['6', '7'], ['8'], ['T']])
+  })
+
+  it('pushes an outside curve out until it is as far from the nodes it passes as the spacing asks', () => {
+    // 2->7 gets the third lane here and would otherwise come down to 7 too close to 6.
+    const crowded = graphFrom(9, [
+      [1, 2, 1], [2, 3, 1], [3, 4, 1], [4, 5, 1], [5, 6, 1], [6, 7, 1], [7, 8, 1], [8, 9, 1],
+      [1, 3, 1], [2, 9, 1], [3, 9, 1], [1, 4, 1], [2, 6, 1], [2, 7, 1], [4, 8, 1],
+    ])
+    for (const clearance of [24, 36]) {
+      const { centers, lines } = placeNetwork(crowded, { ...spacing, clearance }, 'right')
+
+      for (const edge of crowded.edges.filter(({ id }) => lines.get(id)!.outside)) {
+        const { curve } = lines.get(edge.id)!
+        for (const [id, center] of centers) {
+          if (id === edge.from || id === edge.to) continue
+          for (let step = 0; step <= 40; step++) {
+            const { x, y } = pointOn(curve, step / 40)
+            expect(Math.hypot(x - center.x, y - center.y), `${edge.from}->${edge.to} near ${id}`).toBeGreaterThanOrEqual(clearance)
+          }
+        }
       }
     }
   })
