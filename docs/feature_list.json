@@ -2568,7 +2568,7 @@
     {
       "id": "HOST-AUTH",
       "title": "Host registration and login",
-      "status": "todo",
+      "status": "in_progress",
       "requirements": [
         "FR-002",
         "FR-006",
@@ -2588,17 +2588,17 @@
         "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
         "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
         "Accounts have an email and no display name (owner, 2026-12-24). The password hash is kept apart from app_user, so an account can have a password, a Google login, or both.",
-        "Passwords (owner, 2026-12-24, after NIST SP 800-63B-4): at least 15 characters, because there is no second factor, and commonly used ones are refused. Changing it asks for the current password and ends all other sessions. Wrong tries are limited from the first login version, not only in SEC-4.",
+        "Passwords (owner, 2026-12-24): at least 8 characters, with a number and a special character. The owner chose this over NIST SP 800-63B-4, which asks for 15 characters, no character rules, and a list of refused common passwords when there is no second factor. So Password1! is accepted, and the limit on wrong tries is what protects it. Hashed with Argon2id. Changing it asks for the current password and ends all other sessions. Wrong tries are limited from the first login version, not only in SEC-4.",
         "One email, two logins (owner, 2026-12-24): when Google proves an email that has a password account whose email was never verified, that password is deleted and its sessions end before the Google login is added. Otherwise someone could register another person's email first and keep their way in (account pre-hijacking).",
         "Closed unless listed (owner, 2026-12-24): Spring Security's filter chain, which runs before the controllers, asks for a login on every URL that is not listed as open. Open are registering, logging in, /api/join-codes/**, /api/seats/** (which keep the seat cookie), and the handshake of /api/live, where CONNECT decides. Problem previews need a login. The use cases do not change: they already receive the host's ID.",
         "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and host 1 can have an email and password from .env.dev, which is not committed.",
-        "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and sends it in the background, and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker.",
+        "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker: the email goes out on its own few background threads, after the database work is committed and with a time limit, so a slow email service never holds a request, a database connection, or the round timer.",
         "CSRF tokens stay in SEC-1 (WEB-SECURITY). Until then Spring Security's own CSRF check is switched off, because it would refuse every POST, also the players' joins.",
-        "Working beside WEB-7 (owner, 2026-12-24): the backend is built in its own git worktree, on the branch feat/host-auth and with its own database, so unfinished work never reaches the other session. The register and login pages are a WEB-APP step after WEB-7."
+        "Working beside WEB-7 (owner, 2026-12-24): the backend is built on the branch dev, in the same folder as the frontend work, so each step must leave the running frontend working. The register and login pages are a WEB-APP step after WEB-7."
       ],
       "openQuestions": [
         "The 8 hours can end during a game. Proposed, not decided (2026-12-24): the host page warns 10 minutes before, and logging in again there starts a new 8 hours without leaving the game.",
-        "The password hash (Argon2id, which needs one more library, or bcrypt), the list of common passwords, and how many wrong tries are allowed. Settled in the plans of HA-1 and HA-2.",
+        "How many wrong passwords are allowed, and how long the wait is. Settled in the plan of HA-2.",
         "Whether a password account can host before its email is verified.",
         "Proposed, not decided (2026-12-23): Microsoft or GitHub login after Google, and two-factor login last. Spring Security has GitHub built in, and Microsoft with extra settings; a code or link by email, or a passkey, can be the second factor, while an authenticator app needs a library.",
         "Proposed, not decided (2026-12-23): hosting without login. A guest host is recognized by a cookie and keeps their games if they sign up later. It needs a small change to NFR-019, which asks for authentication for host commands, plus limits on guest games and a cleanup of old ones.",
@@ -2609,12 +2609,51 @@
         {
           "id": "HA-1",
           "title": "Accounts and registration",
-          "status": "todo",
+          "status": "in_progress",
           "description": "A new account module: the app_user table, a separate table for password hashes, and registering with an email and a password. Nothing is locked yet, and only Spring Security's password hashing is added, not its filters. The database design documents are updated with the migration.",
           "acceptanceCriteria": [
             "Registering with a new email saves the account and only a hash of the password; the password is never saved, logged, or answered.",
             "The same email in other letter case is the same account and can't be registered twice, also when two requests arrive together.",
-            "A password under 15 characters or a commonly used one is refused with a message that says why."
+            "A password under 8 characters, without a number, or without a special character is refused with a message that says why.",
+            "Every owner ID already in use has a placeholder account before the first registration, so a new account never gets an ID that already owns games."
+          ],
+          "steps": [
+            {
+              "id": "HA-1a",
+              "title": "The email and password rules",
+              "status": "done",
+              "description": "Email and Password in the new account module, each with the sentences for what is wrong (EmailProblem, PasswordProblem). Plain Java: no table, endpoint, or Spring yet.",
+              "acceptanceCriteria": [
+                "An email is saved without spaces around it and in lower case. It follows the pattern of a browser's email input plus a required dot after the @, with at most 254 characters, so it can never carry another receiver or a line break.",
+                "A password has 8 to 128 characters with a number and a punctuation mark or symbol. An emoji counts as one character, and Thai vowel marks and spaces do not count as special.",
+                "Spaces in a password are kept, and the two ways to write a letter such as é are the same password.",
+                "A password never shows in toString() or in an error."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/domain/{Email, EmailProblem, Password, PasswordProblem}.java"
+              ],
+              "tests": [
+                "EmailTest, PasswordTest"
+              ]
+            },
+            {
+              "id": "HA-1b",
+              "title": "Saving accounts (V8)",
+              "status": "todo",
+              "description": "The app_user table and the password table, the placeholder accounts for owner IDs in use, and the adapter that saves an account and its password hash together."
+            },
+            {
+              "id": "HA-1c",
+              "title": "Registering",
+              "status": "todo",
+              "description": "RegisterAccountUseCase and the Argon2id password hasher."
+            },
+            {
+              "id": "HA-1d",
+              "title": "The registration endpoint",
+              "status": "todo",
+              "description": "POST /api/accounts with its errors, the integration test, and the frontend's generated API files."
+            }
           ]
         },
         {
@@ -2624,7 +2663,7 @@
           "description": "Spring Security and Spring Session JDBC, with the session tables in a Flyway migration. Login, logout, and who is logged in. Every other endpoint still works as before.",
           "acceptanceCriteria": [
             "Logging in gives a new session ID in an HttpOnly, Secure, SameSite=Lax cookie; an ID from before the login does not work as a login.",
-            "A wrong password and an unknown email get the same answer, and too many wrong tries are refused for a while.",
+            "A wrong password and an unknown email get the same answer, and too many wrong tries are refused for a while, counted for each account and for each network address: one common password tried once on many accounts never reaches the limit of a single account.",
             "A session stops working after 30 minutes without activity and 8 hours after the login, also when it is active, and it survives a server restart.",
             "After logging out, the old cookie is refused at once.",
             "Changing the password asks for the current one and ends all other sessions.",
@@ -2635,13 +2674,13 @@
           "id": "HA-3",
           "title": "Locking the host endpoints, with the development host",
           "status": "todo",
-          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews need a login, and every URL not listed as open is closed. The owner columns get their foreign keys, after placeholder accounts for the owner IDs in use.",
+          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews need a login, and every URL not listed as open is closed. The owner columns get their foreign keys to the accounts, whose placeholders come with HA-1.",
           "acceptanceCriteria": [
             "Without a login, a host endpoint answers 401 with the usual error body, and its controller never runs; another host's game or configuration still answers 404.",
             "A new endpoint that nobody listed as open answers 401.",
             "In the dev profile the frontend works unchanged as host 1, with the same games; a real login comes before the header.",
             "Outside the dev profile X-Owner-Id does nothing, and a test proves it.",
-            "The migration keeps every existing row, and a new account's ID never meets a placeholder's."
+            "The migration keeps every existing row."
           ]
         },
         {
@@ -2678,7 +2717,7 @@
             "Asking for a new password gives the same answer, as fast, whether or not the email has an account.",
             "A link works once and only until it expires, and a newer one replaces it.",
             "A new password ends all of the account's sessions.",
-            "When the email service fails, the page can ask again, and nothing else breaks."
+            "When the email service is slow or fails, the page can ask again, and no other request waits for it."
           ]
         }
       ]
