@@ -93,7 +93,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 ## Game Session and Round Lifecycle
 
-- **FR-039** — The system shall display a synchronized countdown before each round begins.
+- **FR-039** — The system shall display a synchronized countdown before each round begins. It runs by itself, and the host may skip the rest of it for everyone; the round then still has its full time limit (owner, 2026-12-23).
 
 - **FR-040** — All players in a round shall receive the same original graph.
 

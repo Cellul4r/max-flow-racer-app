@@ -10,6 +10,8 @@ public enum LiveEventType {
     PLAYER_REMOVED,
     /** The host started a round; data is the round with its countdown, start, and deadline times. */
     COUNTDOWN_STARTED,
+    /** The host skipped the rest of the countdown; data is the round with its new start and deadline times. */
+    COUNTDOWN_SKIPPED,
     /** A round ended; data is its results, with how it ended. */
     ROUND_ENDED,
     /** The last round ended; data is the game's final results. */

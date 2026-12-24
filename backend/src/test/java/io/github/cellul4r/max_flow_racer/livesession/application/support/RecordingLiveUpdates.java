@@ -39,6 +39,9 @@ public final class RecordingLiveUpdates implements LiveUpdatesGateway {
     public record CountdownStarted(long sessionId, SessionRound round) {
     }
 
+    public record CountdownSkipped(long sessionId, SessionRound round) {
+    }
+
     public record RoundEnded(RoundResultsView results) {
     }
 
@@ -88,6 +91,11 @@ public final class RecordingLiveUpdates implements LiveUpdatesGateway {
     @Override
     public void countdownStarted(long sessionId, SessionRound round) {
         announced.add(new CountdownStarted(sessionId, round));
+    }
+
+    @Override
+    public void countdownSkipped(long sessionId, SessionRound round) {
+        announced.add(new CountdownSkipped(sessionId, round));
     }
 
     /** Recorded as the view everyone sees, so tests can compare it with the results pages' views. */

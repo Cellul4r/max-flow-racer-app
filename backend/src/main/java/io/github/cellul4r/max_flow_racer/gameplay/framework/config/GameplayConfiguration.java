@@ -23,6 +23,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoun
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.ChallengeMoveValidation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.MoveValidations;
@@ -136,7 +137,7 @@ public class GameplayConfiguration {
 
     @Bean
     SubmitFinalAnswerUseCase submitFinalAnswerUseCase(AttemptActionRunner actions, FinalAnswerChecker checker,
-            PlayerFinishedGateway playerFinished) {
-        return new SubmitFinalAnswerUseCase(actions, checker, playerFinished);
+            PlayerFinishedGateway playerFinished, WrongFinalAnswerGateway wrongAnswers) {
+        return new SubmitFinalAnswerUseCase(actions, checker, playerFinished, wrongAnswers);
     }
 }

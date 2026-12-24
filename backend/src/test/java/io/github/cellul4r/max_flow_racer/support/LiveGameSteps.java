@@ -120,6 +120,11 @@ public final class LiveGameSteps {
                 .header(OWNER_HEADER, game.host()));
     }
 
+    public ResultActions skipCountdown(Game game, int roundNumber) throws Exception {
+        return mvc.perform(post("/api/sessions/%d/rounds/%d/skip-countdown".formatted(game.id(), roundNumber))
+                .header(OWNER_HEADER, game.host()));
+    }
+
     public ResultActions endRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/end".formatted(game.id(), roundNumber))
                 .header(OWNER_HEADER, game.host()));

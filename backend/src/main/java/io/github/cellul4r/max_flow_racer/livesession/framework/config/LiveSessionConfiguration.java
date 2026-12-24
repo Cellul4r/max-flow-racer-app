@@ -14,6 +14,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoun
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.CreateGameSessionGateway;
@@ -35,6 +36,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.results
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundTimerGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.SkipCountdownGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseIdleGamesUseCase;
@@ -57,11 +59,13 @@ import io.github.cellul4r.max_flow_racer.livesession.application.results.GetGame
 import io.github.cellul4r.max_flow_racer.livesession.application.results.GetRoundResultsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.results.GetScoreboardUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.results.ScoreboardAnnouncer;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.AnnounceWrongAnswerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.EndRoundByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.EndRoundIfAllFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.PlayerFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.RoundEndAnnouncer;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.SkipCountdownUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.RandomJoinCodeGenerator;
@@ -257,6 +261,11 @@ public class LiveSessionConfiguration {
         return new StartRoundUseCase(rounds, clock, live);
     }
 
+    @Bean
+    SkipCountdownUseCase skipCountdownUseCase(SkipCountdownGateway rounds, Clock clock, LiveUpdatesGateway live) {
+        return new SkipCountdownUseCase(rounds, clock, live);
+    }
+
     /**
      * One adapter serves the three ways a round ends, the host's end of a
      * game, and the deadline job's reads. Declared as the class, so a bean that needs only one role finds
@@ -330,6 +339,12 @@ public class LiveSessionConfiguration {
         return new PlayerFinishedUseCase(places, scoreboard, endRound);
     }
 
+    /** WEB-11a: the board again after a wrong final answer, which its line counts. */
+    @Bean
+    AnnounceWrongAnswerUseCase announceWrongAnswerUseCase(RoundPlaceGateway places, ScoreboardAnnouncer scoreboard) {
+        return new AnnounceWrongAnswerUseCase(places, scoreboard);
+    }
+
     @Bean
     GetRoundResultsUseCase getRoundResultsUseCase(LoadEndedRoundsGateway endedRounds, LobbyPlayersGateway players,
             PlayerSeatGateway seats) {
@@ -367,6 +382,12 @@ public class LiveSessionConfiguration {
     @Bean
     PlayerFinishedGateway playerFinishedGateway(PlayerFinishedUseCase finished) {
         return finished::execute;
+    }
+
+    /** Gameplay's "a final answer was wrong": the host's live board counts it (WEB-11a). */
+    @Bean
+    WrongFinalAnswerGateway wrongFinalAnswerGateway(AnnounceWrongAnswerUseCase wrongAnswer) {
+        return wrongAnswer::execute;
     }
 
     /** Gameplay's seat and round lookup: the player behind a seat cookie, and a round of their own game. */

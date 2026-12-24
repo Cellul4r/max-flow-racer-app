@@ -97,6 +97,11 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
         toGame(sessionId, LiveEventType.COUNTDOWN_STARTED, RoundProgressResponse.from(round, clock.instant()));
     }
 
+    @Override
+    public void countdownSkipped(long sessionId, SessionRound round) {
+        toGame(sessionId, LiveEventType.COUNTDOWN_SKIPPED, RoundProgressResponse.from(round, clock.instant()));
+    }
+
     /** Everyone on the topic gets the same results, so no player's line is marked as theirs. */
     @Override
     public void roundEnded(GameSession game, SessionRound round, RoundResults results, List<Participant> players) {

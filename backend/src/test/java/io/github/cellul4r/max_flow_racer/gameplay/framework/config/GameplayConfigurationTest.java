@@ -28,6 +28,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttem
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.SavePlayerAttemptGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.ChallengeMoveValidation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.MoveValidations;
@@ -61,6 +62,7 @@ class GameplayConfigurationTest {
                 .withBean(RoundDoorGateway.class, () -> mock(RoundDoorGateway.class))
                 .withBean(ActiveRoundGateway.class, () -> mock(ActiveRoundGateway.class))
                 .withBean(PlayerFinishedGateway.class, () -> mock(PlayerFinishedGateway.class))
+                .withBean(WrongFinalAnswerGateway.class, () -> mock(WrongFinalAnswerGateway.class))
                 .withBean(PlayerRoundGateway.class, () -> mock(PlayerRoundGateway.class));
     }
 

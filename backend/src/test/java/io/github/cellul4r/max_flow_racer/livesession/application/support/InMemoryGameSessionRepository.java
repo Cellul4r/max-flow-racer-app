@@ -129,6 +129,22 @@ public final class InMemoryGameSessionRepository implements GameSessionRepositor
     }
 
     @Override
+    public RoundControlResult skipCountdown(long sessionId, long hostId, int roundNumber, Instant now) {
+        Optional<GameSession> found = findByIdAndHostId(sessionId, hostId);
+        if (found.isEmpty()) {
+            return new RoundControlResult.NoSession();
+        }
+        Optional<RoundControlResult> refused = found.get().refusalToSkipCountdown(roundNumber)
+                .map(RoundControlResult.Refused::new);
+        if (refused.isPresent()) {
+            return refused.get();
+        }
+        GameSession skipped = found.get().skipCountdown(roundNumber, now);
+        sessions.put(sessionId, skipped);
+        return new RoundControlResult.Done(skipped);
+    }
+
+    @Override
     public void hostLeft(long sessionId, long hostId, Instant now) {
         findByIdAndHostId(sessionId, hostId).ifPresent(game -> sessions.put(sessionId, game.hostLeft(now)));
     }

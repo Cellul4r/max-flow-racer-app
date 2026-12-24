@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 import static io.github.cellul4r.max_flow_racer.support.LiveTestClient.awaitEvent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -30,6 +31,8 @@ import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient.Connection;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+
+import jakarta.servlet.http.Cookie;
 
 /**
  * LS-6c against the real server: the host and the players hear a round's
@@ -87,6 +90,29 @@ class LiveRoundEventsIntegrationTest extends PostgresContainerTest {
                     JsonPath.read(countdown, "$.data." + time), time);
         }
         host.disconnect();
+        alexTab.disconnect();
+    }
+
+    /** The host's "Start now": the phones hear the new start at once, and the round's network opens for its players. */
+    @Test
+    void skippingTheCountdownStartsTheRoundForEveryone() throws Exception {
+        Game game = steps.launch(2);
+        Seat alex = steps.join(game, "Alex");
+        Connection alexTab = live.asPlayer(alex.cookie());
+        BlockingQueue<String> alexHears = alexTab.listen(LiveTopics.game(game.id()));
+        steps.startRound(game, 1).andExpect(status().isOk());
+        Cookie alexCookie = new Cookie("mfr_seat", alex.cookie());
+        mvc.perform(get("/api/seats/me/rounds/1/attempt").cookie(alexCookie)).andExpect(status().isConflict());
+
+        String started = LiveGameSteps.body(steps.skipCountdown(game, 1).andExpect(status().isOk()).andReturn());
+
+        String skipped = awaitEvent(alexHears, "COUNTDOWN_SKIPPED");
+        assertEquals("ACTIVE", JsonPath.read(skipped, "$.data.state"));
+        for (String time : List.of("countdownStartedAt", "startedAt", "deadlineAt")) {
+            assertEquals((String) JsonPath.read(started, "$.rounds[0]." + time),
+                    JsonPath.read(skipped, "$.data." + time), time);
+        }
+        mvc.perform(get("/api/seats/me/rounds/1/attempt").cookie(alexCookie)).andExpect(status().isOk());
         alexTab.disconnect();
     }
 

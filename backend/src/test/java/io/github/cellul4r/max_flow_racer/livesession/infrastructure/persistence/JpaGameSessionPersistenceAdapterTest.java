@@ -200,6 +200,26 @@ class JpaGameSessionPersistenceAdapterTest {
         assertEquals(List.of(List.of(1, 1L, 5, "COUNTDOWN"), List.of(2, 2L, 10, "PENDING")), roundRows(created.id()));
     }
 
+    /** The host's "Start now": the database accepts the round's new times, and only their own host may ask. */
+    @Test
+    void aSkippedCountdownIsSavedAndLoadsBackUnchanged() {
+        GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();
+        long id = created.id();
+        Instant now = WHISTLE.plusSeconds(2);
+        assertEquals(new RoundControlResult.Refused(RoundControlRefusal.ROUND_NOT_STARTED),
+                adapter.skipCountdown(id, HOST, 1, now));
+        GameSession countingDown = change(id, game -> game.startRound(1, 3, WHISTLE));
+
+        assertEquals(new RoundControlResult.NoSession(), adapter.skipCountdown(id, OTHER_HOST, 1, now));
+        assertEquals(Optional.of(countingDown), adapter.findByIdAndHostId(id, HOST));
+
+        GameSession started = adapter.skipCountdown(id, HOST, 1, now).sessionOrThrow();
+
+        assertEquals(countingDown.skipCountdown(1, now), started);
+        assertEquals(Optional.of(started), adapter.findByIdAndHostId(id, HOST));
+        assertEquals(List.of(List.of(1, 1L, 5, "ACTIVE"), List.of(2, 2L, 10, "PENDING")), roundRows(id));
+    }
+
     @Test
     void aWholeGameIsSavedRoundByRoundAndStoresWhenItFinished() {
         GameSession created = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1, 2)).orElseThrow();

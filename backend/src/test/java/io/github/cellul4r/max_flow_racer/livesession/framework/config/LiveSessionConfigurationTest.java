@@ -15,6 +15,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoun
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.LaunchSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.CreateGameSessionGateway;
@@ -34,6 +35,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.results
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.EndRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlaceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundTimerGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.SkipCountdownGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.GameClosedAnnouncer;
@@ -58,6 +60,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.round.EndRoundB
 import io.github.cellul4r.max_flow_racer.livesession.application.round.EndRoundIfAllFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.PlayerFinishedUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.RoundEndAnnouncer;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.SkipCountdownUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.StartRoundUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCodeGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.RandomJoinCodeGenerator;
@@ -107,6 +110,7 @@ class LiveSessionConfigurationTest {
             assertThat(context.getBean(CreateGameSessionGateway.class)).isSameAs(repository);
             assertThat(context.getBean(LoadGameSessionGateway.class)).isSameAs(repository);
             assertThat(context.getBean(StartRoundGateway.class)).isSameAs(repository);
+            assertThat(context.getBean(SkipCountdownGateway.class)).isSameAs(repository);
             assertThat(context.getBean(HostPresenceGateway.class)).isSameAs(repository);
         });
     }
@@ -118,11 +122,12 @@ class LiveSessionConfigurationTest {
     }
 
     @Test
-    void registersTheLaunchGetAndStartRoundUseCases() {
+    void registersTheLaunchGetStartRoundAndSkipCountdownUseCases() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(LaunchSessionUseCase.class);
             assertThat(context).hasSingleBean(GetGameSessionUseCase.class);
             assertThat(context).hasSingleBean(StartRoundUseCase.class);
+            assertThat(context).hasSingleBean(SkipCountdownUseCase.class);
         });
     }
 
@@ -263,6 +268,18 @@ class LiveSessionConfigurationTest {
             assertThat(context).hasNotFailed();
 
             context.getBean(PlayerFinishedGateway.class).playerFinished(5);
+
+            verify(context.getBean(SessionRoundJpaRepository.class)).findPlaceById(5L);
+        });
+    }
+
+    /** Gameplay's "a final answer was wrong" reaches the host's board, which first finds the round's place. */
+    @Test
+    void givesGameplayWhatFollowsAWrongAnswer() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+
+            context.getBean(WrongFinalAnswerGateway.class).wrongFinalAnswer(5);
 
             verify(context.getBean(SessionRoundJpaRepository.class)).findPlaceById(5L);
         });

@@ -101,6 +101,26 @@ class LiveScoreboardIntegrationTest extends PostgresContainerTest {
         alexTab.disconnect();
     }
 
+    @Test
+    void aWrongAnswerShowsOnTheHostsBoardAndThePlayerGoesOnRacing() throws Exception {
+        Game game = steps.launch(1);
+        Seat alex = steps.join(game, "Alex");
+        steps.join(game, "Bo");
+        Connection host = live.asHost(game.host());
+        BlockingQueue<String> hostBoard = host.listen(LiveTopics.host(game.id()));
+        steps.startRound(game, 1).andExpect(status().isOk());
+        steps.skipTheCountdown(game, 1);
+
+        ReferencePlayer.Solved run = solver.playEveryMove(seat(alex), 1);
+        solver.finalAnswer(seat(alex), 1, ReferencePlayer.answerBody(run.position(), run.maxFlow() + 1, run))
+                .andExpect(status().isOk());
+
+        String board = awaitEvent(hostBoard, "SCOREBOARD_CHANGED");
+        assertEquals(List.of("RACING", "RACING"), JsonPath.read(board, "$.data.rows[*].status"));
+        assertEquals(List.of(1, 0), JsonPath.read(board, "$.data.rows[*].wrongFinalAnswers"));
+        host.disconnect();
+    }
+
     private static Cookie seat(Seat seat) {
         return new Cookie("mfr_seat", seat.cookie());
     }

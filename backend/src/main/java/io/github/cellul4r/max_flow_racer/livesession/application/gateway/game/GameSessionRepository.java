@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.application.gateway.game;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.IdleGamesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.SkipCountdownGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.StartRoundGateway;
 
 /**
@@ -23,5 +24,5 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.S
  * </ul>
  */
 public interface GameSessionRepository extends CreateGameSessionGateway, LoadGameSessionGateway,
-        StartRoundGateway, HostPresenceGateway, AbandonedGamesGateway, IdleGamesGateway {
+        StartRoundGateway, SkipCountdownGateway, HostPresenceGateway, AbandonedGamesGateway, IdleGamesGateway {
 }

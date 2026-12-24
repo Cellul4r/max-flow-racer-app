@@ -127,6 +127,43 @@ class SessionRoundTest {
         assertThrows(IllegalStateException.class, () -> started.start(GO));
     }
 
+    /** The host's "Start now": the round starts at once and still runs for its whole time limit. */
+    @Test
+    void skippingTheCountdownStartsTheRoundNowWithItsWholeTimeLimit() {
+        Instant now = WHISTLE.plusSeconds(2);
+
+        SessionRound round = pending().start(WHISTLE).skipCountdown(now);
+
+        assertEquals(round(RoundState.ACTIVE,
+                Optional.of(new RoundTiming(WHISTLE, now, now.plus(Duration.ofMinutes(10)))), Optional.empty()), round);
+        assertTrue(round.isOpenAt(now));
+        assertTrue(round.hasStartedAt(now));
+    }
+
+    @Test
+    void aCountdownThatIsOverHasNothingToSkip() {
+        SessionRound started = pending().start(WHISTLE);
+
+        assertEquals(started, started.skipCountdown(GO));
+        assertEquals(started, started.skipCountdown(STOP));
+    }
+
+    /** Clocks that disagree, or a skip in the very moment the countdown starts, leave the countdown as it is. */
+    @Test
+    void aSkipNotAfterTheCountdownsStartChangesNothing() {
+        SessionRound started = pending().start(WHISTLE);
+
+        assertEquals(started, started.skipCountdown(WHISTLE));
+        assertEquals(started, started.skipCountdown(WHISTLE.minusSeconds(1)));
+    }
+
+    @Test
+    void skippingRejectsARoundThatIsNotRunning() {
+        assertThrows(IllegalStateException.class, () -> pending().skipCountdown(WHISTLE));
+        assertThrows(IllegalStateException.class,
+                () -> ended(new RoundEnding(GO, RoundEndReason.HOST)).skipCountdown(GO));
+    }
+
     @Test
     void stateAtReadsTheTimesNotTheStoredState() {
         SessionRound started = pending().start(WHISTLE);

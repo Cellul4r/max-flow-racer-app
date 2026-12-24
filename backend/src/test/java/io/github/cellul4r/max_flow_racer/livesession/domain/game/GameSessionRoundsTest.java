@@ -163,6 +163,30 @@ class GameSessionRoundsTest {
     }
 
     @Test
+    void skippingTheCountdownStartsTheRunningRoundNow() {
+        GameSession countingDown = lobbyGame(3).startRound(1, PLAYERS, WHISTLE);
+        Instant now = WHISTLE.plusSeconds(2);
+
+        GameSession game = countingDown.skipCountdown(1, now);
+
+        assertEquals(Optional.empty(), countingDown.refusalToSkipCountdown(1));
+        assertEquals(SessionState.IN_ROUND, game.state());
+        assertEquals(countingDown.rounds().get(0).skipCountdown(now), game.rounds().get(0));
+        assertEquals(countingDown.rounds().subList(1, 3), game.rounds().subList(1, 3));
+    }
+
+    /** The same rounds that can't be ended: only a running round has a countdown. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("refusedEnds")
+    void refusesToSkipTheCountdownOfARoundThatIsNotRunning(String situation, GameSession game, int roundNumber,
+            RoundControlRefusal refusal) {
+        assertEquals(Optional.of(refusal), game.refusalToSkipCountdown(roundNumber));
+        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+                () -> game.skipCountdown(roundNumber, ROUND_ONE_GO));
+        assertEquals(refusal.message(), thrown.getMessage());
+    }
+
+    @Test
     void endingRunsTheRoundsChecksOnTheRunningRound() {
         GameSession running = lobbyGame(1).startRound(1, PLAYERS, WHISTLE);
 

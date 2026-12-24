@@ -5,8 +5,8 @@ import java.time.Instant;
 
 /**
  * The three server times written when the host starts a round: the countdown
- * starts, the round starts {@link #COUNTDOWN} later, and it runs until the
- * deadline (FR-039, FR-042). Whether a round is counting down, open, or over
+ * starts, the round starts {@link #COUNTDOWN} later, or sooner if the host
+ * skips the rest, and it runs until the deadline (FR-039, FR-042). Whether a round is counting down, open, or over
  * is read from these times and the server clock, so nothing has to update
  * the round every second.
  */
@@ -40,6 +40,18 @@ public record RoundTiming(Instant countdownStartedAt, Instant startedAt, Instant
         }
         Instant startedAt = now.plus(COUNTDOWN);
         return new RoundTiming(now, startedAt, startedAt.plus(Duration.ofMinutes(timeLimitMinutes)));
+    }
+
+    /**
+     * The times once the host skips the rest of the countdown: the round starts
+     * now and still runs for its whole time limit. A countdown that is over, or
+     * that has only just started, keeps its times.
+     */
+    RoundTiming skippingCountdown(Instant now) {
+        if (!isCountingDownAt(now) || !now.isAfter(countdownStartedAt)) {
+            return this;
+        }
+        return new RoundTiming(countdownStartedAt, now, now.plus(Duration.between(startedAt, deadlineAt)));
     }
 
     /** True before the round starts. */

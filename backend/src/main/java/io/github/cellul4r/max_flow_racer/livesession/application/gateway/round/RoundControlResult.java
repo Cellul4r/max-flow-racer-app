@@ -7,17 +7,18 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 
 /**
- * What the host's start ({@link StartRoundGateway#startRound}) or end
+ * What the host's start ({@link StartRoundGateway#startRound}), skipped
+ * countdown ({@link SkipCountdownGateway#skipCountdown}), or end
  * ({@link EndRoundGateway#endByHost}) of a round found. Like
  * {@code JoinResult}, each outcome knows what it means for the host, so
  * callers need no switch.
  */
 public sealed interface RoundControlResult {
 
-    /** The game with the round started or ended, or the host-facing error that explains why not. */
+    /** The game with the round changed, or the host-facing error that explains why not. */
     GameSession sessionOrThrow();
 
-    /** The round was started or ended, and the game was saved. */
+    /** The round was started or ended, or its countdown skipped, and the game was saved. */
     record Done(GameSession session) implements RoundControlResult {
         public Done {
             if (session == null) {

@@ -30,7 +30,8 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * <p>{@link #startRound} follows the join's pattern: lock the game's row,
  * ask the domain ({@code GameSession#refusalToStart}) with the active players
  * counted under the lock, and write only what it allows. Joins and removals
- * lock the same row, so they take turns with the start. The host leaving and
+ * lock the same row, so they take turns with the start. {@link #skipCountdown}
+ * does the same without the players. The host leaving and
  * returning (LS-7c), and the closing for an absent host (LS-7d) or after too
  * long (LS-8c), lock it the same way, so whichever comes second sees what the
  * first did.
@@ -80,7 +81,21 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
         int players = participants.countBySessionIdAndRemovedAtIsNull(sessionId);
         return game.refusalToStart(roundNumber, players)
                 .<RoundControlResult>map(RoundControlResult.Refused::new)
-                .orElseGet(() -> started(game.startRound(roundNumber, players, now), entity));
+                .orElseGet(() -> saved(game.startRound(roundNumber, players, now), entity));
+    }
+
+    @Override
+    @Transactional
+    public RoundControlResult skipCountdown(long sessionId, long hostId, int roundNumber, Instant now) {
+        Optional<GameSessionEntity> locked = sessions.findLockedByIdAndHostUserId(sessionId, hostId);
+        if (locked.isEmpty()) {
+            return new RoundControlResult.NoSession();
+        }
+        GameSessionEntity entity = locked.get();
+        GameSession game = GameSessionEntityMapper.toDomain(entity);
+        return game.refusalToSkipCountdown(roundNumber)
+                .<RoundControlResult>map(RoundControlResult.Refused::new)
+                .orElseGet(() -> saved(game.skipCountdown(roundNumber, now), entity));
     }
 
     @Override
@@ -166,7 +181,7 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
     }
 
     /** Copies the started round into the locked entity; the commit writes it. */
-    private static RoundControlResult started(GameSession game, GameSessionEntity entity) {
+    private static RoundControlResult saved(GameSession game, GameSessionEntity entity) {
         GameSessionEntityMapper.writeProgress(game, entity);
         return new RoundControlResult.Done(game);
     }

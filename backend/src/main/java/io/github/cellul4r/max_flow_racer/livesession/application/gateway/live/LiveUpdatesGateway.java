@@ -47,6 +47,12 @@ public interface LiveUpdatesGateway {
     void countdownStarted(long sessionId, SessionRound round);
 
     /**
+     * The host skipped the rest of a round's countdown, so the round has
+     * started. It carries its new start and deadline times.
+     */
+    void countdownSkipped(long sessionId, SessionRound round);
+
+    /**
      * A round ended, by the host, its deadline, or everyone finishing; with
      * its ranked results and the game's players for their names and avatars.
      */

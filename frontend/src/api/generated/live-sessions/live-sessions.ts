@@ -1477,7 +1477,79 @@ export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard
 
 
 
-export const getStartRoundUrl = (sessionId: number,
+export const getSkipCountdownUrl = (sessionId: number,
+    roundNumber: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/rounds/${roundNumber}/skip-countdown`
+}
+
+/**
+ * Starts the round now instead of at the end of its 5-second countdown. It still runs for its whole time limit. If the countdown is already over, nothing changes.
+ */
+export const skipCountdown = async (sessionId: number,
+    roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameSessionResponse> => {
+
+  return apiFetch<GameSessionResponse>(getSkipCountdownUrl(sessionId,roundNumber),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSkipCountdownMutationKey = () => ['skipCountdown'] as const;
+
+export const getSkipCountdownMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCountdown>>, TError,SkipCountdownMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof skipCountdown>>, TError,SkipCountdownMutationVariables, TContext> => {
+
+const mutationKey = getSkipCountdownMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipCountdown>>, SkipCountdownMutationVariables> = (props) => {
+          const {sessionId,roundNumber} = props ?? {};
+
+          return  skipCountdown(sessionId,roundNumber,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SkipCountdownMutationResult = NonNullable<Awaited<ReturnType<typeof skipCountdown>>>
+
+    export type SkipCountdownMutationError = ErrorType<ApiErrorResponse>
+    export type SkipCountdownMutationVariables = {sessionId: number;roundNumber: number}
+
+    export const useSkipCountdown = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCountdown>>, TError,SkipCountdownMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof skipCountdown>>,
+        TError,
+        SkipCountdownMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSkipCountdownMutationOptions(options), queryClient);
+    }
+    export const getStartRoundUrl = (sessionId: number,
     roundNumber: number,) => {
 
 

@@ -139,6 +139,16 @@ class StompLiveUpdatesPublisherTest {
     }
 
     @Test
+    void aSkippedCountdownGoesToTheGameWithTheRoundsNewTimes() {
+        SessionRound round = startedSession(3).rounds().getFirst().skipCountdown(WHISTLE.plusSeconds(1));
+
+        publisher.countdownSkipped(3, round);
+
+        verify(broker).convertAndSend("/topic/games/3",
+                new LiveEvent<>(LiveEventType.COUNTDOWN_SKIPPED, 3, NOW, RoundProgressResponse.from(round, NOW)));
+    }
+
+    @Test
     void anEndedRoundGoesToTheGameWithItsResults() {
         GameSession ended = startedSession(3).endRound(1, RoundEndReason.HOST, WHISTLE.plusSeconds(65));
         SessionRound round = ended.rounds().getFirst();

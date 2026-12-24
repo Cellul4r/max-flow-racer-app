@@ -91,6 +91,23 @@ public record SessionRound(int roundNumber, long problemId, int timeLimitMinutes
     }
 
     /**
+     * A copy of the running round that starts now instead of at the end of its
+     * countdown. Once the countdown is over there is nothing left to skip, so
+     * the round stays as it is.
+     */
+    public SessionRound skipCountdown(Instant now) {
+        if (!isRunning()) {
+            throw new IllegalStateException("Round " + roundNumber + " is not running");
+        }
+        RoundTiming skipped = timing.get().skippingCountdown(now);
+        if (skipped.equals(timing.get())) {
+            return this;
+        }
+        return new SessionRound(roundNumber, problemId, timeLimitMinutes, RoundState.ACTIVE, Optional.of(skipped),
+                Optional.empty());
+    }
+
+    /**
      * A copy of the running round, ended. From the deadline on, any end is time up at the
      * deadline, because the round was already over then (FR-045); before it,
      * the round ends now for the given reason.

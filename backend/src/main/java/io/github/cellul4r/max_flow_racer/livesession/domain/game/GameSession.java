@@ -237,6 +237,17 @@ public record GameSession(
         return with(replaced(started), SessionState.IN_ROUND);
     }
 
+    /** Why this round's countdown cannot be skipped now; empty while the round is running, as for its end. */
+    public Optional<RoundControlRefusal> refusalToSkipCountdown(int roundNumber) {
+        return refusalToEnd(roundNumber);
+    }
+
+    /** Starts the running round now instead of at the end of its countdown (see {@link SessionRound#skipCountdown}). */
+    public GameSession skipCountdown(int roundNumber, Instant now) {
+        refuseIfAny(refusalToSkipCountdown(roundNumber));
+        return with(replaced(findRound(roundNumber).orElseThrow().skipCountdown(now)), state);
+    }
+
     /** Why this round cannot be ended now; empty while it is running. */
     public Optional<RoundControlRefusal> refusalToEnd(int roundNumber) {
         Optional<SessionRound> round = findRound(roundNumber);

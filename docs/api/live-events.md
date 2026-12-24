@@ -59,9 +59,10 @@ Every event has the same shape:
 | `AVATAR_CHANGED` | game | A player picks another avatar | `LobbyPlayerResponse` |
 | `PLAYER_REMOVED` | game | The host removes a player, or a player leaves the lobby, by themselves (LS-9) or by joining another game from the same browser. That player first gets the ERROR frame above on each of their connections. | `{playerId}` |
 | `COUNTDOWN_STARTED` | game | The host starts a round's 5-second countdown (FR-038, FR-039) | `RoundProgressResponse` `{roundNumber, timeLimitMinutes, state, countdownStartedAt, startedAt, deadlineAt, endedAt, endReason}` |
+| `COUNTDOWN_SKIPPED` | game | The host starts the round without waiting for the rest of its countdown (WEB-11a, FR-039). Its start is now, and its deadline a whole time limit later. | `RoundProgressResponse`, with state `ACTIVE` |
 | `ROUND_ENDED` | game | A round ends: by the host (`HOST`), on time (`TIME_UP`), or once everyone has finished (`ALL_FINISHED`) (FR-043, FR-044, FR-048) | `RoundResultsResponse` `{sessionId, roundNumber, timeLimitMinutes, endReason, endedAt, myPlayerId, rows}`, with `myPlayerId` always null |
 | `GAME_FINISHED` | game | The last round ends, right after its `ROUND_ENDED` (FR-047) | `GameResultsResponse` `{sessionId, title, state, myPlayerId, endedRounds, standings}`, with `myPlayerId` always null |
-| `SCOREBOARD_CHANGED` | host | A player's final answer is verified, so the running round's board changes (FR-081) | `ScoreboardResponse` `{sessionId, roundNumber, rows, standings}`. Players still racing are rows with status `RACING` and 0 points. |
+| `SCOREBOARD_CHANGED` | host | A player gives a final answer, right or wrong, so the running round's board changes (FR-081). A wrong one only raises that row's `wrongFinalAnswers` (WEB-11a). | `ScoreboardResponse` `{sessionId, roundNumber, rows, standings}`. Players still racing are rows with status `RACING` and 0 points. |
 | `PLAYER_CONNECTION` | host | A player's first connection opens (`true`) or their last one closes (`false`) (FR-095) | `{playerId, connected}` |
 | `HOST_BACK` | game | The host watches the game's host topic again after being away for at least the 2-minute grace, so players had been told to wait (LS-7c, FR-105). A host back within the grace says nothing. | `{}` |
 | `HOST_AWAY` | game | The host has been away for the 2-minute grace, so players wait for them (LS-7d, FR-106). Sent once per absence; a running round goes on. | `{hostAwaySince, closesAt}`: `closesAt` is 7 minutes after `hostAwaySince`, when the game closes at the earliest |
@@ -84,7 +85,7 @@ Events are not stored or replayed. A browser that connects late, reloads, or los
 | Events | Host reads | Player reads |
 | --- | --- | --- |
 | `PLAYER_JOINED`, `AVATAR_CHANGED`, `PLAYER_REMOVED`, `PLAYER_CONNECTION` | `GET /api/sessions/{id}/players` (with `connected`) | `GET /api/seats/me` |
-| `COUNTDOWN_STARTED`, `ROUND_ENDED`'s round state | `GET /api/sessions/{id}` | `GET /api/seats/me` |
+| `COUNTDOWN_STARTED`, `COUNTDOWN_SKIPPED`, `ROUND_ENDED`'s round state | `GET /api/sessions/{id}` | `GET /api/seats/me` |
 | `ROUND_ENDED` | `GET /api/sessions/{id}/rounds/{n}/results` | `GET /api/seats/me/rounds/{n}/results` |
 | `GAME_FINISHED`, `GAME_CLOSED` | `GET /api/sessions/{id}/results` | `GET /api/seats/me/results` |
 | `SCOREBOARD_CHANGED` | `GET /api/sessions/{id}/rounds/{n}/scoreboard` | (host only) |
