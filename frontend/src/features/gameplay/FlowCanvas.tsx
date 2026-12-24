@@ -42,9 +42,9 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
   /** Also show edges with capacity 0. */
   showZero: boolean
   mode?: CanvasMode
-  /** The path so far, empty with only S on it, or null before the player starts one. */
+  /** The path so far, empty with only S on it, or null before the player starts one. Or the path of the move they look at. */
   path: ResidualEdge[] | null
-  /** The attempt is over: nothing can be chosen any more. */
+  /** Nothing can be chosen: the attempt is over, or the player looks at an earlier move. */
   locked?: boolean
   selectedNodes?: number[]
   selectedEdges?: number[]
@@ -65,14 +65,20 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     if (flow && fit) void flow.setViewport(fit)
   }, [flow, fit])
   useTouchViewport(container, flow)
-  // The next path starts at S. When the button that ended the last one is gone, the keyboard goes on there.
-  const hadPath = useRef(false)
+  // The next path starts at S. When the button that ended the last one, or a look back, is gone, the keyboard goes on there.
+  const waiting = path === null && !locked
+  const wasWaiting = useRef(true)
   useEffect(() => {
-    if (hadPath.current && path === null && document.activeElement === document.body) {
+    const again = waiting && !wasWaiting.current
+    wasWaiting.current = waiting
+    if (!again) return
+    // React Flow draws the nodes a moment later, and until then S may still be off.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return
       container.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${graph.source}"] button`)?.focus({ preventScroll: true })
-    }
-    hadPath.current = path !== null
-  }, [path, graph.source])
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [waiting, graph.source])
 
   const originalView = mode === 'cut'
   const onPath = mode === 'augment' ? path : null
@@ -99,7 +105,8 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     },
   }))
 
-  const shows = (key: string) => showZero || snapshot[key] > 0
+  // The path of a saved move shows whole, also where nothing is left on it.
+  const shows = (key: string) => showZero || snapshot[key] > 0 || !!onPath?.some(edge => edge.key === key)
   const edges: DrawnEdge[] = !layout ? [] : residualEdges(graph)
     .filter(edge => originalView ? edge.direction === 'FORWARD' : shows(edge.key))
     .map(edge => {

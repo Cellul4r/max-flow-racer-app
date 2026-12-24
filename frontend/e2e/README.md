@@ -9,7 +9,7 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 
 - A move in its three steps, with exact edges and backward edges, on 320px and 390px phones, a 768px tablet, and a 1440px desktop.
 - A wrong Guided move that shakes and leads to its field, and right and wrong Challenge moves that look and read the same.
-- Undo back to the exact network, and the final answer with its checks.
+- Undo right after a move, and the final answer with its checks.
 - A whole move with the keyboard alone, without losing the focus, and one by touch.
 - Typed numbers that survive the steps, and the questions before something is cleared.
 - "Submit solution", which waits for the move, room for a timer in the bar, and "Join game".
@@ -25,6 +25,14 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 - After a move both directions of an edge show side by side and nothing else moves.
 - Dragging, zooming, pinching, "Fit", and moving a node into view when it gets the keyboard focus.
 - Line styles that differ by more than color.
+
+`move-history.spec.ts` covers the list of moves and looking back, on a phone and a computer:
+
+- A move's exact numbers and its whole path, while the network and the list stay in place and nothing changes.
+- "Continue from here", Undo and Redo, undone moves that stay until a new move is saved, and moves that only open after the end.
+- An unsaved move and a started final answer that are still there after looking back.
+- A right and a wrong Challenge move that give the same list and the same look back.
+- 15 moves at 320px, 390px, 768px, and 1440px in both themes, a look back with the keyboard alone, and one by touch.
 
 `final-submission.spec.ts` covers the three-step answer panel, fixed S/selectable T, original-capacity edge selection, exact residual-view restoration, dotted candidates, the lines of the path strip, and responsive light/dark layouts.
 

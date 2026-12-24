@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextEdges, pathNodes, pathOriginals, reachedSink } from './path'
+import { movePath, nextEdges, pathNodes, pathOriginals, reachedSink } from './path'
 import { residualEdges, startingSnapshot, withEdits } from './residual'
 import type { ResidualEdge } from './residual'
 import { ruleExamples } from './ruleExamples'
@@ -43,5 +43,11 @@ describe('picking a path', () => {
 
   it('lists the original edges under the path, in path order', () => {
     expect(pathOriginals(graph, path('2:FORWARD', '3:BACKWARD', '4:FORWARD')).map(edge => edge.id)).toEqual([2, 3, 4])
+  })
+})
+
+describe('the path of a saved move', () => {
+  it('gives its edges in order, for the list and the board', () => {
+    expect(movePath(graph, moves['S-2-T'])).toEqual(path('1:FORWARD', '4:FORWARD'))
   })
 })

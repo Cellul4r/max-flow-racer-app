@@ -1,4 +1,4 @@
-import type { Edge, Graph } from '@/api/generated/models'
+import type { Edge, Graph, MoveRequest } from '@/api/generated/models'
 import { residualEdges } from './residual'
 import type { ResidualEdge, Snapshot } from './residual'
 
@@ -22,4 +22,10 @@ export function nextEdges(graph: Graph, snapshot: Snapshot, path: ResidualEdge[]
 /** The original edges under the path, in path order. A path never uses both directions of one edge. */
 export function pathOriginals(graph: Graph, path: ResidualEdge[]): Edge[] {
   return path.map(({ edge }) => graph.edges.find(original => original.id === edge)!)
+}
+
+/** The edges of a saved move, in path order. */
+export function movePath(graph: Graph, move: MoveRequest): ResidualEdge[] {
+  const edges = residualEdges(graph)
+  return move.path.map(id => edges.find(edge => edge.edge === id.edge && edge.direction === id.direction)!)
 }

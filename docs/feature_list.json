@@ -2297,13 +2297,16 @@
             {
               "id": "WEB-7d",
               "title": "Move history",
-              "status": "todo",
-              "description": "The list of moves: a sheet opened from 'Moves' on a phone, a panel under the editor on a desktop. Follows the design of WEB-7c.",
+              "status": "done",
+              "description": "The list of moves with Undo and Redo, looking at the network after any of them, and going on from there (FR-071 to FR-073). All in src/features/gameplay/ for a real round to use (WEB-7h): MoveList shows the history, MovePreview is the panel while looking back, and EditorPlace keeps the editor waiting under it. The rules are the ones of WEB-7a in attempt.ts.",
               "acceptanceCriteria": [
-                "The list starts with 'Start · original graph' and shows each move's path and bottleneck as entered. The current move is labelled 'Current'; undone moves are labelled 'Undone' with a dashed outline and can still be opened.",
-                "Tapping a move previews its network read-only, with 'Continue from here' and 'Back to current'; previewing changes nothing.",
-                "Undo is off at Start and Redo is off when nothing is undone. While a move is undone, a note says 'Recording a new move removes undone moves.'",
-                "'Restart' shows only in Challenge Mode, and no move has a correctness mark in either mode (FR-075)."
+                "The list starts with 'Start / Original network' and shows each move's path and bottleneck as entered, as stops on one line: solid up to the current move, dashed after it. The current move says 'Current'; undone moves say 'Undone', have a dashed circle, and can still be opened.",
+                "On a phone the list is a sheet opened from 'Moves', at the current move; on a computer it is under the editor. Undo and Redo stay above it while a long list scrolls. Undo is off at Start and Redo is off when nothing is undone. While a move is undone, a note says 'A new move removes the undone ones.'",
+                "Tapping a row shows that move's network read-only, with the numbers exactly as typed and its path in blue, also over an edge that is now 0 (the owner's choice). On a phone the list closes and a small sheet takes the editor's place (the owner's choice); the network keeps its place, and on a computer so does the list.",
+                "Looking back changes nothing: an unsaved move and a started final answer are still there after 'Back to current'. 'Continue from here' makes that move the current one, the later ones become 'Undone', and typed numbers are asked about first. The current move, and every move after the end, only has 'Back'.",
+                "No move has a correctness mark in either mode, and a right and a wrong Challenge move give the same list and the same look back, compared as HTML (FR-075).",
+                "'Restart' is not in the playground, because 'Start again' does the same there (the owner's choice). It comes with a real round, WEB-7h.",
+                "It fits 320, 390, 768 and 1440px with 15 moves, with every row and button at least 44px high, and passes the contrast checks in light and dark. A look back works with the keyboard alone, and the focus is never lost (NFR-045)."
               ]
             },
             {
@@ -2354,6 +2357,7 @@
                 "Each action has its own clientActionId, and only a retry after a lost reply sends the same one again.",
                 "A 409 reads the attempt again and shows the server's sentence. A wrong Guided move opens the step named by errors[].field.",
                 "Challenge Mode shows the number of incorrect final submissions, and the points lost only when penalties are on.",
+                "In Challenge Mode the list of moves has 'Restart', which clears it after a question. The round's time and the number of incorrect final submissions stay (FR-069, FR-074).",
                 "After a right final answer the player sees 'You finished!', their time and the round's time left. When the round ends, the board closes, also in the middle of a move.",
                 "Checked against a real backend, with a phone-sized player page."
               ]

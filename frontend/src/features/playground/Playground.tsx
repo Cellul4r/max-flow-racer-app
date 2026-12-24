@@ -1,16 +1,19 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { House, RotateCcw, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import type { MoveRequest } from '@/api/generated/models'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { currentSnapshot, startAttempt, submitMove, undo } from '@/features/gameplay/attempt'
+import { moveToStep, redo, snapshotAt, startAttempt, submitMove, undo, visibleHistory } from '@/features/gameplay/attempt'
+import type { Attempt, AttemptResult } from '@/features/gameplay/attempt'
 import { BoardFrame } from '@/features/gameplay/BoardFrame'
 import { EdgeLegend } from '@/features/gameplay/EdgeLegend'
 import { MoveEditor } from '@/features/gameplay/MoveEditor'
 import { MoveCount, MoveList } from '@/features/gameplay/MoveList'
+import { EditorPlace, MovePreview } from '@/features/gameplay/MovePreview'
 import type { Mode } from '@/features/gameplay/moves'
+import { movePath } from '@/features/gameplay/path'
 import { Question } from '@/features/gameplay/Question'
 import { useMove } from '@/features/gameplay/useMove'
 import { cn } from '@/lib/utils'
@@ -32,9 +35,16 @@ export function Playground() {
   const submission = useFinalSubmission(attempt, move.path !== null, setAttempt)
   const [showZero, setShowZero] = useState(false)
   const [movesOpen, setMovesOpen] = useState(false)
+  // The move the player is looking at; its step is null for the start.
+  const [viewed, setViewed] = useState<{ step: number | null } | null>(null)
+  const preview = useRef<HTMLElement>(null)
   // The mode to start over in, while the player is asked about it.
   const [restart, setRestart] = useState<Mode | null>(null)
   const finished = attempt.status !== 'SOLVING'
+  const viewedMove = visibleHistory(attempt).find(entry => entry.step === viewed?.step)
+  // Looking back shows that move's network and path, in place of whatever the player was doing.
+  const stage = viewed ? null : submission.stage
+  const viewedPath = viewedMove ? movePath(graph, viewedMove.move) : null
 
   function saveMove(request: MoveRequest) {
     const result = submitMove(attempt, request)
@@ -43,19 +53,27 @@ export function Playground() {
     return null
   }
 
-  function undoLast() {
+  /** Undo, Redo, and "Continue from here": the player goes on from another move in their list. */
+  function goTo(action: (attempt: Attempt) => AttemptResult, said: string) {
     setMovesOpen(false)
     move.dropNumbers(() => {
-      const result = undo(attempt)
+      const result = action(attempt)
       if ('problem' in result) return
       submission.close()
+      setViewed(null)
       setAttempt(result.attempt)
-      move.clear('Move undone.')
+      move.clear(said)
     })
+  }
+
+  function lookAt(step: number | null) {
+    setMovesOpen(false)
+    setViewed({ step })
   }
 
   function startOver(next: Mode) {
     submission.reset()
+    setViewed(null)
     setAttempt(startAttempt(graph, next))
     move.clear()
     setRestart(null)
@@ -71,7 +89,11 @@ export function Playground() {
     <ModeSwitch mode={mode} onChange={next => { after?.(); if (next !== mode) askToStartOver(next) }} />
   )
   const submitButton = (className: string) => (
-    <Button type="button" variant="outline" className={className} disabled={move.path !== null || finished} onClick={submission.open}>Submit solution</Button>
+    <Button type="button" variant="outline" className={className} disabled={move.path !== null || finished || viewed !== null} onClick={submission.open}>Submit solution</Button>
+  )
+
+  const moveList = (
+    <MoveList attempt={attempt} viewed={viewed} onOpen={lookAt} onUndo={() => goTo(undo, 'Move undone.')} onRedo={() => goTo(redo, 'Move redone.')} />
   )
 
   return (
@@ -79,7 +101,7 @@ export function Playground() {
       <BoardFrame
         title="Playground"
         mode={MODES[mode]}
-        half={submission.stage !== null}
+        half={stage !== null}
         menu={close => (
           <>
             {modeSwitch(close)}
@@ -103,27 +125,56 @@ export function Playground() {
             <DialogTrigger asChild>
               <Button type="button" variant="ghost" className="h-11 gap-1.5 px-2">Moves <MoveCount attempt={attempt} /></Button>
             </DialogTrigger>
-            <DialogContent className="p-5 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:motion-safe:[--dialog-away:translateY(100%)]">
+            <DialogContent
+              // At the current move, which may be far down a long list.
+              onOpenAutoFocus={event => {
+                event.preventDefault()
+                ;(event.target as HTMLElement).querySelector<HTMLElement>('[aria-current]')?.focus()
+              }}
+              onCloseAutoFocus={event => {
+                if (!preview.current) return
+                event.preventDefault()
+                preview.current.focus()
+              }}
+              className="flex flex-col overflow-hidden p-5 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:motion-safe:[--dialog-away:translateY(100%)]"
+            >
               <DialogHeader>
                 <DialogTitle className="text-lg font-semibold">Your moves</DialogTitle>
-                <DialogDescription className="sr-only">The moves you saved, the first one on top.</DialogDescription>
+                <DialogDescription className="sr-only">The moves you saved, the first one on top. Open one to see its network.</DialogDescription>
               </DialogHeader>
-              <MoveList attempt={attempt} onUndo={undoLast} />
+              {moveList}
             </DialogContent>
           </Dialog>
         )}
         board={(
           <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">Opening your network…</div>}>
             <FlowCanvas
-              graph={graph} snapshot={currentSnapshot(attempt)} showZero={showZero} mode={submission.stage ?? 'augment'}
-              path={move.path} locked={finished} selectedNodes={submission.nodes} selectedEdges={submission.edges}
-              onNode={submission.stage ? submission.toggleNode : move.tapNode}
-              onEdge={submission.stage ? id => submission.toggleEdge(Number(id)) : move.tapEdge}
+              graph={graph} snapshot={snapshotAt(attempt, viewed ? viewed.step : attempt.head)} showZero={showZero} mode={stage ?? 'augment'}
+              path={viewed ? viewedPath : move.path}
+              locked={finished || viewed !== null} selectedNodes={submission.nodes} selectedEdges={submission.edges}
+              onNode={stage ? submission.toggleNode : move.tapNode}
+              onEdge={stage ? id => submission.toggleEdge(Number(id)) : move.tapEdge}
             />
+            {viewed ? <div aria-hidden className="pointer-events-none absolute inset-0 border-2 border-primary" /> : null}
           </Suspense>
         )}
-        legend={<EdgeLegend original={submission.stage === 'cut'} showZero={showZero} onShowZero={setShowZero} />}
-        editor={submission.stage ? <FinalCheck attempt={attempt} submission={submission} /> : <MoveEditor move={move} whenIdle={submitButton('h-11 px-3 md:hidden')} />}
+        legend={<EdgeLegend original={stage === 'cut'} showZero={showZero} onShowZero={setShowZero} />}
+        editor={(
+          <EditorPlace
+            inUse={move.path !== null || submission.stage !== null}
+            preview={viewed ? (
+              <MovePreview
+                ref={preview}
+                attempt={attempt}
+                step={viewed.step}
+                onBack={() => setViewed(null)}
+                onContinue={() => goTo(from => moveToStep(from, viewed.step), viewedMove ? `You're now at move ${viewedMove.number}.` : "You're now at the start.")}
+              />
+            ) : null}
+          >
+            {submission.stage ? <FinalCheck attempt={attempt} submission={submission} /> : <MoveEditor move={move} whenIdle={submitButton('h-11 px-3 md:hidden')} />}
+          </EditorPlace>
+        )}
         more={(
           <>
             {submission.stage ? null : (
@@ -134,7 +185,7 @@ export function Playground() {
             )}
             <section aria-labelledby="your-moves" className="grid gap-3 border-t p-5">
               <h2 id="your-moves" className="flex items-center gap-2 font-semibold">Your moves <MoveCount attempt={attempt} /></h2>
-              <MoveList attempt={attempt} onUndo={undoLast} />
+              {moveList}
               <p className="text-[13px] text-muted-foreground">{NOT_SAVED}</p>
             </section>
           </>

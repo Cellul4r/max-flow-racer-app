@@ -1,33 +1,120 @@
-import { Undo2 } from 'lucide-react'
-import type { Graph, ResidualEdgeRequest } from '@/api/generated/models'
+import { Eye, Redo2, Undo2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { activeMoves, visibleHistory } from './attempt'
 import type { Attempt } from './attempt'
-import { pathNodes } from './path'
-import { nodeName, residualEdges } from './residual'
+import { movePath, pathNodes } from './path'
+import { nodeName } from './residual'
 
-/** The saved moves, and Undo for the last one. */
-export function MoveList({ attempt, onUndo }: { attempt: Attempt; onUndo: () => void }) {
-  const moves = visibleHistory(attempt).filter(entry => !entry.undone)
+/**
+ * The player's moves as stops on one line, from the start to the last one listed, with Undo and Redo.
+ * The line is dashed after the current move. Nothing here says whether a move was right (FR-075).
+ */
+export function MoveList({ attempt, viewed, onOpen, onUndo, onRedo }: {
+  attempt: Attempt
+  /** The move the player is looking at; its step is null for the start. */
+  viewed: { step: number | null } | null
+  onOpen: (step: number | null) => void
+  onUndo: () => void
+  onRedo: () => void
+}) {
+  const { graph, head } = attempt
+  const moves = visibleHistory(attempt)
+  const someUndone = moves.some(move => move.undone)
+  const solving = attempt.status === 'SOLVING'
   return (
-    <>
-      {moves.length === 0 ? <p className="text-sm text-muted-foreground">Your saved moves show up here.</p> : (
-        <ol>
-          {moves.map(({ step, number, move }) => (
-            <li key={step} className="flex items-center gap-3 border-b py-2.5 text-[15px] last:border-b-0">
-              <span aria-hidden className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">{number}</span>
-              <span className="min-w-0 flex-1 font-medium wrap-anywhere">{movePath(attempt.graph, move.path)}</span>
-              <span className="shrink-0 text-sm text-muted-foreground">Bottleneck <strong className="text-foreground tabular-nums">{move.bottleneck}</strong></span>
-            </li>
-          ))}
-        </ol>
-      )}
-      <Button type="button" variant="outline" className="h-11 w-full" disabled={moves.length === 0 || attempt.status !== 'SOLVING'} onClick={onUndo}>
-        <Undo2 aria-hidden /> Undo last move
-      </Button>
-    </>
+    <div className="flex min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 gap-2">
+        <Button type="button" variant="outline" className="h-11 flex-1" disabled={!solving || head === null} onClick={onUndo}><Undo2 aria-hidden /> Undo</Button>
+        <Button type="button" variant="outline" className="h-11 flex-1" disabled={!solving || !someUndone} onClick={onRedo}><Redo2 aria-hidden /> Redo</Button>
+      </div>
+      {/* The padding leaves room for the rows' focus rings, which this would cut off when it scrolls. */}
+      <ol aria-label="Move history" className="-mx-1 min-h-0 overscroll-contain px-1 py-1 max-md:overflow-y-auto">
+        <Stop
+          title="Start"
+          detail="Original network"
+          current={head === null}
+          viewed={viewed?.step === null}
+          after={moves[0]?.undone ? 'dashed' : moves[0] ? 'solid' : undefined}
+          onOpen={() => onOpen(null)}
+        />
+        {moves.map(({ step, number, move, current, undone }, index) => (
+          <Stop
+            key={step}
+            number={number}
+            title={pathNodes(graph, movePath(graph, move)).map(id => nodeName(graph, id)).join(' → ')}
+            detail={<>Bottleneck <span className="font-semibold tabular-nums">{move.bottleneck}</span></>}
+            current={current}
+            undone={undone}
+            viewed={viewed?.step === step}
+            before={undone ? 'dashed' : 'solid'}
+            after={moves[index + 1]?.undone ? 'dashed' : moves[index + 1] ? 'solid' : undefined}
+            onOpen={() => onOpen(step)}
+          />
+        ))}
+      </ol>
+      {moves.length === 0 ? <p className="text-sm text-muted-foreground">Your saved moves show up here.</p> : null}
+      {someUndone && solving ? <p className="shrink-0 text-[13px] text-muted-foreground">A new move removes the undone ones.</p> : null}
+    </div>
   )
+}
+
+type Line = 'solid' | 'dashed'
+
+/** One row: a circle on the line, and what happened there. */
+function Stop({ number, title, detail, current, undone = false, viewed, before, after, onOpen }: {
+  /** None for the start, which is a small circle. */
+  number?: number
+  title: string
+  detail: ReactNode
+  current: boolean
+  undone?: boolean
+  viewed: boolean
+  before?: Line
+  after?: Line
+  onOpen: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        aria-pressed={viewed}
+        aria-current={current ? 'step' : undefined}
+        onClick={onOpen}
+        className={cn(
+          'relative flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+          viewed ? 'bg-accent text-accent-foreground' : 'hover:bg-interactive-hover active:bg-interactive-pressed',
+        )}
+      >
+        <span aria-hidden className={cn('absolute top-0 left-[1.3125rem] h-1/2', lineOf(before))} />
+        <span aria-hidden className={cn('absolute bottom-0 left-[1.3125rem] h-1/2', lineOf(after))} />
+        <span className="relative grid w-7 shrink-0 place-items-center">
+          <span
+            className={cn(
+              'grid place-items-center rounded-full border-2 text-sm leading-none font-semibold tabular-nums',
+              number === undefined ? 'size-3.5' : 'size-7',
+              current ? 'border-primary bg-primary text-primary-foreground'
+                : undone ? 'border-dashed border-input bg-card text-muted-foreground' : 'border-primary bg-card text-primary',
+            )}
+          >
+            {number === undefined ? null : <><span className="sr-only">Move </span>{number}</>}
+          </span>
+        </span>
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className={cn('text-[15px] leading-snug font-medium wrap-anywhere', undone && !viewed && 'text-muted-foreground')}>{title}</span>
+          <span className={cn('text-[13px] leading-snug', !viewed && 'text-muted-foreground')}>{detail}</span>
+        </span>
+        {current || undone ? <span className={cn('shrink-0 text-[13px] font-semibold', current ? 'text-primary' : 'text-muted-foreground', viewed && 'text-accent-foreground')}>{current ? 'Current' : 'Undone'}</span> : null}
+        {viewed ? <Eye aria-hidden className="size-4.5 shrink-0" /> : null}
+      </button>
+    </li>
+  )
+}
+
+function lineOf(line?: Line) {
+  if (!line) return 'hidden'
+  return line === 'dashed' ? 'border-l-2 border-dashed border-input' : 'border-l-2 border-primary'
 }
 
 /** How many moves count. It pops once when that changes, the same for a right and a wrong Challenge move (FR-075). */
@@ -42,10 +129,4 @@ export function MoveCount({ attempt }: { attempt: Attempt }) {
       {count}
     </span>
   )
-}
-
-/** A move's nodes, such as 'S → A → T'. */
-function movePath(graph: Graph, path: ResidualEdgeRequest[]): string {
-  const edges = path.map(id => residualEdges(graph).find(edge => edge.edge === id.edge && edge.direction === id.direction)!)
-  return pathNodes(graph, edges).map(id => nodeName(graph, id)).join(' → ')
 }

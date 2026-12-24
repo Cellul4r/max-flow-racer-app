@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { board, edgeId, numbersOf, openBoard, residual } from './board'
-import { answer, back, bottleneck, capacity, chooseMode, enterMove, expectMoves, next, path, pick, save, showEmptyEdges, startAgain, submitSolution } from './play'
+import { answer, back, bottleneck, capacity, chooseMode, enterMove, expectMoves, next, path, pick, rows, save, showEmptyEdges, startAgain, submitSolution } from './play'
 import { contrastFailures, theme, tokenColor } from './theme-helpers'
 
 /** Each arrowhead has its line's color, and is filled with it unless the capacity is 0. */
@@ -122,7 +122,7 @@ test('live theme changes preserve incorrect Challenge entries, history and final
     await theme(page, dark)
     await expect(capacity(page, 'B', 'A')).toHaveValue('77')
     await expectMoves(page, 1)
-    await expect(page.getByRole('region', { name: 'Your moves' }).getByRole('listitem')).toContainText('99')
+    await expect(rows(page).last()).toContainText('99')
     await back(page).click()
     await expect(bottleneck(page)).toHaveValue('17')
     await expect(path(page).getByRole('button')).toHaveText(['S', 'B', 'A', 'C', 'T'])

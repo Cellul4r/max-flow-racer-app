@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { board, numbersOf, openBoard, residual, targets } from './board'
 import { enterFinalAnswer } from './final-answer'
-import { answer, back, bottleneck, capacity, chooseMode, editor, enterCapacities, enterMove, expectMoves, next, path, pick, save, showEmptyEdges, startAgain, submitSolution, undoMove } from './play'
-import type { Capacities, Save } from './play'
+import { answer, back, bottleneck, capacity, chooseMode, editor, enterCapacities, enterMove, expectMoves, next, path, pick, save, saveMoves, showEmptyEdges, startAgain, submitSolution, undoMove } from './play'
+import type { Capacities } from './play'
 import { contrastFailures } from './theme-helpers'
 
 const firstPath = ['S', 'A', 'B', 'D', 'T']
@@ -265,37 +265,21 @@ for (const width of [320, 360, 768, 1024]) {
   })
 }
 
-// Four moves that reach the maximum flow, 11.
-const solution: { nodes: string[]; amount: string; edits: Capacities }[] = [
-  { nodes: ['S', 'A', 'C', 'T'], amount: '4', edits: [['S','A','4'],['A','S','4'],['A','C','1'],['C','A','4'],['C','T','0'],['T','C','4']] },
-  { nodes: ['S', 'B', 'D', 'T'], amount: '5', edits: [['S','B','0'],['B','S','5'],['B','D','1'],['D','B','5'],['D','T','2'],['T','D','5']] },
-  { nodes: ['S', 'A', 'C', 'D', 'T'], amount: '1', edits: [['S','A','3'],['A','S','5'],['A','C','0'],['C','A','5'],['C','D','2'],['D','C','1'],['D','T','1'],['T','D','6']] },
-  { nodes: ['S', 'A', 'B', 'D', 'T'], amount: '1', edits: [['S','A','2'],['A','S','6'],['A','B','2'],['B','A','1'],['B','D','0'],['D','B','6'],['D','T','0'],['T','D','7']] },
-]
-
-async function solve(page: Page, button: Save) {
-  for (const [index, move] of solution.entries()) {
-    await enterMove(page, move.nodes, move.amount, move.edits)
-    await save(page, button)
-    await expectMoves(page, index + 1)
-  }
-}
-
 test('a complete Challenge solution is verified only after an explicit flow and cut submission', async ({ page }) => {
   await openBoard(page)
   await chooseMode(page, 'Challenge')
-  await solve(page, 'Save move')
+  await saveMoves(page, 4, 'Save move')
   await expect(page.getByText('Practice complete.', { exact: false })).toHaveCount(0)
   await enterFinalAnswer(page, '11', ['A', 'B'], ['A->C', 'B->D'])
   await page.getByRole('button', { name: 'Submit final answer' }).click()
   await expect(page.getByText('Solution verified locally.', { exact: false })).toBeVisible()
   await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Undo last move', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
 })
 
 test('any minimum cut finishes the game, not only the one next to S', async ({ page }) => {
   await page.goto('/playground')
-  await solve(page, 'Check move')
+  await saveMoves(page, 4)
   await enterFinalAnswer(page, '11', ['A', 'B', 'C', 'D'], ['C->T'])
   await page.getByRole('button', { name: 'Submit final answer' }).click()
   await expect(page.getByRole('alert')).toContainText('The cut is not a minimum cut.')

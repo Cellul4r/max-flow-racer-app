@@ -95,8 +95,8 @@ export const BoardEdge = memo(function BoardEdge({ id, data }: EdgeProps<DrawnEd
   )
 })
 
-function colorOf({ capacity, backward, original, chosen, available }: NonNullable<DrawnEdge['data']>) {
-  if (capacity === 0 && !(original && chosen)) return 'text-(--edge-zero)'
+function colorOf({ capacity, backward, chosen, available }: NonNullable<DrawnEdge['data']>) {
+  if (capacity === 0 && !chosen) return 'text-(--edge-zero)'
   if (backward) return 'text-(--edge-backward)'
   return chosen || available ? 'text-(--graph-selected)' : 'text-(--edge-forward)'
 }

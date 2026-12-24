@@ -131,7 +131,7 @@ export function MoveEditor({ move, whenIdle }: { move: MoveEntry; whenIdle?: Rea
       </form>
       <Question
         ask={move.asking ? {
-          title: 'Clear the numbers you typed?', text: 'A new path starts this move over.',
+          title: 'Clear the numbers you typed?', text: "This move isn't saved yet.",
           stay: 'Keep them', go: 'Clear them', onGo: move.clearNumbers,
         } : null}
         onStay={move.keepNumbers}
