@@ -9,7 +9,7 @@ for (const width of [320, 390, 640, 1440]) {
     await page.route('**/api/game-configurations*', route => route.fulfill({ json: [] }))
     await page.route('**/api/seats/me', route => route.fulfill({ status: 401, json: { message: 'Not in a game' } }))
 
-    for (const path of ['/', '/playground', '/no-such-page', '/host/games']) {
+    for (const path of ['/', '/no-such-page', '/host/games']) {
       await page.goto(path)
       const header = page.getByRole('banner')
       const menu = page.getByRole('button', { name: 'Open navigation menu' })

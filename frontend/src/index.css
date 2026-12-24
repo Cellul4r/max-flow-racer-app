@@ -215,6 +215,11 @@
     }
 }
 
+/* On the board's page a finger that swipes down moves the network: it never reloads the page. */
+html:has([data-board-page]) {
+  overscroll-behavior: none;
+}
+
 /*
  * The lobby's animations are declared with @utility, not as plain classes, because Tailwind builds
  * variants such as motion-safe: only for utilities it knows.

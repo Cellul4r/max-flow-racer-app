@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { FocusEvent, ReactNode, RefObject } from 'react'
 import { Background, Panel, Position, ReactFlow } from '@xyflow/react'
 import type { NodeHandle, ReactFlowInstance, Viewport } from '@xyflow/react'
@@ -27,15 +27,14 @@ const HANDLES: NodeHandle[] = (['source', 'target'] as const).map(type => ({ typ
 
 // A narrower board runs from top to bottom, a wider one from left to right.
 const WIDE = 640
-// Small networks aren't drawn larger than this, and no board is so low that a node is under 44px to tap.
-const LARGEST_SCALE = 1.2
-const SMALLEST_SCALE = 44 / (2 * TAP_RADIUS)
+// Small networks aren't drawn larger than this.
+const LARGEST_SCALE = 1.5
 // Room for the row of buttons above a wide network. On a phone nothing is ever drawn where "Fit" is.
 const BUTTON_ROOM = 52
 
 /**
- * The network to play on, drawn to fit its width. The player pans it with one finger or the mouse, and
- * zooms with two fingers or the buttons.
+ * The network to play on, as large as fits in its frame. The player pans it with one finger or the
+ * mouse, and zooms with two fingers or the buttons.
  */
 export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, locked = false, selectedNodes = [], selectedEdges = [], onNode, onEdge }: {
   graph: Graph
@@ -66,6 +65,14 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     if (flow && fit) void flow.setViewport(fit)
   }, [flow, fit])
   useTouchViewport(container, flow)
+  // The next path starts at S. When the button that ended the last one is gone, the keyboard goes on there.
+  const hadPath = useRef(false)
+  useEffect(() => {
+    if (hadPath.current && path === null && document.activeElement === document.body) {
+      container.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${graph.source}"] button`)?.focus({ preventScroll: true })
+    }
+    hadPath.current = path !== null
+  }, [path, graph.source])
 
   const originalView = mode === 'cut'
   const onPath = mode === 'augment' ? path : null
@@ -136,8 +143,7 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     <div
       ref={container}
       onFocus={reveal}
-      style={{ height: layout ? heightFor(layout, size.width, above) : undefined }}
-      className="relative w-full touch-none bg-(--graph-canvas) [--xy-attribution-background-color:var(--graph-canvas)] [--xy-background-color:var(--graph-canvas)] [&_.react-flow__attribution]:text-[9px]! [&_.react-flow__attribution_a]:text-muted-foreground!"
+      className="relative size-full touch-none bg-(--graph-canvas) [--xy-attribution-background-color:var(--graph-canvas)] [--xy-background-color:var(--graph-canvas)] [&_.react-flow\_\_attribution_a]:text-muted-foreground!"
     >
       {layout && (
         <ReactFlow<DrawnNode, DrawnEdge>
@@ -184,21 +190,13 @@ function BoardButton({ label, onClick, children }: { label: string; onClick: () 
 /** An element's size, up to date before each paint; 0 by 0 until it is on the page. */
 function useSize(ref: RefObject<HTMLElement | null>): Size {
   const subscribe = useCallback((onChange: () => void) => {
-    // In the next frame, because the answer can change this element's height again.
-    const observer = new ResizeObserver(() => requestAnimationFrame(onChange))
+    const observer = new ResizeObserver(onChange)
     observer.observe(ref.current!)
     return () => observer.disconnect()
   }, [ref])
   const width = useSyncExternalStore(subscribe, () => ref.current?.clientWidth ?? 0)
   const height = useSyncExternalStore(subscribe, () => ref.current?.clientHeight ?? 0)
   return useMemo(() => ({ width, height }), [width, height])
-}
-
-/** As tall as the network needs at this width, up to 70% of the screen, and never too low to tap its nodes. */
-function heightFor(layout: BoardLayout, width: number, above: number): string {
-  const scale = Math.min(LARGEST_SCALE, width / layout.width)
-  const [least, most] = [Math.min(SMALLEST_SCALE, scale), scale].map(each => Math.ceil(layout.height * each) + above)
-  return `clamp(${least}px, 70svh, ${most}px)`
 }
 
 /** The view that shows the whole network in the middle of the board, below the room for the buttons. */

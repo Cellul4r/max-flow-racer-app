@@ -2280,14 +2280,18 @@
             {
               "id": "WEB-7c",
               "title": "Phone-first board and move editor",
-              "status": "todo",
-              "description": "The board's frame and the three steps of a move: Path, Bottleneck, Residuals (FR-051 to FR-054). The full design pass of WEB-7. Skills: frontend-design, ui-ux-pro-max, and one modern-web-guidance guide on sheets and the on-screen keyboard.",
+              "status": "done",
+              "description": "The board's frame and the three steps of a move: Path, Bottleneck, Residuals (FR-051 to FR-054), all in src/features/gameplay/ for a real round to use (WEB-7h). BoardFrame is the layout with its slots. useMove holds the move being entered and takes a function that checks and saves it, so it doesn't know who does that. MoveEditor shows the steps, PathStrip draws the path, useKeyboardSpace follows the phone's keyboard, and Question asks before something is lost. The playground's session.ts is gone: useMove and the attempt hold all of it. The final answer keeps its look until WEB-7e; on a phone it takes the lower half.",
               "acceptanceCriteria": [
-                "On a phone: one slim top bar with the timer slot, the mode and 'Moves', then the graph, then the bottom sheet. On a desktop: the graph on the left, the editor in a column on the right.",
-                "The sheet is small on Path (the chosen nodes, 'Clear', 'Next') and grows on Bottleneck and Residuals. While a number is typed, its field stays visible above the phone's keyboard.",
-                "Residual fields start at the current values and nothing is calculated for the player (FR-053, FR-055). Typed values survive moving between steps, and changing the path asks before dropping them.",
-                "A wrong Guided move keeps what was typed and leads to the step to fix; Challenge Mode only says 'Move saved' (FR-066, FR-075).",
-                "It fits 320, 390, 768 and 1440px without sideways scrolling, passes the contrast checks in light and dark, and works with the keyboard alone (NFR-045)."
+                "A phone has one slim bar with the menu, the page's name ('Playground'), the timer slot, the mode and 'Moves', then the network, then the sheet. From 768px the network is on the left and the editor in a column on the right, and the page fills the window without a heading or footer (the owner's choice).",
+                "The sheet is 100px high on Path and covers no node. It grows over the network on Bottleneck and Residuals, and the network keeps its place. A hint takes the place of the step names, so the sheet doesn't change its size.",
+                "The Bottleneck step shows the path with its capacities, all of them at once, because the phone's keyboard covers the network (the owner's choice). Nothing is calculated for the player (FR-053, FR-055).",
+                "On a phone 'Submit solution' swaps with 'Clear' and 'Next'. On a computer it always shows, and during a move it is off with the reason below it (the owner's choice).",
+                "The buttons say 'Check move' in Guided and 'Save move' in Challenge (the owner's choice). A wrong Guided move keeps what was typed and puts the cursor in the field to fix, with the reason on top; the reason and the field shake once for 0.3 seconds, each time (the owner's choice). The network never shakes, reduced motion turns it off, and Challenge shakes only for what it refuses, such as a number that is too large. A right and a wrong Challenge move give the same page, compared as HTML (FR-066, FR-075).",
+                "Residual fields start at the current values. Typed values survive moving between the steps, and a new path, Undo, the mode and 'Start again' ask before anything is lost.",
+                "Every node has at least 44px to tap: on Hard networks 48px at 320 x 658, 46px at 360 x 640, 49px at 390 x 664, 62px at 768 x 1024 and 78px at 1440 x 900. Known limits: 38px on an iPhone SE (375 x 553), where the player can zoom, and a phone held sideways has to scroll.",
+                "The field and its button stay above the phone's keyboard, and the bar stays on the screen. The browser tests only simulate the keyboard; it still has to be checked on a real phone.",
+                "It fits 320, 390, 768 and 1440px without sideways scrolling and passes the contrast checks in light and dark for every step, a mistake, the menu and the questions. A whole move works with the keyboard alone, and the focus is never lost (NFR-045)."
               ]
             },
             {

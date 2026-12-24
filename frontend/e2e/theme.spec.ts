@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { board, edgeId, numbersOf, residual } from './board'
+import { board, edgeId, numbersOf, openBoard, residual } from './board'
+import { answer, back, bottleneck, capacity, chooseMode, enterMove, expectMoves, next, path, pick, save, showEmptyEdges, startAgain, submitSolution } from './play'
 import { contrastFailures, theme, tokenColor } from './theme-helpers'
 
 /** Each arrowhead has its line's color, and is filled with it unless the capacity is 0. */
@@ -16,13 +17,15 @@ async function expectArrowColors(page: Page) {
   expect(await contrastFailures(page.locator('.react-flow__edge-path'), 'stroke', 3)).toEqual([])
 }
 
+/** Every piece of text on the page, in the bar, the network and the editor, with whatever is open over it. */
+const texts = (page: Page) => page.locator('[data-board-page], [data-slot$=content]').locator('a, button, p, label, li, h1, h2, h3, legend, strong, span:not(:has(*))')
+
 for (const width of [320, 390, 768, 1440]) {
   for (const dark of [false, true]) {
-    test(`${dark ? 'dark' : 'light'} palette is readable at ${width}px, including graph arrowheads`, async ({ page, browserName }, testInfo) => {
-      await page.setViewportSize({ width, height: 900 })
+    test(`${dark ? 'dark' : 'light'} palette is readable at ${width}px in every step, including graph arrowheads`, async ({ page, browserName }, testInfo) => {
+      await page.setViewportSize({ width, height: width < 768 ? 664 : 900 })
       await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
-      await page.goto('/playground')
-      await page.getByTestId(residual('C->T')).waitFor()
+      await openBoard(page)
       // OS dark preference must not opt the user in before the theme feature exists.
       await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
       await theme(page, dark)
@@ -31,15 +34,34 @@ for (const width of [320, 390, 768, 1440]) {
       await expect(page.getByTestId(residual('S->A'))).toHaveAttribute('data-available', 'true')
       await expectArrowColors(page)
       await expect(page.locator('.react-flow__edge-path').first()).toHaveCSS('opacity', '1')
-      expect(await contrastFailures(page.locator('.brand, .section-label, .mode-switch button, .network-heading span, [data-testid^="node-"] > span, [data-testid^="residual-"] > span, .graph-caption, .graph-legend, .path-label, .path-chips button, .editor-heading, .step-tabs li, .editor-content p, .selection-summary, .history-empty, .playground-footer'))).toEqual([])
+      expect(await contrastFailures(texts(page))).toEqual([])
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      if (browserName === 'chromium' && (width === 390 || width === 1440)) {
-        await page.screenshot({ path: testInfo.outputPath(`${dark ? 'dark' : 'light'}-${width}.png`), fullPage: true })
-      }
-      await page.getByRole('checkbox', { name: 'Show edges with capacity 0' }).check()
+      await showEmptyEdges(page)
       await expect(page.getByTestId(residual('A->S'))).toHaveText('0')
       await expectArrowColors(page)
       expect(await contrastFailures(numbersOf(page).locator('span'))).toEqual([])
+
+      const picture = async (step: string) => {
+        expect(await contrastFailures(texts(page)), step).toEqual([])
+        if (browserName === 'chromium' && (width === 390 || width === 1440)) await page.screenshot({ path: testInfo.outputPath(`${dark ? 'dark' : 'light'}-${width}-${step}.png`) })
+      }
+      await pick(page, ['A', 'C', 'T'])
+      await picture('path')
+      await next(page).click()
+      await picture('bottleneck')
+      await bottleneck(page).fill('5')
+      await next(page).click()
+      await picture('residuals')
+      await save(page)
+      await expect(page.getByRole('alert')).toBeVisible()
+      await picture('mistake')
+      if (width >= 768) return
+      for (const open of [/^Menu/, /^Moves/, /^Edges/]) {
+        await page.getByRole('button', { name: open }).click()
+        await picture(open.source.slice(1).toLowerCase())
+        await page.keyboard.press('Escape')
+        await expect(page.locator('[data-slot$=content]')).toHaveCount(0)
+      }
     })
   }
 }
@@ -47,11 +69,10 @@ for (const width of [320, 390, 768, 1440]) {
 test('primary states, red validation, focus and modal surfaces retain contrast in both themes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
-    await page.goto('/playground')
-    await page.getByTestId(residual('C->T')).waitFor()
+    await openBoard(page)
     await theme(page, dark)
-    for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
-    const button = page.getByRole('button', { name: 'Enter bottleneck' })
+    await pick(page, ['S', 'A', 'C', 'T'])
+    const button = next(page)
     await expect(button).toHaveCSS('background-color', await tokenColor(page, '--primary'))
     expect(await contrastFailures(button)).toEqual([])
     await button.hover()
@@ -61,58 +82,52 @@ test('primary states, red validation, focus and modal surfaces retain contrast i
     await expect(button).toHaveCSS('background-color', await tokenColor(page, '--primary-pressed'))
     expect(await contrastFailures(button)).toEqual([])
     await page.mouse.up()
-    await page.getByRole('button', { name: 'Edit residual capacities' }).click()
-    const summary = page.locator('.notice.error')
-    await expect(summary).toHaveCSS('color', await tokenColor(page, '--destructive'))
-    expect(await contrastFailures(summary)).toEqual([])
-    expect(await contrastFailures(page.locator('.field-error:not(:empty)'))).toEqual([])
-    await page.getByRole('button', { name: 'Review this field' }).click()
-    const input = page.getByLabel('Bottleneck value')
-    await expect(input).toBeFocused()
-    await expect(input).toHaveCSS('outline-style', 'solid')
-    expect(await contrastFailures(input, 'outline-color', 3)).toEqual([])
-    await page.getByRole('button', { name: 'Reset playground' }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toHaveCSS('background-color', await tokenColor(page, '--surface-elevated'))
-    expect(await contrastFailures(dialog.locator('h2, p'))).toEqual([])
-    await page.getByRole('button', { name: 'Keep working' }).click()
+    // The border of a field shows both the focus and a number to fix, against the surface around it.
+    await expect(bottleneck(page)).toBeFocused()
+    await expect(bottleneck(page)).toHaveCSS('border-top-color', await tokenColor(page, '--ring'))
+    expect(await contrastFailures(bottleneck(page), 'border-top-color', 3)).toEqual([])
+    await button.click()
+    const alert = page.getByRole('alert')
+    await expect(alert).toHaveCSS('color', await tokenColor(page, '--destructive'))
+    expect(await contrastFailures(alert)).toEqual([])
+    await expect(bottleneck(page)).toBeFocused()
+    await expect(bottleneck(page)).toHaveCSS('border-top-color', await tokenColor(page, '--destructive-border'))
+    await expect(bottleneck(page)).toHaveCSS('border-top-width', '2px')
+    expect(await contrastFailures(bottleneck(page), 'border-top-color', 3)).toEqual([])
+    await startAgain(page)
+    const question = page.getByRole('alertdialog')
+    await expect(question).toHaveCSS('background-color', await tokenColor(page, '--surface-elevated'))
+    expect(await contrastFailures(question.locator('h2, p, button'))).toEqual([])
+    await answer(page, 'Cancel')
   }
 })
 
 test('live theme changes preserve incorrect Challenge entries, history and final answers while keeping selected backward edges amber', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/playground')
-  await page.getByRole('button', { name: 'Challenge', exact: true }).click()
-  for (const node of ['S', 'A', 'B', 'D', 'T']) await page.getByTestId(`node-${node}`).click()
-  await page.getByRole('button', { name: 'Enter bottleneck' }).click()
-  await page.getByLabel('Bottleneck value').fill('99')
-  await page.getByRole('button', { name: 'Edit residual capacities' }).click()
-  for (const [a, b, value] of [
+  await openBoard(page)
+  await chooseMode(page, 'Challenge')
+  await enterMove(page, ['S', 'A', 'B', 'D', 'T'], '99', [
     ['S','A','5'], ['A','S','3'], ['A','B','0'], ['B','A','3'],
     ['B','D','3'], ['D','B','3'], ['D','T','4'], ['T','D','3'],
-  ]) await page.getByLabel(`New residual ${a} to ${b}`, { exact: true }).fill(value)
-  await page.getByRole('button', { name: 'Record draft move' }).click()
-  await expect(page.getByLabel('Recorded move count')).toHaveText('1')
-  await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
+  ])
+  await save(page, 'Save move')
+  await expectMoves(page, 1)
+  await submitSolution(page).click()
   await page.getByLabel('Your maximum-flow value').fill('11')
   await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
   await page.getByRole('checkbox', { name: 'Reachable node A', exact: true }).check()
   await page.getByRole('button', { name: 'Back to solving' }).click()
-  for (const node of ['S', 'B', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
-  await page.getByRole('button', { name: 'Enter bottleneck' }).click()
-  await page.getByLabel('Bottleneck value').fill('17')
-  await page.getByRole('button', { name: 'Edit residual capacities' }).click()
-  await page.getByLabel('New residual B to A', { exact: true }).fill('77')
+  await enterMove(page, ['S', 'B', 'A', 'C', 'T'], '17', [['B', 'A', '77']])
   for (const dark of [true, false]) {
     await theme(page, dark)
-    await expect(page.getByLabel('Selected path')).toHaveText('SBACT')
-    await expect(page.getByLabel('Recorded move count')).toHaveText('1')
-    await expect(page.locator('.move-history')).toContainText('99')
-    await expect(page.getByLabel('New residual B to A', { exact: true })).toHaveValue('77')
-    await page.getByRole('button', { name: 'Bottleneck', exact: true }).click()
-    await expect(page.getByLabel('Bottleneck value')).toHaveValue('17')
-    await page.getByRole('button', { name: 'Residuals', exact: true }).click()
-    await expect(page.getByLabel('New residual B to A', { exact: true })).toHaveValue('77')
+    await expect(capacity(page, 'B', 'A')).toHaveValue('77')
+    await expectMoves(page, 1)
+    await expect(page.getByRole('region', { name: 'Your moves' }).getByRole('listitem')).toContainText('99')
+    await back(page).click()
+    await expect(bottleneck(page)).toHaveValue('17')
+    await expect(path(page).getByRole('button')).toHaveText(['S', 'B', 'A', 'C', 'T'])
+    await next(page).click()
+    await expect(capacity(page, 'B', 'A')).toHaveValue('77')
     await expect(page.getByRole('alert')).toHaveCount(0)
     const label = page.getByTestId(residual('B->A')).locator('span')
     await expect(label).toHaveCSS('color', await tokenColor(page, '--edge-backward'))
@@ -120,8 +135,8 @@ test('live theme changes preserve incorrect Challenge entries, history and final
     await expect(page.locator(`[data-id="${edgeId('B->A')}"] .react-flow__edge-path`)).toHaveCSS('stroke', await tokenColor(page, '--edge-backward'))
     await expectArrowColors(page)
   }
-  await page.getByRole('button', { name: 'Record draft move' }).click()
-  await page.getByRole('button', { name: 'Submit solution', exact: true }).click()
+  await save(page, 'Save move')
+  await submitSolution(page).click()
   await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
   await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
   await expect(page.getByRole('checkbox', { name: 'Reachable node A', exact: true })).toBeChecked()
@@ -132,10 +147,9 @@ test('live theme changes preserve incorrect Challenge entries, history and final
 test('hover feedback is subtle and visible without added boxes or movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
-    await page.goto('/playground')
-    await page.getByTestId(residual('C->T')).waitFor()
+    await openBoard(page)
     await theme(page, dark)
-    const button = page.getByRole('button', { name: 'Submit solution', exact: true })
+    const button = submitSolution(page)
     const before = await button.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, box: element.getBoundingClientRect().toJSON(), shadow: getComputedStyle(element).boxShadow }))
     await button.hover()
     await expect(button).not.toHaveCSS('background-color', before.background)
@@ -154,7 +168,7 @@ test('hover feedback is subtle and visible without added boxes or movement', asy
     expect(await contrastFailures(back)).toEqual([])
     await back.click()
     await page.getByTestId('node-S').click()
-    const disabled = page.getByRole('button', { name: 'Enter bottleneck' })
+    const disabled = next(page)
     const disabledBackground = await disabled.evaluate(element => getComputedStyle(element).backgroundColor)
     await disabled.hover({ force: true })
     await expect(disabled).toBeDisabled()

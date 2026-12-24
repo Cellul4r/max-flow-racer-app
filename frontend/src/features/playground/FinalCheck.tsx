@@ -3,20 +3,21 @@ import { ArrowLeft, ArrowRight, Check, Flag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { Graph } from '@/api/generated/models'
+import type { Attempt } from '@/features/gameplay/attempt'
 import { nodeName } from '@/features/gameplay/residual'
-import { isFinished } from './session'
-import type { Session } from './session'
 import type { FinalSubmission } from './useFinalSubmission'
+import './playground.css'
 
 const steps = ['Maximum flow', 'Reachable nodes', 'Minimum-cut edges']
 
-export function FinalCheck({ session, graph, submission }: { session: Session; graph: Graph; submission: FinalSubmission }) {
+export function FinalCheck({ attempt, submission }: { attempt: Attempt; submission: FinalSubmission }) {
+  const { graph } = attempt
   const { stage, form, nodes, edges, feedback } = submission
-  const finished = isFinished(session)
+  const finished = attempt.status !== 'SOLVING'
   const heading = useRef<HTMLHeadingElement>(null)
   const message = useRef<HTMLDivElement>(null)
-  useEffect(() => { heading.current?.focus({ preventScroll: true }) }, [stage])
+  // Also scrolls back up to it, where the sheet or the column scrolls.
+  useEffect(() => { heading.current?.focus() }, [stage])
   useEffect(() => {
     if (feedback) {
       message.current?.focus({ preventScroll: true })
@@ -56,6 +57,7 @@ export function FinalCheck({ session, graph, submission }: { session: Session; g
       {stage !== 'flow' ? <button type="button" className="text-action" disabled={finished} onClick={submission.back}><ArrowLeft size={15} />Back to {stage === 'cut' ? 'reachable nodes' : 'maximum flow'}</button> : null}
       <button type="button" className="text-action" disabled={finished} onClick={submission.close}><ArrowLeft size={15} />Back to solving</button>
     </form>
-    <p className="mode-note">All answers are checked locally only when you submit the final answer.</p>
+    {finished ? <p className="notice success" role="status">Practice complete. Start again to try once more.</p>
+      : <p className="mode-note">All answers are checked locally only when you submit the final answer.</p>}
   </aside>
 }

@@ -3,9 +3,11 @@ import type { Locator, Page } from '@playwright/test'
 import { network } from '../src/features/playground/network'
 import { easyGraph, hardGraph, mediumGraph } from '../src/test/networks'
 import { board, namesIn, nodesOf, numbersOf, openBoard } from './board'
+import { back, bottleneck, capacity, chooseMode, editor, enterMove, expectMoves, next, path, pick, save, showEmptyEdges } from './play'
 import { tokenColor } from './theme-helpers'
 
-const phone = { width: 390, height: 844 }
+// What a phone's browser leaves of its screen: an iPhone 13 here, a small Android and a Galaxy S9+ below.
+const phone = { width: 390, height: 664 }
 const desktop = { width: 1440, height: 900 }
 const { edgeId, residual } = namesIn(hardGraph)
 
@@ -49,16 +51,15 @@ function linesUnderButtons(page: Page) {
 
 for (const [name, graph] of Object.entries({ practice: network, easy: easyGraph, medium: mediumGraph, hard: hardGraph })) {
   test(`${name} network: from S to T, large enough to tap, and nothing covered, on every screen`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 740 })
+    await page.setViewportSize({ width: 320, height: 658 })
     await openBoard(page, name === 'practice' ? '/playground' : `/playground?network=${name}`)
-    await page.getByRole('checkbox', { name: 'Show edges with capacity 0' }).check()
-    for (const size of [{ width: 320, height: 740 }, phone, { width: 768, height: 1024 }, desktop]) {
+    await showEmptyEdges(page)
+    for (const size of [{ width: 320, height: 658 }, { width: 360, height: 640 }, phone, { width: 768, height: 1024 }, desktop]) {
       await page.setViewportSize(size)
-      await board(page).evaluate(element => element.scrollIntoView({ block: 'center' }))
       const at = `at ${size.width}px`
 
-      // S at the top and T at the bottom on phones, left and right on wider screens.
-      const [along, across] = size.width < 640 ? [1, 0] : [0, 1]
+      // S at the top and T at the bottom on phones and tablets, left and right on a computer.
+      const [along, across] = size.width < 1024 ? [1, 0] : [0, 1]
       await expect.poll(async () => {
         const nodes = Object.entries(await places(page)).filter(([id]) => id.startsWith('node-')).toSorted((a, b) => a[1][along] - b[1][along])
         const middle = (nodes[0][1][across] + nodes.at(-1)![1][across]) / 2
@@ -67,22 +68,99 @@ for (const [name, graph] of Object.entries({ practice: network, easy: easyGraph,
       await expect(nodesOf(page)).toHaveCount(graph.nodes.length)
       await expect(numbersOf(page)).toHaveCount(2 * graph.edges.length)
 
+      // Nor by the small sheet, or a button over the network.
       expect(await covered(nodesOf(page)), `nodes ${at}`).toEqual([])
       expect(await covered(numbersOf(page)), `numbers ${at}`).toEqual([])
       expect(await linesUnderButtons(page), `lines ${at}`).toEqual([])
       const taps = await nodesOf(page).evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()).map(({ width, height }) => Math.min(width, height)))
       expect(Math.min(...taps), `tap area ${at}`).toBeGreaterThanOrEqual(44)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `page width ${at}`).toBe(true)
+      expect(await page.evaluate(() => {
+        const { scrollWidth, scrollHeight } = document.documentElement
+        return [scrollWidth <= innerWidth, scrollHeight <= innerHeight]
+      }), `the page fits ${at}`).toEqual([true, true])
     }
   })
 }
 
-async function enterMove(page: Page, bottleneck: string, capacities: [from: string, to: string, capacity: string][]) {
-  await page.getByRole('button', { name: 'Enter bottleneck' }).click()
-  await page.getByLabel('Bottleneck value').fill(bottleneck)
-  await page.getByRole('button', { name: 'Edit residual capacities' }).click()
-  for (const [from, to, capacity] of capacities) await page.getByLabel(`New residual ${from} to ${to}`, { exact: true }).fill(capacity)
-}
+test('the sheet grows over the network, which stays where it is', async ({ page }) => {
+  await page.setViewportSize(phone)
+  await openBoard(page, '/playground?network=hard')
+  const start = await places(page)
+  const top = async () => (await editor(page).boundingBox())!.y
+  const small = await top()
+  expect(phone.height - small).toBeLessThanOrEqual(104)
+
+  await page.getByTestId('node-T').click()
+  await expect(page.getByRole('alert')).toHaveText('Every path starts at S.')
+  expect(await top(), 'a hint takes the place of the step names').toBe(small)
+  await pick(page, ['S', '2', '7', '8', 'T'])
+  expect(await top(), 'nor does a path change its height').toBe(small)
+  await next(page).click()
+  await expect.poll(top).toBeLessThan(small - 60)
+  await bottleneck(page).fill('4')
+  await next(page).click()
+  await expect(capacity(page, 'T', '8')).toBeVisible()
+  expect(await places(page)).toEqual(start)
+  await back(page).click()
+  await back(page).click()
+  await expect.poll(top).toBe(small)
+  expect(await covered(nodesOf(page))).toEqual([])
+})
+
+/** Browsers under test have no phone's keyboard: this reports what one does to the visible part of the page. */
+const keyboard = (page: Page, height: number, scrolled: number) => page.evaluate(([height, scrolled]) => {
+  Object.defineProperties(window.visualViewport!, {
+    height: { configurable: true, get: () => innerHeight - height },
+    offsetTop: { configurable: true, get: () => scrolled },
+  })
+  window.visualViewport!.dispatchEvent(new Event('resize'))
+}, [height, scrolled])
+
+test('the longest path shows all its capacities at once, also above the keyboard and with a mistake', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 658 })
+  await openBoard(page, '/playground?network=hard')
+  await pick(page, ['S', '3', '4', '5', '6', '7', '8', 'T'])
+  await next(page).click()
+  // Nothing hides at a side: the smallest of them is what the player looks for.
+  await expect(path(page)).toHaveText('S63241151461779817T')
+  expect(await path(page).evaluate(strip => strip.scrollWidth <= strip.clientWidth)).toBe(true)
+  await expect(path(page)).toBeInViewport({ ratio: 1 })
+
+  await keyboard(page, 290, 0)
+  await next(page).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect.poll(async () => {
+    const boxes = await Promise.all([page.getByRole('alert'), bottleneck(page), next(page)].map(part => part.boundingBox()))
+    return boxes.every(box => box!.y >= 48 && box!.y + box!.height <= 658 - 290)
+  }).toBe(true)
+})
+
+test("a field stays above the phone's keyboard, with the bar still on the screen", async ({ page }) => {
+  await page.setViewportSize(phone)
+  await openBoard(page, '/playground?network=hard')
+  await pick(page, ['S', '2', '7', '8', 'T'])
+  await next(page).click()
+  const start = await places(page)
+  const visible = async (scrolled: number) => {
+    const [bar, button] = [await page.getByRole('banner').boundingBox(), await next(page).or(page.getByRole('button', { name: 'Check move' })).boundingBox()]
+    return [Math.round(bar!.y), button!.y + button!.height <= phone.height - 290 + scrolled]
+  }
+
+  await keyboard(page, 290, 0)
+  await expect.poll(() => visible(0)).toEqual([0, true])
+  // Safari also scrolls the page a little to reach the field.
+  await keyboard(page, 290, 120)
+  await expect.poll(() => visible(120)).toEqual([120, true])
+  await bottleneck(page).fill('4')
+  await next(page).click()
+  await capacity(page, 'T', '8').focus()
+  await expect(capacity(page, 'T', '8')).toBeInViewport({ ratio: 1 })
+  await expect.poll(() => visible(120)).toEqual([120, true])
+  expect(await places(page), 'the network keeps its size').toEqual(start)
+  // Some iPhones still report the scrolling after the keyboard has closed.
+  await keyboard(page, 0, 24)
+  await expect.poll(async () => (await page.getByRole('banner').boundingBox())!.y).toBe(0)
+})
 
 test('a move on a Hard network by touch: both directions show side by side, and nothing else moves', async ({ browser, browserName }) => {
   test.skip(browserName !== 'chromium', 'Touch emulation is checked in Chromium.')
@@ -92,14 +170,14 @@ test('a move on a Hard network by touch: both directions show side by side, and 
     await openBoard(page, '/playground?network=hard')
     const before = await places(page)
     for (const node of ['S', '2', '7', '8', 'T']) await page.getByTestId(`node-${node}`).tap()
-    await expect(page.getByLabel('Selected path')).toHaveText('S278T')
-    await enterMove(page, '4', [
+    await expect(path(page)).toHaveText('S278T')
+    await enterMove(page, [], '4', [
       ['S', '2', '2'], ['2', 'S', '4'], ['2', '7', '0'], ['7', '2', '4'],
       ['7', '8', '5'], ['8', '7', '4'], ['8', 'T', '13'], ['T', '8', '4'],
     ])
-    await page.getByRole('button', { name: 'Check & record move' }).tap()
+    await page.getByRole('button', { name: 'Check move' }).tap()
 
-    await expect(page.getByLabel('Recorded move count')).toHaveText('1')
+    await expectMoves(page, 1)
     await expect(page.getByTestId(residual('S->2'))).toHaveText('2')
     await expect(page.getByTestId(residual('2->S'))).toHaveText('4')
     // 2->7 is used up: only its backward edge is left, in the middle where the forward edge was.
@@ -108,7 +186,6 @@ test('a move on a Hard network by touch: both directions show side by side, and 
     expect(after[residual('7->2')]).toEqual(before[residual('2->7')])
     const moved = ['S->2', '2->7', '7->8', '8->T'].map(residual)
     for (const [id, place] of Object.entries(before)) if (!moved.includes(id)) expect(after[id], id).toEqual(place)
-    await board(page).evaluate(element => element.scrollIntoView({ block: 'center' }))
     expect(await covered(numbersOf(page))).toEqual([])
   } finally { await context.close() }
 })
@@ -143,7 +220,6 @@ test('a pinch zooms, and Fit works by touch', async ({ browser, browserName }) =
   try {
     const page = await context.newPage()
     await openBoard(page, '/playground?network=hard')
-    await board(page).evaluate(element => element.scrollIntoView({ block: 'center' }))
     const start = await places(page)
     const box = (await board(page).boundingBox())!
     const fingers = (spread: number) => [-1, 1].map((side, id) => ({ id, x: box.x + box.width / 2 + side * spread, y: box.y + box.height / 2 }))
@@ -188,7 +264,7 @@ test('a node or number outside the view moves into it when it gets the keyboard 
 test('edges differ by more than color: dashes, thickness, and an empty arrowhead for capacity 0', async ({ page }) => {
   await page.setViewportSize(phone)
   await openBoard(page, '/playground?network=hard')
-  await page.getByRole('checkbox', { name: 'Show edges with capacity 0' }).check()
+  await showEmptyEdges(page)
   await page.getByTestId('node-S').click()
   await page.getByTestId('node-2').click()
   const look = (name: string) => page.locator(`[data-id="${edgeId(name)}"]`).evaluate(edge => {
@@ -212,17 +288,17 @@ test('edges differ by more than color: dashes, thickness, and an empty arrowhead
   // A 0 is as grey as its line in both directions, so the backward edges that carry something stand out.
   await expect(outline('6->5')).toHaveText('0')
   await expect(outline('6->5')).toHaveCSS('color', await tokenColor(page, '--muted-foreground'))
-  const legend = page.locator('label', { hasText: 'Show edges with capacity 0' }).locator('svg')
+  await page.getByRole('button', { name: 'Edges', exact: true }).click()
+  const legend = page.locator('label', { hasText: 'Show edges with capacity 0' }).filter({ visible: true }).locator('svg')
   await expect(legend.locator('path')).toHaveAttribute('fill', 'none')
 })
 
 test('the longest numbers, which only a wrong Challenge move leaves, stay inside their labels', async ({ page }) => {
   await page.setViewportSize(phone)
   await openBoard(page)
-  await page.getByRole('button', { name: 'Challenge', exact: true }).click()
-  for (const node of ['S', 'A', 'C', 'T']) await page.getByTestId(`node-${node}`).click()
-  await enterMove(page, '4', [['S', 'A', '9999'], ['A', 'S', '9999'], ['A', 'C', '9999'], ['C', 'A', '9999'], ['C', 'T', '999'], ['T', 'C', '999']])
-  await page.getByRole('button', { name: 'Record draft move' }).click()
+  await chooseMode(page, 'Challenge')
+  await enterMove(page, ['S', 'A', 'C', 'T'], '4', [['S', 'A', '9999'], ['A', 'S', '9999'], ['A', 'C', '9999'], ['C', 'A', '9999'], ['C', 'T', '999'], ['T', 'C', '999']])
+  await save(page, 'Save move')
   // One on the path, one that can come next, and the others as usual.
   await page.getByTestId('node-S').click()
   await page.getByTestId('node-A').click()
