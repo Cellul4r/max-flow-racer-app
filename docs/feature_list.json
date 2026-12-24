@@ -2574,23 +2574,112 @@
       ],
       "relatedNonFunctionalRequirements": [
         "NFR-019",
-        "NFR-022"
+        "NFR-022",
+        "NFR-023",
+        "NFR-024"
       ],
-      "description": "Planned after LIVE-SESSION and before WEB-SECURITY. Hosts register, log in, and log out. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, and GC-DUP. Adds an app_user table, foreign keys from owner_user_id columns to it, and a migration plan for existing development rows. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION.",
+      "description": "Planned after LIVE-SESSION and before WEB-SECURITY; the backend may be built beside WEB-7. Hosts register, log in, and log out, with a password or with Google. The authenticated user replaces the temporary X-Owner-Id header in GC-API, PROBLEM-API, GC-DUP, and the live sessions, on HTTP and on the WebSocket. Adds an app_user table and foreign keys to it from the owner_user_id columns and game_sessions.host_user_id. Guests stay anonymous (FR-001). FR-036 is covered only for host ownership; session-control authority comes with LIVE-SESSION. A host is not a kind of login: it is the user who owns the configuration or launched the game.",
       "decisions": [
-        "Login method: a server session in an HttpOnly, Secure, SameSite=Strict cookie, stored in Postgres with Spring Session JDBC (owner, 2026-12-03; JWT was considered and dropped). One server and one database gain nothing from stateless tokens; sessions give instant logout by deleting the row, survive page reloads and server restarts, are shared by several Azure instances, ride on the WebSocket handshake automatically, and match the players' seat cookie. Login creates the session row; Spring Security reads the host's user ID from the session, replacing X-Owner-Id; logout deletes the row; an idle timeout expires it and Spring Session's cleanup job removes expired rows. The SPRING_SESSION and SPRING_SESSION_ATTRIBUTES tables come from a Flyway migration, with Spring's own schema initialization turned off."
+        "Login method: a server session in an HttpOnly, Secure, SameSite=Lax cookie, stored in Postgres with Spring Session JDBC (owner, 2026-12-03; JWT was considered and dropped, and so were a short token with a refresh token on 2026-12-24). One server and one database gain nothing from stateless tokens; sessions give instant logout by deleting the row, survive page reloads and server restarts, are shared by several Azure instances, ride on the WebSocket handshake automatically, and match the players' seat cookie. Login creates the session row; Spring Security reads the host's user ID from the session, replacing X-Owner-Id; logout deletes the row; an idle timeout expires it and Spring Session's cleanup job removes expired rows. The SPRING_SESSION and SPRING_SESSION_ATTRIBUTES tables come from a Flyway migration, with Spring's own schema initialization turned off.",
+        "SameSite is Lax, not the Strict first decided (owner, 2026-12-24): the browser comes back from Google's site, and a Strict cookie would not be sent then. Lax still keeps the cookie out of other sites' POST, PUT, and DELETE requests. The players' seat cookie stays Strict.",
+        "Session length follows OWASP's Session Management Cheat Sheet (owner, 2026-12-24): a session ends after 30 minutes without activity, and 8 hours after the login even when it is active. The server enforces both. Every login gets a new session ID, and there is no 'Keep me logged in'.",
+        "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
+        "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
+        "Accounts have an email and no display name (owner, 2026-12-24). The password hash is kept apart from app_user, so an account can have a password, a Google login, or both.",
+        "Passwords (owner, 2026-12-24, after NIST SP 800-63B-4): at least 15 characters, because there is no second factor, and commonly used ones are refused. Changing it asks for the current password and ends all other sessions. Wrong tries are limited from the first login version, not only in SEC-4.",
+        "One email, two logins (owner, 2026-12-24): when Google proves an email that has a password account whose email was never verified, that password is deleted and its sessions end before the Google login is added. Otherwise someone could register another person's email first and keep their way in (account pre-hijacking).",
+        "Closed unless listed (owner, 2026-12-24): Spring Security's filter chain, which runs before the controllers, asks for a login on every URL that is not listed as open. Open are registering, logging in, /api/join-codes/**, /api/seats/** (which keep the seat cookie), and the handshake of /api/live, where CONNECT decides. Problem previews need a login. The use cases do not change: they already receive the host's ID.",
+        "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and host 1 can have an email and password from .env.dev, which is not committed.",
+        "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and sends it in the background, and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker.",
+        "CSRF tokens stay in SEC-1 (WEB-SECURITY). Until then Spring Security's own CSRF check is switched off, because it would refuse every POST, also the players' joins.",
+        "Working beside WEB-7 (owner, 2026-12-24): the backend is built in its own git worktree, on the branch feat/host-auth and with its own database, so unfinished work never reaches the other session. The register and login pages are a WEB-APP step after WEB-7."
       ],
       "openQuestions": [
-        "Idle timeout and absolute session lifetime, and whether a host's open WebSocket is closed when their session expires or they log out.",
-        "Credential storage and account schema.",
-        "What happens to development rows whose owner_user_id has no matching user.",
-        "Proposed, not decided (2026-12-23): the order of the work. Password login first, then hosting without login, then Google, then Microsoft or GitHub, and two-factor login last. Spring Security has Google and GitHub built in, and Microsoft with extra settings; a code or link by email, or a passkey, can be the second factor, while an authenticator app needs a library.",
+        "The 8 hours can end during a game. Proposed, not decided (2026-12-24): the host page warns 10 minutes before, and logging in again there starts a new 8 hours without leaving the game.",
+        "The password hash (Argon2id, which needs one more library, or bcrypt), the list of common passwords, and how many wrong tries are allowed. Settled in the plans of HA-1 and HA-2.",
+        "Whether a password account can host before its email is verified.",
+        "Proposed, not decided (2026-12-23): Microsoft or GitHub login after Google, and two-factor login last. Spring Security has GitHub built in, and Microsoft with extra settings; a code or link by email, or a passkey, can be the second factor, while an authenticator app needs a library.",
         "Proposed, not decided (2026-12-23): hosting without login. A guest host is recognized by a cookie and keeps their games if they sign up later. It needs a small change to NFR-019, which asks for authentication for host commands, plus limits on guest games and a cleanup of old ones.",
-        "Proposed, not decided (2026-12-23): each login type can be switched on or off for the whole site, and two-factor login per host.",
-        "Proposed, not decided (2026-12-23): once Google login exists, the login cookie needs SameSite=Lax instead of the decided Strict, because the browser comes back from Google's site."
+        "Proposed, not decided (2026-12-23): each login type can be switched on or off for the whole site, and two-factor login per host."
       ],
       "userStories": [],
-      "tasks": []
+      "tasks": [
+        {
+          "id": "HA-1",
+          "title": "Accounts and registration",
+          "status": "todo",
+          "description": "A new account module: the app_user table, a separate table for password hashes, and registering with an email and a password. Nothing is locked yet, and only Spring Security's password hashing is added, not its filters. The database design documents are updated with the migration.",
+          "acceptanceCriteria": [
+            "Registering with a new email saves the account and only a hash of the password; the password is never saved, logged, or answered.",
+            "The same email in other letter case is the same account and can't be registered twice, also when two requests arrive together.",
+            "A password under 15 characters or a commonly used one is refused with a message that says why."
+          ]
+        },
+        {
+          "id": "HA-2",
+          "title": "Password login, logout, and sessions",
+          "status": "todo",
+          "description": "Spring Security and Spring Session JDBC, with the session tables in a Flyway migration. Login, logout, and who is logged in. Every other endpoint still works as before.",
+          "acceptanceCriteria": [
+            "Logging in gives a new session ID in an HttpOnly, Secure, SameSite=Lax cookie; an ID from before the login does not work as a login.",
+            "A wrong password and an unknown email get the same answer, and too many wrong tries are refused for a while.",
+            "A session stops working after 30 minutes without activity and 8 hours after the login, also when it is active, and it survives a server restart.",
+            "After logging out, the old cookie is refused at once.",
+            "Changing the password asks for the current one and ends all other sessions.",
+            "Players still join and play without an account."
+          ]
+        },
+        {
+          "id": "HA-3",
+          "title": "Locking the host endpoints, with the development host",
+          "status": "todo",
+          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews need a login, and every URL not listed as open is closed. The owner columns get their foreign keys, after placeholder accounts for the owner IDs in use.",
+          "acceptanceCriteria": [
+            "Without a login, a host endpoint answers 401 with the usual error body, and its controller never runs; another host's game or configuration still answers 404.",
+            "A new endpoint that nobody listed as open answers 401.",
+            "In the dev profile the frontend works unchanged as host 1, with the same games; a real login comes before the header.",
+            "Outside the dev profile X-Owner-Id does nothing, and a test proves it.",
+            "The migration keeps every existing row, and a new account's ID never meets a placeholder's."
+          ]
+        },
+        {
+          "id": "HA-4",
+          "title": "The host's live connection",
+          "status": "todo",
+          "description": "The WebSocket knows the host from the login cookie of the handshake. Because the browser now sends the login cookie and the seat cookie together, each page says on CONNECT whether it connects as host or as player. docs/api/live-events.md is updated.",
+          "acceptanceCriteria": [
+            "A browser that is logged in as a host and also has a seat is a player on the player's page and the host on the host's page.",
+            "Saying 'host' without a login is refused, and a host can't listen to another host's game.",
+            "While a host page is connected to a game that has not finished, the 30 minutes start again; without one they run out. The 8 hours always end the session.",
+            "Logging out closes the session's live connections, and the host-away rules begin.",
+            "The development host still works on the live connection in the dev profile, and only there."
+          ]
+        },
+        {
+          "id": "HA-5",
+          "title": "Google login",
+          "status": "todo",
+          "description": "Spring Security's OAuth2 login. A Google login is kept by Google's own ID for the user, not by the email. The client secret comes from the environment (NFR-024).",
+          "acceptanceCriteria": [
+            "A first Google login creates an account, and the next one finds the same account, also when the email changed at Google.",
+            "An email that Google has not verified is refused.",
+            "Google login with the email of an unverified password account deletes that password and ends its sessions; with a verified one it adds the login to the same account.",
+            "The session rules are the same as for a password login."
+          ]
+        },
+        {
+          "id": "HA-6",
+          "title": "Verifying the email and forgot password",
+          "status": "todo",
+          "description": "Emails through an email gateway over SMTP, sent in the background. A link holds a random token that is saved only as a digest, works once, and expires.",
+          "acceptanceCriteria": [
+            "Asking for a new password gives the same answer, as fast, whether or not the email has an account.",
+            "A link works once and only until it expires, and a newer one replaces it.",
+            "A new password ends all of the account's sessions.",
+            "When the email service fails, the page can ask again, and nothing else breaks."
+          ]
+        }
+      ]
     },
     {
       "id": "SPECTATE",
@@ -2635,7 +2724,7 @@
         "NFR-023",
         "NFR-025"
       ],
-      "description": "Planned after LIVE-SESSION and HOST-AUTH (owner, 2026-12-03), once every cookie and endpoint exists. Until then the seat and host cookies use SameSite=Strict, which already blocks most cross-site requests, and development runs on one origin through the Vite proxy.",
+      "description": "Planned after LIVE-SESSION and HOST-AUTH (owner, 2026-12-03), once every cookie and endpoint exists. Until then the seat cookie uses SameSite=Strict and the host's cookie SameSite=Lax, which already block most cross-site requests, and development runs on one origin through the Vite proxy.",
       "decisions": [],
       "openQuestions": [
         "Production hosting: whether the frontend and API share one origin on Azure, which decides how much CORS configuration is needed."
