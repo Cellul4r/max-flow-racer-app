@@ -1928,6 +1928,7 @@
         "FR-100",
         "FR-101",
         "FR-103",
+        "FR-108",
         "FR-113"
       ],
       "relatedNonFunctionalRequirements": [
@@ -1977,17 +1978,21 @@
         "After a round the big screen shows how the ranking changed (owner, 2026-12-23, WEB-11a).",
         "Between rounds the big screen shows only the top 5, like Kahoot (owner, 2026-12-23). It was planned as this round's top 5 first, then the game's; since the page moves on by itself, it is one page with the game's top 5 and what stood out in the round. Each player's phone shows their own place, with the full ranking under it (LS-4g).",
         "The game moves on by itself between rounds (owner, 2026-12-23, WEB-11b, FR-047): a round ends, the big screen shows the new ranking and who was fastest for 10 seconds, then the next round's network for the 5 seconds of its countdown, then the round starts. The host may pause the 10 seconds or press 'Start round 3' at once. The host's page counts them, not the server, so no round starts while nobody has that page open and connected; it also waits while the tab is hidden, while the host is asked something, and until the ranking is shown. A start that fails is not tried again by itself.",
-        "After the last round (owner, 2026-12-23) the big screen shows that round's results first, and the host starts the podium with 'Show final results'. Phones get the final results at the same moment the round ends, so they show the round's results, 'Look at the big screen for the winners' and a 'See final results' button. The server doesn't tell phones when the podium starts.",
-        "A game that closed early (owner, 2026-12-23): if the host ended it, the podium is offered as usual. If it closed because the host was away or no round started for 8 hours, the pages show the reason and the ranking without a podium. If no round was played, only the reason.",
+        "After the last round the big screen shows that round only (owner, 2026-12-23 and 2026-12-24): who was fastest, how many solved it, and its top 5, without totals, so the winner stays a surprise. 10 seconds later the podium starts by itself, with 'Pause' and 'Show final results' like between rounds. If only one round was played, the podium comes at once, because that round's results are the final ones. Phones get the final results at the same moment the round ends, so they show the player's own round, 'Look at the big screen for the winners' and a 'See final results' button. The server doesn't tell phones when the podium starts.",
+        "A game that closed early (owner, 2026-12-23): if the host ended it, the podium comes as usual. If it closed because the host was away or no round started for 8 hours, the pages show the reason and the ranking without a podium. If no round was played, only the reason.",
         "Podium (2026-12-23): 3rd, then 2nd, then 1st place, then the full ranking. Players with 0 points are never on it, tied players share a step, and a refresh keeps it open without playing it again.",
+        "Podium extras (owner, 2026-12-24, WEB-11f): the fastest player of the whole game, confetti for 1st place, a drum roll and then a cheer, and a 'Play again' button that opens a new lobby of the same game with a new PIN. The owner chooses the two sound files. The sound follows the lobby music's on/off choice and volume, so one button decides about all sound on the host's page.",
         "Rows that change places are animated with React's own <ViewTransition> (stable in React 19.3), so the motion package isn't needed (2026-12-23, WEB-11a).",
-        "No search box for players (owner, 2026-12-23): a game has at most 25 players, who all fit on the live board (FR-098)."
+        "No search box for players (owner, 2026-12-23): a game has at most 25 players, who all fit on the live board (FR-098).",
+        "WEB-7 comes before the rest of WEB-11 (owner, 2026-12-24), and another agent builds it. Proposed split of the files (2026-12-24): WEB-7 changes src/features/gameplay/, src/features/playground/, src/components/network/, the start and not-found pages, the backend and player-lobby/RoundView.tsx; in PlayerLobbyPage.tsx it changes only what RoundView gets, and WEB-7i adds 'Watch replay' to the page after a round. WEB-11 changes src/features/host-session/, src/features/results/, public/sound/ and the rest of src/features/player-lobby/. If both are ever worked on at once, use two copies of the repository (git worktree), start Playwright only when port 4173 is free, because a second run would quietly use the first one's server and test the wrong code, and don't run api:sync or api:check in both."
       ],
       "openQuestions": [
         "List order: the API lists games by ID; My games sorts by updatedAt, newest first, on the client. Decide whether the API should sort instead.",
         "Duplicate stays hidden until GC-DUP is built.",
         "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
-        "Idea for later (owner, 2026-12-23): the host's big screen replays a player's solution, such as the round winner's, for the whole class. It needs a new backend endpoint and a rule about showing one player's solution to everyone."
+        "Idea for later (owner, 2026-12-23): the host's big screen replays a player's solution, such as the round winner's, for the whole class. It needs a new backend endpoint and a rule about showing one player's solution to everyone.",
+        "WEB-7i: the next round now starts by itself 10 seconds after a round (WEB-11b), and the replay closes when its countdown starts, so a replay between rounds has time for about 5 moves. Decide whether to offer it between rounds, or only after the last round.",
+        "WEB-11: during the last round the live ranking still shows the totals, so the class can guess the winner before the podium. Decide whether it should show only that round's points then, like a contest board that is frozen near the end."
       ],
       "userStories": [],
       "tasks": [
@@ -2241,7 +2246,7 @@
           "id": "WEB-7",
           "title": "One game board: playground and real rounds",
           "status": "in_progress",
-          "description": "One phone-first board for solving a round, used by the playground (/playground) and by a real round (/lobby, on the LS-5 endpoints), with a stopwatch for practice and a replay at the end. Built in steps WEB-7a to WEB-7i, one at a time; the playground keeps working after each one, and each ends with lint, build, the Vitest suite and its Playwright journeys. WEB-7a to WEB-7f don't touch host-session or player-lobby; WEB-7h and WEB-7i do. Not part of WEB-7: the host's live round page and the round and final results pages (LS-4g, LS-6), which are WEB-11.",
+          "description": "One phone-first board for solving a round, used by the playground (/playground) and by a real round (/lobby, on the LS-5 endpoints), with a stopwatch for practice and a replay at the end. Built in steps WEB-7a to WEB-7i, one at a time; the playground keeps working after each one, and each ends with lint, build, the Vitest suite and its Playwright journeys. WEB-7a to WEB-7f don't touch host-session or player-lobby; WEB-7h and WEB-7i do. Not part of WEB-7: the host's live round page and the round and final results pages (LS-4g, LS-6), which are WEB-11. WEB-7 comes before the rest of WEB-11 (owner, 2026-12-24); the decisions say which files belong to which task.",
           "steps": [
             {
               "id": "WEB-7a",
@@ -2450,7 +2455,7 @@
           "id": "WEB-11",
           "title": "Scoreboard and results pages",
           "status": "in_progress",
-          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except that WEB-11a also announces wrong answers to the host. Built test-first in steps WEB-11a to WEB-11e; the owner checks screenshots of WEB-11a (light and dark, projector and phone) before the others start. The first version of WEB-11a looked like an admin dashboard, so it was designed again (owner, 2026-12-23). Shared tables and rules are in src/features/results/. Until WEB-7h nobody can play a real round in the browser, so these pages are tested with fixtures, and WEB-11e checks a whole game on the real backend with a temporary script that plays over HTTP.",
+          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except WEB-11a. After WEB-11a and the first part of WEB-11b, the rest waits for WEB-7 (owner, 2026-12-24). Built test-first, in the order the steps are listed: the end of the game on the big screen (WEB-11b, WEB-11d, WEB-11f), then the phones (WEB-11c, WEB-11e). The owner checks pictures and a clip of the podium before the phones start. The first version of WEB-11a looked like an admin dashboard, so it was designed again (owner, 2026-12-23). Shared tables and rules are in src/features/results/. The automated tests use fixtures, and WEB-11e checks a whole game on the real backend.",
           "steps": [
             {
               "id": "WEB-11a",
@@ -2486,13 +2491,15 @@
               "id": "WEB-11b",
               "title": "Round results on the big screen",
               "status": "in_progress",
-              "description": "What the host's page shows between rounds, and first after the last round (FR-046, FR-047, FR-099, FR-100). WEB-11a already shows how the round changed the game's top 5. Built: who was fastest, how many solved it, who leads, and moving on to the next round by itself. Still to do: the page after the last round.",
+              "description": "What the host's page shows between rounds, and first after the last round (FR-046, FR-047, FR-099, FR-100). WEB-11a already shows how the round changed the game's top 5. Built: who was fastest, how many solved it, who leads, and moving on to the next round by itself. Still to do: the page after the last round, which shares RoundSummary's heading, fastest player and seconds, and lists the round in RankingTable with that round's column only.",
               "acceptanceCriteria": [
                 "The page names the fastest player with their time ('Mai was the fastest!', or 'Only Mai solved it!'), says how many players solved the round, and once the new order shows, who takes the lead or stays on top. If the round's results can't be loaded, the ranking still shows.",
                 "10 seconds after the ranking shows, the next round's countdown starts by itself, once. 'Pause' stops the seconds and 'Continue' goes on from there; 'Start round 3' starts at once, also while paused.",
                 "The seconds stand still while the tab is hidden, the connection is lost, or the host is asked about End game or Exit. They don't begin until the ranking is shown. If the start fails, the page says so and waits for the host.",
                 "Phones say 'Round 3 starts soon' between rounds.",
-                "After the last round the page shows that round's results the same way, and the button is 'Show final results'."
+                "After the last round the page shows that round only: the fastest player, how many solved it, and the best 5 players who solved it, with their place, time and points in that round. It shows no totals and no places in the game. If nobody solved it, there is no list.",
+                "10 seconds later the podium comes by itself: 'Final results in 8', with 'Pause', and 'Show final results' goes on at once. The seconds start once the round's results show, stand still while the tab is hidden, and need no live connection, because the server isn't asked to start anything. If the results can't be loaded, the page says so and the button still works.",
+                "The podium comes at once, without this page, when only one round was played, and when the host ends the game between rounds, because the class has already seen that round."
               ],
               "files": [
                 "frontend/src/features/host-session/{RoundSummary, HostRoundStatusView, HostSessionPage}.tsx, useAutoStart.ts, frontend/src/lib/usePageVisible.ts, frontend/src/features/results/board.ts, frontend/src/features/player-lobby/PlayerLobbyPage.tsx"
@@ -2502,25 +2509,43 @@
               ]
             },
             {
-              "id": "WEB-11c",
-              "title": "Round results on players' phones",
-              "status": "todo",
-              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083).",
-              "acceptanceCriteria": [
-                "The player's own place, points and time come first in large text, then the full ranking with their line marked.",
-                "Results come from ROUND_ENDED and, after a reload, from GET /api/seats/me/rounds/{n}/results. Results of another game played in the same tab are never shown.",
-                "After the last round it says 'Look at the big screen for the winners' and has a 'See final results' button."
-              ]
-            },
-            {
               "id": "WEB-11d",
               "title": "Podium and final ranking on the big screen",
               "status": "todo",
-              "description": "After 'Show final results', and for games that closed early (FR-047, FR-099, FR-108).",
+              "description": "What the host's page shows once the game is over: after the last round's page or instead of it, and for games that closed early (FR-047, FR-099, FR-108). The design pass of the end of the game: the podium is the one main thing on the cobalt stage, and its steps rise like flow filling a pipe. A pure function in results/board.ts turns the server's standings into steps, and a small hook shows the places one after the other. FR-047 is reworded: the podium also starts by itself. Skills: frontend-design, ui-ux-pro-max, and one modern-web-guidance guide on animation.",
               "acceptanceCriteria": [
-                "The podium shows 3rd, 2nd, then 1st place, then the full ranking with a column per round. Under reduced motion everything shows at once.",
-                "Ties share a step, players with 0 points are left out, and it works with fewer than 3 players.",
-                "A game that closed by itself shows the reason and the ranking without a podium; without a finished round, only the reason."
+                "'And the winners are…' stands over three empty steps. 3rd, 2nd and 1st place then rise one after the other, within about 9 seconds and without a click, each with avatar, name and total points. 1st place is the largest and gold, and the heading becomes 'Mai wins!'.",
+                "Tied players share a step ('Mai and An win!'), and a step without a player is left out: after two players in 1st place comes 3rd, as the server ranks them. Players with 0 points are never on it. It works with one or two players.",
+                "Once the winner shows, the full ranking is under the podium: every player, a column per played round and the total. 'Full ranking' scrolls to it. Before that it isn't on the page, so scrolling down gives nothing away.",
+                "A refresh shows the finished podium without playing it again, and the browser's Back button doesn't return to the round's page.",
+                "If nobody has points, the page says 'Nobody scored this time' and shows no podium or ranking.",
+                "A game that closed by itself shows the reason and the ranking, without a podium. Without a played round, or if nobody has points, it shows only the reason.",
+                "If the ranking can't be loaded, the page says so with 'Try again', and the podium starts once it is there.",
+                "The podium fits without scrolling at 1920 x 1080 and 1280 x 720, also with 15-letter names and two players on a step. Everything works at 390px, passes the contrast checks in light and dark, and shows at once under reduced motion. Screen readers hear each place as it appears."
+              ]
+            },
+            {
+              "id": "WEB-11f",
+              "title": "Podium extras",
+              "status": "todo",
+              "description": "The four extras the owner chose on 2026-12-24 (FR-099), on the finished podium of WEB-11d. No new package: the confetti is CSS, and the sound uses the lobby music's player and its remembered choice. 'Play again' launches the game's saved configuration (POST /api/sessions), as My games does. Everything except the sound itself can be built before the owner's two files are there.",
+              "acceptanceCriteria": [
+                "After the winner, the page names the fastest player of the whole game: 'MinCutKing was the fastest: 1:01 in round 2'. It is the quickest right answer of all played rounds; a game with one round leaves out 'in round 1'. The line is missing if a round's results can't be loaded, so it is never wrong.",
+                "Confetti falls once, for about 4 seconds, when 1st place appears: small nodes and arrowheads from the game's drawings, in the stage's colours. It blocks no click, adds no scrollbar, isn't read out, and doesn't show under reduced motion or after a refresh.",
+                "A drum roll plays from the start of the podium until 1st place appears, then a cheer, once. The header shows the sound button again on the last round's page and the podium. Leaving the page stops the sound. If a file is missing or the browser blocks sound, the podium goes on without it.",
+                "The owner chooses public/sound/podium/drum_roll.mp3 (it repeats, so any length works) and public/sound/podium/cheer.mp3 (3 to 8 seconds), both free to use here. They are downloaded only when the sound is on.",
+                "Every ended game offers 'Play again' and 'Back to My games'. 'Play again' opens a new lobby of the saved game as it is now, in the same tab, with a new PIN and nothing left of the old game, and can't be pressed twice. If the saved game was deleted, the page says 'This game is no longer in My games.'; after any other failure, \"The new lobby couldn't be opened. Try again.\""
+              ]
+            },
+            {
+              "id": "WEB-11c",
+              "title": "Round results on players' phones",
+              "status": "todo",
+              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in its own file, player-lobby/RoundResults.tsx. It keeps the 'Watch replay' button of WEB-7i.",
+              "acceptanceCriteria": [
+                "Between rounds the player's place in the game and total come first in large text ('You're in 3rd place'), then what the round gave them ('+780 points, solved in 2:12', or 'You didn't solve round 2'), then the full ranking with their line marked. They have about 10 seconds, so the first two fit on a 390px phone without scrolling, together with 'Round 3 starts soon'.",
+                "The round comes from ROUND_ENDED and, after a reload, from GET /api/seats/me/rounds/{n}/results; places and totals come from GET /api/seats/me/results. Results of another game played in the same tab are never shown. If they can't be loaded, the page still says that the round is over and the next one starts soon.",
+                "After the last round the phone shows only the player's own round, 'Look at the big screen for the winners' and a 'See final results' button: no place, total or ranking, so no phone gives away the winner."
               ]
             },
             {
@@ -2529,8 +2554,9 @@
               "status": "todo",
               "description": "The player's final place and the full ranking (FR-047), then a check on the real backend and the docs.",
               "acceptanceCriteria": [
-                "The player sees their final place and total, then the full ranking with their line marked; the page keeps it after the seat stops working, until it is closed.",
-                "A whole game with several players, played by a script over HTTP on the real backend, shows the same points on the big screen and on a phone."
+                "'See final results' shows the player's final place and total, then the full ranking with their line marked. The page keeps it after the seat stops working, until it is closed.",
+                "A game that closed by itself has no podium, so phones show the reason and the results at once; without a played round, only the reason.",
+                "A whole game with several players on the real backend, from the lobby to the podium, shows the same points on the big screen and on a phone. It is played in the browser, which WEB-7h makes possible; a temporary script may play some of the players over HTTP."
               ]
             }
           ]
