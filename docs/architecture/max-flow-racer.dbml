@@ -3,8 +3,9 @@
 // round_configurations; V2 implements game_sessions and session_rounds; V3 implements
 // participants; V4 implements player_attempts, augmentation_steps, and attempt_commands, whose
 // cross-table keys are checked at commit; V5 adds the round timing, game_sessions.ended_at, and
-// player_attempts.completion_points. Their SQL is authoritative; this broader proposal
-// retains the singular table names and proposed fields of the tables not yet built.
+// player_attempts.completion_points; V8 implements app_users and password_credentials. Their SQL
+// is authoritative; this broader proposal retains the singular table names and proposed fields
+// of the tables not yet built.
 // See entity-relationship-design.md.
 // Identifiers: every table with its own id uses an auto-increment bigint
 // (PostgreSQL BIGINT GENERATED ALWAYS AS IDENTITY), as V1 does; no row ID is a
@@ -39,12 +40,19 @@ Enum final_answer_part {
 
 Table app_user {
   id bigint [pk, increment]
-  display_name text [not null]
+  email text [not null, unique, note: 'Lower case, without spaces around it, at most 254 characters.']
   created_at timestamptz [not null]
   checks {
     `id > 0`
+    `email = lower(btrim(email)) AND char_length(email) BETWEEN 3 AND 254`
   }
-  Note: 'Registered identity with a positive long ID. Authentication provider and credential schema remain undecided. Roles belong to a session.'
+  Note: 'V8 app_users. Registered identity with a positive long ID and no display name. Roles belong to a session. The foreign keys that point here come with HOST-AUTH HA-3.'
+}
+
+Table password_credential {
+  user_id bigint [pk]
+  password_hash text [not null, note: 'Starts with its method, such as $argon2id$; never the password itself.']
+  Note: 'V8 password_credentials. Kept apart from app_user, because an account can also log in without a password.'
 }
 
 Table game_configurations {
@@ -284,6 +292,7 @@ Table augmentation_step {
   Note: 'V4 augmentation_steps. Insert-only, abandoned steps included (NFR-017). No snapshot is stored: loading rebuilds each one from its parent with the move edits, exactly as typed (FR-055, FR-072).'
 }
 
+Ref: password_credential.user_id - app_user.id [delete: cascade]
 Ref: game_configurations.owner_user_id > app_user.id [delete: restrict]
 Ref: graph_problems.owner_user_id > app_user.id [delete: restrict]
 Ref: configuration_round.configuration_id > game_configurations.id [delete: cascade]
@@ -311,6 +320,7 @@ Ref: attempt_command.(attempt_id, reply_head_step_number) > augmentation_step.(a
 
 TableGroup identity {
   app_user
+  password_credential
 }
 
 TableGroup saved_games {

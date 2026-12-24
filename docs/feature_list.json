@@ -2639,8 +2639,22 @@
             {
               "id": "HA-1b",
               "title": "Saving accounts (V8)",
-              "status": "todo",
-              "description": "The app_user table and the password table, the placeholder accounts for owner IDs in use, and the adapter that saves an account and its password hash together."
+              "status": "done",
+              "description": "V8 creates app_users and password_credentials and reserves an account for every owner ID in use. CreateAccountGateway saves an account and its password hash together. Nothing calls it yet: the use case and the bean come with HA-1c, email_verified_at with HA-6, and the foreign keys from saved games with HA-3.",
+              "acceptanceCriteria": [
+                "An account and its password hash are saved together or not at all.",
+                "Of two registrations of one email at the same moment, only the first is saved and the second is told that the email is taken.",
+                "The database itself refuses an email in another form (capitals, spaces around it, over 254 characters) and a password that is not a hash.",
+                "Every owner ID in use gets an account without a password, owner-<id>@dev.invalid, and new accounts get IDs above the highest one. A database without games gets none.",
+                "A password hash never shows in toString(), and a saved Account does not carry it."
+              ],
+              "files": [
+                "backend/src/main/resources/db/migration/V8__create_account_tables.sql",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/{domain, application/gateway, infrastructure/persistence}/"
+              ],
+              "tests": [
+                "AccountTablesMigrationTest, JpaAccountPersistenceAdapterTest, PasswordHashTest, NewAccountTest, AccountTest"
+              ]
             },
             {
               "id": "HA-1c",

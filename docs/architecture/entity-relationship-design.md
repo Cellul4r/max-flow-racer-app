@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, and V7 two more end reasons; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, V7 two more end reasons, and V8 accounts and their password hashes; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -52,10 +52,19 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - Like `HOST_LEFT`, both finish a game with rounds it never started, and `GameSession` refuses a stored reason that contradicts the rounds.
 - A partial index on `launched_at` over games in `LOBBY` or `BETWEEN_ROUNDS` serves the job that closes forgotten games (LS-8c).
 
+[V8](../../backend/src/main/resources/db/migration/V8__create_account_tables.sql) (HOST-AUTH HA-1b) creates `app_users` and `password_credentials` (FR-002). Settled here:
+
+- An account has an email and no display name (owner, 2026-12-24). The email is stored in one form, lower case without spaces around it, so its unique constraint also stops the same email in other letter case. The full email rules are in the domain (`Email`).
+- The password hash is a row of its own, so an account can have a password, a Google login, or both. A check refuses text that does not look like a hash, and deleting an account deletes its password.
+- Every owner ID in use before V8 gets a reserved account, `owner-<id>@dev.invalid`, without a password, and new IDs continue after the highest one. Without this, the first person to register would get ID 1 and with it somebody's games. A database without games gets none.
+- The adapter saves the account and its hash in one transaction with `INSERT ... ON CONFLICT (email) DO NOTHING`, so of two registrations of one email at the same moment only the first is saved.
+- The foreign keys from the owner and host columns come with HA-3, because until then `X-Owner-Id` may carry any number. When an email was verified comes with HA-6.
+
 ## Relationship overview
 
 ```mermaid
 erDiagram
+    app_user ||--o| password_credential : logs_in_with
     app_user ||--o{ game_configurations : owns
     app_user ||--o{ game_session : hosts
     app_user |o--o{ participant : optional_account
@@ -80,7 +89,7 @@ This overview shows domain relationships. The DBML also includes containment key
 
 | Area | Tables | Responsibility |
 | --- | --- | --- |
-| Registered identity | `app_user` | Stable identity for configuration owners, hosts, and optional registered racers. Authentication details are deferred. |
+| Registered identity | `app_user`, `password_credential` | Stable identity, with an email, for configuration owners, hosts, and optional registered racers, and the hash of its password when it has one (V8). |
 | Saved games | `game_configurations`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
 | Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
 | Live play | `game_session`, `session_round` | Frozen settings and problem selections alongside authoritative lifecycle timestamps. |
@@ -152,7 +161,7 @@ Round start, deadline, and actual end timestamps are server-owned. Persisted hos
 ## Access and transient state
 
 - Store the private seat token's digest (`seat_token_digest`) on the racer seat. An account ID, nickname, seat ID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
-- The host's registered identity anchors presenter authorization and recovery. The authentication mechanism and credential lifecycle still need design.
+- The host's registered identity anchors presenter authorization and recovery. Hosts will log in with a password or Google and keep a session cookie; the decisions and steps are under HOST-AUTH in the [feature list](../feature_list.json).
 - Do not expose private reference maximum-flow values, future round graphs, other racers' snapshots, or internal validation details through entity serialization. Challenge draft receipts must contain no correctness hints (FR-027, FR-075, FR-091).
 - Socket connections, viewer subscriptions/counts, generic activity, and unsubmitted path/residual edits are ephemeral. They do not need authoritative database tables for the current requirements. Durable snapshots remain the recovery boundary (FR-087 through FR-093, FR-110).
 - Host/player are session responsibilities rather than permanent roles on `app_user`. Validate that a session's host cannot also be its racer.
@@ -173,7 +182,7 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- Authentication method and account credential schema. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
+- The tables for login sessions, Google logins, and email links, which come with HOST-AUTH HA-2, HA-5, and HA-6. Accounts and passwords are settled by V8. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
 - Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, host recovery by V6, and the host's own ending and the 8-hour limit by V7.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.

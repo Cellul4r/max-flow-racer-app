@@ -1,0 +1,169 @@
+package io.github.cellul4r.max_flow_racer.account.infrastructure.persistence;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.Email;
+import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
+import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
+
+/**
+ * Integration test against PostgreSQL. The class is not transactional, so every
+ * adapter call runs and commits in its own transaction, as in production.
+ */
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Testcontainers
+@Import(JpaAccountPersistenceAdapter.class)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class JpaAccountPersistenceAdapterTest {
+
+    @Container
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18.6");
+
+    @DynamicPropertySource
+    static void datasource(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    private static final Email ANN = Email.of("ann@school.com");
+    private static final PasswordHash HASH = new PasswordHash("$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$Zmlyc3Q");
+    private static final PasswordHash OTHER_HASH = new PasswordHash("$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$c2Vjb25k");
+    private static final Instant NOW = Instant.parse("2026-12-24T10:00:00Z");
+
+    @Autowired
+    private JpaAccountPersistenceAdapter adapter;
+
+    @Autowired
+    private AccountJpaRepository accounts;
+
+    @Autowired
+    private PasswordCredentialJpaRepository passwords;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @AfterEach
+    void deleteAllRows() {
+        jdbc.execute("TRUNCATE app_users RESTART IDENTITY CASCADE");
+    }
+
+    @Test
+    void savesTheAccountAndItsPasswordHash() {
+        Account saved = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+
+        assertEquals(new Account(saved.id(), ANN, NOW), saved);
+        assertEquals(List.of(saved.id() + " ann@school.com"), jdbc.queryForList(
+                "SELECT id || ' ' || email FROM app_users", String.class));
+        assertEquals(List.of(saved.id() + " " + HASH.value()), jdbc.queryForList(
+                "SELECT user_id || ' ' || password_hash FROM password_credentials", String.class));
+    }
+
+    /** The database refuses every password for a moment, as a failure between the two saves would. */
+    @Test
+    void savesNoAccountWhenItsPasswordCannotBeSaved() {
+        jdbc.execute("ALTER TABLE password_credentials ADD CONSTRAINT refuse_all CHECK (false)");
+        try {
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)));
+        } finally {
+            jdbc.execute("ALTER TABLE password_credentials DROP CONSTRAINT refuse_all");
+        }
+
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM app_users", Long.class));
+    }
+
+    @Test
+    void aTakenEmailSavesNothingAndKeepsTheFirstPassword() {
+        adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW));
+
+        Optional<Account> second = adapter.createIfEmailFree(new NewAccount(ANN, OTHER_HASH, NOW));
+
+        assertEquals(Optional.empty(), second);
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM app_users", Long.class));
+        assertEquals(List.of(HASH.value()),
+                jdbc.queryForList("SELECT password_hash FROM password_credentials", String.class));
+    }
+
+    /** The second one can't see the first account yet, so only the database can tell that the email is taken. */
+    @Test
+    void ofTwoRegistrationsAtTheSameMomentOnlyTheFirstIsSaved() throws Exception {
+        var firstSaved = new CountDownLatch(1);
+        var commitFirst = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first = threads.submit(() -> new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                        adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW));
+                        firstSaved.countDown();
+                        awaitQuietly(commitFirst);
+                    }));
+            assertTrue(firstSaved.await(10, TimeUnit.SECONDS));
+
+            Future<Optional<Account>> second = threads.submit(
+                    () -> adapter.createIfEmailFree(new NewAccount(ANN, OTHER_HASH, NOW)));
+
+            assertThrows(TimeoutException.class, () -> second.get(300, TimeUnit.MILLISECONDS),
+                    "it must wait until the first registration has committed");
+            commitFirst.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            assertEquals(Optional.empty(), second.get(10, TimeUnit.SECONDS));
+        } finally {
+            commitFirst.countDown();
+            threads.shutdownNow();
+        }
+        assertEquals(List.of(HASH.value()),
+                jdbc.queryForList("SELECT password_hash FROM password_credentials", String.class));
+    }
+
+    @Test
+    void needsBothRepositories() {
+        assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(null, passwords));
+        assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(accounts, null));
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
