@@ -2663,14 +2663,27 @@
             {
               "id": "HA-1c",
               "title": "Registering",
-              "status": "todo",
-              "description": "RegisterAccountUseCase and the Argon2id password hasher."
+              "status": "done",
+              "description": "RegisterAccountUseCase checks the email and the password, hashes the password, and saves the account. Argon2PasswordHasher uses spring-security-crypto with Bouncy Castle: hashing only, no filters, so no URL is locked. No URL calls it yet (HA-1d), and checking a password comes with login (HA-2).",
+              "acceptanceCriteria": [
+                "A wrong email and a wrong password are named together, each with its own problem, and then nothing is hashed or saved.",
+                "An email that already has an account, in any letter case, is refused with 'This email already has an account. Log in instead.' and keeps its first password. This tells people that the email is registered; hiding it would need the emails of HA-6.",
+                "The hash is Argon2id with OWASP's minimum settings (19 MiB, 2 rounds, 1 thread). The settings are saved inside each hash, so they can be raised later.",
+                "The password is hashed before the database is used, so hashing never holds a connection."
+              ],
+              "files": [
+                "backend/pom.xml",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/{application, application/error, infrastructure/security, framework/config}/"
+              ],
+              "tests": [
+                "RegisterAccountUseCaseTest, Argon2PasswordHasherTest, AccountConfigurationTest"
+              ]
             },
             {
               "id": "HA-1d",
               "title": "The registration endpoint",
               "status": "todo",
-              "description": "POST /api/accounts with its errors, the integration test, and the frontend's generated API files."
+              "description": "POST /api/accounts with its errors, the integration test, and the frontend's generated API files. Also a limit on how many passwords are hashed at once: each hash takes 19 MB, so 200 requests together would need almost 4 GB."
             }
           ]
         },

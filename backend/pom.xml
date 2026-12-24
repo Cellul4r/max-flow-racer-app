@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<!-- Not managed by Spring Boot, so it is updated by hand. -->
+		<bouncycastle.version>1.87</bouncycastle.version>
 		<!-- Minimum covered ratio for lines and branches, enforced by jacoco:check in `verify`. -->
 		<coverage.minimum>0.80</coverage.minimum>
 	</properties>
@@ -87,6 +89,17 @@
 		<groupId>org.postgresql</groupId>
 		<artifactId>postgresql</artifactId>
 		<scope>runtime</scope>
+	</dependency>
+	<!-- Password hashing only (HOST-AUTH): no filters, so no URL is locked by this. -->
+	<dependency>
+		<groupId>org.springframework.security</groupId>
+		<artifactId>spring-security-crypto</artifactId>
+	</dependency>
+	<!-- Does the Argon2 calculation for spring-security-crypto, which does not bring it along. -->
+	<dependency>
+		<groupId>org.bouncycastle</groupId>
+		<artifactId>bcprov-jdk18on</artifactId>
+		<version>${bouncycastle.version}</version>
 	</dependency>
 	<dependency>
 		<groupId>org.springframework.boot</groupId>

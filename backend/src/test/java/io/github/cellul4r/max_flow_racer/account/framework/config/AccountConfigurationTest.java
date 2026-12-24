@@ -1,0 +1,31 @@
+package io.github.cellul4r.max_flow_racer.account.framework.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
+import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
+
+/**
+ * Wiring only: the Spring Data repositories are stand-ins because no database
+ * runs here. Real persistence is covered by {@code JpaAccountPersistenceAdapterTest}.
+ */
+class AccountConfigurationTest {
+
+    @Test
+    void registersTheRegisterAccountUseCase() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(ClockConfiguration.class, AccountConfiguration.class)
+                .withBean(AccountJpaRepository.class, () -> mock(AccountJpaRepository.class))
+                .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(RegisterAccountUseCase.class);
+                });
+    }
+}
