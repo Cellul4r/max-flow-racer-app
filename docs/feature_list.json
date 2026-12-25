@@ -2599,7 +2599,9 @@
         "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
         "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
         "Accounts have an email and no display name (owner, 2026-12-24). The password hash is kept apart from app_user, so an account can have a password, a Google login, or both.",
-        "Passwords (owner, 2026-12-24): at least 8 characters, with a number and a special character. The owner chose this over NIST SP 800-63B-4, which asks for 15 characters, no character rules, and a list of refused common passwords when there is no second factor. So Password1! is accepted, and the limit on wrong tries is what protects it. Hashed with Argon2id. Changing it asks for the current password and ends all other sessions. Wrong tries are limited from the first login version, not only in SEC-4.",
+        "Passwords (owner, 2026-12-24): at least 8 characters, with a number and a special character. The owner chose this over NIST SP 800-63B-4, which asks for 15 characters, no character rules, and a list of refused common passwords when there is no second factor. So Password1! is accepted. Hashed with Argon2id. Changing it asks for the current password and ends all other sessions.",
+        "Wrong passwords are not limited (owner, 2026-12-25): nobody is locked out, however often they try. The accepted risk: someone can keep guessing, and a common password such as Password1! is found in the end. Only LimitedPasswordHasher slows it down, to about 60 guesses per second for the whole site on the development computer (one check takes about 65 ms, 4 run at once), and such a flood also makes real hosts wait or get 'We're busy right now'. A limit can be added in SEC-4 without changing the login.",
+        "Registering does not log the person in: they log in afterwards (owner, 2026-12-25).",
         "One email, two logins (owner, 2026-12-24): when Google proves an email that has a password account whose email was never verified, that password is deleted and its sessions end before the Google login is added. Otherwise someone could register another person's email first and keep their way in (account pre-hijacking).",
         "Closed unless listed (owner, 2026-12-24): Spring Security's filter chain, which runs before the controllers, asks for a login on every URL that is not listed as open. Open are registering, logging in, /api/join-codes/**, /api/seats/** (which keep the seat cookie), and the handshake of /api/live, where CONNECT decides. Problem previews need a login. The use cases do not change: they already receive the host's ID.",
         "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and host 1 can have an email and password from .env.dev, which is not committed.",
@@ -2609,7 +2611,6 @@
       ],
       "openQuestions": [
         "The 8 hours can end during a game. Proposed, not decided (2026-12-24): the host page warns 10 minutes before, and logging in again there starts a new 8 hours without leaving the game.",
-        "How many wrong passwords are allowed, and how long the wait is. Settled in the plan of HA-2.",
         "Whether a password account can host before its email is verified.",
         "Proposed, not decided (2026-12-23): Microsoft or GitHub login after Google, and two-factor login last. Spring Security has GitHub built in, and Microsoft with extra settings; a code or link by email, or a passkey, can be the second factor, while an authenticator app needs a library.",
         "Proposed, not decided (2026-12-23): hosting without login. A guest host is recognized by a cookie and keeps their games if they sign up later. It needs a small change to NFR-019, which asks for authentication for host commands, plus limits on guest games and a cleanup of old ones.",
@@ -2690,7 +2691,7 @@
               "id": "HA-1d",
               "title": "The registration endpoint",
               "status": "done",
-              "description": "POST /api/accounts, with the tag accounts, and the frontend's generated API files. Registering does not log the person in: whether it should is decided in HA-2, where sessions exist. The register page is a WEB-APP step after WEB-7.",
+              "description": "POST /api/accounts, with the tag accounts, and the frontend's generated API files. Registering does not log the person in. The register page is a WEB-APP step after WEB-7.",
               "acceptanceCriteria": [
                 "A new account answers 201 with only its email. The account's ID stays inside, because it would show how many accounts exist.",
                 "A wrong email and a wrong password answer 400 together, each with its sentence under its own field. A taken email answers 409 under the email.",
@@ -2710,15 +2711,61 @@
         {
           "id": "HA-2",
           "title": "Password login, logout, and sessions",
-          "status": "todo",
+          "status": "in_progress",
           "description": "Spring Security and Spring Session JDBC, with the session tables in a Flyway migration. Login, logout, and who is logged in. Every other endpoint still works as before.",
           "acceptanceCriteria": [
             "Logging in gives a new session ID in an HttpOnly, Secure, SameSite=Lax cookie; an ID from before the login does not work as a login.",
-            "A wrong password and an unknown email get the same answer, and too many wrong tries are refused for a while, counted for each account and for each network address: one common password tried once on many accounts never reaches the limit of a single account.",
+            "A wrong password and an unknown email get the same answer, after the same time. Wrong tries are not limited (owner, 2026-12-25).",
             "A session stops working after 30 minutes without activity and 8 hours after the login, also when it is active, and it survives a server restart.",
             "After logging out, the old cookie is refused at once.",
             "Changing the password asks for the current one and ends all other sessions.",
             "Players still join and play without an account."
+          ],
+          "steps": [
+            {
+              "id": "HA-2a",
+              "title": "Checking an email and a password",
+              "status": "done",
+              "description": "LogInUseCase, in Java only: no URL, session, or new library yet.",
+              "acceptanceCriteria": [
+                "The right email, in any capitals, and its password give the account.",
+                "Every refusal is the same, 'Wrong email or password. Please try again.', also for an email or password that breaks the rules, so it never shows which one is wrong.",
+                "An unknown email is hashed too, so it takes as long as a wrong password.",
+                "Checking a password takes one of the same 4 places as hashing one, so many logins can't use up the server's memory.",
+                "An account without a password, such as the placeholder of an old owner, can't be logged in to with one."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/application/LogInUseCase.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/application/gateway/{FindPasswordLoginGateway, AccountRepository}.java"
+              ],
+              "tests": [
+                "LogInUseCaseTest, PasswordLoginTest, Argon2PasswordHasherTest, LimitedPasswordHasherTest, JpaAccountPersistenceAdapterTest, AccountConfigurationTest"
+              ]
+            },
+            {
+              "id": "HA-2b",
+              "title": "Spring Security and the session tables",
+              "status": "todo",
+              "description": "Spring Security and Spring Session JDBC, with the session tables in V9. Every URL stays open and works as before."
+            },
+            {
+              "id": "HA-2c",
+              "title": "Logging in and out over HTTP",
+              "status": "todo",
+              "description": "POST /api/login, POST /api/logout, and GET /api/accounts/me, with the login cookie and the frontend's generated API files."
+            },
+            {
+              "id": "HA-2d",
+              "title": "How long a login lasts",
+              "status": "todo",
+              "description": "A session ends after 30 minutes without activity, and always 8 hours after the login."
+            },
+            {
+              "id": "HA-2e",
+              "title": "Changing the password",
+              "status": "todo",
+              "description": "It asks for the current password and ends all other sessions."
+            }
           ]
         },
         {

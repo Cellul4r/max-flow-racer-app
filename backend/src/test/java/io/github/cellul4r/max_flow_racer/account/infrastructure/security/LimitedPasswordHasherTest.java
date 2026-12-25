@@ -13,11 +13,13 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.account.application.error.PasswordHasherBusyException;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.domain.Password;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
 
@@ -41,7 +43,7 @@ class LimitedPasswordHasherTest {
 
     @Test
     void refusesAPasswordWhenEveryPlaceStaysTaken() throws Exception {
-        var limited = new LimitedPasswordHasher(this::hash, 1, SHORT);
+        var limited = new LimitedPasswordHasher(hasher(this::hash), 1, SHORT);
         Future<PasswordHash> slow = startSlowOne(limited);
 
         assertThrows(PasswordHasherBusyException.class, () -> limited.hash(NEXT));
@@ -51,9 +53,22 @@ class LimitedPasswordHasherTest {
         assertEquals(List.of(SLOW), hashed);
     }
 
+    /** Someone who guesses passwords can't use up the memory either. */
+    @Test
+    void checkingAPasswordNeedsAPlaceToo() throws Exception {
+        var limited = new LimitedPasswordHasher(hasher(this::hash), 1, SHORT);
+        Future<PasswordHash> slow = startSlowOne(limited);
+
+        assertThrows(PasswordHasherBusyException.class, () -> limited.matches(NEXT, HASH));
+
+        slowMayFinish.countDown();
+        slow.get(10, TimeUnit.SECONDS);
+        assertTrue(limited.matches(NEXT, HASH));
+    }
+
     @Test
     void someoneWhoWaitsGetsTheirTurnWhenAPlaceIsFree() throws Exception {
-        var limited = new LimitedPasswordHasher(this::hash, 1, LONG);
+        var limited = new LimitedPasswordHasher(hasher(this::hash), 1, LONG);
         startSlowOne(limited);
 
         Future<PasswordHash> next = threads.submit(() -> limited.hash(NEXT));
@@ -65,7 +80,7 @@ class LimitedPasswordHasherTest {
 
     @Test
     void aFailedHashGivesItsPlaceBack() {
-        var limited = new LimitedPasswordHasher(this::failForTheSlowOne, 1, SHORT);
+        var limited = new LimitedPasswordHasher(hasher(this::failForTheSlowOne), 1, SHORT);
         assertThrows(IllegalStateException.class, () -> limited.hash(SLOW));
 
         assertEquals(HASH, limited.hash(NEXT));
@@ -74,7 +89,7 @@ class LimitedPasswordHasherTest {
     /** The server stops its threads when it shuts down; code further out must still see that. */
     @Test
     void aStoppedThreadStopsWaitingAndStaysMarkedAsStopped() throws Exception {
-        var limited = new LimitedPasswordHasher(this::hash, 1, LONG);
+        var limited = new LimitedPasswordHasher(hasher(this::hash), 1, LONG);
         startSlowOne(limited);
         Thread.currentThread().interrupt();
 
@@ -87,8 +102,8 @@ class LimitedPasswordHasherTest {
     @Test
     void needsAHasherAPlaceAndAWait() {
         assertThrows(IllegalArgumentException.class, () -> new LimitedPasswordHasher(null, 1, SHORT));
-        assertThrows(IllegalArgumentException.class, () -> new LimitedPasswordHasher(this::hash, 0, SHORT));
-        assertThrows(IllegalArgumentException.class, () -> new LimitedPasswordHasher(this::hash, 1, null));
+        assertThrows(IllegalArgumentException.class, () -> new LimitedPasswordHasher(hasher(this::hash), 0, SHORT));
+        assertThrows(IllegalArgumentException.class, () -> new LimitedPasswordHasher(hasher(this::hash), 1, null));
     }
 
     /** Returns once the slow password has the only place. */
@@ -96,6 +111,21 @@ class LimitedPasswordHasherTest {
         Future<PasswordHash> slow = threads.submit(() -> limited.hash(SLOW));
         assertTrue(slowStarted.await(10, TimeUnit.SECONDS));
         return slow;
+    }
+
+    /** Checking a password does the same work as hashing it, as with a real hasher. */
+    private static PasswordHasher hasher(Function<Password, PasswordHash> work) {
+        return new PasswordHasher() {
+            @Override
+            public PasswordHash hash(Password password) {
+                return work.apply(password);
+            }
+
+            @Override
+            public boolean matches(Password password, PasswordHash hash) {
+                return work.apply(password).equals(hash);
+            }
+        };
     }
 
     private PasswordHash hash(Password password) {

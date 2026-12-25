@@ -29,4 +29,12 @@ public final class Argon2PasswordHasher implements PasswordHasher {
         }
         return new PasswordHash(encoder.encode(password.value()));
     }
+
+    @Override
+    public boolean matches(Password password, PasswordHash hash) {
+        if (password == null || hash == null) {
+            throw new IllegalArgumentException("Password and hash must not be null");
+        }
+        return encoder.matches(password.value(), hash.value());
+    }
 }

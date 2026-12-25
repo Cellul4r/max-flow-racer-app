@@ -25,6 +25,14 @@ class Argon2PasswordHasherTest {
     }
 
     @Test
+    void aPasswordMatchesItsOwnHashAndNoOther() {
+        PasswordHash hash = hasher.hash(Password.of("blue-river7"));
+
+        assertTrue(hasher.matches(Password.of("blue-river7"), hash));
+        assertFalse(hasher.matches(Password.of("blue-river8"), hash));
+    }
+
+    @Test
     void theHashIsAtLeastAsStrongAsOwaspAsks() {
         PasswordHash hash = hasher.hash(Password.of("blue-river7"));
 
@@ -34,5 +42,13 @@ class Argon2PasswordHasherTest {
     @Test
     void needsAPassword() {
         assertThrows(IllegalArgumentException.class, () -> hasher.hash(null));
+    }
+
+    @Test
+    void needsAPasswordAndAHashToCompare() {
+        Password password = Password.of("blue-river7");
+
+        assertThrows(IllegalArgumentException.class, () -> hasher.matches(null, new PasswordHash("$argon2id$hash")));
+        assertThrows(IllegalArgumentException.class, () -> hasher.matches(password, null));
     }
 }

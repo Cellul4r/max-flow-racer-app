@@ -6,8 +6,11 @@ import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepository;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateAccountGateway;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.FindPasswordLoginGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaAccountPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
@@ -23,7 +26,7 @@ public class AccountConfiguration {
     private static final Duration LONGEST_WAIT = Duration.ofSeconds(2);
 
     @Bean
-    public CreateAccountGateway createAccountGateway(AccountJpaRepository accounts,
+    public AccountRepository accountRepository(AccountJpaRepository accounts,
             PasswordCredentialJpaRepository passwords) {
         return new JpaAccountPersistenceAdapter(accounts, passwords);
     }
@@ -37,5 +40,10 @@ public class AccountConfiguration {
     public RegisterAccountUseCase registerAccountUseCase(PasswordHasher hasher, CreateAccountGateway accounts,
             Clock clock) {
         return new RegisterAccountUseCase(hasher, accounts, clock);
+    }
+
+    @Bean
+    public LogInUseCase logInUseCase(PasswordHasher hasher, FindPasswordLoginGateway logins) {
+        return new LogInUseCase(hasher, logins);
     }
 }

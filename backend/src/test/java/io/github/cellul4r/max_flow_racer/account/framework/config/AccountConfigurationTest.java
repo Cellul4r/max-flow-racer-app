@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
+import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
@@ -29,6 +30,14 @@ class AccountConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(RegisterAccountUseCase.class);
+        });
+    }
+
+    @Test
+    void registersTheLogInUseCase() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(LogInUseCase.class);
         });
     }
 

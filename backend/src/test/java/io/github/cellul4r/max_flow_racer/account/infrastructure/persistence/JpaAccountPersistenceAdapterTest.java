@@ -36,6 +36,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
+import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 
@@ -61,6 +62,7 @@ class JpaAccountPersistenceAdapterTest {
     }
 
     private static final Email ANN = Email.of("ann@school.com");
+    private static final Email BEN = Email.of("ben@school.com");
     private static final PasswordHash HASH = new PasswordHash("$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$Zmlyc3Q");
     private static final PasswordHash OTHER_HASH = new PasswordHash("$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$c2Vjb25k");
     private static final Instant NOW = Instant.parse("2026-12-24T10:00:00Z");
@@ -151,6 +153,23 @@ class JpaAccountPersistenceAdapterTest {
         }
         assertEquals(List.of(HASH.value()),
                 jdbc.queryForList("SELECT password_hash FROM password_credentials", String.class));
+    }
+
+    @Test
+    void findsTheAccountAndThePasswordHashOfAnEmail() {
+        adapter.createIfEmailFree(new NewAccount(BEN, OTHER_HASH, NOW));
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+
+        assertEquals(Optional.of(new PasswordLogin(ann, HASH)), adapter.findByEmail(ANN));
+        assertEquals(Optional.empty(), adapter.findByEmail(Email.of("nobody@school.com")));
+    }
+
+    /** The accounts kept for the hosts from before HOST-AUTH have none, and later the ones that use Google. */
+    @Test
+    void anAccountWithoutAPasswordIsNotFound() {
+        jdbc.update("INSERT INTO app_users (email, created_at) VALUES ('ann@school.com', now())");
+
+        assertEquals(Optional.empty(), adapter.findByEmail(ANN));
     }
 
     @Test
