@@ -34,8 +34,17 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 - A right and a wrong Challenge move that give the same list and the same look back.
 - 15 moves at 320px, 390px, 768px, and 1440px in both themes, a look back with the keyboard alone, and one by touch.
 
-`final-submission.spec.ts` covers the three-step answer panel, fixed S/selectable T, original-capacity edge selection, exact residual-view restoration, dotted candidates, the lines of the path strip, and responsive light/dark layouts.
+`final-answer.ts` has the words and steps of the final answer, such as `enterFinalAnswer` and `sendFinalAnswer`, in the same way as `play.ts`.
 
-`theme.spec.ts` checks both palettes at 320px, 390px, 768px, and 1440px: the contrast of every text in all three steps, a mistake, and a phone's menu, moves and legend, arrowhead fills, primary hover/pressed states, the borders of focused and wrong fields, questions, restrained hover feedback, and live theme changes without losing Challenge entries or final answers. Chromium captures representative light/dark phone and desktop screenshots in its test output directories.
+`final-submission.spec.ts` covers the final answer and the result:
+
+- The three steps on the right network, with only S chosen at the start, and everything kept on the way back to the moves.
+- The summary before anything is sent, and each wrong part (moves, flow, cut) with its own sentence and the way to fix it.
+- The result on a phone and a computer: dots only on the edges that carry flow, still with less motion, moves that can still be opened, and another try.
+- The network keeps its place from the first step to a wrong answer, on all four networks at 320px, 360px, 390px, 768px, and 1440px, with at least 44px to tap on every node and button.
+- A whole answer by touch and one with the keyboard alone. On a phone, taps beside the small numbers of a Hard network choose the closest edge, and dragging chooses none. With a mouse the line under it counts.
+- Dotted edges that can come next, and the lines of the path strip.
+
+`theme.spec.ts` checks both palettes at 320px, 390px, 768px, and 1440px: the contrast of every text in all three steps of a move, a mistake, every step of the final answer, its summary, a wrong and a right one, and a phone's menu, moves and legend, arrowhead fills, primary hover/pressed states, the borders of focused and wrong fields, questions, restrained hover feedback, and live theme changes without losing Challenge entries or final answers. Chromium captures representative light/dark phone and desktop screenshots in its test output directories.
 
 These tests exercise deterministic local data, not a production backend or real multiplayer. Screenshots and traces are written under ignored test-artifact directories. Add further journeys alongside new behavior and use separate browser contexts for future host/player scenarios.

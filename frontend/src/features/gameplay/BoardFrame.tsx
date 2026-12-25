@@ -13,7 +13,7 @@ import { useKeyboardSpace } from './useKeyboardSpace'
  * On a phone the editor is a sheet at the bottom. It grows over the network, which keeps its place,
  * and stays above the keyboard. From a tablet's width on, it is a column beside the network.
  */
-export function BoardFrame({ title, mode, timer, menu, tools, moves, board, legend, editor, more, half = false }: {
+export function BoardFrame({ title, mode, timer, menu, tools, moves, board, legend, editor, more, tall = false }: {
   /** Where the player is, such as 'Playground': in the bar and in the browser's tab. */
   title: string
   /** Shown in a phone's bar, where the switch has no room. */
@@ -31,8 +31,8 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
   editor: ReactNode
   /** Computers: what follows the editor in its column. */
   more: ReactNode
-  /** Phones: the sheet takes the lower half, and the network fits above it. */
-  half?: boolean
+  /** Phones: the sheet holds a result, h-58, and the network fits above it. */
+  tall?: boolean
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { above, below } = useKeyboardSpace()
@@ -41,7 +41,8 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
     <div
       data-board-page
       style={{ '--above': `${above}px`, '--below': `${below}px` } as CSSProperties}
-      className="flex h-dvh min-h-112 flex-col overflow-hidden bg-card"
+      // Clipped and not only hidden, or the browser would scroll it to a field that is still sliding in.
+      className="flex h-dvh min-h-112 flex-col overflow-hidden bg-card supports-[overflow:clip]:overflow-clip"
     >
       <title>{`${title} · MaxFlow Racer`}</title>
       <header className="group/bar relative z-20 flex h-12 shrink-0 items-center gap-1 border-b bg-card px-1 max-md:translate-y-(--above) md:h-16 md:gap-2 md:px-4 lg:px-6">
@@ -69,8 +70,8 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
       </header>
 
       <main className="relative flex min-h-0 flex-1">
-        {/* bottom-25 is the height of the editor's small first step, so that one covers nothing. */}
-        <div className={cn('flex min-w-0 flex-1 flex-col max-md:absolute max-md:inset-x-0 max-md:top-0', half ? 'max-md:bottom-1/2' : 'max-md:bottom-25')}>
+        {/* bottom-25 is the height of the editor's small first step, and bottom-58 of a result, so they cover nothing. */}
+        <div className={cn('flex min-w-0 flex-1 flex-col max-md:absolute max-md:inset-x-0 max-md:top-0', tall ? 'max-md:bottom-58' : 'max-md:bottom-25')}>
           <div className="relative min-h-0 flex-1">
             {board}
             <Popover>
@@ -80,14 +81,10 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
               <PopoverContent align="start" className="w-auto gap-1 px-4 py-2 md:hidden">{legend}</PopoverContent>
             </Popover>
           </div>
-          <div className="hidden min-h-12 shrink-0 flex-wrap items-center gap-x-5 border-t px-4 md:flex lg:px-6">{legend}</div>
+          {/* Below 1060px the longest legend needs two lines. The shorter ones keep that height, so the network stays where it is. */}
+          <div className="hidden min-h-19.25 shrink-0 flex-wrap items-center gap-x-5 border-t px-4 min-[1060px]:min-h-12 md:flex lg:px-6">{legend}</div>
         </div>
-        <div
-          className={cn(
-            'z-10 flex flex-col max-md:absolute max-md:inset-x-0 max-md:bottom-(--below) max-md:max-h-[calc(100%-var(--above)-var(--below))] md:w-90 md:shrink-0 md:overflow-y-auto md:border-l',
-            half && 'max-md:h-1/2 max-md:overflow-y-auto max-md:overscroll-contain max-md:border-t max-md:bg-card',
-          )}
-        >
+        <div className="z-10 flex flex-col max-md:absolute max-md:inset-x-0 max-md:bottom-(--below) max-md:max-h-[calc(100%-var(--above)-var(--below))] md:w-90 md:shrink-0 md:overflow-y-auto md:border-l">
           {editor}
           <div className="hidden md:block">{more}</div>
         </div>

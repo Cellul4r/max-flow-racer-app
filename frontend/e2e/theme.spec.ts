@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { board, edgeId, numbersOf, openBoard, residual } from './board'
-import { answer, back, bottleneck, capacity, chooseMode, enterMove, expectMoves, next, path, pick, rows, save, showEmptyEdges, startAgain, submitSolution } from './play'
+import { board, edgeId, numbersOf, openBoard, original, residual } from './board'
+import { flowField, result, sendFinalAnswer } from './final-answer'
+import { answer, back, bottleneck, capacity, chooseMode, enterMove, expectMoves, next, path, pick, rows, save, saveMoves, showEmptyEdges, startAgain, submitSolution } from './play'
 import { contrastFailures, theme, tokenColor } from './theme-helpers'
 
 /** Each arrowhead has its line's color, and is filled with it unless the capacity is 0. */
@@ -66,6 +67,51 @@ for (const width of [320, 390, 768, 1440]) {
   }
 }
 
+for (const width of [320, 390, 768, 1440]) {
+  test(`the final answer and its result are readable at ${width}px in both themes`, async ({ page, browserName }, testInfo) => {
+    await page.setViewportSize({ width, height: width < 768 ? 664 : 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openBoard(page)
+    const picture = async (step: string) => {
+      for (const dark of [false, true]) {
+        await theme(page, dark)
+        const name = `${dark ? 'dark' : 'light'}-${width}-${step}`
+        // The buttons fade from one theme to the other.
+        await expect.poll(() => contrastFailures(texts(page)), name).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true)
+        if (browserName === 'chromium' && (width === 390 || width === 1440)) await page.screenshot({ path: testInfo.outputPath(`${name}.png`) })
+      }
+    }
+    await saveMoves(page, 4)
+    await submitSolution(page).click()
+    await flowField(page).fill('99999')
+    await next(page).click()
+    await picture('flow')
+    await flowField(page).fill('10')
+    await next(page).click()
+    await pick(page, ['A', 'B'])
+    await picture('nodes')
+    await next(page).click()
+    for (const edge of ['A->C', 'B->D']) await page.getByTestId(original(edge)).click()
+    await picture('cut')
+    await page.getByRole('button', { name: 'Submit final answer' }).click()
+    await picture('summary')
+    await answer(page, 'Submit')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await picture('wrong')
+    await page.getByRole('button', { name: 'Edit answer' }).click()
+    await flowField(page).fill('11')
+    await next(page).click()
+    await next(page).click()
+    await sendFinalAnswer(page)
+    await expect(result(page)).toBeVisible()
+    await picture('result')
+    if (width >= 768) return
+    await page.getByRole('button', { name: /^Edges/ }).click()
+    await picture('legend')
+  })
+}
+
 test('primary states, red validation, focus and modal surfaces retain contrast in both themes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const dark of [false, true]) {
@@ -113,10 +159,11 @@ test('live theme changes preserve incorrect Challenge entries, history and final
   await save(page, 'Save move')
   await expectMoves(page, 1)
   await submitSolution(page).click()
-  await page.getByLabel('Your maximum-flow value').fill('11')
-  await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
-  await page.getByRole('checkbox', { name: 'Reachable node A', exact: true }).check()
-  await page.getByRole('button', { name: 'Back to solving' }).click()
+  await flowField(page).fill('11')
+  await next(page).click()
+  await page.getByTestId('node-A').click()
+  await back(page).click()
+  await page.getByRole('button', { name: 'Back to moves' }).click()
   await enterMove(page, ['S', 'B', 'A', 'C', 'T'], '17', [['B', 'A', '77']])
   for (const dark of [true, false]) {
     await theme(page, dark)
@@ -137,10 +184,9 @@ test('live theme changes preserve incorrect Challenge entries, history and final
   }
   await save(page, 'Save move')
   await submitSolution(page).click()
-  await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
-  await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
-  await expect(page.getByRole('checkbox', { name: 'Reachable node A', exact: true })).toBeChecked()
-
+  await expect(flowField(page)).toHaveValue('11')
+  await next(page).click()
+  await expect(page.getByTestId('node-A')).toHaveAttribute('aria-pressed', 'true')
 })
 
 
@@ -160,13 +206,7 @@ test('hover feedback is subtle and visible without added boxes or movement', asy
     expect(after.height).toBe(before.box.height)
     expect(await contrastFailures(button)).toEqual([])
     await button.click()
-    const back = page.getByRole('button', { name: 'Back to solving' })
-    const background = await back.evaluate(element => getComputedStyle(element).backgroundColor)
-    await back.hover()
-    await expect(back).toHaveCSS('text-decoration-line', 'underline')
-    await expect(back).toHaveCSS('background-color', background)
-    expect(await contrastFailures(back)).toEqual([])
-    await back.click()
+    await page.getByRole('button', { name: 'Back to moves' }).click()
     await page.getByTestId('node-S').click()
     const disabled = next(page)
     const disabledBackground = await disabled.evaluate(element => getComputedStyle(element).backgroundColor)

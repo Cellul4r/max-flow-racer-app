@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { BaseEdge, EdgeLabelRenderer } from '@xyflow/react'
 import type { Edge, EdgeProps } from '@xyflow/react'
 import { arrowhead, curvePath, trimmed } from '@/components/network/curve'
+import { FlowDots } from '@/components/network/FlowDots'
 import { cn } from '@/lib/utils'
 import type { Line } from './boardLayout'
 
@@ -18,6 +19,8 @@ export type DrawnEdge = Edge<{
   chosen: boolean
   /** The path can go along it next. */
   available: boolean
+  /** The player's flow is shown travelling along it. */
+  flowing: boolean
   disabled: boolean
 }, 'board'>
 
@@ -28,7 +31,7 @@ export type DrawnEdge = Edge<{
  */
 export const BoardEdge = memo(function BoardEdge({ id, data }: EdgeProps<DrawnEdge>) {
   if (!data) return null
-  const { line: { curve, label }, from, to, capacity, backward, original, chosen, available, disabled } = data
+  const { line: { curve, label }, from, to, capacity, backward, original, chosen, available, flowing, disabled } = data
   const empty = capacity === 0
   // The line stops inside its arrowhead, so a thick one doesn't stick out past the tip.
   const shaft = trimmed(curve, { center: curve.from, radius: 0 }, { center: curve.to, radius: 6 })
@@ -46,6 +49,7 @@ export const BoardEdge = memo(function BoardEdge({ id, data }: EdgeProps<DrawnEd
             strokeLinecap: 'round',
           }}
         />
+        {flowing ? <FlowDots path={curvePath(shaft)} rim={chosen} /> : null}
         <polygon
           points={arrowhead(curve)}
           stroke="currentColor"

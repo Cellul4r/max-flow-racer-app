@@ -4,7 +4,7 @@ import { pointOn } from '@/components/network/curve'
 import type { Curve, Point } from '@/components/network/curve'
 import { NODE_RADIUS } from '@/components/network/layout'
 import { easyGraph, graphFrom, hardGraph, shapes } from '@/test/networks'
-import { layoutBoard, lineFor, NUMBER } from './boardLayout'
+import { layoutBoard, lineFor, nearestNumber, NUMBER } from './boardLayout'
 import type { BoardLayout } from './boardLayout'
 
 const every = (step: number, graphs: Iterable<Graph>) => [...graphs].filter((_, index) => index % step === 0)
@@ -143,5 +143,36 @@ describe('lineFor', () => {
   it('gives each direction its own line while both show', () => {
     expect(lineFor(edge, 'FORWARD', true)).toBe(edge.forward)
     expect(lineFor(edge, 'BACKWARD', true)).toBe(edge.backward)
+  })
+})
+
+describe('nearestNumber', () => {
+  const onAPhone = networks.map(graph => ({ name: describeEdges(graph), layout: layoutBoard(graph, 'down') }))
+  // 22px on a phone where a Hard network is drawn at 65% of its size.
+  const REACH = 34
+
+  it('finds the edge whose number is closest to a tap', () => {
+    for (const { name, layout } of onAPhone) {
+      for (const { id, alone: { label } } of layout.edges) {
+        expect(nearestNumber(layout, label, REACH), name).toBe(id)
+        for (const [x, y] of [[18, 0], [-18, 0], [0, 18], [0, -18], [14, 14]]) {
+          const tap = { x: label.x + x, y: label.y + y }
+          if (layout.nodes.some(node => distance(node, tap) <= NODE_RADIUS)) continue
+          const closest = layout.edges.toSorted((a, b) => distance(a.alone.label, tap) - distance(b.alone.label, tap))[0]
+          expect(nearestNumber(layout, tap, REACH), `${name}: beside ${id}`).toBe(closest.id)
+        }
+      }
+    }
+  })
+
+  it('finds nothing far from every number, and nothing on a node', () => {
+    for (const { name, layout } of onAPhone) {
+      expect(nearestNumber(layout, { x: -REACH, y: -REACH }, REACH), name).toBeNull()
+      for (const node of layout.nodes) {
+        for (const [x, y] of [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]]) {
+          expect(nearestNumber(layout, { x: node.x + x, y: node.y + y }, REACH), `${name}: on ${node.label}`).toBeNull()
+        }
+      }
+    }
   })
 })

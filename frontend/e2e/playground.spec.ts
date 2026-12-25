@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { board, numbersOf, openBoard, residual, targets } from './board'
-import { enterFinalAnswer } from './final-answer'
+import { board, numbersOf, openBoard, original, residual, targets } from './board'
+import { enterFinalAnswer, flowField, result, sendFinalAnswer } from './final-answer'
 import { answer, back, bottleneck, capacity, chooseMode, editor, enterCapacities, enterMove, expectMoves, next, path, pick, save, saveMoves, showEmptyEdges, startAgain, submitSolution, undoMove } from './play'
 import type { Capacities } from './play'
 import { contrastFailures } from './theme-helpers'
@@ -91,7 +91,7 @@ test('Challenge saves wrong numbers without a word about them, and checks only t
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText('Move saved. It will be checked with your final answer.')
   await enterFinalAnswer(page, '99')
-  await page.getByRole('button', { name: 'Submit final answer' }).click()
+  await sendFinalAnswer(page)
   await expect(page.getByText('One of your moves is incorrect.', { exact: false })).toBeVisible()
   await undoMove(page)
   await expect(page.getByTestId(residual('S->A'))).toHaveText('8')
@@ -137,7 +137,7 @@ for (const viewport of [{ width: 320, height: 658 }, phone, { width: 768, height
     await page.setViewportSize(viewport)
     await openBoard(page)
     const small = viewport.width < 768
-    const reason = page.getByText('Record your current move or clear its path before checking your final solution.')
+    const reason = page.getByText('Save or clear your move first.')
     await expect(submitSolution(page)).toBeEnabled()
     await pick(page, ['S', 'A', 'C', 'T'])
     // A phone has no room for a button that is off, so "Clear" and "Next" take its place.
@@ -148,6 +148,8 @@ for (const viewport of [{ width: 320, height: 658 }, phone, { width: 768, height
     }
     expect(await fits(page)).toBe(true)
     await next(page).click()
+    // The sheet is still sliding in, with the cursor in its field: nothing scrolls to it.
+    expect((await page.getByRole('banner').boundingBox())!.y).toBe(0)
     await bottleneck(page).fill('4')
     await expect(next(page)).toBeInViewport({ ratio: 1 })
     expect(await fits(page)).toBe(true)
@@ -269,23 +271,24 @@ test('a complete Challenge solution is verified only after an explicit flow and 
   await openBoard(page)
   await chooseMode(page, 'Challenge')
   await saveMoves(page, 4, 'Save move')
-  await expect(page.getByText('Practice complete.', { exact: false })).toHaveCount(0)
+  await expect(result(page)).toHaveCount(0)
   await enterFinalAnswer(page, '11', ['A', 'B'], ['A->C', 'B->D'])
-  await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByText('Solution verified locally.', { exact: false })).toBeVisible()
-  await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
+  await expect(result(page)).toHaveCount(0)
+  await sendFinalAnswer(page)
+  await expect(result(page)).toBeVisible()
+  await expect(submitSolution(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled()
 })
 
 test('any minimum cut finishes the game, not only the one next to S', async ({ page }) => {
-  await page.goto('/playground')
+  await openBoard(page)
   await saveMoves(page, 4)
   await enterFinalAnswer(page, '11', ['A', 'B', 'C', 'D'], ['C->T'])
-  await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByRole('alert')).toContainText('The cut is not a minimum cut.')
-  await page.getByRole('checkbox', { name: 'Cut edge D to T', exact: true }).check()
-  await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
+  await sendFinalAnswer(page)
+  await expect(page.getByRole('alert')).toHaveText('The cut is not a minimum cut.')
+  await page.getByTestId(original('D->T')).click()
+  await sendFinalAnswer(page)
+  await expect(result(page)).toBeVisible()
 })
 
 test('forward and backward labels of a recorded move retain separate hit targets at every screen size', async ({ page }) => {
@@ -356,45 +359,30 @@ test('typed numbers survive the steps, and a new path asks before it clears them
 test('the final answer survives further moves, waits for the current one, and "Start again" clears it', async ({ page }) => {
   await openBoard(page)
   await enterFinalAnswer(page, '11', ['A'])
-  await page.getByRole('button', { name: 'Submit final answer' }).click()
-  await expect(page.getByText('The flow is not maximum.', { exact: false })).toBeVisible()
-  await page.getByRole('button', { name: 'Back to solving' }).click()
+  await sendFinalAnswer(page)
+  await expect(page.getByRole('alert')).toHaveText('The flow is not maximum.')
+  await page.getByRole('button', { name: 'Back to moves' }).click()
   await enterMove(page, firstPath, '3', firstMove)
   await expect(submitSolution(page)).toBeDisabled()
   await save(page)
   await submitSolution(page).click()
-  await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
-  await expect(page.getByText('The flow is not maximum.', { exact: false })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
-  await expect(page.getByRole('checkbox', { name: 'Reachable node A', exact: true })).toBeChecked()
+  await expect(flowField(page)).toHaveValue('11')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await next(page).click()
+  await expect(page.getByTestId('node-A')).toHaveAttribute('aria-pressed', 'true')
   await undoMove(page)
   await submitSolution(page).click()
-  await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
+  await expect(flowField(page)).toHaveValue('11')
   await showEmptyEdges(page)
   for (let time = 0; time < 2; time++) {
     await startAgain(page)
     await expect(page.getByRole('alertdialog', { name: 'Start again?' })).toBeVisible()
     await answer(page, 'Start again')
     await submitSolution(page).click()
-    await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('')
+    await expect(flowField(page)).toHaveValue('')
     await expect(page.getByRole('checkbox', { name: 'Show edges with capacity 0' })).toBeChecked()
-    await page.getByLabel('Your maximum-flow value').fill('7')
+    await flowField(page).fill('7')
   }
-})
-
-test('a phone keeps the network above the final answer, with its nodes still large enough to tap', async ({ page }) => {
-  await page.setViewportSize(phone)
-  await openBoard(page)
-  await submitSolution(page).click()
-  await page.getByLabel('Your maximum-flow value').fill('11')
-  await page.getByRole('button', { name: 'Select reachable nodes', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Reachable nodes' })).toBeInViewport({ ratio: 1 })
-  for (const node of ['S', 'A', 'B', 'C', 'D', 'T']) {
-    await expect(page.getByTestId(`node-${node}`)).toBeInViewport({ ratio: .99 })
-    expect((await page.getByTestId(`node-${node}`).boundingBox())!.width).toBeGreaterThanOrEqual(44)
-  }
-  await pick(page, ['T'])
-  await expect(page.getByRole('checkbox', { name: 'Reachable node T', exact: true })).toBeChecked()
 })
 
 test('a node the path cannot leave says how to go back', async ({ page }) => {

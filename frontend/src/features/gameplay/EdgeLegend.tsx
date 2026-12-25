@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-type Kind = 'forward' | 'backward' | 'available' | 'selected' | 'empty'
+type Kind = 'forward' | 'backward' | 'available' | 'selected' | 'flow' | 'empty'
 
 /** What the lines on the board mean, and the choice to show edges with capacity 0. */
-export function EdgeLegend({ original, showZero, onShowZero }: {
-  /** The original network shows, to choose the minimum cut. */
-  original: boolean
+export function EdgeLegend({ network, showZero, onShowZero }: {
+  /** The one that shows: the original one to choose the minimum cut, or also with the flow of a solved one. */
+  network: 'residual' | 'original' | 'solved'
   showZero: boolean
   onShowZero: (show: boolean) => void
 }) {
-  if (original) {
+  if (network !== 'residual') {
     return (
       <>
         <Entry kind="forward">Original edge</Entry>
-        <Entry kind="selected">Selected cut edge</Entry>
+        <Entry kind="selected">{network === 'solved' ? 'Minimum cut' : 'Selected cut edge'}</Entry>
+        {network === 'solved' ? <Entry kind="flow">Your flow</Entry> : null}
       </>
     )
   }
@@ -41,11 +42,17 @@ const colors: Record<Kind, string> = {
   backward: 'text-(--edge-backward)',
   available: 'text-primary',
   selected: 'text-primary',
+  flow: 'text-primary',
   empty: 'text-(--edge-zero)',
 }
 
 /** A short piece of one kind of edge, drawn as on the board (BoardEdge). */
 export function EdgeLine({ kind }: { kind: Kind }) {
+  if (kind === 'flow') {
+    return <svg className={cn('h-3 w-6.5 shrink-0', colors[kind])} data-legend-kind={kind} width="26" height="12" viewBox="0 0 26 12" aria-hidden="true" focusable="false">
+      <line x1="4" x2="22" y1="6" y2="6" stroke="currentColor" strokeWidth="6" strokeDasharray="0 9" strokeLinecap="round" />
+    </svg>
+  }
   const backward = kind === 'backward'
   const empty = kind === 'empty'
   return <svg className={cn('h-3 w-6.5 shrink-0', colors[kind])} data-legend-kind={kind} width="26" height="12" viewBox="0 0 26 12" aria-hidden="true" focusable="false">

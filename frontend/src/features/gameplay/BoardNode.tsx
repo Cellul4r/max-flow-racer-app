@@ -34,7 +34,8 @@ export const BoardNode = memo(function BoardNode({ data }: NodeProps<DrawnNode>)
         aria-pressed={chosen}
         aria-label={`${chosen ? 'Unselect' : 'Select'} ${reachable ? 'reachable ' : ''}node ${label}${role === 'inner' ? '' : ` (${role})`}`}
         aria-description={available ? 'Available next node in your displayed graph' : undefined}
-        className="group pointer-events-auto grid size-full cursor-pointer touch-none place-items-center rounded-full outline-none! disabled:cursor-default!"
+        // One that can't be chosen lets a tap through, to the number of an edge right beside it.
+        className="group pointer-events-auto grid size-full cursor-pointer touch-none place-items-center rounded-full outline-none! disabled:pointer-events-none"
       >
         <span
           className={cn(

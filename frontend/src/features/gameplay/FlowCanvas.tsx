@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { FocusEvent, ReactNode, RefObject } from 'react'
+import type { FocusEvent, MouseEvent, ReactNode, RefObject } from 'react'
 import { Background, Panel, Position, ReactFlow } from '@xyflow/react'
 import type { NodeHandle, ReactFlowInstance, Viewport } from '@xyflow/react'
 import { Minus, Plus } from 'lucide-react'
 import type { Graph } from '@/api/generated/models'
 import { BoardEdge } from './BoardEdge'
 import type { DrawnEdge } from './BoardEdge'
-import { layoutBoard, lineFor, TAP_RADIUS } from './boardLayout'
+import { layoutBoard, lineFor, nearestNumber, TAP_RADIUS } from './boardLayout'
 import type { BoardLayout } from './boardLayout'
 import { BoardNode } from './BoardNode'
 import type { DrawnNode } from './BoardNode'
@@ -15,8 +15,8 @@ import { edgeKey, nodeName, oppositeEdge, residualEdges } from './residual'
 import type { ResidualEdge, Snapshot } from './residual'
 import { useTouchViewport, ZOOM } from './useTouchViewport'
 
-/** What the player does on the board: find a path, or give the three parts of the final answer. */
-export type CanvasMode = 'augment' | 'flow' | 'reachable' | 'cut'
+/** What the board is for: finding a path, giving the three parts of the final answer, or the flow of a solved network. */
+export type CanvasMode = 'augment' | 'flow' | 'reachable' | 'cut' | 'solved'
 type Size = { width: number; height: number }
 
 const nodeTypes = { board: BoardNode }
@@ -31,6 +31,8 @@ const WIDE = 640
 const LARGEST_SCALE = 1.5
 // Room for the row of buttons above a wide network. On a phone nothing is ever drawn where "Fit" is.
 const BUTTON_ROOM = 52
+// A finger may miss a number's middle by this many pixels, which gives it a target of 44 by 44.
+const FINGER = 22
 
 /**
  * The network to play on, as large as fits in its frame. The player pans it with one finger or the
@@ -53,6 +55,8 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
   onEdge: (id: string) => void
 }) {
   const container = useRef<HTMLDivElement>(null)
+  // Where the finger came down. A browser may move the click that follows to what it thinks was meant.
+  const touched = useRef({ x: 0, y: 0 })
   const [flow, setFlow] = useState<ReactFlowInstance<DrawnNode, DrawnEdge> | null>(null)
   const size = useSize(container)
   const measured = size.width > 0
@@ -65,8 +69,8 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     if (flow && fit) void flow.setViewport(fit)
   }, [flow, fit])
   useTouchViewport(container, flow)
-  // The next path starts at S. When the button that ended the last one, or a look back, is gone, the keyboard goes on there.
-  const waiting = path === null && !locked
+  // The next path starts at S. When the button that ended the last one, a look back or the final answer is gone, the keyboard goes on there.
+  const waiting = path === null && !locked && mode === 'augment'
   const wasWaiting = useRef(true)
   useEffect(() => {
     const again = waiting && !wasWaiting.current
@@ -80,7 +84,7 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     return () => cancelAnimationFrame(frame)
   }, [waiting, graph.source])
 
-  const originalView = mode === 'cut'
+  const originalView = mode === 'cut' || mode === 'solved'
   const onPath = mode === 'augment' ? path : null
   const chosenNodes = mode === 'augment' ? (path ? pathNodes(graph, path) : []) : selectedNodes
   const next = onPath && !locked ? nextEdges(graph, snapshot, onPath) : []
@@ -127,10 +131,24 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
           original: originalView,
           chosen: originalView ? selectedEdges.includes(edge.edge) : !!onPath?.some(({ key }) => key === edge.key),
           available: next.some(({ key }) => key === edge.key),
+          // What goes through an edge is what could go back.
+          flowing: mode === 'solved' && snapshot[edgeKey(oppositeEdge(edge))] > 0,
           disabled: locked || (mode !== 'augment' && mode !== 'cut'),
         },
       }
     })
+
+  /**
+   * A tap while the player chooses edges of the original network, on the line of `edge` or beside all
+   * of them. The numbers are smaller than a finger there, so the closest one counts. A mouse is exact.
+   */
+  function tapBeside(event: MouseEvent, edge?: string) {
+    if (!flow || !layout) return
+    const exact = (event.nativeEvent as PointerEvent).pointerType === 'mouse' || (event.target as Element).closest('button')
+    const closest = exact ? null : nearestNumber(layout, flow.screenToFlowPosition(touched.current), FINGER / flow.getZoom())
+    const chosen = closest === null ? edge : String(closest)
+    if (chosen) onEdge(chosen)
+  }
 
   /** A node or number that gets the keyboard focus outside the view moves into it. */
   function reveal({ target }: FocusEvent) {
@@ -150,6 +168,7 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
     <div
       ref={container}
       onFocus={reveal}
+      onPointerDownCapture={({ clientX, clientY }) => { touched.current = { x: clientX, y: clientY } }}
       className="relative size-full touch-none bg-(--graph-canvas) [--xy-attribution-background-color:var(--graph-canvas)] [--xy-background-color:var(--graph-canvas)] [&_.react-flow\_\_attribution_a]:text-muted-foreground!"
     >
       {layout && (
@@ -162,7 +181,9 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
           elementsSelectable={false} deleteKeyCode={null} zoomOnDoubleClick={false} zoomOnScroll={false}
           panOnDrag panOnScroll={false} paneClickDistance={6} nodeClickDistance={6}
           zoomOnPinch preventScrolling={false} minZoom={ZOOM.min} maxZoom={ZOOM.max}
-          onNodeClick={(_, node) => onNode(Number(node.id))} onEdgeClick={(_, edge) => onEdge(edge.id)}
+          onNodeClick={(_, node) => onNode(Number(node.id))}
+          onEdgeClick={(event, edge) => mode === 'cut' ? tapBeside(event, edge.id) : onEdge(edge.id)}
+          onPaneClick={mode === 'cut' ? event => tapBeside(event) : undefined}
         >
           <Background color="var(--graph-grid)" gap={24} size={1} />
           <Panel position="top-right" className="m-2! flex gap-2">

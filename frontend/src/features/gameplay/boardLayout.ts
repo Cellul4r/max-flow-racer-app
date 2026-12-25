@@ -81,6 +81,17 @@ export function lineFor({ alone, forward, backward }: EdgeLines, direction: Resi
   return direction === 'FORWARD' ? alone : { ...alone, curve: turnedAround(alone.curve) }
 }
 
+/**
+ * The original edge whose number is closest to a tap, no further than `reach` from its middle, or null.
+ * On a phone the numbers are much smaller than a finger. A tap on a node is none for a number.
+ */
+export function nearestNumber({ nodes, edges }: BoardLayout, tap: Point, reach: number): number | null {
+  const away = ({ x, y }: Point) => Math.hypot(x - tap.x, y - tap.y)
+  if (nodes.some(node => away(node) <= NODE_RADIUS)) return null
+  const near = edges.map(({ id, alone }) => ({ id, away: away(alone.label) })).filter(number => number.away <= reach)
+  return near.toSorted((a, b) => a.away - b.away)[0]?.id ?? null
+}
+
 function cornersOf({ x, y }: Point, width: number, height: number): Point[] {
   return [{ x: x - width / 2, y: y - height / 2 }, { x: x + width / 2, y: y + height / 2 }]
 }

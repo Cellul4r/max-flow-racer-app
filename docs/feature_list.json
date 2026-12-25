@@ -2312,14 +2312,17 @@
             {
               "id": "WEB-7e",
               "title": "Final answer and result",
-              "status": "todo",
-              "description": "Three steps in place of the move editor: Maximum flow, Reachable nodes, Minimum-cut edges (FR-060). Follows the design of WEB-7c.",
+              "status": "done",
+              "description": "Three steps in place of the move editor: Flow, Nodes, Cut (FR-060, FR-061), and practice's own result (FR-068). The steps are in src/features/gameplay/ for a real round to use (WEB-7h): useFinalAnswer holds the answer and doesn't know who checks it, FinalAnswerEditor shows it, and EditorParts has what it shares with the move editor. The result (PracticeResult) stays in src/features/playground/, because a real round shows 'You finished!' with times.",
               "acceptanceCriteria": [
-                "'Submit solution' is off while a move is in progress, with a sentence that says why.",
-                "Steps 1 and 2 show the player's residual network and step 3 the original one. Only S is selected at the start, and nothing is suggested or added up.",
-                "'Submit final answer' first shows a summary with 'Submit' and 'Cancel'.",
-                "A wrong answer names the first part that failed, keeps everything entered, and offers 'Edit answer' and 'Back to moves'. It never says which node or edge is wrong.",
-                "A right answer in the playground shows the maximum flow, the number of moves, and the actions 'New network' (from WEB-7f) and 'Try this one again'."
+                "'Submit solution' is off while a move is in progress; on a computer the sentence under it says 'Save or clear your move first.' On a phone 'Clear' and 'Next' take its place.",
+                "Steps 1 and 2 show the player's residual network and step 3 the original one, where the chosen nodes stay marked. Only S is selected at the start, and nothing is suggested or added up: step 1 only asks 'What is the maximum flow?', without the bottlenecks (the owner's choice).",
+                "Nodes and edges are chosen on the network, without a list, on phones and computers (the owner's choice). On a phone steps 2 and 3 and a wrong answer are a sheet 100px high, so the network keeps its place and size through the whole answer.",
+                "In step 3 a finger's tap up to 22px from a number chooses the closest edge, from where the finger really touched: Chrome moves the click that follows. A mouse chooses the line under it, a tap on a node chooses nothing, and neither does dragging.",
+                "'Submit final answer' first shows 'Submit this answer?' with the flow, the nodes and the edges, and 'Submit' and 'Cancel'.",
+                "A wrong answer shakes once, names the first part that failed with the backend's sentence, keeps everything entered, and never says which node or edge is wrong (FR-075). 'Edit answer' opens the flow, or the nodes for a wrong cut; after a wrong move the main button is 'Back to moves'.",
+                "A right answer in the playground shows the maximum flow, the number of moves and 'Try this one again', which starts over without a question. The original network shows the minimum cut and dots moving along the edges that carry the player's flow (the owner's choice); with reduced motion they stand still. 'New network' and the time come with WEB-7f, 'Watch replay' with WEB-7i.",
+                "It fits 320, 360, 390, 768 and 1440px on Easy, Medium and Hard with nodes and buttons at least 44px high, and passes the contrast checks in light and dark. The whole answer works by touch and with the keyboard alone, and the focus is never lost (NFR-045)."
               ]
             },
             {
@@ -2329,7 +2332,7 @@
               "description": "What only the playground has. The start page's network moves from HomePage.tsx to a file both pages use. Skill: tanstack-query-best-practices.",
               "acceptanceCriteria": [
                 "The playground opens with the start page's network, without a request.",
-                "'New network' opens a dialog with Easy, Medium or Hard and Guided or Challenge, and asks first when moves would be lost. If the request fails, the current network stays, with a message and 'Try again'.",
+                "'New network', also on the result after a right answer, opens a dialog with Easy, Medium or Hard and Guided or Challenge, and asks first when moves would be lost. If the request fails, the current network stays, with a message and 'Try again'.",
                 "'Start timer' and 'Stop timer' work at any time, and starting again continues the count. A right final answer stops it, and a new network or a new try sets it back to 0:00. The result shows a time only if it was used.",
                 "The stopwatch goes by the clock, so it stays right after a refresh and while a phone keeps the page in the background.",
                 "A refresh brings back the network, mode, moves and stopwatch from sessionStorage; a path or numbers not yet recorded are not kept. Damaged saved data starts a fresh attempt."

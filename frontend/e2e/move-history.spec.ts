@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { numbersOf, openBoard, residual } from './board'
-import { enterFinalAnswer } from './final-answer'
+import { enterFinalAnswer, finalAnswer, flowField, result, sendFinalAnswer } from './final-answer'
 import { answer, bottleneck, capacity, chooseMode, enterMove, expectMoves, lookAt, lookingBack, next, openMoves, path, redoMove, rows, save, saveMoves, solution, submitSolution, undoMove } from './play'
 import { contrastFailures, theme } from './theme-helpers'
 
@@ -118,16 +118,19 @@ for (const size of [phone, computer]) {
     await expect(path(page)).toHaveCount(0)
 
     await submitSolution(page).click()
-    await page.getByLabel('Your maximum-flow value').fill('11')
-    await button(page, 'Select reachable nodes').click()
+    await flowField(page).fill('11')
+    await button(page, 'Next').click()
     await page.getByTestId('node-A').click()
     await lookAt(page, 1)
     await expect(page.getByTestId(residual('C->T'))).toHaveText('0')
+    await expect(page.getByTestId('node-A')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('node-B')).toHaveAttribute('aria-pressed', 'false')
     await button(page, 'Back to current').click()
-    await expect(page.getByRole('heading', { name: 'Reachable nodes' })).toBeVisible()
-    await expect(page.getByRole('checkbox', { name: 'Reachable node A', exact: true })).toBeChecked()
-    await button(page, 'Back to maximum flow').click()
-    await expect(page.getByLabel('Your maximum-flow value')).toHaveValue('11')
+    await expect(finalAnswer(page)).toContainText('Tap every node S can still reach.')
+    await expect(page.getByTestId('node-A')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('node-C')).toHaveAttribute('aria-pressed', 'false')
+    await button(page, 'Back').click()
+    await expect(flowField(page)).toHaveValue('11')
   })
 }
 
@@ -155,15 +158,15 @@ test('after the end the moves can still be opened, but not changed', async ({ pa
   await openBoard(page)
   await saveMoves(page, 4)
   await enterFinalAnswer(page, '11', ['A', 'B'], ['A->C', 'B->D'])
-  await button(page, 'Submit final answer').click()
-  await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
+  await sendFinalAnswer(page)
+  await expect(result(page)).toBeVisible()
   await expect(button(page, 'Undo')).toBeDisabled()
   await expect(button(page, 'Redo')).toBeDisabled()
   await lookAt(page, 2)
   await expect(page.getByTestId(residual('S->B'))).toHaveText('0')
   await expect(lookingBack(page).getByRole('button')).toHaveText(['Back'])
   await button(page, 'Back').click()
-  await expect(page.getByText('Practice complete.', { exact: false })).toBeVisible()
+  await expect(result(page)).toBeVisible()
 })
 
 test('a whole look back with the keyboard alone, and the focus is never lost', async ({ page }) => {

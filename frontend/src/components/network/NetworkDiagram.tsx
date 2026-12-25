@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { Graph } from '@/api/generated/models'
 import { cn } from '@/lib/utils'
 import { arrowhead, curvePath, unit } from './curve'
+import { FlowDots } from './FlowDots'
 import { layoutNetwork, type NodeRole, type PlacedEdge, type PlacedNode } from './layout'
 
 // The same look as the board's nodes (BoardNode.tsx): S outlined in cobalt, T filled.
@@ -76,13 +77,7 @@ function EdgeLine({ edge, from, to, radius, flowing }: EdgeProps & { radius: num
   return (
     <g className="text-(--edge-forward)">
       <path d={curve} className="fill-none stroke-current stroke-[1.8]" />
-      {flowing ? (
-        <path
-          d={curve}
-          data-testid="edge-flow"
-          className="fill-none stroke-primary stroke-[6] [stroke-dasharray:0_18] [stroke-linecap:round] motion-safe:animate-network-flow"
-        />
-      ) : null}
+      {flowing ? <FlowDots path={curve} /> : null}
       <polygon points={arrowhead(line)} className="fill-current" />
     </g>
   )

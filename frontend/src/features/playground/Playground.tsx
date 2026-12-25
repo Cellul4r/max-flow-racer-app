@@ -5,21 +5,23 @@ import type { MoveRequest } from '@/api/generated/models'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { moveToStep, redo, snapshotAt, startAttempt, submitMove, undo, visibleHistory } from '@/features/gameplay/attempt'
+import { moveToStep, redo, snapshotAt, startAttempt, submitFinalAnswer, submitMove, undo, visibleHistory } from '@/features/gameplay/attempt'
 import type { Attempt, AttemptResult } from '@/features/gameplay/attempt'
 import { BoardFrame } from '@/features/gameplay/BoardFrame'
 import { EdgeLegend } from '@/features/gameplay/EdgeLegend'
+import type { FinalAnswer } from '@/features/gameplay/finalAnswer'
+import { FinalAnswerEditor } from '@/features/gameplay/FinalAnswerEditor'
 import { MoveEditor } from '@/features/gameplay/MoveEditor'
 import { MoveCount, MoveList } from '@/features/gameplay/MoveList'
 import { EditorPlace, MovePreview } from '@/features/gameplay/MovePreview'
 import type { Mode } from '@/features/gameplay/moves'
 import { movePath } from '@/features/gameplay/path'
 import { Question } from '@/features/gameplay/Question'
+import { useFinalAnswer } from '@/features/gameplay/useFinalAnswer'
 import { useMove } from '@/features/gameplay/useMove'
 import { cn } from '@/lib/utils'
 import { openedNetwork } from './exampleNetwork'
-import { FinalCheck } from './FinalCheck'
-import { useFinalSubmission } from './useFinalSubmission'
+import { PracticeResult } from './PracticeResult'
 
 const FlowCanvas = lazy(() => import('@/features/gameplay/FlowCanvas').then(module => ({ default: module.FlowCanvas })))
 
@@ -32,7 +34,7 @@ export function Playground() {
   const [attempt, setAttempt] = useState(() => startAttempt(openedNetwork(search.get('network')), 'GUIDED'))
   const { graph, mode } = attempt
   const move = useMove(attempt, saveMove)
-  const submission = useFinalSubmission(attempt, move.path !== null, setAttempt)
+  const answer = useFinalAnswer(attempt, checkAnswer)
   const [showZero, setShowZero] = useState(false)
   const [movesOpen, setMovesOpen] = useState(false)
   // The move the player is looking at; its step is null for the start.
@@ -43,25 +45,31 @@ export function Playground() {
   const finished = attempt.status !== 'SOLVING'
   const viewedMove = visibleHistory(attempt).find(entry => entry.step === viewed?.step)
   // Looking back shows that move's network and path, in place of whatever the player was doing.
-  const stage = viewed ? null : submission.stage
+  const shows = viewed ? 'augment' : finished ? 'solved' : answer.stage ?? 'augment'
   const viewedPath = viewedMove ? movePath(graph, viewedMove.move) : null
 
-  function saveMove(request: MoveRequest) {
-    const result = submitMove(attempt, request)
+  /** Keeps what an action leads to, or returns why it was refused. */
+  function take(result: AttemptResult) {
     if ('problem' in result) return result.problem
     setAttempt(result.attempt)
     return null
+  }
+
+  function saveMove(request: MoveRequest) {
+    return take(submitMove(attempt, request))
+  }
+
+  function checkAnswer(sent: FinalAnswer) {
+    return take(submitFinalAnswer(attempt, sent))
   }
 
   /** Undo, Redo, and "Continue from here": the player goes on from another move in their list. */
   function goTo(action: (attempt: Attempt) => AttemptResult, said: string) {
     setMovesOpen(false)
     move.dropNumbers(() => {
-      const result = action(attempt)
-      if ('problem' in result) return
-      submission.close()
+      if (take(action(attempt))) return
+      answer.close()
       setViewed(null)
-      setAttempt(result.attempt)
       move.clear(said)
     })
   }
@@ -72,7 +80,7 @@ export function Playground() {
   }
 
   function startOver(next: Mode) {
-    submission.reset()
+    answer.reset()
     setViewed(null)
     setAttempt(startAttempt(graph, next))
     move.clear()
@@ -81,7 +89,7 @@ export function Playground() {
 
   /** Asks first when there is something to lose. */
   function askToStartOver(next: Mode) {
-    if (attempt.steps.length > 0 || move.path !== null || submission.dirty) setRestart(next)
+    if (attempt.steps.length > 0 || move.path !== null || answer.started) setRestart(next)
     else startOver(next)
   }
 
@@ -89,7 +97,7 @@ export function Playground() {
     <ModeSwitch mode={mode} onChange={next => { after?.(); if (next !== mode) askToStartOver(next) }} />
   )
   const submitButton = (className: string) => (
-    <Button type="button" variant="outline" className={className} disabled={move.path !== null || finished || viewed !== null} onClick={submission.open}>Submit solution</Button>
+    <Button type="button" variant="outline" className={className} disabled={move.path !== null || viewed !== null} onClick={answer.open}>Submit solution</Button>
   )
 
   const moveList = (
@@ -101,7 +109,7 @@ export function Playground() {
       <BoardFrame
         title="Playground"
         mode={MODES[mode]}
-        half={stage !== null}
+        tall={shows === 'solved'}
         menu={close => (
           <>
             {modeSwitch(close)}
@@ -149,19 +157,19 @@ export function Playground() {
         board={(
           <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">Opening your network…</div>}>
             <FlowCanvas
-              graph={graph} snapshot={snapshotAt(attempt, viewed ? viewed.step : attempt.head)} showZero={showZero} mode={stage ?? 'augment'}
+              graph={graph} snapshot={snapshotAt(attempt, viewed ? viewed.step : attempt.head)} showZero={showZero} mode={shows}
               path={viewed ? viewedPath : move.path}
-              locked={finished || viewed !== null} selectedNodes={submission.nodes} selectedEdges={submission.edges}
-              onNode={stage ? submission.toggleNode : move.tapNode}
-              onEdge={stage ? id => submission.toggleEdge(Number(id)) : move.tapEdge}
+              locked={finished || viewed !== null} selectedNodes={answer.nodes} selectedEdges={answer.edges}
+              onNode={shows === 'augment' ? move.tapNode : answer.tapNode}
+              onEdge={shows === 'augment' ? move.tapEdge : id => answer.tapEdge(Number(id))}
             />
             {viewed ? <div aria-hidden className="pointer-events-none absolute inset-0 border-2 border-primary" /> : null}
           </Suspense>
         )}
-        legend={<EdgeLegend original={stage === 'cut'} showZero={showZero} onShowZero={setShowZero} />}
+        legend={<EdgeLegend network={shows === 'solved' ? 'solved' : shows === 'cut' ? 'original' : 'residual'} showZero={showZero} onShowZero={setShowZero} />}
         editor={(
           <EditorPlace
-            inUse={move.path !== null || submission.stage !== null}
+            inUse={move.path !== null || answer.stage !== null || finished}
             preview={viewed ? (
               <MovePreview
                 ref={preview}
@@ -172,15 +180,17 @@ export function Playground() {
               />
             ) : null}
           >
-            {submission.stage ? <FinalCheck attempt={attempt} submission={submission} /> : <MoveEditor move={move} whenIdle={submitButton('h-11 px-3 md:hidden')} />}
+            {finished ? <PracticeResult attempt={attempt} onAgain={() => startOver(mode)} />
+              : answer.stage ? <FinalAnswerEditor answer={answer} />
+                : <MoveEditor move={move} whenIdle={submitButton('h-11 px-3 md:hidden')} />}
           </EditorPlace>
         )}
         more={(
           <>
-            {submission.stage ? null : (
+            {finished || answer.stage ? null : (
               <div className="px-5 pb-5">
                 {submitButton('h-11 w-full')}
-                {move.path ? <p className="mt-2 text-sm text-muted-foreground">Record your current move or clear its path before checking your final solution.</p> : null}
+                {move.path ? <p className="mt-2 text-sm text-muted-foreground">Save or clear your move first.</p> : null}
               </div>
             )}
             <section aria-labelledby="your-moves" className="grid gap-3 border-t p-5">
