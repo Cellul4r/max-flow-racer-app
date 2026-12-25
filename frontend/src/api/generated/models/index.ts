@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.0.1
  */
 
+export * from './accountResponse';
 export * from './apiErrorResponse';
 export * from './attemptReplyResponse';
 export * from './changeAvatarRequest';
@@ -59,6 +60,7 @@ export * from './previewProblemRequestType';
 export * from './problemResponse';
 export * from './problemResponseDifficulty';
 export * from './problemSelectionRequest';
+export * from './registerAccountRequest';
 export * from './residualCapacityResponse';
 export * from './residualCapacityResponseDirection';
 export * from './residualEdgeRequest';

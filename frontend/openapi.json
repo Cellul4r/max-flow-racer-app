@@ -1,6 +1,18 @@
 {
   "components": {
     "schemas": {
+      "AccountResponse": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "ApiErrorResponse": {
         "properties": {
           "errors": {
@@ -994,6 +1006,29 @@
           "type"
         ]
       },
+      "RegisterAccountRequest": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "password": {
+            "description": "With a number and a special character.",
+            "example": "blue-river7",
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
       "ResidualCapacityResponse": {
         "properties": {
           "capacity": {
@@ -1525,6 +1560,77 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/accounts": {
+      "post": {
+        "description": "Creates an account with an email and a password. The email is saved in lower case. Registering does not log the person in.",
+        "operationId": "registerAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Registered: the account"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A wrong email, a wrong password, or both"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The email already has an account"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many people at once; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/game-configurations": {
       "get": {
         "operationId": "listGameConfigurations",
@@ -3963,6 +4069,10 @@
     {
       "description": "Generated problem previews and saved problems",
       "name": "problems"
+    },
+    {
+      "description": "Accounts: registering with an email and a password",
+      "name": "accounts"
     }
   ]
 }

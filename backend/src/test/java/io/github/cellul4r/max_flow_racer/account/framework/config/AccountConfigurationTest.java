@@ -7,8 +7,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.security.LimitedPasswordHasher;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 
 /**
@@ -17,15 +19,23 @@ import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
  */
 class AccountConfigurationTest {
 
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withUserConfiguration(ClockConfiguration.class, AccountConfiguration.class)
+            .withBean(AccountJpaRepository.class, () -> mock(AccountJpaRepository.class))
+            .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class));
+
     @Test
     void registersTheRegisterAccountUseCase() {
-        new ApplicationContextRunner()
-                .withUserConfiguration(ClockConfiguration.class, AccountConfiguration.class)
-                .withBean(AccountJpaRepository.class, () -> mock(AccountJpaRepository.class))
-                .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class))
-                .run(context -> {
-                    assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(RegisterAccountUseCase.class);
-                });
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(RegisterAccountUseCase.class);
+        });
+    }
+
+    /** Without the limit, many requests together could use up the server's memory. */
+    @Test
+    void limitsHowManyPasswordsAreHashedAtOnce() {
+        runner.run(context -> assertThat(context.getBean(PasswordHasher.class))
+                .isInstanceOf(LimitedPasswordHasher.class));
     }
 }

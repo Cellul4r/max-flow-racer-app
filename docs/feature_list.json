@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-24",
+  "updated": "2026-12-25",
   "features": [
     {
       "id": "GC-API",
@@ -2620,7 +2620,7 @@
         {
           "id": "HA-1",
           "title": "Accounts and registration",
-          "status": "in_progress",
+          "status": "done",
           "description": "A new account module: the app_user table, a separate table for password hashes, and registering with an email and a password. Nothing is locked yet, and only Spring Security's password hashing is added, not its filters. The database design documents are updated with the migration.",
           "acceptanceCriteria": [
             "Registering with a new email saves the account and only a hash of the password; the password is never saved, logged, or answered.",
@@ -2689,8 +2689,21 @@
             {
               "id": "HA-1d",
               "title": "The registration endpoint",
-              "status": "todo",
-              "description": "POST /api/accounts with its errors, the integration test, and the frontend's generated API files. Also a limit on how many passwords are hashed at once: each hash takes 19 MB, so 200 requests together would need almost 4 GB."
+              "status": "done",
+              "description": "POST /api/accounts, with the tag accounts, and the frontend's generated API files. Registering does not log the person in: whether it should is decided in HA-2, where sessions exist. The register page is a WEB-APP step after WEB-7.",
+              "acceptanceCriteria": [
+                "A new account answers 201 with only its email. The account's ID stays inside, because it would show how many accounts exist.",
+                "A wrong email and a wrong password answer 400 together, each with its sentence under its own field. A taken email answers 409 under the email.",
+                "At most 4 passwords are hashed at once (about 76 MB). The others wait in order for up to 2 seconds and then get 503, 'We're busy right now. Please try again in a moment.'",
+                "The password is not answered and not logged, also not when debug logging prints the request."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/{presentation, infrastructure/security, framework/config}/",
+                "frontend/openapi.json, frontend/src/api/generated/accounts/"
+              ],
+              "tests": [
+                "AccountApiIntegrationTest, AccountControllerTest, RegisterAccountRequestTest, LimitedPasswordHasherTest, AccountConfigurationTest, OpenApiContractTest"
+              ]
             }
           ]
         },
@@ -2832,7 +2845,7 @@
           "id": "SEC-4",
           "title": "Rate limits",
           "status": "todo",
-          "description": "Limit join attempts per address (guessing join codes), WebSocket messages, and repeated submissions (NFR-023)."
+          "description": "Limit join attempts per address (guessing join codes), registrations per address (one person could create thousands of accounts), WebSocket messages, and repeated submissions (NFR-023)."
         }
       ]
     },

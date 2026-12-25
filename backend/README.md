@@ -62,6 +62,23 @@ Example for `{"difficulty":"MEDIMUM"}` (HTTP 400):
 }
 ```
 
+## Registering an account
+
+`POST /api/accounts` registers a host (FR-002, HOST-AUTH HA-1). There is no login yet, so an account can't be used for anything until HA-2.
+
+```json
+{ "email": "ann@school.com", "password": "blue-river7" }
+```
+
+| Answer | When |
+| --- | --- |
+| 201 with `{ "email": "ann@school.com" }` | Registered. The email is saved in lower case, and only an Argon2id hash of the password is saved. |
+| 400 | The email, the password, or both are wrong. `errors` has one entry for each. A password has 8 to 128 characters with a number and a special character. |
+| 409 | The email already has an account, in any letter case. |
+| 503 | Too many passwords are being hashed at once. Trying again in a moment works. |
+
+Each hash needs 19 MiB of memory, so at most 4 run at the same time and the others wait up to 2 seconds (`LimitedPasswordHasher`, set in `AccountConfiguration`).
+
 ## Game configuration API
 
 Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). Every request needs an `X-Owner-Id` header with a positive owner ID.

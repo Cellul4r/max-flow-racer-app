@@ -22,7 +22,7 @@ public final class InvalidRegistrationException extends RuntimeException {
 
     public InvalidRegistrationException(Optional<EmailProblem> emailProblem,
             Optional<PasswordProblem> passwordProblem) {
-        super("The email or the password can't be used.");
+        super("Check your email and password.");
         this.emailProblem = emailProblem.orElse(null);
         this.passwordProblem = passwordProblem.orElse(null);
     }

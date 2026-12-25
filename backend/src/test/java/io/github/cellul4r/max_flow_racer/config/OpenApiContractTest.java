@@ -353,10 +353,34 @@ class OpenApiContractTest extends PostgresContainerTest {
      * {@code @Tag} would otherwise land in a controller-named folder.
      */
     @Test
+    void documentsRegisteringAnAccount() throws Exception {
+        String register = "$.paths['/api/accounts'].post";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "$.components.schemas";
+        var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+
+        result.andExpect(jsonPath(register + ".operationId").value("registerAccount"))
+                .andExpect(jsonPath(register + ".parameters").doesNotExist())
+                .andExpect(jsonPath(register + ".requestBody.required").value(true))
+                .andExpect(jsonPath(register + ".requestBody" + json)
+                        .value("#/components/schemas/RegisterAccountRequest"))
+                .andExpect(jsonPath(register + ".responses['201']" + json)
+                        .value("#/components/schemas/AccountResponse"))
+                .andExpect(jsonPath(register + ".responses['200']").doesNotExist());
+        for (String status : new String[] {"400", "409", "500", "503"}) {
+            result.andExpect(jsonPath(register + ".responses['" + status + "']" + json)
+                    .value("#/components/schemas/ApiErrorResponse"));
+        }
+        result.andExpect(jsonPath(schemas + ".RegisterAccountRequest.required").value(hasItems("email", "password")))
+                .andExpect(jsonPath(schemas + ".AccountResponse.required").value(hasItem("email")))
+                .andExpect(jsonPath(schemas + ".AccountResponse.properties.length()").value(1));
+    }
+
+    @Test
     void groupsEveryOperationUnderItsModuleTag() throws Exception {
         String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        Set<String> modules = Set.of("problems", "game-configurations", "live-sessions", "gameplay");
+        Set<String> modules = Set.of("problems", "game-configurations", "live-sessions", "gameplay", "accounts");
         Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(docs, "$.paths");
         List<String> untagged = new ArrayList<>();
 
@@ -369,6 +393,7 @@ class OpenApiContractTest extends PostgresContainerTest {
 
         assertEquals(List.of(), untagged);
         mvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/accounts'].post.tags[0]").value("accounts"))
                 .andExpect(jsonPath("$.paths['/api/sessions'].post.tags[0]").value("live-sessions"))
                 .andExpect(jsonPath("$.paths['/api/seats'].post.tags[0]").value("live-sessions"))
                 .andExpect(jsonPath("$.paths['/api/sessions/{sessionId}/players'].get.tags[0]").value("live-sessions"))
