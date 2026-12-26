@@ -6,7 +6,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.ScheduledRound;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /** Editable settings only; graph snapshots and reference answers are supplied by the server. */
 public record GameConfigurationCommand(

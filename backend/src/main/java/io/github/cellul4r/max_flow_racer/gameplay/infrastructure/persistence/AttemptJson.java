@@ -8,7 +8,7 @@ import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.stream.Collectors;
 
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.ResidualEdit;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;

@@ -17,30 +17,102 @@ npm run dev
 On Linux, if browser system libraries are missing, install the dependencies listed by Playwright (`npx playwright install-deps chromium firefox`).
 Vite prints the development URL, normally `http://localhost:5173`.
 
+## Pages
+
+| Address | Page |
+| --- | --- |
+| `/` | Introduction to MaxFlow Racer |
+| `/join` | Join a game with its PIN and a nickname. `/join?pin=042719` fills in the PIN; the QR code in the host lobby opens this link |
+| `/lobby` | The player's lobby with its Leave button, the countdown, the round to play, and the replays of rounds that are over, found from the seat cookie |
+| `/playground` | Fixture-backed practice playground |
+| `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
+| `/host/sessions/:sessionId` | The projector lobby, then each round's network, countdown, live ranking, and the fastest player and changes in the top 5, after which the next round starts by itself, with End game and Exit in the top bar |
+
+## Playing a round
+
+A round on `/lobby` uses the playground's board (`GameBoard.tsx` and `useBoard.ts` in `src/features/gameplay/`). What only a real round has is in `src/features/player-round/`:
+
+- The server checks and saves every action. `useRoundAttempt.ts` gives each action its own ID and sends one at a time. If no answer comes, it sends the same action with the same ID again, after 1, 2, 4 and then every 5 seconds, and the server counts it once. After a second the button says "Saving…".
+- The attempt is read again after a refresh, when the player comes back to the tab, and after a lost connection. `roundAttempt.ts` builds every network from the player's own saved entries, wrong ones too.
+- A wrong Guided move opens the step the server names. The browser's copy of the rules only finds the field to mark, and never in Challenge Mode.
+- The time follows the server's clock. At 0:00 the board closes, also in the middle of a move, and the server ends the round about a second later.
+- After the right answer the network is gone and the player sees their time. The phone's screen stays on until then, if the browser can do it (it needs HTTPS, as in `dev:phone`).
+
+Once a round is over, the player can watch their own moves again (`WatchReplay.tsx`): between two rounds the one that has just ended, until the next countdown starts, and after the game every round in which they made a move. The attempt is read from the server once more, which gives it until one hour after the game.
+
+The replay itself is in `src/features/gameplay/`, because the playground has it too:
+
+- `replay.ts` turns an attempt into a list of pictures, without React or a clock. Undone moves are left out, and wrong Challenge numbers stay as they were typed. A move takes 2 seconds, however long its path is.
+- `useReplay.ts` turns the pages: play, pause, and whole moves with "Previous" and "Next". For players who want less motion it waits at the first move and shows each one as a still picture.
+- `ReplayBoard.tsx` is the page. It never says whether a move was right.
+
+To try it alone, start the database, the backend and the site, the last two each in a terminal of its own:
+
+```bash
+docker compose --env-file .env.dev up -d
+scripts/dev-backend.sh
+npm --prefix frontend run dev
+```
+
+Open `http://localhost:5173/host/games`, create a game, press "Host live" and "Start lobby". Then join with the PIN at `http://localhost:5173/join` in another tab, and start the round on the host's page. A second player needs a private window, because a browser has one seat.
+
+## Joining from a phone
+
+The player's seat cookie is `Secure`, so a phone that opens `http://192.168.x.x:5173` can't join. Use this mode instead, with the backend running:
+
+```bash
+npm --prefix frontend run dev:phone
+```
+
+It serves the site to your local network over HTTPS. Open the host page on your computer at the `Network` address that Vite prints, not at `localhost`, because the QR code uses the address the page was opened at. Then scan the code with the phone.
+
+- The certificate is self-signed, so each browser shows a warning once. Accept it only for your own computer's address.
+- Until host login exists (HOST-AUTH), anyone on that network can act as a host. Use this mode only on a network you trust, and stop it afterwards.
+- The proxy changes the `Origin` header only when it matches this site's own address, so the backend still refuses live connections from other sites.
+
 ## Graph playground prototype
 
-The root page now contains a single-player graph playground. Run it from the repository root with:
+`/playground` contains a single-player graph playground. Run it from the repository root with:
 
 ```bash
 npm --prefix frontend run dev
 ```
 
-- Tap source S, then connected nodes to build an ordered path to T. Capacity labels also select exact directed arcs. Tapping a selected node (or its path chip) unselects that node and everything after it, preserving the earlier prefix. Eligible next arcs have dotted strokes and their nodes/labels have dashed outlines based only on the player’s displayed capacities.
-- Enter the bottleneck, then edit the paired forward/reverse residual fields. Each starts at its current value; changing the bottleneck never fills or corrects capacities. Completed step buttons and Back/Next navigation preserve typed entries; changing or clearing a path asks before discarding edited fields.
-- Forward edges follow the original direction. Backward edges are reverse residual arcs that allow previously sent flow to be undone; they are amber with a longer dashed pattern. Eligible next edges use round dotted lines, and selected forward edges become thick solid lines. Zero-capacity arcs are hidden by default and can be shown with the checkbox.
-- Guided Mode checks a completed move locally before recording. Challenge Mode stores the exact entered draft, including mathematical mistakes, without correctness feedback. Submit solution sits directly below MoveEditor. It opens a three-step panel in place of MoveEditor: enter maximum flow, manually select residual-reachable nodes, then manually select original minimum-cut edges. S is fixed as selected, while T remains selectable. The last step shows all original edges with original capacities, including edges hidden at zero residual capacity. Only Submit final answer checks correctness; the reachable set and outgoing original cut-edge IDs must match the verified residual network. Back/Next and Back to solving preserve entries and restore the player’s exact residual view. The current move must be recorded or cleared before starting. Final answers survive recording and Undo, while stale check results disappear. Reset clears all attempt fields and results, including before the first recorded move, while retaining view preferences.
-- Undo restores the exact previous entered snapshot. Recording after Undo creates a replacement active branch; abandoned steps remain in the local audit history. Switching modes or resetting an attempt asks before clearing progress.
-- Phones have the graph above an expandable staged editor. The editor sits beside the graph from 960px wide. Graph orientation responds to its own container, so tablet portrait and landscape both remain usable. Keyboard activation is supported, and graph nodes remain 48px at the initial zoom. One-finger canvas dragging and two-finger pinch zoom work even when browser touch emulation is enabled after load; gestures outside the canvas scroll the page. Arrow tips stop outside node rings. Red errors appear above the graph and link to the relevant field. A path with no available next arc offers a Back one node action without judging Challenge calculations.
+- The page fills the window (`src/features/gameplay/BoardFrame.tsx`). On a phone it is a slim bar with the page's name, the network, and a sheet at the bottom with the move editor. The sheet is two lines high while the player picks a path, and grows over the network for the numbers; the network never moves. From 768px on, the editor is a column on the right. The bar has a place for a timer: the playground's stopwatch, or the time left in a real round. On a phone narrower than 430px the time takes the place of the page's name, and so does a time with a button beside it from 768 to 819px.
+- A move has three steps: Path, Bottleneck, and Residuals. Tap S, then connected nodes up to T. A capacity on the board selects exactly that edge. Tapping a node on the path, on the board or in the strip that draws the path, takes it and everything after it off. The edges that can come next are dotted, from the player's displayed capacities only.
+- The Bottleneck step shows the path with its capacities, because the phone's keyboard covers the network. In the Residuals step each field starts at its current value; nothing is calculated or corrected for the player. Enter goes to the next field, and in the last one it checks the move. Back and Next keep what was typed, and a new path asks before it clears it.
+- `useMove` (`src/features/gameplay/useMove.ts`) holds the move being entered and doesn't know who checks it: the playground checks it in the browser, and a real round asks the server. `useKeyboardSpace` keeps the sheet above a phone's keyboard, and the bar on the screen.
+- Guided Mode checks a move before it saves it. A wrong one opens the step to fix, with the reason on top and the cursor in the field; both shake once, also for the same mistake again, unless the player asked for less motion. Challenge Mode saves the exact numbers, right or wrong, and looks and reads the same for both: only a number that is not allowed shakes.
+- Forward edges follow the original direction. Backward edges point the other way and let flow that was already sent be taken back; they are amber with long dashes. Edges with capacity 0 are hidden by default and can be shown, as thin lines with an empty arrowhead and a gray 0. On a phone the legend and this choice are behind "Edges".
+- "Submit solution" opens three more steps in place of the move editor (`FinalAnswerEditor.tsx`): type the maximum flow, tap the nodes S can still reach, then tap the original edges of a minimum cut. Nothing is suggested or added up. S is always chosen, while T can be chosen too. The current move must be saved or cleared first, and the answers survive further moves, Undo, and looking back.
+- The nodes and edges are chosen on the network, so on a phone those two steps are a sheet two lines high and the network keeps its size. There a tap up to 22px from an edge's number chooses the closest edge, because the numbers are much smaller than a finger. It goes by where the finger came down: Chrome moves the click that follows. A mouse chooses exactly the line under it.
+- "Submit final answer" shows a summary first, and only "Submit" there has it checked: first the moves, then the flow, then the cut. A wrong answer names only the first part that is wrong, keeps everything, and leads to that part or back to the moves. Any minimum cut is accepted, not only the one next to S. Like `useMove`, `useFinalAnswer` doesn't know who checks it.
+- A right answer shows the maximum flow, the number of moves, the time if the stopwatch was used, "Try this one again", and "New network" (`src/features/playground/PracticeResult.tsx`), with the player's flow moving through the original network. The dots stand still when the player asked for less motion.
+- "Your moves" lists the original network and every saved move as stops on one line (`MoveList.tsx`): under the editor on a computer, behind "Moves" on a phone. Undo and Redo go one move back or on, with the exact numbers the player typed. Undone moves stay in the list, with a dashed circle and "Undone", until a new move is saved.
+- Tapping a row shows the network as it was after that move, with its path, and changes nothing. `MovePreview.tsx` then takes the editor's place, and `EditorPlace` keeps the editor waiting with everything typed in it. "Continue from here" makes that move the current one, and asks first when typed numbers would be lost. After the end the moves can still be opened, but not changed.
+- Changing the mode or "Start again" asks first when there is something to lose. A time alone is not.
+- "New network" (`NewNetwork.tsx`) asks for a level and gets the network from `POST /api/problem-previews`, so it needs the backend. The current one stays until the new one is here, and also when none comes. A network that arrives after the window was closed is dropped. The mode stays the same.
+- The stopwatch is optional. `stopwatch.ts` keeps when it started and not how far it is, so a refresh or a sleeping phone can't make it wrong. A right answer stops it, and every new try sets it back to 0:00, where it waits. "Reset timer" does only that and keeps the moves; it is beside the time on a computer and in the menu on a phone.
+- One finger or the mouse drags the network, two fingers zoom, and swiping down never reloads the page. "Fit" shows the whole network again; + and − are only on boards from 640px wide. A whole move works with the keyboard alone, and a node or number that gets the focus outside the view moves into it.
 
-The deterministic six-node fixture has no opposite original edges; its residual network can still have arrows in both directions. This is a prototype fixture choice, not a rule imposed on the future random generator. Arc identity retains the original edge ID and direction so opposite original edges can be distinguished later.
+The rules are pure functions in `src/features/gameplay/`. They take the API's generated types (an edge ID plus `FORWARD` or `BACKWARD`), work on any network, and give the backend's answers in the backend's words. Both test suites read the same examples from `backend/src/test/resources/gameplay/rule-examples.json`, so a rule or sentence changed on one side only fails a test.
 
-All progress, move checks, and final verification are simulated locally. Refreshing discards the attempt. There are no real timers, scoring, authentication, multiplayer, durable acknowledgments, or reconnection guarantees.
+The board in the same folder (`FlowCanvas.tsx`, with its places from `boardLayout.ts`) draws every network the game can generate:
 
-The selected **Cobalt & Slate** palette uses cool neutral surfaces, cobalt actions and selected forward paths, amber reverse residual arcs, and semantic status colors. Gold is reserved for future achievement/rank accents. The exact light/dark pairs and usage rules are documented in the [color system](../docs/design/color-system.md).
+- A board narrower than 640px runs from S at the top to T at the bottom, a wider one from left to right. It is the same drawing turned a quarter, and the same one as on the big screen (`src/components/network/layout.ts`).
+- An edge alone runs along the middle. Once both of its directions have capacity they run side by side, each with its own number, and nothing else moves.
+- No number covers a node or another number, whichever edges show. While every edge shows one direction, no line runs through another edge's number either. With all 30 lines of a Hard network showing, usually one does on a phone, and at worst six.
+- The whole network fits its frame, and each node has at least 44px to tap on phones from 320 x 658. On a lower screen, such as an iPhone SE (375 x 553), a Hard network's nodes have 38px and the player can zoom in.
 
-Light mode remains the default. The matching dark styling is prepared behind `.dark` on the root `<html>` element for verification; there is no theme switch, automatic OS-theme selection, or saved preference yet. CSS variables control the graph, SVG arrowheads, forms, dialogs, and shared buttons, so changing the class does not replace gameplay state. In a local development browser, preview it using `document.documentElement.classList.toggle('dark')` in the console.
+The playground opens with the network of the start page (`src/features/playground/network.ts`). `savedPractice.ts` keeps the network, mode, moves, stopwatch, and a solved result in `sessionStorage`, so they survive a refresh and a visit to another page, until the tab is closed. A path, numbers, or a final answer still being typed are not kept. What it finds is checked with Zod first, and a damaged practice starts over.
 
-Direction is also encoded with opposite legend arrowheads, forward/backward labels, and distinct line patterns. Path chips use centered SVG arrows. Hover uses small theme-based tonal changes and link underlines; pressed and keyboard-focus states remain distinct. Color is not the only cue. Geist is retained for compact graph labels, with tabular numerals for capacities; reduced-motion preferences are respected.
+All moves and final answers are checked in the browser. Practice has no scoring, login, or other players, and nothing of it is sent to the server.
+
+The selected **Cobalt & Slate** palette uses cool neutral surfaces, cobalt actions and selected forward paths, amber backward edges, and semantic status colors. Gold is reserved for future achievement/rank accents. The exact light/dark pairs and usage rules are documented in the [color system](../docs/design/color-system.md).
+
+Light mode remains the default. The switch in the bar, or in a phone's menu, turns on dark mode and remembers it in the browser; the system's own setting is not followed. It only sets `.dark` on the root `<html>` element. CSS variables control the graph, SVG arrowheads, forms, dialogs, and shared buttons, so changing the theme does not touch the attempt.
+
+Direction is also encoded with opposite legend arrowheads, forward/backward labels, and distinct line patterns. Hover uses small theme-based tonal changes and link underlines; pressed and keyboard-focus states remain distinct. Color is not the only cue. Geist is retained for compact graph labels, with tabular numerals for capacities; reduced-motion preferences are respected.
 
 ## Commands
 
@@ -49,6 +121,7 @@ Run these commands inside `frontend/`.
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Start Vite with hot reload |
+| `npm run dev:phone` | Start Vite over HTTPS on the local network, to join from a phone |
 | `npm run build` | Type-check application and tool configuration, then build `dist/` |
 | `npm run lint` | Lint handwritten source and configuration |
 | `npm test` | Watch unit/component tests |
@@ -60,7 +133,7 @@ Run these commands inside `frontend/`.
 | `npm run api:check` | Export to build output and fail if the saved contract or generated files are outdated |
 | `npm run api:test` | Verify query/mutation generation, DTO compilation, repeatability, and stale-file detection with a temporary fixture |
 
-The E2E suite covers the local graph playground, including Guided/Challenge feedback, reverse arcs, Undo, keyboard selection, and responsive widths. It does not establish backend or multiplayer correctness.
+The E2E suite covers the introduction, host, join and player lobby pages with simulated HTTP answers and live events, and the local graph playground, including Guided/Challenge feedback, backward edges, Undo, keyboard selection, and responsive widths. It does not establish backend or multiplayer correctness.
 
 ## Frontend conventions
 
@@ -69,14 +142,16 @@ The E2E suite covers the local graph playground, including Guided/Challenge feed
 - React Router provides declarative routing. One QueryClient provider owns server-state caching.
 - Use TanStack Query for HTTP server state, React state or `useReducer` for local interaction state, and React Hook Form with `zodResolver` for form state and structural input validation.
 - Tailwind v4 uses the Vite plugin and CSS theme variables. shadcn/ui uses the Radix Nova preset, neutral colors, and Lucide icons. Button, Input, Label, Card, Badge, Alert Dialog, Dropdown Menu, and Skeleton live in `src/components/ui/`; the Alert Dialog overlay uses the `--overlay` token without blur; add components with `npx shadcn add <component>`.
-- React Flow (`@xyflow/react`) and its stylesheet are installed. The playground exercises residual-arc rendering, path selection, manual editing, and Undo snapshots with real-browser tests.
+- React Flow (`@xyflow/react`) and its stylesheet are installed. The playground exercises residual-edge rendering, path selection, manual editing, and Undo snapshots with real-browser tests.
 - Client validation must preserve Challenge Mode feedback restrictions. The backend remains authoritative over mathematical correctness, deadlines, authorization, and durable acknowledgments (FR-042, FR-075, NFR-015).
 
 ## HTTP configuration and generated code
 
 Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_BASE_URL` is a public build-time value, never a secret. Empty means the frontend origin. In development, leave it empty: the Vite dev server forwards `/api` to the backend at `http://localhost:8080` (start it first with `scripts/dev-backend.sh`), so the browser sees one origin and cookies such as the player's `mfr_seat` seat cookie are kept and sent without CORS. A separately hosted API requires backend CORS configuration for the frontend origin; this setup does not introduce an authentication or CORS policy.
 
-Until host login exists (HOST-AUTH), `apiFetch` sends every request with the temporary host identity header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). It only chooses whose saved games the host pages show and is not authentication. To act as another host, set a different number in `.env.local` and restart the dev server.
+Until the login pages exist (WEB-12), `apiFetch` sends every request with the header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). Only a development backend (`scripts/dev-backend.sh`) accepts it, and then you are that host without a login. Any other server answers 401 on the host pages. See [Host 1 in development](../backend/README.md#host-1-in-development). To act as another host, set a different number in `.env.local` and restart the dev server.
+
+`VITE_PUBLIC_JOIN_URL` is the site address the host lobby shows to players and puts in the QR code, for example `https://race.example.com`. Empty means the address the host page was opened at.
 
 Springdoc derives `openapi.json` from backend HTTP controllers and DTOs. Give new operations stable operation IDs and document success/error responses as each story introduces endpoints. WebSocket events need separate contracts.
 
@@ -84,17 +159,17 @@ Run `npm run api:sync` after changing an API. Commit `openapi.json`, `src/api/ge
 
 `src/api/http.ts` is the handwritten fetch adapter. It preserves request options and AbortSignals, supports empty responses, and throws `ApiError` with status/body for non-successful HTTP responses. It does not automatically retry commands. Authentication behavior can be added here when the relevant story defines it. Generated types provide compile-time checking; they do not automatically validate runtime payloads.
 
-The generated modules are `problems`, `game-configurations`, and `live-sessions`. Operations that use the player's seat cookie do not take it as a parameter: the browser sends it by itself.
+The generated modules are `problems`, `game-configurations`, `live-sessions`, and `gameplay`. Operations that use the player's seat cookie do not take it as a parameter: the browser sends it by itself.
 
 Export requires free localhost ports 18080 (HTTP) and 19001 (JMX), plus `.env.dev` and the dev Postgres running (`docker compose --env-file .env.dev up -d` from the repository root), because the backend always starts with a database. `api:check` does not rewrite the saved frontend contract or generated files. Both export and check write Maven build output, and Maven is stopped after export, including a cleanup attempt on failure. `api:generate` needs neither Java nor a running backend.
 
 ## Automated tests
 
 Vitest discovers only `src/**/*.test.ts` and `src/**/*.test.tsx`; jsdom, Testing Library cleanup, and jest-dom matchers are configured in `src/test/setup.ts`.
-MSW runs only in tests, rejects unhandled requests, resets handlers between cases, and closes afterward. Add each story's handlers through `server.use(...)`. The transport tests cover successful requests, error responses, empty bodies, and cancellation. Playground model/form tests also cover exact manual values, reverse augmentation, branch replacement, and Challenge Mode restrictions.
+MSW runs only in tests, rejects unhandled requests, resets handlers between cases, and closes afterward. Add each story's handlers through `server.use(...)`. The transport tests cover successful requests, error responses, empty bodies, and cancellation. Playground rule and form tests also cover exact manual values, moves over backward edges, branch replacement, and Challenge Mode restrictions.
 
 Playwright discovers `e2e/*.spec.ts` separately and starts Vite at `http://127.0.0.1:4173`. The current journeys check 320px, 390px, 768px, and 1440px widths. Touch/mobile input is emulated in Chromium; Firefox covers responsive desktop contexts. These checks do not claim validation on physical phones. Use independent browser contexts for future host/player journeys. It retains traces on failure; test artifacts are ignored. API generation fixtures are temporary and removed after verification.
 
-For CI, run `npm ci`, `npm run lint`, `npm run build`, `npm run test:run`, `npm run api:test`, and `npm run api:check` with Java/Maven and a reachable Postgres (configured through `.env.dev`) available. Run `npm run test:e2e -- --workers=2` after installing the browser binaries. No deployment workflow is introduced here.
+For CI, run `npm ci`, `npm run lint`, `npm run build`, `npm run test:run`, `npm run api:test`, and `npm run api:check` with Java/Maven and a reachable Postgres (configured through `.env.dev`) available. Run `npm run test:e2e` after installing the browser binaries; it runs one worker at a time (`workers: 1` in `playwright.config.ts`). No deployment workflow is introduced here.
 
 See [functional requirements](../docs/requirements/functional-requirements.md) and [non-functional requirements](../docs/requirements/non-functional-requirements.md) for the behavioral baseline.

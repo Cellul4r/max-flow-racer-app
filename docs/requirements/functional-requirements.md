@@ -63,7 +63,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-026** — The system shall reject unsuitable generated problems and use a prevalidated fallback if generation repeatedly fails.
 
-- **FR-027** — All players in the same round shall receive the identical, previously selected graph; later round graphs shall remain hidden from racers until their round starts.
+- **FR-027** — All players in the same round shall receive the identical, previously selected graph; later round graphs shall remain hidden from racers until their round starts. The one exception is the host's big screen, which shows a round's graph to the whole class at once, during that round's countdown (owner, 2026-12-23).
 
 - **FR-028** — Manually reviewed graph selection is optional for the host; the system shall automatically validate each generated graph.
 
@@ -75,7 +75,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-031** — Players shall be able to join using the session code and a nickname or authenticated identity.
 
-- **FR-032** — The system shall support up to 100 racers in one session, excluding the host.
+- **FR-032** — The system shall support up to 25 racers in one session, excluding the host.
 
 - **FR-033** — The system shall display joining participants to the host and other lobby participants in real time.
 
@@ -87,11 +87,13 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-037** — The system shall prevent new participants from joining as racers after the first round has started, while permitting valid reconnections.
 
+- **FR-113** — A player shall be able to leave the lobby through a confirmed action, which frees their place and nickname.
+
 - **FR-038** — All participants shall receive synchronized session and round-state updates.
 
 ## Game Session and Round Lifecycle
 
-- **FR-039** — The system shall display a synchronized countdown before each round begins.
+- **FR-039** — The system shall display a synchronized countdown before each round begins. It runs by itself, and the host may skip the rest of it for everyone; the round then still has its full time limit (owner, 2026-12-23).
 
 - **FR-040** — All players in a round shall receive the same original graph.
 
@@ -107,7 +109,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-046** — The system shall display round results before transitioning to the next round.
 
-- **FR-047** — The host shall control when to start the next round, and the system shall display final results after the last round.
+- **FR-047** — The next round shall start by itself, 10 seconds after the host's page shows the results of the round before it. The host may pause this or start the round at once, and no round starts by itself while the host's page is closed, hidden or disconnected (owner, 2026-12-23). The system shall display final results after the last round.
 
 - **FR-048** — The host shall be able to end an active round manually; unfinished racers shall receive a non-completion result, distinct from a timer-driven `TIMEOUT`.
 
@@ -219,7 +221,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-097** — The host shall see aggregated numbers of solving, finished, timed-out, and disconnected players.
 
-- **FR-098** — The host shall have access to a full searchable participant list with scores and status.
+- **FR-098** — The host shall have access to a full searchable participant list with scores and status. A session has at most 25 racers (FR-032), who are all listed on the live board, so there is no search box (owner, 2026-12-23).
 
 - **FR-099** — The host shall be able to display a presentation-friendly results screen with top players and round statistics.
 

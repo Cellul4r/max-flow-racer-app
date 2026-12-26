@@ -1,12 +1,19 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import jakarta.persistence.LockModeType;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 
@@ -57,4 +64,51 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<GameSessionEntity> findLockedById(long id);
+
+    /**
+     * Counts the host of every unfinished game whose host was present as away
+     * from {@code now}, the rule {@code GameSession#hostLeft} applies to one
+     * game, in one statement. Each row is locked while it changes, so it takes
+     * turns with the host's actions like the locked finds.
+     */
+    @Modifying
+    @Query("""
+            UPDATE GameSessionEntity game SET game.hostDisconnectedAt = :now
+            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.FINISHED
+              AND game.hostDisconnectedAt IS NULL
+            """)
+    int markHostsAwayAt(@Param("now") Instant now);
+
+    /** Unfinished games whose host left at or before a time, the longest away first; V6's partial index serves it. */
+    @Query("""
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost(
+                       game.id, game.hostDisconnectedAt)
+            FROM GameSessionEntity game
+            WHERE game.state <> io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.FINISHED
+              AND game.hostDisconnectedAt <= :latest
+            ORDER BY game.hostDisconnectedAt, game.id
+            """)
+    List<AwayHost> findHostsAwaySince(@Param("latest") Instant latest);
+
+    /**
+     * Games waiting for a round to start whose launch and every round's end
+     * are at or before a time, in launch order; V7's partial index serves it.
+     */
+    @Query("""
+            SELECT game.id
+            FROM GameSessionEntity game
+            WHERE game.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.LOBBY,
+                                 io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState.BETWEEN_ROUNDS)
+              AND game.launchedAt <= :latest
+              AND NOT EXISTS (SELECT 1 FROM SessionRoundEntity round
+                              WHERE round.session = game AND round.endedAt > :latest)
+            ORDER BY game.launchedAt, game.id
+            """)
+    List<Long> findIdleSince(@Param("latest") Instant latest);
+
+    /** Whether at least one of the games is in any state other than {@code state}. */
+    boolean existsByIdInAndStateNot(Collection<Long> ids, SessionState state);
+
+    /** Whether the game, in any state other than {@code state}, has its host away since exactly this time. */
+    boolean existsByIdAndHostDisconnectedAtAndStateNot(long id, Instant hostDisconnectedAt, SessionState state);
 }

@@ -16,7 +16,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfi
 import io.github.cellul4r.max_flow_racer.gameconfiguration.application.GameConfigurationCommand.RoundInput;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /** The request only translates shape into a command; business rules are checked later by the use case. */
 class GameConfigurationRequestTest {

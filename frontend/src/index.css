@@ -25,6 +25,8 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-destructive-hover: var(--destructive-hover);
+    --color-destructive-pressed: var(--destructive-pressed);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -43,6 +45,12 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-stage: var(--stage);
+    --color-stage-foreground: var(--stage-foreground);
+    --color-stage-muted: var(--stage-muted);
+    --color-stage-line: var(--stage-line);
+    --color-stage-gold: var(--stage-gold);
+    --color-stage-gold-foreground: var(--stage-gold-foreground);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -50,6 +58,31 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/*
+ * The not-found page's one load sequence. The reached edge grows out of S with a transform (no
+ * layout or repaint, so it stays smooth), its arrowhead settles in as it arrives, then the
+ * zero-capacity edge fades in. A short start delay lets the first paint finish before anything moves.
+ */
+@theme {
+    --animate-draw-edge-x: draw-edge-x 750ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
+    --animate-draw-edge-y: draw-edge-y 750ms cubic-bezier(0.33, 1, 0.68, 1) 150ms both;
+    --animate-edge-arrive: edge-arrive 300ms cubic-bezier(0.33, 1, 0.68, 1) 700ms both;
+    --animate-zero-edge: zero-edge 400ms ease-out 900ms both;
+
+    @keyframes draw-edge-x {
+        from { transform: scaleX(0); }
+    }
+    @keyframes draw-edge-y {
+        from { transform: scaleY(0); }
+    }
+    @keyframes edge-arrive {
+        from { opacity: 0; transform: scale(0.4); }
+    }
+    @keyframes zero-edge {
+        from { opacity: 0; }
+    }
 }
 
 :root {
@@ -72,20 +105,29 @@
   --border: #d6deeb;
   --input: #64748b;
   --ring: #2563eb;
-  --graph-arc: #64748b;
-  --graph-arc-zero: #7b879a;
-  --residual-reverse: #b45309;
+  --edge-forward: #64748b;
+  --edge-zero: #7b879a;
+  --edge-backward: #b45309;
   --success: #15803d;
   --success-surface: #f0fdf4;
   --warning: #92400e;
   --warning-surface: #fffbeb;
   --destructive: #b91c1c;
+  --destructive-hover: #a81b1d;
+  --destructive-pressed: #971b1f;
   --destructive-surface: #fef2f2;
   --destructive-border: #dc2626;
   --award: #a16207;
   --overlay: #0b112099;
   --shadow-soft: #0f172a0d;
   --shadow-dialog: #0f172a26;
+  /* The host's big screen from the moment a round begins. */
+  --stage: #1e40af;
+  --stage-foreground: #ffffff;
+  --stage-muted: #dbeafe;
+  --stage-line: #7c9cf0;
+  --stage-gold: #facc15;
+  --stage-gold-foreground: #0f172a;
 
   --card-foreground: var(--foreground);
   --popover: var(--surface-elevated);
@@ -97,10 +139,10 @@
   --graph-grid: var(--border);
   --node-halo: color-mix(in srgb, var(--primary) 14%, var(--card));
   --selection-halo: color-mix(in srgb, var(--primary) 20%, var(--card));
-  --reverse-border: color-mix(in srgb, var(--residual-reverse) 40%, var(--card));
+  --edge-backward-border: color-mix(in srgb, var(--edge-backward) 40%, var(--card));
   --success-border: color-mix(in srgb, var(--success) 40%, var(--card));
   --chart-1: var(--primary);
-  --chart-2: var(--residual-reverse);
+  --chart-2: var(--edge-backward);
   --chart-3: var(--success);
   --chart-4: var(--warning);
   --chart-5: var(--muted-foreground);
@@ -135,20 +177,28 @@
   --border: #2b3b52;
   --input: #64748b;
   --ring: #93c5fd;
-  --graph-arc: #94a3b8;
-  --graph-arc-zero: #64748b;
-  --residual-reverse: #fbbf24;
+  --edge-forward: #94a3b8;
+  --edge-zero: #64748b;
+  --edge-backward: #fbbf24;
   --success: #4ade80;
   --success-surface: #102a20;
   --warning: #fcd34d;
   --warning-surface: #33270f;
   --destructive: #fca5a5;
+  --destructive-hover: #faadac;
+  --destructive-pressed: #f8b4b4;
   --destructive-surface: #351820;
   --destructive-border: #f87171;
   --award: #facc15;
   --overlay: #000000b3;
   --shadow-soft: #00000026;
   --shadow-dialog: #00000066;
+  --stage: #14264f;
+  --stage-foreground: #e8eef9;
+  --stage-muted: #bfdbfe;
+  --stage-line: #5a78b8;
+  --stage-gold: #facc15;
+  --stage-gold-foreground: #0f172a;
 }
 
 @layer base {
@@ -160,5 +210,258 @@
     }
   html {
     @apply font-sans;
+    /* The host header stays at the top (h-16): keep focused fields and anchors clear of it. */
+    scroll-padding-top: 5rem;
     }
+}
+
+/* On the board's page a finger that swipes down moves the network: it never reloads the page. */
+html:has([data-board-page]) {
+  overscroll-behavior: none;
+}
+
+/*
+ * The lobby's animations are declared with @utility, not as plain classes, because Tailwind builds
+ * variants such as motion-safe: only for utilities it knows.
+ */
+@keyframes lobby-bob {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(2.5deg);
+  }
+}
+
+/* Dots appear one at a time: "." then ".." then "...", then all clear and repeat. */
+@keyframes dot-reveal-1 {
+  0%, 12%, 96%, 100% { opacity: 0; transform: translateY(2px); }
+  16%, 92% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dot-reveal-2 {
+  0%, 37%, 96%, 100% { opacity: 0; transform: translateY(2px); }
+  41%, 92% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dot-reveal-3 {
+  0%, 62%, 96%, 100% { opacity: 0; transform: translateY(2px); }
+  66%, 92% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tile-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes avatar-wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-7deg);
+  }
+  75% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@utility animate-lobby-bob {
+  animation: lobby-bob 2.2s ease-in-out infinite;
+}
+
+@keyframes lobby-idle {
+  50% { transform: translateY(-3px); }
+}
+
+@utility animate-lobby-idle {
+  animation: lobby-idle 3s ease-in-out infinite;
+}
+
+@utility animate-dot-1 {
+  animation: dot-reveal-1 1.6s linear infinite;
+}
+
+@utility animate-dot-2 {
+  animation: dot-reveal-2 1.6s linear infinite;
+}
+
+@utility animate-dot-3 {
+  animation: dot-reveal-3 1.6s linear infinite;
+}
+
+@utility animate-tile-pop {
+  animation: tile-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-avatar-wiggle {
+  animation: avatar-wiggle 320ms ease-in-out;
+}
+
+@utility animate-eq-bar {
+  animation: eq-bar 680ms ease-in-out infinite;
+}
+
+/* A dot of flow travelling along the edge between two waiting avatars. */
+@keyframes edge-flow {
+  0% { left: 0; opacity: 0; }
+  20%, 80% { opacity: 1; }
+  100% { left: calc(100% - 0.375rem); opacity: 0; }
+}
+
+@utility animate-edge-flow {
+  animation: edge-flow 1.8s ease-in-out infinite;
+}
+
+/*
+ * One open and close animation for every dialog. The panel moves with `transform`, so it must be
+ * centred with the separate `translate` property. Reduced motion keeps only the fade.
+ */
+@keyframes dialog-scrim-in {
+  from { opacity: 0; }
+}
+
+@keyframes dialog-scrim-out {
+  to { opacity: 0; }
+}
+
+@keyframes dialog-panel-in {
+  from { opacity: 0; transform: var(--dialog-away); }
+}
+
+@keyframes dialog-panel-out {
+  to { opacity: 0; transform: var(--dialog-away); }
+}
+
+@utility dialog-scrim-motion {
+  &[data-state='open'] { animation: dialog-scrim-in 220ms ease-out both; }
+  &[data-state='closed'] { animation: dialog-scrim-out 160ms ease-in both; }
+}
+
+@utility dialog-panel-motion {
+  --dialog-away: translateY(0.75rem) scale(0.96);
+  &[data-state='open'] { animation: dialog-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  &[data-state='closed'] { animation: dialog-panel-out 160ms ease-in both; }
+  @media (prefers-reduced-motion: reduce) { --dialog-away: none; }
+}
+
+/* Units of flow travelling along a network's edge: one dash length per cycle, so it never jumps. */
+@keyframes network-flow {
+  to { stroke-dashoffset: -18; }
+}
+
+@utility animate-network-flow {
+  animation: network-flow 900ms linear infinite;
+}
+
+/* A player's row when they give a final answer: a right one lifts, a wrong one shakes. */
+@keyframes answer-right {
+  40% { transform: scale(1.025); }
+}
+
+@keyframes answer-wrong {
+  15%, 55% { transform: translateX(-0.75rem); }
+  35%, 75% { transform: translateX(0.75rem); }
+}
+
+@utility animate-answer-right {
+  animation: answer-right 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@utility animate-answer-wrong {
+  animation: answer-wrong 450ms ease-in-out;
+}
+
+/*
+ * Players sliding to their new place in a ranking (RankingTable). A player moving up passes in
+ * front of the others. The page stays usable meanwhile. Under reduced motion, and behind an open
+ * question, the new order simply shows.
+ */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(.ranking-row) {
+  animation-duration: 800ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1);
+}
+
+::view-transition-group(.ranking-row-up) {
+  z-index: 1;
+}
+
+/* A row that slides shows its new text at once: old and new fading through each other are hard to read. */
+::view-transition-old(.ranking-row) {
+  display: none;
+}
+
+::view-transition-new(.ranking-row) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* A player who leaves the top fades out, and one who enters it fades in. */
+::view-transition-old(.ranking-row):only-child {
+  display: block;
+}
+
+::view-transition-new(.ranking-row):only-child {
+  animation: ranking-row-enter 500ms ease-out;
+}
+
+@keyframes ranking-row-enter {
+  from { opacity: 0; }
+}
+
+/* These stay in front of the rows that slide past them, and have their own motion. */
+::view-transition-group(projector-header),
+::view-transition-group(stage-timer),
+::view-transition-group(stage-news) {
+  z-index: 2;
+  animation: none;
+}
+
+::view-transition-old(projector-header),
+::view-transition-old(stage-timer),
+::view-transition-old(stage-news) {
+  display: none;
+}
+
+::view-transition-new(projector-header),
+::view-transition-new(stage-timer),
+::view-transition-new(stage-news) {
+  animation: none;
+}
+
+:root:has([role='alertdialog'])::view-transition-group(*),
+:root:has([role='alertdialog'])::view-transition-old(*),
+:root:has([role='alertdialog'])::view-transition-new(*) {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

@@ -29,11 +29,12 @@ import type {
   ChangeAvatarRequest,
   GameResultsResponse,
   GameSessionResponse,
+  HostLobbyPlayerResponse,
   JoinSessionRequest,
   LaunchSessionRequest,
-  LobbyPlayerResponse,
   PlayerLobbyResponse,
   RoundResultsResponse,
+  ScoreboardResponse,
   SeatResponse
 } from '../models';
 
@@ -240,6 +241,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getJoinSessionMutationOptions(options), queryClient);
+    }
+    export const getLeaveLobbyUrl = () => {
+
+
+
+
+  return `/api/seats/me`
+}
+
+/**
+ * Uses the player's seat cookie, which the browser sends by itself. Frees the player's place and nickname and deletes the seat cookie. Asking again is fine.
+ */
+export const leaveLobby = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getLeaveLobbyUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveLobbyMutationKey = () => ['leaveLobby'] as const;
+
+export const getLeaveLobbyMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveLobby>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveLobby>>, TError,void, TContext> => {
+
+const mutationKey = getLeaveLobbyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveLobby>>, void> = () => {
+
+
+          return  leaveLobby(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveLobbyMutationResult = NonNullable<Awaited<ReturnType<typeof leaveLobby>>>
+
+    export type LeaveLobbyMutationError = ErrorType<ApiErrorResponse>
+
+
+    export const useLeaveLobby = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveLobby>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof leaveLobby>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLeaveLobbyMutationOptions(options), queryClient);
     }
     export const getGetMyLobbyUrl = () => {
 
@@ -791,7 +862,77 @@ export function useGetGameSession<TData = Awaited<ReturnType<typeof getGameSessi
 
 
 
-export const getListLobbyPlayersUrl = (sessionId: number,) => {
+export const getEndGameUrl = (id: number,) => {
+
+
+
+
+  return `/api/sessions/${id}/end`
+}
+
+/**
+ * Ends the game for everyone now (FR-101). A running round ends with it: players still solving get 0 points and finishers keep theirs. Results are kept and the join code is free again. If the ended round was the last one, the game is COMPLETED, otherwise ENDED_BY_HOST. A game that has already finished is returned unchanged.
+ */
+export const endGame = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameSessionResponse> => {
+
+  return apiFetch<GameSessionResponse>(getEndGameUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getEndGameMutationKey = () => ['endGame'] as const;
+
+export const getEndGameMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endGame>>, TError,EndGameMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof endGame>>, TError,EndGameMutationVariables, TContext> => {
+
+const mutationKey = getEndGameMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof endGame>>, EndGameMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  endGame(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type EndGameMutationResult = NonNullable<Awaited<ReturnType<typeof endGame>>>
+
+    export type EndGameMutationError = ErrorType<ApiErrorResponse>
+    export type EndGameMutationVariables = {id: number}
+
+    export const useEndGame = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof endGame>>, TError,EndGameMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof endGame>>,
+        TError,
+        EndGameMutationVariables,
+        TContext
+      > => {
+      return useMutation(getEndGameMutationOptions(options), queryClient);
+    }
+    export const getListLobbyPlayersUrl = (sessionId: number,) => {
 
 
 
@@ -799,9 +940,9 @@ export const getListLobbyPlayersUrl = (sessionId: number,) => {
   return `/api/sessions/${sessionId}/players`
 }
 
-export const listLobbyPlayers = async (sessionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<LobbyPlayerResponse[]> => {
+export const listLobbyPlayers = async (sessionId: number, options?: Parameters<typeof apiFetch>[1]): Promise<HostLobbyPlayerResponse[]> => {
 
-  return apiFetch<LobbyPlayerResponse[]>(getListLobbyPlayersUrl(sessionId),
+  return apiFetch<HostLobbyPlayerResponse[]>(getListLobbyPlayersUrl(sessionId),
   {
     ...options,
     method: 'GET'
@@ -1231,7 +1372,184 @@ export function useGetRoundResults<TData = Awaited<ReturnType<typeof getRoundRes
 
 
 
-export const getStartRoundUrl = (sessionId: number,
+export const getGetScoreboardUrl = (sessionId: number,
+    roundNumber: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/rounds/${roundNumber}/scoreboard`
+}
+
+/**
+ * The host's live board of a started round, the same as the SCOREBOARD_CHANGED event, for a page reload: finishers scored and ranked, players still solving as RACING, and the game's totals counting this round's points. An ended round's board is its results.
+ */
+export const getScoreboard = async (sessionId: number,
+    roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<ScoreboardResponse> => {
+
+  return apiFetch<ScoreboardResponse>(getGetScoreboardUrl(sessionId,roundNumber),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetScoreboardQueryKey = (sessionId: number,
+    roundNumber: number,) => {
+    return [
+    `/api/sessions/${sessionId}/rounds/${roundNumber}/scoreboard`
+    ] as const;
+    }
+
+
+export const getGetScoreboardQueryOptions = <TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetScoreboardQueryKey(sessionId,roundNumber);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getScoreboard>>> = ({ signal }) => getScoreboard(sessionId,roundNumber, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sessionId !== null && sessionId !== undefined && roundNumber !== null && roundNumber !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetScoreboardQueryResult = NonNullable<Awaited<ReturnType<typeof getScoreboard>>>
+export type GetScoreboardQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getScoreboard>>,
+          TError,
+          Awaited<ReturnType<typeof getScoreboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getScoreboard>>,
+          TError,
+          Awaited<ReturnType<typeof getScoreboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetScoreboard<TData = Awaited<ReturnType<typeof getScoreboard>>, TError = ErrorType<ApiErrorResponse>>(
+ sessionId: number,
+    roundNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getScoreboard>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetScoreboardQueryOptions(sessionId,roundNumber,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getSkipCountdownUrl = (sessionId: number,
+    roundNumber: number,) => {
+
+
+
+
+  return `/api/sessions/${sessionId}/rounds/${roundNumber}/skip-countdown`
+}
+
+/**
+ * Starts the round now instead of at the end of its 5-second countdown. It still runs for its whole time limit. If the countdown is already over, nothing changes.
+ */
+export const skipCountdown = async (sessionId: number,
+    roundNumber: number, options?: Parameters<typeof apiFetch>[1]): Promise<GameSessionResponse> => {
+
+  return apiFetch<GameSessionResponse>(getSkipCountdownUrl(sessionId,roundNumber),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSkipCountdownMutationKey = () => ['skipCountdown'] as const;
+
+export const getSkipCountdownMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCountdown>>, TError,SkipCountdownMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof skipCountdown>>, TError,SkipCountdownMutationVariables, TContext> => {
+
+const mutationKey = getSkipCountdownMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof skipCountdown>>, SkipCountdownMutationVariables> = (props) => {
+          const {sessionId,roundNumber} = props ?? {};
+
+          return  skipCountdown(sessionId,roundNumber,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SkipCountdownMutationResult = NonNullable<Awaited<ReturnType<typeof skipCountdown>>>
+
+    export type SkipCountdownMutationError = ErrorType<ApiErrorResponse>
+    export type SkipCountdownMutationVariables = {sessionId: number;roundNumber: number}
+
+    export const useSkipCountdown = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof skipCountdown>>, TError,SkipCountdownMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof skipCountdown>>,
+        TError,
+        SkipCountdownMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSkipCountdownMutationOptions(options), queryClient);
+    }
+    export const getStartRoundUrl = (sessionId: number,
     roundNumber: number,) => {
 
 

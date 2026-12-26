@@ -1,23 +1,25 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.transaction.annotation.Transactional;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.ParticipantRepository;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.ParticipantRepository;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.RemoveResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatLifetime;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenDigest;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.ParticipantEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
@@ -33,9 +35,9 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
  * same one the in-memory test double uses; this class only gathers its
  * inputs and saves the seat it allows.
  *
- * <p>{@link #removeFromLobby} locks the same row before it checks that the
- * game is still in LOBBY, so a removal and the start of the first round take
- * turns too.
+ * <p>{@link #removeFromLobby} and {@link #leaveLobby} lock the same row
+ * before they check that the game is still in LOBBY, so they and the start of
+ * the first round take turns too.
  *
  * <p>Known edge: {@link Lobby} compares nicknames with Java's lowercasing and
  * the unique index with PostgreSQL's {@code lower()}. For a few unusual
@@ -51,13 +53,16 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
 
     private final ParticipantJpaRepository participants;
     private final GameSessionJpaRepository sessions;
+    private final Clock clock;
 
-    public JpaParticipantPersistenceAdapter(ParticipantJpaRepository participants, GameSessionJpaRepository sessions) {
-        if (participants == null || sessions == null) {
-            throw new IllegalArgumentException("Repositories must not be null");
+    public JpaParticipantPersistenceAdapter(ParticipantJpaRepository participants, GameSessionJpaRepository sessions,
+            Clock clock) {
+        if (participants == null || sessions == null || clock == null) {
+            throw new IllegalArgumentException("Repositories and clock must not be null");
         }
         this.participants = participants;
         this.sessions = sessions;
+        this.clock = clock;
     }
 
     @Override
@@ -81,9 +86,18 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
     }
 
     @Override
+    @Transactional
+    public boolean leaveLobby(long sessionId, long participantId, Instant leftAt) {
+        return sessions.findLockedById(sessionId)
+                .map(session -> freeSeat(session, participantId, leftAt) == RemoveResult.REMOVED)
+                .orElse(false);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Optional<PlayerSeat> findActiveSeat(SeatTokenDigest digest) {
-        return participants.findBySeatTokenDigestAndRemovedAtIsNull(digest.value()).map(this::seatOf);
+        return participants.findWorkingSeat(digest.value(), SeatLifetime.endedAfter(clock.instant()))
+                .map(this::seatOf);
     }
 
     @Override
@@ -101,14 +115,17 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
     @Override
     @Transactional
     public RemoveResult removeFromLobby(long sessionId, long hostId, long participantId, Instant removedAt) {
-        Optional<GameSessionEntity> locked = sessions.findLockedByIdAndHostUserId(sessionId, hostId);
-        if (locked.isEmpty()) {
-            return RemoveResult.NO_SESSION;
-        }
-        if (locked.get().getState() != SessionState.LOBBY) {
+        return sessions.findLockedByIdAndHostUserId(sessionId, hostId)
+                .map(session -> freeSeat(session, participantId, removedAt))
+                .orElse(RemoveResult.NO_SESSION);
+    }
+
+    /** Players leave a locked game, by themselves or by the host's hand, only while it is in LOBBY. */
+    private RemoveResult freeSeat(GameSessionEntity locked, long participantId, Instant removedAt) {
+        if (locked.getState() != SessionState.LOBBY) {
             return RemoveResult.NOT_IN_LOBBY;
         }
-        return participants.markRemoved(sessionId, participantId, removedAt) == 1
+        return participants.markRemoved(locked.getId(), participantId, removedAt) == 1
                 ? RemoveResult.REMOVED
                 : RemoveResult.NO_PLAYER;
     }
@@ -131,7 +148,8 @@ public class JpaParticipantPersistenceAdapter implements ParticipantRepository {
         GameSessionEntity session = sessions.findById(seat.getSessionId())
                 .orElseThrow(() -> new IllegalStateException("Seat " + seat.getId() + " has no session"));
         return new PlayerSeat(ParticipantEntityMapper.toDomain(seat), session.getTitle(), session.getState(),
-                session.getRounds().stream().map(GameSessionEntityMapper::toDomain).toList());
+                session.getRounds().stream().map(GameSessionEntityMapper::toDomain).toList(),
+                GameSessionEntityMapper.hostAbsenceOf(session), Optional.ofNullable(session.getEndReason()));
     }
 
     private List<ParticipantEntity> activeSeats(long sessionId) {

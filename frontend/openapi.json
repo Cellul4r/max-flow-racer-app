@@ -1,6 +1,18 @@
 {
   "components": {
     "schemas": {
+      "AccountResponse": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "ApiErrorResponse": {
         "properties": {
           "errors": {
@@ -15,6 +27,30 @@
         },
         "required": [
           "message"
+        ],
+        "type": "object"
+      },
+      "AttemptReplyResponse": {
+        "properties": {
+          "head": {
+            "description": "The current step; null at Start",
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "snapshot": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualCapacityResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision",
+          "snapshot"
         ],
         "type": "object"
       },
@@ -36,6 +72,61 @@
         },
         "required": [
           "avatar"
+        ],
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "currentPassword": {
+            "example": "blue-river7",
+            "format": "password",
+            "type": "string"
+          },
+          "newPassword": {
+            "description": "With a number and a special character.",
+            "example": "green-lake8",
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object"
+      },
+      "ConfirmEmailRequest": {
+        "properties": {
+          "token": {
+            "description": "What stands after the # in the link.",
+            "example": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
+      "CorrectEmailRequest": {
+        "properties": {
+          "currentPassword": {
+            "example": "blue-river7",
+            "format": "password",
+            "type": "string"
+          },
+          "email": {
+            "example": "ann@school.com",
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "email"
         ],
         "type": "object"
       },
@@ -97,6 +188,104 @@
         "required": [
           "field",
           "message"
+        ],
+        "type": "object"
+      },
+      "FinalAnswerReplyResponse": {
+        "properties": {
+          "failure": {
+            "description": "The first part that failed; null when the answer is right",
+            "enum": [
+              "MOVES",
+              "FLOW",
+              "CUT"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "description": "What failed, for the player; null when the answer is right",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "SOLVING",
+              "VERIFIED_FINISHED",
+              "TIMEOUT",
+              "ENDED_BY_HOST"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "status"
+        ],
+        "type": "object"
+      },
+      "FinalAnswerRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "cutEdges": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "expectedHead": {
+            "description": "The step the answer is for; null when no move was made",
+            "exclusiveMinimum": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "flow": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceSide": {
+            "items": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "clientActionId",
+          "cutEdges",
+          "expectedRevision",
+          "flow",
+          "sourceSide"
+        ],
+        "type": "object"
+      },
+      "ForgotPasswordRequest": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
         ],
         "type": "object"
       },
@@ -259,6 +448,11 @@
       },
       "GameSessionResponse": {
         "properties": {
+          "closesAt": {
+            "description": "When the game closes at the earliest if the host stays away; a running round ends on its own first. Null when hostAwaySince is.",
+            "format": "date-time",
+            "type": "string"
+          },
           "description": {
             "type": "string"
           },
@@ -268,6 +462,21 @@
               "MEDIUM",
               "HARD"
             ],
+            "type": "string"
+          },
+          "endReason": {
+            "description": "Why the game is FINISHED; null until then.",
+            "enum": [
+              "COMPLETED",
+              "HOST_LEFT",
+              "ENDED_BY_HOST",
+              "OPEN_TOO_LONG"
+            ],
+            "type": "string"
+          },
+          "hostAwaySince": {
+            "description": "Since when the host is away: no live page of theirs watches this game. Null while one does, and once the game is FINISHED.",
+            "format": "date-time",
             "type": "string"
           },
           "id": {
@@ -288,6 +497,11 @@
               "GUIDED",
               "CHALLENGE"
             ],
+            "type": "string"
+          },
+          "openUntil": {
+            "description": "When the game closes if no round starts: 8 hours after its launch, or after its last round ended. Null while a round is running, which is never cut short, and once the game is FINISHED.",
+            "format": "date-time",
             "type": "string"
           },
           "penaltiesEnabled": {
@@ -407,6 +621,88 @@
         ],
         "type": "object"
       },
+      "HistoryActionRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientActionId",
+          "expectedRevision"
+        ],
+        "type": "object"
+      },
+      "HistoryEntryResponse": {
+        "properties": {
+          "current": {
+            "type": "boolean"
+          },
+          "move": {
+            "$ref": "#/components/schemas/MoveResponse"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "step": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "undone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "move",
+          "number",
+          "step",
+          "undone"
+        ],
+        "type": "object"
+      },
+      "HostLobbyPlayerResponse": {
+        "properties": {
+          "avatar": {
+            "enum": [
+              "CIRCLE",
+              "SQUARE",
+              "TRIANGLE",
+              "DIAMOND",
+              "PENTAGON",
+              "HEXAGON",
+              "STAR",
+              "CROSS"
+            ],
+            "type": "string"
+          },
+          "connected": {
+            "description": "Whether the player has a live connection open now",
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "playerId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "avatar",
+          "connected",
+          "nickname",
+          "playerId"
+        ],
+        "type": "object"
+      },
       "JoinSessionRequest": {
         "properties": {
           "joinCode": {
@@ -470,6 +766,169 @@
         ],
         "type": "object"
       },
+      "LogInRequest": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "format": "email",
+            "type": "string"
+          },
+          "password": {
+            "example": "blue-river7",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "LoginMethodsResponse": {
+        "properties": {
+          "google": {
+            "description": "Whether GET /api/login/google sends the browser to Google",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "google"
+        ],
+        "type": "object"
+      },
+      "LoginResponse": {
+        "properties": {
+          "canExtend": {
+            "type": "boolean"
+          },
+          "email": {
+            "example": "ann@school.com",
+            "type": "string"
+          },
+          "emailConfirmed": {
+            "type": "boolean"
+          },
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "loginEndsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "serverTime": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "canExtend",
+          "email",
+          "emailConfirmed",
+          "hasPassword",
+          "loginEndsAt",
+          "serverTime"
+        ],
+        "type": "object"
+      },
+      "MoveRequest": {
+        "properties": {
+          "bottleneck": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualEditRequest"
+            },
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualEdgeRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bottleneck",
+          "edits",
+          "path"
+        ],
+        "type": "object"
+      },
+      "MoveResponse": {
+        "properties": {
+          "bottleneck": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualCapacityResponse"
+            },
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualEdgeResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "bottleneck",
+          "edits",
+          "path"
+        ],
+        "type": "object"
+      },
+      "MoveToStepRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "target": {
+            "description": "The step to continue from; null for Start",
+            "exclusiveMinimum": 0,
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientActionId",
+          "expectedRevision"
+        ],
+        "type": "object"
+      },
+      "NewPasswordRequest": {
+        "properties": {
+          "newPassword": {
+            "description": "With a number and a special character.",
+            "example": "green-lake8",
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          },
+          "token": {
+            "description": "What stands after the # in the link.",
+            "example": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newPassword",
+          "token"
+        ],
+        "type": "object"
+      },
       "Node": {
         "properties": {
           "id": {
@@ -486,8 +945,96 @@
         ],
         "type": "object"
       },
+      "PlayerAttemptResponse": {
+        "properties": {
+          "finishedAt": {
+            "description": "When the server accepted the right final answer; null until then, and for a player whose round ended first",
+            "format": "date-time",
+            "type": "string"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/Graph"
+          },
+          "head": {
+            "description": "The current step; null at Start",
+            "format": "int32",
+            "type": "integer"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryEntryResponse"
+            },
+            "type": "array"
+          },
+          "incorrectFinalSubmissions": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "GUIDED",
+              "CHALLENGE"
+            ],
+            "type": "string"
+          },
+          "penaltiesEnabled": {
+            "description": "Whether each incorrect final submission costs points in this game; always false in Guided Mode",
+            "type": "boolean"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "snapshot": {
+            "items": {
+              "$ref": "#/components/schemas/ResidualCapacityResponse"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "SOLVING",
+              "VERIFIED_FINISHED",
+              "TIMEOUT",
+              "ENDED_BY_HOST"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "graph",
+          "history",
+          "incorrectFinalSubmissions",
+          "mode",
+          "penaltiesEnabled",
+          "revision",
+          "snapshot",
+          "status"
+        ],
+        "type": "object"
+      },
       "PlayerLobbyResponse": {
         "properties": {
+          "closesAt": {
+            "description": "When the game closes at the earliest if the host stays away; a running round ends on its own first. Null when hostAwaySince is.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "endReason": {
+            "description": "Why the game is FINISHED; null until then.",
+            "enum": [
+              "COMPLETED",
+              "HOST_LEFT",
+              "ENDED_BY_HOST",
+              "OPEN_TOO_LONG"
+            ],
+            "type": "string"
+          },
+          "hostAwaySince": {
+            "description": "Since when players wait for the host; null while the host is there, during the first 2 minutes away, and once the game is FINISHED.",
+            "format": "date-time",
+            "type": "string"
+          },
           "me": {
             "$ref": "#/components/schemas/SeatResponse"
           },
@@ -624,6 +1171,121 @@
         "required": [
           "type"
         ]
+      },
+      "RegisterAccountRequest": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "format": "email",
+            "maxLength": 254,
+            "type": "string"
+          },
+          "password": {
+            "description": "With a number and a special character.",
+            "example": "blue-river7",
+            "format": "password",
+            "maxLength": 128,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
+      "ResidualCapacityResponse": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "direction",
+          "edge"
+        ],
+        "type": "object"
+      },
+      "ResidualEdgeRequest": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "edge"
+        ],
+        "type": "object"
+      },
+      "ResidualEdgeResponse": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "direction",
+          "edge"
+        ],
+        "type": "object"
+      },
+      "ResidualEditRequest": {
+        "properties": {
+          "capacity": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "direction": {
+            "enum": [
+              "FORWARD",
+              "BACKWARD"
+            ],
+            "type": "string"
+          },
+          "edge": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capacity",
+          "direction",
+          "edge"
+        ],
+        "type": "object"
       },
       "Round": {
         "properties": {
@@ -770,7 +1432,8 @@
             "enum": [
               "FINISHED",
               "TIMEOUT",
-              "ENDED_BY_HOST"
+              "ENDED_BY_HOST",
+              "RACING"
             ],
             "type": "string"
           },
@@ -838,6 +1501,37 @@
           "rows",
           "sessionId",
           "timeLimitMinutes"
+        ],
+        "type": "object"
+      },
+      "ScoreboardResponse": {
+        "properties": {
+          "roundNumber": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RoundResultRowResponse"
+            },
+            "type": "array"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "standings": {
+            "items": {
+              "$ref": "#/components/schemas/StandingResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roundNumber",
+          "rows",
+          "sessionId",
+          "standings"
         ],
         "type": "object"
       },
@@ -979,6 +1673,34 @@
         ],
         "type": "object"
       },
+      "SubmitMoveRequest": {
+        "properties": {
+          "clientActionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedHead": {
+            "description": "The step the move follows; null when it is made from Start",
+            "exclusiveMinimum": 0,
+            "format": "int32",
+            "type": "integer"
+          },
+          "expectedRevision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "move": {
+            "$ref": "#/components/schemas/MoveRequest"
+          }
+        },
+        "required": [
+          "clientActionId",
+          "expectedRevision",
+          "move"
+        ],
+        "type": "object"
+      },
       "UpdateGameConfigurationRequest": {
         "properties": {
           "configuration": {
@@ -1004,21 +1726,435 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/accounts": {
+      "post": {
+        "description": "Creates an account with an email and a password. The email is saved in lower case. Registering does not log the person in.",
+        "operationId": "registerAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Registered: the account"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A wrong email, a wrong password, or both"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The email already has an account"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many people at once; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/accounts/me": {
+      "get": {
+        "description": "Who is logged in in this browser, and until when.",
+        "operationId": "getMyAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Logged in: the account, and when the login ends"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/accounts/me/confirmation-email": {
+      "post": {
+        "description": "Sends whoever is logged in a new link to confirm their email. It replaces the older one.",
+        "operationId": "sendConfirmationEmail",
+        "responses": {
+          "204": {
+            "description": "A new link is on its way"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The email is already confirmed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "They already got 3 links in the last hour"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/accounts/me/email": {
+      "put": {
+        "description": "Corrects the mistyped email of whoever is logged in, and sends a link to the new one. Only until the email is confirmed.",
+        "operationId": "correctEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Corrected: the account"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A wrong email or password, with a sentence under it"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The email has another account, or is already confirmed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "They already got 3 links in the last hour"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many passwords are being checked; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/accounts/me/password": {
+      "post": {
+        "description": "Changes the password of whoever is logged in. Every login of the account ends, on every device. This browser gets a new one, with a new cookie.",
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Changed: the account, and when the new login ends"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The current password is wrong, or the new one breaks a rule or is the current one, with a sentence under the input"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many passwords are being checked; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/confirm-email": {
+      "post": {
+        "description": "Confirms an email with the link that was sent to it, which works for 24 hours. Doing it twice does no harm. Call it when the person clicks a button and not when the page opens, because some mail programs open every link by themselves.",
+        "operationId": "confirmEmail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Confirmed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The request has no readable body"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Used, replaced by a newer one, too old, or never existed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/forgot-password": {
+      "post": {
+        "description": "Sends a link to choose a new password, if the email has an account. The answer is the same when it has none, and after the third link in an hour, when no more are sent.",
+        "operationId": "requestNewPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Asked: a link comes if the email has an account"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "It can't be an email"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/game-configurations": {
       "get": {
         "operationId": "listGameConfigurations",
-        "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -1033,7 +2169,7 @@
             },
             "description": "The owner's game configurations"
           },
-          "400": {
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1041,7 +2177,7 @@
                 }
               }
             },
-            "description": "Missing or invalid owner"
+            "description": "Nobody is logged in"
           },
           "500": {
             "content": {
@@ -1060,18 +2196,6 @@
       },
       "post": {
         "operationId": "createGameConfiguration",
-        "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1103,6 +2227,16 @@
             },
             "description": "Invalid request or configuration"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -1123,16 +2257,6 @@
       "delete": {
         "operationId": "deleteGameConfiguration",
         "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
           {
             "in": "path",
             "name": "id",
@@ -1155,7 +2279,17 @@
                 }
               }
             },
-            "description": "Missing or invalid owner or configuration ID"
+            "description": "Invalid configuration ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -1186,16 +2320,6 @@
         "operationId": "getGameConfiguration",
         "parameters": [
           {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -1224,7 +2348,17 @@
                 }
               }
             },
-            "description": "Missing or invalid owner or configuration ID"
+            "description": "Invalid configuration ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -1254,16 +2388,6 @@
       "put": {
         "operationId": "updateGameConfiguration",
         "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
           {
             "in": "path",
             "name": "id",
@@ -1304,6 +2428,16 @@
               }
             },
             "description": "Invalid request or configuration"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -1407,6 +2541,237 @@
         ]
       }
     },
+    "/api/login": {
+      "post": {
+        "description": "Logs in with an email and a password. The browser keeps the login in a cookie that it sends by itself. An earlier login of this browser ends.",
+        "operationId": "logIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Logged in: the account, and when the login ends"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not a JSON body with an email and a password"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Wrong email or password; it never says which one"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many people at once; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/login/extend": {
+      "post": {
+        "description": "Makes this browser's login last 10 hours from its start instead of 8. Doing it again changes nothing.",
+        "operationId": "extendLogin",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Extended: the account, and the new end"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/login/methods": {
+      "get": {
+        "description": "The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.",
+        "operationId": "getLoginMethods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethodsResponse"
+                }
+              }
+            },
+            "description": "Which ways this server offers"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "description": "Ends this browser's login. Logins on other devices go on. Without a login it does nothing.",
+        "operationId": "logOut",
+        "responses": {
+          "204": {
+            "description": "Nobody is logged in here any more"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/new-password": {
+      "post": {
+        "description": "Saves a new password with the link from the email, which works once and for one hour. Every login of the account ends, and nobody is logged in afterwards.",
+        "operationId": "chooseNewPassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Saved: log in with the new password"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The password breaks a rule; the link goes on working"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Used, replaced by a newer one, too old, or never existed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many passwords are being checked; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/problem-previews": {
       "post": {
         "operationId": "generateProblemPreview",
@@ -1462,16 +2827,6 @@
         "operationId": "getProblem",
         "parameters": [
           {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -1500,7 +2855,17 @@
                 }
               }
             },
-            "description": "Missing or invalid owner or problem ID"
+            "description": "Invalid problem ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -1610,6 +2975,38 @@
       }
     },
     "/api/seats/me": {
+      "delete": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Frees the player's place and nickname and deletes the seat cookie. Asking again is fine.",
+        "operationId": "leaveLobby",
+        "responses": {
+          "204": {
+            "description": "The player is out, or had no seat to begin with"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has started, so the seat stays"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      },
       "get": {
         "description": "Uses the player's seat cookie, which the browser sends by itself.",
         "operationId": "getMyLobby",
@@ -1762,6 +3159,640 @@
         ]
       }
     },
+    "/api/seats/me/rounds/{roundNumber}/attempt": {
+      "get": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. The round's graph and the player's exact position on it, for a page load or 'Reload to continue'. Before the player's first action it is the round's starting position.",
+        "operationId": "getMyAttempt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerAttemptResponse"
+                }
+              }
+            },
+            "description": "The graph and the player's position"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round number is not positive"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not started yet"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/final-answer": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply. A wrong answer is still accepted and counted: its verdict names the first part that failed.",
+        "operationId": "submitMyFinalAnswer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinalAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinalAnswerReplyResponse"
+                }
+              }
+            },
+            "description": "The verdict: finished, or the first part that failed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field, or a flow, node, or edge outside the problem"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/move-to-step": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "moveMyAttemptToStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveToStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The player continues from the chosen step"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Already at that step or it is not in the move list, the round is not open, the attempt is finished, or the position changed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/moves": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "submitMyMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The move is saved; the player's new position"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field, a move that is not well formed, or in Guided Mode a wrong move (its field names the step to fix)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round is not open, the attempt is finished, or the position changed since the client saw it: reload"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/redo": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "redoMyMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The next undone move is made again"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nothing to redo, the round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/restart": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply. Challenge Mode only.",
+        "operationId": "restartMyAttempt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The player starts again from the original graph"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nothing to restart or not Challenge Mode, the round is not open, the attempt is finished, or the position changed"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
+    "/api/seats/me/rounds/{roundNumber}/attempt/undo": {
+      "post": {
+        "description": "Uses the player's seat cookie, which the browser sends by itself. Send a new clientActionId for each action and the same one to retry it; a retry gets the first reply.",
+        "operationId": "undoMyMove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptReplyResponse"
+                }
+              }
+            },
+            "description": "The last move is undone and can be redone"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "A missing or malformed field"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "No seat cookie, or the seat was removed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The game has no round with that number"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nothing to undo, the round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "gameplay"
+        ]
+      }
+    },
     "/api/seats/me/rounds/{roundNumber}/results": {
       "get": {
         "description": "Every player of the game, best first, with their status, points, time taken, and wrong final answers. A player who never acted is listed like any unfinished player. Uses the player's seat cookie, which the browser sends by itself.",
@@ -1847,18 +3878,6 @@
     "/api/sessions": {
       "post": {
         "operationId": "launchSession",
-        "parameters": [
-          {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1888,7 +3907,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host or configuration ID"
+            "description": "Invalid configuration ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -1931,16 +3960,6 @@
         "operationId": "getGameSession",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -1969,7 +3988,89 @@
                 }
               }
             },
-            "description": "Missing or invalid host or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
+    "/api/sessions/{id}/end": {
+      "post": {
+        "description": "Ends the game for everyone now (FR-101). A running round ends with it: players still solving get 0 points and finishers keep theirs. Results are kept and the join code is free again. If the ended round was the last one, the game is COMPLETED, otherwise ENDED_BY_HOST. A game that has already finished is returned unchanged.",
+        "operationId": "endGame",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSessionResponse"
+                }
+              }
+            },
+            "description": "The finished game, with why it ended"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2002,16 +4103,6 @@
         "operationId": "listLobbyPlayers",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -2027,13 +4118,13 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/LobbyPlayerResponse"
+                    "$ref": "#/components/schemas/HostLobbyPlayerResponse"
                   },
                   "type": "array"
                 }
               }
             },
-            "description": "The game's active players in join order"
+            "description": "The game's active players in join order, with whether each is connected"
           },
           "400": {
             "content": {
@@ -2043,7 +4134,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2077,16 +4178,6 @@
         "operationId": "removeLobbyPlayer",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -2117,7 +4208,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host, session, or player ID"
+            "description": "Invalid session or player ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2161,16 +4262,6 @@
         "operationId": "getGameResults",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -2199,7 +4290,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2232,16 +4333,6 @@
         "description": "Ends a running round now, also during its countdown. Players still solving get 0 points and finishers keep theirs; after the deadline, the round counts as timed out. The game then waits for the next round, or is finished after its last round.",
         "operationId": "endRound",
         "parameters": [
-          {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
           {
             "in": "path",
             "name": "sessionId",
@@ -2280,7 +4371,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2324,16 +4425,6 @@
         "operationId": "getRoundResults",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -2371,7 +4462,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2409,21 +4510,193 @@
         ]
       }
     },
-    "/api/sessions/{sessionId}/rounds/{roundNumber}/start": {
-      "post": {
-        "description": "Starts the next round: a 5-second countdown, then the round runs for its time limit. Once the first round starts, nobody new can join and players can no longer be removed.",
-        "operationId": "startRound",
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/scoreboard": {
+      "get": {
+        "description": "The host's live board of a started round, the same as the SCOREBOARD_CHANGED event, for a page reload: finishers scored and ranked, players still solving as RACING, and the game's totals counting this round's points. An ended round's board is its results.",
+        "operationId": "getScoreboard",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
+            "in": "path",
+            "name": "sessionId",
             "required": true,
             "schema": {
               "format": "int64",
               "type": "integer"
             }
           },
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreboardResponse"
+                }
+              }
+            },
+            "description": "The round's live board"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else, or the game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not started"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/skip-countdown": {
+      "post": {
+        "description": "Starts the round now instead of at the end of its 5-second countdown. It still runs for its whole time limit. If the countdown is already over, nothing changes.",
+        "operationId": "skipCountdown",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "roundNumber",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSessionResponse"
+                }
+              }
+            },
+            "description": "The game with the round started, its times, and the server time"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Session missing or hosted by someone else, or the game has no such round"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "The round has not been started or has already ended"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "live-sessions"
+        ]
+      }
+    },
+    "/api/sessions/{sessionId}/rounds/{roundNumber}/start": {
+      "post": {
+        "description": "Starts the next round: a 5-second countdown, then the round runs for its time limit. Once the first round starts, nobody new can join and players can no longer be removed.",
+        "operationId": "startRound",
+        "parameters": [
           {
             "in": "path",
             "name": "sessionId",
@@ -2462,7 +4735,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2507,6 +4790,14 @@
     }
   ],
   "tags": [
+    {
+      "description": "Gameplay: the player's moves, history, and final answer in a round",
+      "name": "gameplay"
+    },
+    {
+      "description": "Accounts: registering, logging in and out, who is logged in, the password, and the email",
+      "name": "accounts"
+    },
     {
       "description": "Live sessions: launching, joining, the lobby, rounds, and results",
       "name": "live-sessions"

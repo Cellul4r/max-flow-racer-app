@@ -16,11 +16,11 @@ export const modeLabel: Record<GameConfigurationResponseMode, string> = {
   CHALLENGE: 'Challenge Mode',
 }
 
-/** "3 rounds · 8, 10, 12 min": the round count, then each round's time limit in order. */
+/** "3 rounds (8, 10, 12 min)": the round count, then each round's time limit in order. */
 export function roundsSummary(rounds: Round[]): string {
   const count = `${rounds.length} ${rounds.length === 1 ? 'round' : 'rounds'}`
   const minutes = rounds.map(round => round.timeLimitMinutes).join(', ')
-  return `${count} · ${minutes} min`
+  return `${count} (${minutes} min)`
 }
 
 const editedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })

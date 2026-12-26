@@ -24,7 +24,7 @@ class GatewayDependenciesTest {
     @Test
     void gatewaysNeverImportTheUseCasePackage() throws IOException {
         List<String> offending;
-        try (Stream<Path> files = Files.list(GATEWAYS)) {
+        try (Stream<Path> files = Files.walk(GATEWAYS)) {
             List<Path> sources = files.filter(file -> file.toString().endsWith(".java")).toList();
             assertFalse(sources.isEmpty(), "No gateway sources found under " + GATEWAYS.toAbsolutePath());
             offending = sources.stream()

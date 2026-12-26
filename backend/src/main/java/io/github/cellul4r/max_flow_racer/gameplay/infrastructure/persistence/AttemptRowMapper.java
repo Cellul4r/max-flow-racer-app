@@ -5,15 +5,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptHistory;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptProgress;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptResult;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AugmentationStep;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.CommandReceipt;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.FinalAnswerReply;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.SavedStep;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.AttemptCommand;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientActionId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.MoveToStep;
@@ -22,6 +18,10 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.Restart
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.AttemptHistory;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.AugmentationStep;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.SavedStep;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.AttemptJson.FinalAnswerPayload;
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.entity.AttemptCommandEntity;

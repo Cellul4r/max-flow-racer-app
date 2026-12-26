@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -36,12 +38,17 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.JpaRoundAttemptsAdapter;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RoundControlResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.GameSession;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndedGame;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundControlResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameClosing;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so
@@ -103,6 +110,7 @@ class JpaRoundEndingAdapterTest {
     /** A two-round game with Alex, Sam, and Kim, whose round 1 is running. */
     @BeforeEach
     void insertARunningGame() {
+        TestAccounts.withIds(jdbc, HOST);
         problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)
@@ -220,11 +228,11 @@ class JpaRoundEndingAdapterTest {
         start(ended, 1, WHISTLE.minusSeconds(3_600));
         done(adapter.endByHost(ended, HOST, 1, WHISTLE.minusSeconds(3_500)));
 
-        assertEquals(List.of(new DueRound(longAgo, 1), new DueRound(game, 1)),
+        assertEquals(List.of(new RoundPlace(longAgo, 1), new RoundPlace(game, 1)),
                 adapter.findOverdueRounds(DEADLINE.plusSeconds(1)));
-        assertEquals(List.of(new DueRound(longAgo, 1), new DueRound(game, 1)), adapter.findOverdueRounds(DEADLINE),
+        assertEquals(List.of(new RoundPlace(longAgo, 1), new RoundPlace(game, 1)), adapter.findOverdueRounds(DEADLINE),
                 "the deadline itself is already too late");
-        assertEquals(List.of(new DueRound(longAgo, 1)), adapter.findOverdueRounds(DEADLINE.minusMillis(1)));
+        assertEquals(List.of(new RoundPlace(longAgo, 1)), adapter.findOverdueRounds(DEADLINE.minusMillis(1)));
     }
 
     @Test
@@ -266,10 +274,12 @@ class JpaRoundEndingAdapterTest {
         attempt(round1, alex, "VERIFIED_FINISHED", 0, GO.plusSeconds(60));
         attempt(round1, sam, "VERIFIED_FINISHED", 0, GO.plusSeconds(90));
 
-        assertFalse(adapter.endIfAllFinished(round1, GO.plusSeconds(100)), "Kim has no attempt yet");
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1, GO.plusSeconds(100)),
+                "Kim has no attempt yet");
 
         attempt(round1, kim, "SOLVING", 0, null);
-        assertFalse(adapter.endIfAllFinished(round1, GO.plusSeconds(100)), "Kim is still solving");
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1, GO.plusSeconds(100)),
+                "Kim is still solving");
         assertEquals("COUNTDOWN null null", round(game, 1));
         assertEquals("VERIFIED_FINISHED null", attempt(round1, alex));
     }
@@ -280,8 +290,8 @@ class JpaRoundEndingAdapterTest {
         attempt(round1, sam, "VERIFIED_FINISHED", 2, GO.plusSeconds(90));
         attempt(round1, kim, "VERIFIED_FINISHED", 0, GO.plusSeconds(150));
 
-        assertTrue(adapter.endIfAllFinished(round1, GO.plusSeconds(151)));
-        assertFalse(adapter.endIfAllFinished(round1, GO.plusSeconds(152)), "already ended");
+        assertEquals(Optional.of(new RoundPlace(game, 1)), adapter.endIfAllFinished(round1, GO.plusSeconds(151)));
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1, GO.plusSeconds(152)), "already ended");
 
         assertEquals("ENDED ALL_FINISHED " + GO.plusSeconds(151), round(game, 1));
         assertEquals("VERIFIED_FINISHED 800", attempt(round1, alex));
@@ -289,10 +299,18 @@ class JpaRoundEndingAdapterTest {
         assertEquals("VERIFIED_FINISHED 500", attempt(round1, kim));
     }
 
+    /** LS-6d: gameplay knows a round by its database ID; the scoreboard needs its game and number. */
+    @Test
+    void findsARoundsPlaceByItsId() {
+        assertEquals(Optional.of(new RoundPlace(game, 1)), adapter.findPlace(round1));
+        assertEquals(Optional.of(new RoundPlace(game, 2)), adapter.findPlace(roundId(game, 2)));
+        assertEquals(Optional.empty(), adapter.findPlace(round1 + 100));
+    }
+
     @Test
     void aRoundThatDoesNotExistOrHasNotStartedIsNotFinished() {
-        assertFalse(adapter.endIfAllFinished(round1 + 100, GO));
-        assertFalse(adapter.endIfAllFinished(roundId(game, 2), GO));
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(round1 + 100, GO));
+        assertEquals(Optional.empty(), adapter.endIfAllFinished(roundId(game, 2), GO));
     }
 
     /** The host's click comes first; the job then finds the round ended and changes nothing. */
@@ -342,6 +360,159 @@ class JpaRoundEndingAdapterTest {
                 .execute(status -> roundDoor.enterIfNotEnded(round1));
 
         assertEquals(Boolean.FALSE, entered);
+    }
+
+    /** LS-8d: one transaction ends the round, scores it, and closes the game. */
+    @Test
+    void theHostEndsTheGameDuringARoundAndEveryAttemptIsScored() {
+        attempt(round1, alex, "VERIFIED_FINISHED", 0, GO.plusSeconds(60));
+        attempt(round1, sam, "SOLVING", 0, null);
+
+        EndedGame ended = adapter.endGameByHost(game, HOST, GO.plusSeconds(120)).orElseThrow();
+
+        assertEquals(OptionalInt.of(1), ended.endedRound());
+        assertTrue(ended.closed());
+        assertEquals(Optional.of(new GameClosing(GO.plusSeconds(120), GameEndReason.ENDED_BY_HOST)),
+                ended.game().closing());
+        assertEquals("ENDED HOST " + GO.plusSeconds(120), round(game, 1));
+        assertEquals("PENDING null null", round(game, 2));
+        assertEquals("FINISHED " + GO.plusSeconds(120), game(game));
+        assertEquals("ENDED_BY_HOST", endReason(game));
+        assertEquals("VERIFIED_FINISHED 800", attempt(round1, alex));
+        assertEquals("ENDED_BY_HOST 0", attempt(round1, sam));
+        assertFalse(sessions.existsByJoinCodeAndStateNot(PIN, SessionState.FINISHED));
+    }
+
+    @Test
+    void theHostEndsAGameWithoutARunningRound() {
+        long lobby = game("111111", 5);
+        done(adapter.endByHost(game, HOST, 1, GO.plusSeconds(60)));
+
+        EndedGame endedLobby = adapter.endGameByHost(lobby, HOST, GO).orElseThrow();
+        EndedGame endedBetween = adapter.endGameByHost(game, HOST, GO.plusSeconds(90)).orElseThrow();
+
+        assertEquals(OptionalInt.empty(), endedLobby.endedRound());
+        assertTrue(endedLobby.closed());
+        assertEquals("FINISHED " + GO, game(lobby));
+        assertEquals("ENDED_BY_HOST", endReason(lobby));
+        assertTrue(endedBetween.closed());
+        assertEquals("ENDED HOST " + GO.plusSeconds(60), round(game, 1));
+        assertEquals("FINISHED " + GO.plusSeconds(90), game(game));
+    }
+
+    @Test
+    void endingTheGameDuringItsLastRoundCompletesIt() {
+        long oneRound = game("111111", 5);
+        player(oneRound, "Lee", 4);
+        start(oneRound, 1, WHISTLE);
+
+        EndedGame ended = adapter.endGameByHost(oneRound, HOST, GO.plusSeconds(30)).orElseThrow();
+
+        assertEquals(OptionalInt.of(1), ended.endedRound());
+        assertFalse(ended.closed());
+        assertEquals("COMPLETED", endReason(oneRound));
+    }
+
+    /** Pressed after the deadline, before the job's tick: time had run out first, and the game still ends now. */
+    @Test
+    void endingTheGameAfterTheDeadlineCountsTheRoundAsTimeUp() {
+        attempt(round1, sam, "SOLVING", 0, null);
+
+        adapter.endGameByHost(game, HOST, DEADLINE.plusSeconds(1)).orElseThrow();
+
+        assertEquals("ENDED TIME_UP " + DEADLINE, round(game, 1));
+        assertEquals("TIMEOUT 0", attempt(round1, sam));
+        assertEquals("FINISHED " + DEADLINE.plusSeconds(1), game(game));
+    }
+
+    @Test
+    void endingAFinishedGameAgainOrSomeoneElsesChangesNothing() {
+        assertEquals(Optional.empty(), adapter.endGameByHost(game, OTHER_HOST, GO));
+        assertEquals(Optional.empty(), adapter.endGameByHost(game + 100, HOST, GO));
+        assertEquals("IN_ROUND null", game(game));
+
+        GameSession first = adapter.endGameByHost(game, HOST, GO.plusSeconds(60)).orElseThrow().game();
+        assertEquals(new EndedGame(first, OptionalInt.empty(), false),
+                adapter.endGameByHost(game, HOST, GO.plusSeconds(61)).orElseThrow());
+        assertEquals("FINISHED " + GO.plusSeconds(60), game(game));
+    }
+
+    /** Sam's last answer is being saved: ending the game waits for it and counts the finish. */
+    @Test
+    void endingTheGameWaitsForASaveInsideTheDoor() throws Exception {
+        attempt(round1, sam, "SOLVING", 0, null);
+
+        EndedGame ended = waitsForTheLockHolder(
+                "SELECT id FROM session_rounds WHERE id = ? FOR SHARE", round1,
+                () -> jdbc.update("""
+                        UPDATE player_attempts
+                        SET status = 'VERIFIED_FINISHED', verified_finished_at = ?, attempt_revision = 2
+                        WHERE round_id = ? AND participant_id = ?
+                        """, Timestamp.from(GO.plusSeconds(100)), round1, sam),
+                () -> adapter.endGameByHost(game, HOST, GO.plusSeconds(120)).orElseThrow());
+
+        assertTrue(ended.closed());
+        assertEquals("VERIFIED_FINISHED 667", attempt(round1, sam));
+    }
+
+    /** The round ran out while the host pressed: the job was first, and the game still ends as asked. */
+    @Test
+    void endingTheGameBehindTheJobsEndClosesItWithoutARound() throws Exception {
+        EndedGame ended = waitsForTheLockHolder(
+                "SELECT id FROM game_sessions WHERE id = ? FOR NO KEY UPDATE", game,
+                () -> adapter.endIfOverdue(game, 1, DEADLINE.plusSeconds(1)),
+                () -> adapter.endGameByHost(game, HOST, DEADLINE.plusSeconds(2)).orElseThrow());
+
+        assertEquals(OptionalInt.empty(), ended.endedRound());
+        assertTrue(ended.closed());
+        assertEquals("ENDED TIME_UP " + DEADLINE, round(game, 1));
+    }
+
+    /** The round never got going, so nobody has points, but it was started and counts as played. */
+    @Test
+    void endingTheGameDuringACountdownEndsThatRoundToo() {
+        EndedGame ended = adapter.endGameByHost(game, HOST, WHISTLE.plusSeconds(2)).orElseThrow();
+
+        assertEquals(OptionalInt.of(1), ended.endedRound());
+        assertTrue(ended.closed());
+        assertEquals("ENDED HOST " + WHISTLE.plusSeconds(2), round(game, 1));
+        assertEquals("ENDED_BY_HOST", endReason(game));
+    }
+
+    /** The host's second tab starts the round at the same moment: the round that just started ends too. */
+    @Test
+    void endingTheGameBehindARoundStartEndsThatRound() throws Exception {
+        long lobby = game("111111", 5, 5);
+        player(lobby, "Lee", 4);
+
+        EndedGame ended = waitsForTheLockHolder(
+                "SELECT id FROM game_sessions WHERE id = ? FOR NO KEY UPDATE", lobby,
+                () -> start(lobby, 1, WHISTLE),
+                () -> adapter.endGameByHost(lobby, HOST, WHISTLE.plusSeconds(1)).orElseThrow());
+
+        assertEquals(OptionalInt.of(1), ended.endedRound());
+        assertTrue(ended.closed());
+        assertEquals("ENDED HOST " + WHISTLE.plusSeconds(1), round(lobby, 1));
+        assertEquals("FINISHED " + WHISTLE.plusSeconds(1), game(lobby));
+    }
+
+    /** The last player finished while the host pressed: their finish ended the round, and the game still ends. */
+    @Test
+    void endingTheGameBehindTheLastFinishKeepsThatEnd() throws Exception {
+        for (long player : new long[] { alex, sam, kim }) {
+            attempt(round1, player, "VERIFIED_FINISHED", 0, GO.plusSeconds(60));
+        }
+
+        EndedGame ended = waitsForTheLockHolder(
+                "SELECT id FROM game_sessions WHERE id = ? FOR NO KEY UPDATE", game,
+                () -> adapter.endIfAllFinished(round1, GO.plusSeconds(60)),
+                () -> adapter.endGameByHost(game, HOST, GO.plusSeconds(61)).orElseThrow());
+
+        assertEquals(OptionalInt.empty(), ended.endedRound());
+        assertTrue(ended.closed());
+        assertEquals("ENDED ALL_FINISHED " + GO.plusSeconds(60), round(game, 1));
+        assertEquals("VERIFIED_FINISHED 800", attempt(round1, alex));
+        assertEquals("FINISHED " + GO.plusSeconds(61), game(game));
     }
 
     @Test
@@ -462,6 +633,10 @@ class JpaRoundEndingAdapterTest {
     }
 
     /** The attempt's stored status and points. */
+    private String endReason(long gameId) {
+        return jdbc.queryForObject("SELECT end_reason FROM game_sessions WHERE id = ?", String.class, gameId);
+    }
+
     private String attempt(long roundId, long player) {
         return jdbc.queryForObject("""
                 SELECT status, completion_points FROM player_attempts WHERE round_id = ? AND participant_id = ?

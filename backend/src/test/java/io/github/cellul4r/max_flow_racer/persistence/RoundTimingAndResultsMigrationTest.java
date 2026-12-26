@@ -52,7 +52,7 @@ class RoundTimingAndResultsMigrationTest extends MigrationTestSupport {
         solvingAttempt = attempt(round, player(runningGame, "Alex"), "'SOLVING'", "NULL");
         finishedAttempt = attempt(round, player(runningGame, "Sam"), "'VERIFIED_FINISHED'", "'2026-12-15T10:02:00Z'");
 
-        assertEquals(1, migrateFurther("latest"));
+        assertEquals(1, migrateFurther("5"));
     }
 
     @Test

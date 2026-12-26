@@ -16,7 +16,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.ResidualEdit;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.guided.GuidedMoveValidation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.validation.structure.MoveStructureChecker;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceFlowAnalyzer;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceFlowAnalyzer;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.NodeId;
 

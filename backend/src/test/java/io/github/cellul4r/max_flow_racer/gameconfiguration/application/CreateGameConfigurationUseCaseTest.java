@@ -27,9 +27,10 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfigurat
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GeneratedProblem;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 class CreateGameConfigurationUseCaseTest {
     private final CreateGameConfigurationGateway gateway = mock(CreateGameConfigurationGateway.class);
@@ -107,12 +108,12 @@ class CreateGameConfigurationUseCaseTest {
     void acceptsFullSignedSeedRangeAndCustomPositiveMinutes(long seed) {
         stubCreate(gateway, 1, 100);
         var input = new Input();
-        input.rounds = List.of(previewRound(1, Integer.MAX_VALUE, seed));
+        input.rounds = List.of(previewRound(1, RoundSchedule.MAX_TIME_LIMIT_MINUTES, seed));
 
         GameConfiguration result = useCase.execute(Long.MAX_VALUE, input.command());
 
         assertEquals(Long.MAX_VALUE, result.ownerId());
-        assertEquals(Integer.MAX_VALUE, result.rounds().getFirst().timeLimitMinutes());
+        assertEquals(RoundSchedule.MAX_TIME_LIMIT_MINUTES, result.rounds().getFirst().timeLimitMinutes());
         assertEquals(seed, newProblems(capturedCreate(gateway)).getFirst().problem().provenance().requestedSeed());
     }
 
@@ -180,9 +181,21 @@ class CreateGameConfigurationUseCaseTest {
     void rejectsEvenAnExistingProblemBelongingToTheOwner() {
         var existing = configuration(1, OWNER, 0);
 
-        assertThrows(InvalidGameConfigurationException.class,
+        var thrown = assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.execute(OWNER, retainedInput(existing).command()));
 
+        assertNeedsNewProblem(thrown, 0);
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void asksForANewProblemWhenARoundWasGeneratedByAnotherGeneratorVersion() {
+        var input = new Input();
+        input.rounds = List.of(previewRound(1), new RoundInput(2, 7, new PreviewProblem(42, "dag-v0")));
+
+        var thrown = assertThrows(InvalidGameConfigurationException.class, () -> useCase.execute(OWNER, input.command()));
+
+        assertNeedsNewProblem(thrown, 1);
         verifyNoInteractions(gateway);
     }
 

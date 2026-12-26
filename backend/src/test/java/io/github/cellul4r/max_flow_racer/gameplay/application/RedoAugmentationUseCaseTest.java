@@ -10,11 +10,11 @@ import org.junit.jupiter.api.Test;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RedoAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 
 /** GAMEPLAY-CORE US2: Redo brings back the next undone move exactly as the player typed it. */
 class RedoAugmentationUseCaseTest {

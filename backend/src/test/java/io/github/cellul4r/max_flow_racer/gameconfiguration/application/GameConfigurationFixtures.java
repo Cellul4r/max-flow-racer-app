@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameconfiguration.application;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -32,10 +33,11 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.application.gateway.U
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
+import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /**
  * Shared inputs, saved snapshots, and gateway stubs for the game configuration
@@ -166,6 +168,12 @@ final class GameConfigurationFixtures {
 
     private static Arguments invalid(String name, Consumer<Input> change) {
         return Arguments.of(name, change);
+    }
+
+    /** A round whose problem can't be used: the host is asked to regenerate that round's problem. */
+    static void assertNeedsNewProblem(InvalidGameConfigurationException thrown, int roundIndex) {
+        assertEquals("This round needs a new problem. Regenerate it.", thrown.getMessage());
+        assertEquals(Optional.of("rounds[" + roundIndex + "].problem"), thrown.field());
     }
 
     static RoundInput previewRound(int number) {

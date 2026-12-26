@@ -26,9 +26,9 @@ All application colors originate in `frontend/src/index.css`; handwritten compon
 | On selection / `--accent-foreground` | `#1D4ED8` | `#BFDBFE` |
 | Decorative borders and grid / `--border` | `#D6DEEB` | `#2B3B52` |
 | Control boundaries / `--input` | `#64748B` | `#64748B` |
-| Forward edges / `--graph-arc` | `#64748B` | `#94A3B8` |
-| Zero-capacity arrows / `--graph-arc-zero` | `#7B879A` | `#64748B` |
-| Backward edges / `--residual-reverse` | `#B45309` | `#FBBF24` |
+| Forward edges / `--edge-forward` | `#64748B` | `#94A3B8` |
+| Zero-capacity arrows / `--edge-zero` | `#7B879A` | `#64748B` |
+| Backward edges / `--edge-backward` | `#B45309` | `#FBBF24` |
 | Keyboard focus / `--ring` | `#2563EB` | `#93C5FD` |
 | Future award accents / `--award` | `#A16207` | `#FACC15` |
 | Success text / `--success` | `#15803D` | `#4ADE80` |
@@ -36,27 +36,38 @@ All application colors originate in `frontend/src/index.css`; handwritten compon
 | Warning text / `--warning` | `#92400E` | `#FCD34D` |
 | Warning surface / `--warning-surface` | `#FFFBEB` | `#33270F` |
 | Error text / `--destructive` | `#B91C1C` | `#FCA5A5` |
+| Error hover / `--destructive-hover` | `#A81B1D` | `#FAADAC` |
+| Error pressed / `--destructive-pressed` | `#971B1F` | `#F8B4B4` |
 | Error surface / `--destructive-surface` | `#FEF2F2` | `#351820` |
 | Error boundary / `--destructive-border` | `#DC2626` | `#F87171` |
+| Big screen during a round / `--stage` | `#1E40AF` | `#14264F` |
+| Text on the stage / `--stage-foreground` | `#FFFFFF` | `#E8EEF9` |
+| Supporting text on the stage / `--stage-muted` | `#DBEAFE` | `#BFDBFE` |
+| Lines and button borders on the stage / `--stage-line` | `#7C9CF0` | `#5A78B8` |
+| Time and 1st place on the stage / `--stage-gold` | `#FACC15` | `#FACC15` |
+| On stage gold / `--stage-gold-foreground` | `#0F172A` | `#0F172A` |
 
-Existing shadcn card, popover, secondary, sidebar, and chart roles alias these colors. `--graph-canvas`, `--graph-selected`, and `--graph-grid` alias card, primary, and border respectively. Node halos and decorative reverse/success borders mix their semantic color with the card surface. Shadows and modal scrims have separate light/dark tokens; transparency is confined to decorative effects and overlays rather than graph data or text.
+Existing shadcn card, popover, secondary, sidebar, and chart roles alias these colors. `--graph-canvas`, `--graph-selected`, and `--graph-grid` alias card, primary, and border respectively. Node halos and the decorative borders of backward edges and success messages mix their semantic color with the card surface. Shadows and modal scrims have separate light/dark tokens; transparency is confined to decorative effects and overlays rather than graph data or text.
 
 ## Usage and states
 
 - Primary buttons use opaque hover and pressed colors. White text on light-mode cobalt has 5.17:1 contrast; dark navy text on dark-mode blue has 7.41:1. Dark-mode hover and pressed colors retain the dark foreground.
-- Ordinary graph arcs remain slate when another path is selected. Selection changes thickness and label outlines instead of reducing unrelated arcs through opacity.
-- Selected forward arcs use cobalt; positive reverse arcs retain amber, including while selected. Backward arrows retain longer dashes when unselected or selected. Eligible next forward and backward arrows use round dots; their direction remains explicit through arrowheads, labels, and color. Backward capacity labels remain amber on the warning surface. Zero-capacity arrows use the explicit zero color; reverse labels and dash patterns retain their direction meaning.
+- Ordinary edges remain slate when another path is selected. Selection changes thickness and label outlines instead of fading the other edges.
+- Selected forward edges use cobalt; backward edges with capacity left retain amber, including while selected. Backward edges retain longer dashes when unselected or selected. Edges that can come next, forward or backward, use round dots; their direction remains explicit through arrowheads, labels, and color. Backward capacity labels remain amber on the warning surface.
+- Edges with capacity 0 use the explicit zero color, a thin line, an empty arrowhead, and a supporting-text 0 on a plain label, in both directions, so the amber numbers that carry something stand out. Backward ones keep their dashes.
 - Source nodes are outlined; sink nodes are filled with the main text color and use the card color for their label. The current node uses the primary/on-primary pair. Available nodes and labels use dashed outlines; selected labels use solid outlines.
 - Capacity labels use opaque surfaces. Their text remains readable independently of the arrow color.
 - Errors retain linked summaries and inline feedback. Success, warning, and error colors accompany text or icons. In Challenge Mode, feedback restrictions still apply; the palette does not establish mathematical correctness.
 - Hover uses restrained background shifts for controls, link underlines, and pointer cursors. It adds no inset boxes, new outlines, or changes to geometry. Hover rules apply only to hover-capable devices and enabled controls. `--interactive-hover` is `#E8EEF7` / `#21324A`; `--interactive-pressed` is `#DCE5F2` / `#2A3E59`; backward-label hover uses `--warning-hover` (`#FFF6DE` / `#3C2D12`). Primary button hover/pressed values retain their documented pairs.
 - Keyboard outlines use the focus token with spacing from the control. Disabled controls use muted surfaces and supporting text and retain native disabled semantics.
+- The stage is the one full-width cobalt surface (owner, 2026-12-23, WEB-11a). Only the host's big screen uses it, from a round's network until the game ends, so the room changes colour when a round begins; the lobby and every other page keep neutral surfaces. The ranking's rows are solid card-coloured bars on it. A row turns solid `--success` or `--destructive` with card-coloured text for a few seconds after a right or wrong answer, always with a check or a cross and a sentence.
+- Stage gold marks the countdown to a round, the fastest player's time, the time that is over, the timer's last minute, and the circle around 1st place. It always accompanies text.
 - Award accents belong on card surfaces and must accompany an icon or label. Important award text on other backgrounds uses the warning text role after contrast verification.
 
 ## Verification
 
 Normal text must achieve at least 4.5:1 against its rendered background. Meaningful graph objects and control indicators must achieve at least 3:1 against adjacent colors. Decorative panel dividers and grid dots do not carry interaction or graph meaning. See [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html).
 
-Verify light and dark independently at 320px, 390px, 768px, and 1440px. Check button states, SVG arrowhead fills, selected reverse arcs, error summaries, inline errors, focus, and modal surfaces. Changing only the root theme class must preserve selected paths, typed fields, recorded history, and final-answer entries.
+Verify light and dark independently at 320px, 390px, 768px, and 1440px. Check button states, SVG arrowhead fills, selected backward edges, error summaries, inline errors, focus, and modal surfaces. Changing only the root theme class must preserve selected paths, typed fields, recorded history, and final-answer entries.
 
 This frontend remains a local prototype. The palette does not add backend functionality or change the [functional requirements](../requirements/functional-requirements.md) or [non-functional requirements](../requirements/non-functional-requirements.md), including NFR-043 through NFR-045.

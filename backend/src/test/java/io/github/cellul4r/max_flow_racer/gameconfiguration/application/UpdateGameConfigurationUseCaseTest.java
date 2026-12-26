@@ -30,8 +30,8 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameConfigurat
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 class UpdateGameConfigurationUseCaseTest {
     private final LoadGameConfigurationGateway loadGateway = mock(LoadGameConfigurationGateway.class);
@@ -125,9 +125,10 @@ class UpdateGameConfigurationUseCaseTest {
         var input = retainedInput(previous);
         input.rounds = List.of(previewRound(1), new RoundInput(2, 7, new ExistingProblem(problemId)));
 
-        assertThrows(InvalidGameConfigurationException.class,
+        var thrown = assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.execute(OWNER, 1, 0, input.command()));
 
+        assertNeedsNewProblem(thrown, 1);
         verifyNoInteractions(updateGateway);
     }
 
@@ -138,8 +139,9 @@ class UpdateGameConfigurationUseCaseTest {
         var input = retainedInput(previous);
         input.difficulty = difficulty;
         input.rounds = List.of(previewRound(1), input.rounds.get(1));
-        assertThrows(InvalidGameConfigurationException.class,
+        var thrown = assertThrows(InvalidGameConfigurationException.class,
                 () -> useCase.execute(OWNER, 1, 0, input.command()));
+        assertNeedsNewProblem(thrown, 1);
         verifyNoInteractions(updateGateway);
 
         stubUpdate(updateGateway, 100);

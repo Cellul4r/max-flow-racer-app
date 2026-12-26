@@ -1,12 +1,16 @@
 package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -21,9 +25,13 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -36,23 +44,26 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.PlayerSeat;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.RemoveResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Lobby;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Participant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEndReason;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundEnding;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundState;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundTiming;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionRound;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.PlayerSeat;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.RemoveResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.HostAbsence;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenDigest;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundTiming;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so every
@@ -82,6 +93,16 @@ class JpaParticipantPersistenceAdapterTest {
     private static final JoinCode OTHER_PIN = new JoinCode("777777");
     private static final Instant JOINED = Instant.parse("2026-12-03T10:15:30Z");
     private static final Instant REMOVED = Instant.parse("2026-12-03T10:20:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-03T15:00:00Z");
+
+    /** The adapter reads the time from the application's clock; here it stands still. */
+    @TestConfiguration
+    static class FixedClock {
+        @Bean
+        Clock clock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+    }
 
     @Autowired
     private JpaParticipantPersistenceAdapter adapter;
@@ -97,6 +118,7 @@ class JpaParticipantPersistenceAdapterTest {
 
     @BeforeEach
     void launchTwoSessions() {
+        TestAccounts.withIds(jdbc, HOST);
         session = launch(PIN, "Friday race");
         otherSession = launch(OTHER_PIN, "Monday race");
     }
@@ -198,7 +220,8 @@ class JpaParticipantPersistenceAdapterTest {
                 new SessionRound(1, problem, 5, RoundState.ENDED, Optional.of(times), Optional.of(ending)),
                 SessionRound.pending(2, problem, 10));
 
-        assertEquals(Optional.of(new PlayerSeat(alex, "Friday race", SessionState.BETWEEN_ROUNDS, rounds)),
+        assertEquals(Optional.of(new PlayerSeat(alex, "Friday race", SessionState.BETWEEN_ROUNDS, rounds,
+                        HostAbsence.none(), Optional.empty())),
                 adapter.findActiveSeat(digest(1)));
         assertEquals(Optional.empty(), adapter.findActiveSeat(digest(2)));
     }
@@ -210,6 +233,45 @@ class JpaParticipantPersistenceAdapterTest {
         adapter.removeFromLobby(session, HOST, alex.id(), REMOVED);
 
         assertEquals(Optional.empty(), adapter.findActiveSeat(digest(1)));
+    }
+
+    /** LS-7e: results stay readable for an hour after the game, however it ended; then the seat stops working. */
+    @ParameterizedTest
+    @EnumSource(GameEndReason.class)
+    void aFinishedGamesSeatIsFoundForLessThanAnHour(GameEndReason reason) {
+        Participant alex = joined(PIN, seat("Alex", 1));
+
+        finish(session, NOW.minus(Duration.ofHours(1)).plusMillis(1), reason);
+        assertEquals(Optional.of(alex), adapter.findActiveSeat(digest(1)).map(PlayerSeat::participant));
+
+        finish(session, NOW.minus(Duration.ofHours(1)), reason);
+        assertEquals(Optional.empty(), adapter.findActiveSeat(digest(1)));
+    }
+
+    /** LS-7f: what a page needs to say "Waiting for the host…", or why the game ended. */
+    @Test
+    void aSeatCarriesItsGamesHostAbsenceAndEndReason() {
+        joined(PIN, seat("Alex", 1));
+        Instant left = NOW.minus(Duration.ofMinutes(3));
+        jdbc.update("UPDATE game_sessions SET host_disconnected_at = ? WHERE id = ?", Timestamp.from(left), session);
+        PlayerSeat waiting = adapter.findActiveSeat(digest(1)).orElseThrow();
+        assertEquals(HostAbsence.since(left), waiting.hostAbsence());
+        assertEquals(Optional.empty(), waiting.endReason());
+
+        finish(session, NOW, GameEndReason.HOST_LEFT);
+        assertEquals(Optional.of(GameEndReason.HOST_LEFT), adapter.findActiveSeat(digest(1)).orElseThrow().endReason());
+    }
+
+    /** LS-7e: only the game's end starts the hour, never its age. */
+    @Test
+    void anUnfinishedGamesSeatIsFoundHoweverOldTheGameIs() {
+        Participant alex = joined(PIN, seat("Alex", 1));
+        joined(OTHER_PIN, seat("Bo", 2));
+        finish(otherSession, NOW.minus(Duration.ofHours(4)), GameEndReason.COMPLETED);
+        jdbc.update("UPDATE game_sessions SET launched_at = launched_at - INTERVAL '30 days' WHERE id = ?", session);
+
+        assertEquals(Optional.of(alex), adapter.findActiveSeat(digest(1)).map(PlayerSeat::participant));
+        assertEquals(Optional.empty(), adapter.findActiveSeat(digest(2)), "another game's end ends only its own seats");
     }
 
     @Test
@@ -282,6 +344,33 @@ class JpaParticipantPersistenceAdapterTest {
     }
 
     @Test
+    void leavingTheLobbyMarksTheTimeOnceAndOnlyInThePlayersOwnGame() {
+        Participant alex = joined(PIN, seat("Alex", 1));
+        Participant cy = joined(OTHER_PIN, seat("Cy", 2));
+
+        assertTrue(adapter.leaveLobby(session, alex.id(), REMOVED));
+        assertFalse(adapter.leaveLobby(session, alex.id(), REMOVED.plusSeconds(60)));
+        assertFalse(adapter.leaveLobby(session, cy.id(), REMOVED));
+        assertFalse(adapter.leaveLobby(Long.MAX_VALUE, cy.id(), REMOVED));
+
+        assertEquals(REMOVED, jdbc.queryForObject("SELECT removed_at FROM participants WHERE id = ?",
+                Timestamp.class, alex.id()).toInstant());
+        assertEquals(List.of(), adapter.findActiveBySession(session));
+        assertEquals(List.of(cy), adapter.findActiveBySession(otherSession));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SessionState.class, names = "LOBBY", mode = EnumSource.Mode.EXCLUDE)
+    void nobodyLeavesAGameThatHasStarted(SessionState state) {
+        Participant alex = joined(PIN, seat("Alex", 1));
+        setState(session, state);
+
+        assertFalse(adapter.leaveLobby(session, alex.id(), REMOVED));
+
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
+    }
+
+    @Test
     void aRemovedPlayersPlaceAndNicknameAreFreeAgain() {
         insertPlayers(session, Lobby.CAPACITY - 1);
         Participant alex = joined(PIN, seat("Alex", 100));
@@ -329,6 +418,18 @@ class JpaParticipantPersistenceAdapterTest {
                 () -> adapter.removeFromLobby(session, HOST, alex.id(), REMOVED));
 
         assertEquals(RemoveResult.NOT_IN_LOBBY, result);
+        assertEquals(List.of(alex), adapter.findActiveBySession(session));
+    }
+
+    /** The host starts the first round while a player leaves for another game: they stay in the started game. */
+    @Test
+    void leavingBehindAStartChangesNothing() throws Exception {
+        Participant alex = joined(PIN, seat("Alex", 1));
+
+        boolean left = waitsForTheLockHolder(() -> setState(session, SessionState.IN_ROUND),
+                () -> adapter.leaveLobby(session, alex.id(), REMOVED));
+
+        assertFalse(left);
         assertEquals(List.of(alex), adapter.findActiveBySession(session));
     }
 
@@ -390,11 +491,27 @@ class JpaParticipantPersistenceAdapterTest {
                 """, Long.class, code.value(), title);
     }
 
-    /** V5 gives a FINISHED game, and only a FINISHED game, an end time. */
+    /**
+     * V5 gives a FINISHED game, and only a FINISHED game, an end time. A game
+     * finished without playing its rounds is one whose host left at launch and
+     * never came back, so V6 and GameSession want it HOST_LEFT.
+     */
     private void setState(long sessionId, SessionState state) {
+        boolean finished = state == SessionState.FINISHED;
         jdbc.update("""
-                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END WHERE id = ?
-                """, state.name(), state == SessionState.FINISHED, sessionId);
+                UPDATE game_sessions SET state = ?, ended_at = CASE WHEN ? THEN launched_at END,
+                    end_reason = CASE WHEN ? THEN 'HOST_LEFT' END,
+                    host_disconnected_at = CASE WHEN ? THEN launched_at END
+                WHERE id = ?
+                """, state.name(), finished, finished, finished, sessionId);
+    }
+
+    private void finish(long sessionId, Instant endedAt, GameEndReason reason) {
+        jdbc.update("""
+                UPDATE game_sessions SET state = 'FINISHED', ended_at = ?, end_reason = ?,
+                    host_disconnected_at = launched_at
+                WHERE id = ?
+                """, Timestamp.from(endedAt), reason.name(), sessionId);
     }
 
     /** Players who only need to exist, numbered from 1000 so they never clash with a test's own. */

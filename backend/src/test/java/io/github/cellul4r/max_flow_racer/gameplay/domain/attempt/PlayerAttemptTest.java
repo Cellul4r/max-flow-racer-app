@@ -20,6 +20,9 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.Restart
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryEntry;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerFailure;
@@ -240,6 +243,20 @@ class PlayerAttemptTest {
 
         assertThrows(ClientActionIdReusedException.class, () -> attempt.undo(new UndoAugmentation(id, 1)));
         assertEquals(1, attempt.revision());
+    }
+
+    @Test
+    void recognisesOnlyAnActionItAccepted() {
+        UndoAugmentation rejectedUndo = new UndoAugmentation(newId(), 0);
+        assertThrows(HistoryActionRejectedException.class, () -> attempt.undo(rejectedUndo));
+        SubmitAugmentation accepted = new SubmitAugmentation(newId(), 0, Optional.empty(), A);
+        attempt.submit(accepted, challenge);
+
+        assertTrue(attempt.hasAccepted(accepted));
+        assertFalse(attempt.hasAccepted(rejectedUndo), "a rejected action keeps no receipt");
+        assertFalse(attempt.hasAccepted(new UndoAugmentation(newId(), 1)), "a new action is not a retry");
+        assertFalse(attempt.hasAccepted(new SubmitAugmentation(accepted.clientActionId(), 0, Optional.empty(), B)),
+                "the same action ID with a different command is not a retry");
     }
 
     // ---- validation per mode ----

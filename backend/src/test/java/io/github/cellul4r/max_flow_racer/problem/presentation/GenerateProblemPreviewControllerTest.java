@@ -1,8 +1,8 @@
 package io.github.cellul4r.max_flow_racer.problem.presentation;
 
 import io.github.cellul4r.max_flow_racer.problem.application.GenerateProblemPreviewUseCase;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 
 import org.junit.jupiter.api.Test;

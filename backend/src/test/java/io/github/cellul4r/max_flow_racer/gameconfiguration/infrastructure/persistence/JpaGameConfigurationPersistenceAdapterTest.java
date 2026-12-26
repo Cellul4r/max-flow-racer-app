@@ -17,6 +17,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -44,8 +45,9 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so every
@@ -94,6 +96,11 @@ class JpaGameConfigurationPersistenceAdapterTest {
     }
 
     // ---- create ----
+
+    @BeforeEach
+    void theOwnersHaveAccounts() {
+        TestAccounts.withIds(jdbc, OWNER, OTHER_OWNER);
+    }
 
     @Test
     void createAssignsConfigurationAndProblemIdsAndReturnsTheSavedSnapshot() {

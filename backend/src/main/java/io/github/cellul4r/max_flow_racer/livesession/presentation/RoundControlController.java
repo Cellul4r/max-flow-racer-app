@@ -4,16 +4,16 @@ import java.time.Clock;
 
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.EndRoundByHostUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.StartRoundUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.GameSessionResponse;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.EndRoundByHostUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.SkipCountdownUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.round.StartRoundUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.game.GameSessionResponse;
+import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -33,14 +33,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class RoundControlController {
 
     private final StartRoundUseCase startUseCase;
+    private final SkipCountdownUseCase skipCountdownUseCase;
     private final EndRoundByHostUseCase endUseCase;
     private final Clock clock;
 
-    public RoundControlController(StartRoundUseCase startUseCase, EndRoundByHostUseCase endUseCase, Clock clock) {
-        if (startUseCase == null || endUseCase == null || clock == null) {
+    public RoundControlController(StartRoundUseCase startUseCase, SkipCountdownUseCase skipCountdownUseCase,
+            EndRoundByHostUseCase endUseCase, Clock clock) {
+        if (startUseCase == null || skipCountdownUseCase == null || endUseCase == null || clock == null) {
             throw new IllegalArgumentException("Round control use cases and clock must not be null");
         }
         this.startUseCase = startUseCase;
+        this.skipCountdownUseCase = skipCountdownUseCase;
         this.endUseCase = endUseCase;
         this.clock = clock;
     }
@@ -53,7 +56,10 @@ public class RoundControlController {
                     description = "The game in a round, with the round counting down, its times, and the server time",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = GameSessionResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+            @ApiResponse(responseCode = "400", description = "Invalid session ID or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404",
@@ -70,10 +76,40 @@ public class RoundControlController {
     })
     @PostMapping(path = "/{roundNumber}/start", produces = "application/json")
     public GameSessionResponse startRound(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId, @PathVariable int roundNumber) {
         return GameSessionResponse.from(startUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
+    }
+
+    @Operation(operationId = "skipCountdown",
+            description = "Starts the round now instead of at the end of its 5-second countdown. It still runs for its "
+                    + "whole time limit. If the countdown is already over, nothing changes.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "The game with the round started, its times, and the server time",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = GameSessionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Invalid session ID or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404",
+                    description = "Session missing or hosted by someone else, or the game has no such round",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "The round has not been started or has already ended",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @PostMapping(path = "/{roundNumber}/skip-countdown", produces = "application/json")
+    public GameSessionResponse skipCountdown(
+            @AccountId long hostId,
+            @PathVariable long sessionId, @PathVariable int roundNumber) {
+        return GameSessionResponse.from(skipCountdownUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
     }
 
     @Operation(operationId = "endRound",
@@ -85,7 +121,10 @@ public class RoundControlController {
                     description = "The game with the round ended, its end time and reason, and the server time",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = GameSessionResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+            @ApiResponse(responseCode = "400", description = "Invalid session ID or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404",
@@ -101,8 +140,7 @@ public class RoundControlController {
     })
     @PostMapping(path = "/{roundNumber}/end", produces = "application/json")
     public GameSessionResponse endRound(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId, @PathVariable int roundNumber) {
         return GameSessionResponse.from(endUseCase.execute(hostId, sessionId, roundNumber), clock.instant());
     }

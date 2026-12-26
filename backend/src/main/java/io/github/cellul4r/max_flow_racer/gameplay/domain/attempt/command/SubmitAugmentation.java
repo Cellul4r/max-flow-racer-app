@@ -2,7 +2,7 @@ package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command;
 
 import java.util.Optional;
 
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 
 /**

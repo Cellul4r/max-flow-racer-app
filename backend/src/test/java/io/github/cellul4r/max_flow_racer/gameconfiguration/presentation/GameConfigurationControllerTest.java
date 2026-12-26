@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameconfiguration.presentation;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -56,20 +57,18 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameSettings;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.InvalidGameConfigurationException;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundConfiguration;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.RoundSchedule;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 
 /**
  * HTTP behaviour only: the use cases are mocks, so ownership and ID rules are
- * covered by the use case tests. X-Owner-Id is a temporary stand-in for host
- * authentication (FR-006).
+ * covered by the use case tests.
  */
 @WebMvcTest(GameConfigurationController.class)
 @Import({ApiExceptionHandler.class, GameConfigurationExceptionHandler.class})
 class GameConfigurationControllerTest {
 
     private static final String URL = "/api/game-configurations";
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final long OWNER = 7;
     private static final Instant CREATED = Instant.parse("2026-11-08T11:00:00Z");
     private static final Instant UPDATED = Instant.parse("2026-11-08T12:30:00Z");
@@ -96,7 +95,7 @@ class GameConfigurationControllerTest {
     void getReturnsTheOwnedConfigurationWithExactlyThePublicFields() throws Exception {
         when(get.execute(OWNER, 42)).thenReturn(configuration(42, "Week 3 practice"));
 
-        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(11))
@@ -126,7 +125,7 @@ class GameConfigurationControllerTest {
     void getKeepsAMissingDescriptionAsNull() throws Exception {
         when(get.execute(OWNER, 42)).thenReturn(configuration(42, null));
 
-        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(11))
                 .andExpect(jsonPath("$.description").isEmpty());
@@ -136,7 +135,7 @@ class GameConfigurationControllerTest {
     void getReportsMissingAndUnownedConfigurationsAs404() throws Exception {
         when(get.execute(OWNER, 42)).thenThrow(new GameConfigurationNotFoundException());
 
-        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -147,7 +146,7 @@ class GameConfigurationControllerTest {
     void getReportsIdsRejectedByTheUseCaseAs400() throws Exception {
         when(get.execute(0, 42)).thenThrow(new InvalidGameConfigurationException("Owner ID must be positive"));
 
-        mvc.perform(get(URL + "/42").header(OWNER_HEADER, 0))
+        mvc.perform(get(URL + "/42").with(loggedInAs(0)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -155,27 +154,8 @@ class GameConfigurationControllerTest {
     }
 
     @Test
-    void getRequiresTheOwnerHeader() throws Exception {
-        mvc.perform(get(URL + "/42"))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
-        verifyNoInteractions(get);
-    }
-
-    @Test
-    void getRejectsANonNumericOwnerHeader() throws Exception {
-        mvc.perform(get(URL + "/42").header(OWNER_HEADER, "abc"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").isNotEmpty());
-        verifyNoInteractions(get);
-    }
-
-    @Test
     void getRejectsANonNumericConfigurationId() throws Exception {
-        mvc.perform(get(URL + "/abc").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/abc").with(loggedInAs(OWNER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").isNotEmpty());
@@ -186,7 +166,7 @@ class GameConfigurationControllerTest {
     void getHidesUnexpectedFailuresBehindAGeneric500() throws Exception {
         when(get.execute(OWNER, 42)).thenThrow(new IllegalStateException("private internal detail"));
 
-        mvc.perform(get(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").value("An unexpected server error occurred."))
@@ -197,7 +177,7 @@ class GameConfigurationControllerTest {
     void listReturnsTheOwnersConfigurationsInUseCaseOrder() throws Exception {
         when(list.execute(OWNER)).thenReturn(List.of(configuration(42, "first"), configuration(43, "second")));
 
-        mvc.perform(get(URL).header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL).with(loggedInAs(OWNER)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(2))
@@ -215,7 +195,7 @@ class GameConfigurationControllerTest {
     void listReturnsAnEmptyArrayWhenTheOwnerHasNoConfigurations() throws Exception {
         when(list.execute(OWNER)).thenReturn(List.of());
 
-        mvc.perform(get(URL).header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL).with(loggedInAs(OWNER)))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
@@ -224,26 +204,17 @@ class GameConfigurationControllerTest {
     void listReportsOwnersRejectedByTheUseCaseAs400() throws Exception {
         when(list.execute(-1)).thenThrow(new InvalidGameConfigurationException("Owner ID must be positive"));
 
-        mvc.perform(get(URL).header(OWNER_HEADER, -1))
+        mvc.perform(get(URL).with(loggedInAs(-1)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").value("Owner ID must be positive"));
     }
 
     @Test
-    void listRequiresTheOwnerHeader() throws Exception {
-        mvc.perform(get(URL))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
-        verifyNoInteractions(list);
-    }
-
-    @Test
     void createPassesTheOwnerAndTranslatedCommandAndAnswers201WithLocation() throws Exception {
         when(create.execute(anyLong(), any())).thenReturn(configuration(55, "Practice"));
 
-        mvc.perform(post(URL).header(OWNER_HEADER, OWNER).contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post(URL).with(loggedInAs(OWNER)).contentType(MediaType.APPLICATION_JSON).content("""
                         {
                           "title": "Week 3 quiz", "description": "Practice",
                           "difficulty": "MEDIUM", "mode": "CHALLENGE",
@@ -273,16 +244,18 @@ class GameConfigurationControllerTest {
                         new RoundInput(2, 8, new ExistingProblem(77)))), command.getValue());
     }
 
+    /** A rule the host broke names its field, so the editor can show the sentence under that input. */
     @Test
-    void createReportsBusinessRulesRejectedByTheUseCaseAs400() throws Exception {
-        when(create.execute(anyLong(), any())).thenThrow(new InvalidGameConfigurationException(
-                "Existing problems must belong to this configuration and retain its difficulty"));
+    void createReportsBusinessRulesRejectedByTheUseCaseAs400UnderTheirField() throws Exception {
+        when(create.execute(anyLong(), any())).thenThrow(InvalidGameConfigurationException.inField(
+                "rounds[1].problem", "This round needs a new problem. Regenerate it."));
 
         postCreate(validBody())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(
-                        "Existing problems must belong to this configuration and retain its difficulty"));
+                .andExpect(jsonPath("$.message").value("This round needs a new problem. Regenerate it."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("rounds[1].problem"))
+                .andExpect(jsonPath("$.errors[0].message").value("This round needs a new problem. Regenerate it."));
     }
 
     @Test
@@ -349,11 +322,8 @@ class GameConfigurationControllerTest {
     }
 
     @Test
-    void createRequiresTheOwnerHeaderAndAJsonBody() throws Exception {
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(validBody()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
-        mvc.perform(post(URL).header(OWNER_HEADER, OWNER).contentType(MediaType.TEXT_PLAIN).content("title"))
+    void createRequiresAJsonBody() throws Exception {
+        mvc.perform(post(URL).with(loggedInAs(OWNER)).contentType(MediaType.TEXT_PLAIN).content("title"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.length()").value(1));
         verifyNoInteractions(create);
@@ -431,16 +401,18 @@ class GameConfigurationControllerTest {
                 .andExpect(jsonPath("$.message").value("Game configuration not found"));
     }
 
+    /** An update's body nests the configuration, so its field paths start with configuration. like bean validation's. */
     @Test
-    void updateReportsBusinessRulesRejectedByTheUseCaseAs400() throws Exception {
-        when(update.execute(anyLong(), anyLong(), anyLong(), any())).thenThrow(new InvalidGameConfigurationException(
-                "Existing problems must belong to this configuration and retain its difficulty"));
+    void updateReportsBusinessRulesRejectedByTheUseCaseAs400UnderTheirFieldInTheConfiguration() throws Exception {
+        when(update.execute(anyLong(), anyLong(), anyLong(), any())).thenThrow(
+                InvalidGameConfigurationException.inField("title", "Enter a title."));
 
         putUpdate(42, validUpdateBody())
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(
-                        "Existing problems must belong to this configuration and retain its difficulty"));
+                .andExpect(jsonPath("$.message").value("Enter a title."))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("configuration.title"))
+                .andExpect(jsonPath("$.errors[0].message").value("Enter a title."));
     }
 
     @Test
@@ -488,7 +460,7 @@ class GameConfigurationControllerTest {
         putUpdate(42, validUpdateBody().replace("\"expectedRevision\": 3", "\"expectedRevision\": \"abc\""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").isNotEmpty());
-        mvc.perform(put(URL + "/abc").header(OWNER_HEADER, OWNER).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put(URL + "/abc").with(loggedInAs(OWNER)).contentType(MediaType.APPLICATION_JSON)
                         .content(validUpdateBody()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.length()").value(1));
@@ -496,11 +468,8 @@ class GameConfigurationControllerTest {
     }
 
     @Test
-    void updateRequiresTheOwnerHeaderAndAJsonBody() throws Exception {
-        mvc.perform(put(URL + "/42").contentType(MediaType.APPLICATION_JSON).content(validUpdateBody()))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
-        mvc.perform(put(URL + "/42").header(OWNER_HEADER, OWNER).contentType(MediaType.TEXT_PLAIN).content("title"))
+    void updateRequiresAJsonBody() throws Exception {
+        mvc.perform(put(URL + "/42").with(loggedInAs(OWNER)).contentType(MediaType.TEXT_PLAIN).content("title"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.length()").value(1));
         verifyNoInteractions(update);
@@ -519,7 +488,7 @@ class GameConfigurationControllerTest {
 
     @Test
     void deleteByTheOwnerAnswers204WithNoBody() throws Exception {
-        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(delete(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
         verify(deleteUseCase).execute(OWNER, 42);
@@ -530,8 +499,8 @@ class GameConfigurationControllerTest {
     void deleteReportsAnAlreadyDeletedOrUnownedConfigurationAs404() throws Exception {
         doNothing().doThrow(new GameConfigurationNotFoundException()).when(deleteUseCase).execute(OWNER, 42);
 
-        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER)).andExpect(status().isNoContent());
-        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(delete(URL + "/42").with(loggedInAs(OWNER))).andExpect(status().isNoContent());
+        mvc.perform(delete(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -543,7 +512,7 @@ class GameConfigurationControllerTest {
         doThrow(new InvalidGameConfigurationException("Configuration ID must be positive"))
                 .when(deleteUseCase).execute(OWNER, 0);
 
-        mvc.perform(delete(URL + "/0").header(OWNER_HEADER, OWNER))
+        mvc.perform(delete(URL + "/0").with(loggedInAs(OWNER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").value("Configuration ID must be positive"));
@@ -551,12 +520,8 @@ class GameConfigurationControllerTest {
     }
 
     @Test
-    void deleteRequiresTheOwnerHeaderAndANumericId() throws Exception {
-        mvc.perform(delete(URL + "/42"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
-        mvc.perform(delete(URL + "/abc").header(OWNER_HEADER, OWNER))
+    void deleteRequiresANumericId() throws Exception {
+        mvc.perform(delete(URL + "/abc").with(loggedInAs(OWNER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").isNotEmpty());
@@ -567,7 +532,7 @@ class GameConfigurationControllerTest {
     void deleteHidesUnexpectedFailuresBehindAGeneric500() throws Exception {
         doThrow(new IllegalStateException("private constraint failure")).when(deleteUseCase).execute(OWNER, 42);
 
-        mvc.perform(delete(URL + "/42").header(OWNER_HEADER, OWNER))
+        mvc.perform(delete(URL + "/42").with(loggedInAs(OWNER)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.message").value("An unexpected server error occurred."))
                 .andExpect(content().string(not(containsString("private constraint failure"))));
@@ -606,7 +571,7 @@ class GameConfigurationControllerTest {
     }
 
     private ResultActions postCreate(String body) throws Exception {
-        return mvc.perform(post(URL).header(OWNER_HEADER, OWNER).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post(URL).with(loggedInAs(OWNER)).contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
 
@@ -616,7 +581,7 @@ class GameConfigurationControllerTest {
     }
 
     private ResultActions putUpdate(long id, String body) throws Exception {
-        return mvc.perform(put(URL + "/" + id).header(OWNER_HEADER, OWNER).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(put(URL + "/" + id).with(loggedInAs(OWNER)).contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
 

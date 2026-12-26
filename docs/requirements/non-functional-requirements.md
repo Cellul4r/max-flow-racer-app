@@ -7,7 +7,7 @@ The metrics below are proposed engineering acceptance targets for the Java Sprin
 
 ## Performance and Scalability
 
-- **NFR-001** — Support 100 racers plus one host in a single room.
+- **NFR-001** — Support up to 50 rooms running at the same time on one backend instance, each with up to 25 racers plus one host (1,250 racers and 50 hosts in all). 25 is the most racers a game currently lets join (`Lobby.CAPACITY`); raising it raises this target with it.
 
 - **NFR-002** — All racers can maintain independent graph states and perform actions without cross-player interference.
 
@@ -15,13 +15,13 @@ The metrics below are proposed engineering acceptance targets for the Java Sprin
 
 - **NFR-004** — Target p95 spectator-event delivery latency below 500 ms in the test environment.
 
-- **NFR-005** — Use bounded or throttled updates to avoid broadcasting detailed graph actions to all 100 racers.
+- **NFR-005** — Use bounded or throttled updates to avoid broadcasting detailed graph actions to every racer in a room.
 
 - **NFR-006** — Target p95 successful graph generation and validation within 1 second under normal test conditions.
 
 - **NFR-007** — A slow or disconnected WebSocket client must not block processing for the entire room.
 
-- **NFR-008** — The system shall remain responsive with 100 racers each submitting, undoing, and reconnecting under a documented representative test workload.
+- **NFR-008** — The system shall remain responsive with 50 full rooms (NFR-001) whose racers are all submitting, undoing, and reconnecting under a documented representative test workload.
 
 ## Reliability and Availability
 
@@ -91,7 +91,7 @@ The metrics below are proposed engineering acceptance targets for the Java Sprin
 
 - **NFR-038** — Configure spending alerts and select infrastructure appropriate to the Azure for Students $100 credit.
 
-- **NFR-039** — Run reproducible load tests with 50 and 100 simultaneous racers in one room.
+- **NFR-039** — Run reproducible load tests with one full room (25 racers) and with 50 full rooms at the same time (1,250 racers).
 
 - **NFR-040** — Maintain documented environment configuration and repeatable infrastructure/deployment steps.
 

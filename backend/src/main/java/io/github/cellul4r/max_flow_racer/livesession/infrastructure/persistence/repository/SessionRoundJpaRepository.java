@@ -11,7 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.SessionRoundEntity;
 
 /** Spring Data access to a game's rounds. Callers own the surrounding transaction. */
@@ -25,6 +25,10 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
             WHERE r.id = :roundId
             """)
     Optional<RoundProblemRow> findProblemAndMode(long roundId);
+
+    /** Whether the round's game has penalties on, as one column; empty for an unknown round. */
+    @Query("SELECT s.penaltiesEnabled FROM SessionRoundEntity r JOIN r.session s WHERE r.id = :roundId")
+    Optional<Boolean> findPenaltiesEnabled(long roundId);
 
     /**
      * The round with a shared lock on its row until the transaction ends
@@ -49,24 +53,32 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
      * afterwards is current.
      */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
             WHERE r.id = :roundId
             """)
-    Optional<DueRound> findPlaceById(long roundId);
+    Optional<RoundPlace> findPlaceById(long roundId);
+
+    /** The ID of round {@code roundNumber} in the participant's game; empty when that game has no such round. */
+    @Query("""
+            SELECT r.id
+            FROM SessionRoundEntity r, ParticipantEntity p
+            WHERE p.id = :participantId AND r.session.id = p.sessionId AND r.roundNumber = :roundNumber
+            """)
+    Optional<Long> findIdOfPlayersRound(long participantId, int roundNumber);
 
     /** Running rounds past their deadline, the earliest first; V5's partial index on running deadlines serves it. */
     @Query("""
-            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.DueRound(
+            SELECT new io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.RoundPlace(
                        r.session.id, r.roundNumber)
             FROM SessionRoundEntity r
-            WHERE r.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.COUNTDOWN,
-                              io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.ACTIVE)
+            WHERE r.state IN (io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.COUNTDOWN,
+                              io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.ACTIVE)
               AND r.deadlineAt <= :now
             ORDER BY r.deadlineAt, r.id
             """)
-    List<DueRound> findOverdue(Instant now);
+    List<RoundPlace> findOverdue(Instant now);
 
     /**
      * Saves ACTIVE for every round stored as COUNTDOWN whose start has come,
@@ -76,8 +88,8 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
     @Modifying
     @Query("""
             UPDATE SessionRoundEntity r
-            SET r.state = io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.ACTIVE
-            WHERE r.state = io.github.cellul4r.max_flow_racer.livesession.domain.RoundState.COUNTDOWN
+            SET r.state = io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.ACTIVE
+            WHERE r.state = io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState.COUNTDOWN
               AND r.startedAt <= :now
             """)
     int activateStarted(Instant now);

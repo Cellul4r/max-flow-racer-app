@@ -5,7 +5,7 @@ import java.util.Map;
 
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptProgress;
-import io.github.cellul4r.max_flow_racer.livesession.domain.AttemptSummary;
+import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSummary;
 
 /** Reads a round's attempts through gameplay's port as what live-session's results need. */
 final class AttemptSummaries {

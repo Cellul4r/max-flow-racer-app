@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<!-- Not managed by Spring Boot, so it is updated by hand. -->
+		<bouncycastle.version>1.87</bouncycastle.version>
 		<!-- Minimum covered ratio for lines and branches, enforced by jacoco:check in `verify`. -->
 		<coverage.minimum>0.80</coverage.minimum>
 	</properties>
@@ -79,6 +81,13 @@
 			<artifactId>spring-boot-starter-websocket-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- Requests that are logged in as an account. Only the library: Boot's starter for it would also
+		     put Spring Security in front of the tests of a single controller. -->
+		<dependency>
+			<groupId>org.springframework.security</groupId>
+			<artifactId>spring-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 	<dependency>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -87,6 +96,32 @@
 		<groupId>org.postgresql</groupId>
 		<artifactId>postgresql</artifactId>
 		<scope>runtime</scope>
+	</dependency>
+	<!-- HOST-AUTH: the filters in front of every controller (SecurityConfiguration), and password hashing. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-security</artifactId>
+	</dependency>
+	<!-- HOST-AUTH: the trip to Google and back, and checking what Google answers. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+	</dependency>
+	<!-- HOST-AUTH: keeps the login sessions in PostgreSQL (V9), so they survive a restart. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-session-jdbc</artifactId>
+	</dependency>
+	<!-- HOST-AUTH: hands emails to an email service over SMTP. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-mail</artifactId>
+	</dependency>
+	<!-- Does the Argon2 calculation for spring-security-crypto, which does not bring it along. -->
+	<dependency>
+		<groupId>org.bouncycastle</groupId>
+		<artifactId>bcprov-jdk18on</artifactId>
+		<version>${bouncycastle.version}</version>
 	</dependency>
 	<dependency>
 		<groupId>org.springframework.boot</groupId>

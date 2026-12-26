@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import {
+  getGetGameConfigurationQueryKey,
   getListGameConfigurationsQueryKey,
   useDeleteGameConfiguration,
 } from '@/api/generated/game-configurations/game-configurations'
@@ -16,28 +17,38 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { useDialogClose } from '@/components/ui/useDialogClose'
 
 /**
  * Confirms and deletes one game. Mount it only while a game is chosen, so each opening starts
  * with a fresh request state. Sessions already launched from the game keep their own copy (FR-018).
  */
-export function DeleteGameDialog({ game, onClose }: { game: GameConfigurationResponse; onClose: () => void }) {
+export function DeleteGameDialog({ game, onClose, onDeleted }: {
+  game: GameConfigurationResponse
+  /** The dialog has closed, with or without deleting. */
+  onClose: () => void
+  /** The game is gone (also when it was already deleted elsewhere). */
+  onDeleted: () => void
+}) {
+  const { open, close, onCloseAutoFocus } = useDialogClose(onClose)
   const queryClient = useQueryClient()
   const remove = useDeleteGameConfiguration({
     mutation: {
       onSettled: (_data, error) => {
         // A 404 means the game is already gone (for example, deleted in another tab): the goal is met.
         if (error && !(error instanceof ApiError && error.status === 404)) return
+        onDeleted()
+        close()
         void queryClient.invalidateQueries({ queryKey: getListGameConfigurationsQueryKey() })
-        onClose()
+        queryClient.removeQueries({ queryKey: getGetGameConfigurationQueryKey(game.id) })
       },
     },
   })
   const failed = remove.isError && !(remove.error instanceof ApiError && remove.error.status === 404)
 
   return (
-    <AlertDialog open onOpenChange={open => { if (!open && !remove.isPending) onClose() }}>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={isOpen => { if (!isOpen && !remove.isPending) close() }}>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete "{game.title}"?</AlertDialogTitle>
           <AlertDialogDescription>
@@ -50,11 +61,12 @@ export function DeleteGameDialog({ game, onClose }: { game: GameConfigurationRes
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel className="h-11 px-4" disabled={remove.isPending}>Cancel</AlertDialogCancel>
           {/* A plain button, not AlertDialogAction, so the dialog stays open while deleting and after a failure. */}
           <Button
-            className="bg-destructive text-white hover:bg-destructive/90 active:bg-destructive/80"
-            disabled={remove.isPending}
+            variant="destructive"
+            className="h-11 px-4"
+            disabled={remove.isPending || !open}
             onClick={() => remove.mutate({ id: game.id })}
           >
             <Trash2 aria-hidden />

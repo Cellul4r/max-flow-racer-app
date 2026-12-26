@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, and V5 the round timing and round points; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, V7 two more end reasons, V8 accounts and their password hashes, V9 the login sessions, V10 the foreign keys of owners and hosts, and V11 the links in emails; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -15,9 +15,9 @@ V1 enforces row checks, unique ordering/directed connections, at most one source
 - Session states `LOBBY`, `IN_ROUND`, `BETWEEN_ROUNDS`, `FINISHED`; round states `PENDING`, `COUNTDOWN`, `ACTIVE`, `ENDED`. A new session is `LOBBY` with every round `PENDING`.
 - The join code is a 6-digit PIN stored as `TEXT` (`^[0-9]{6}$`), so a leading 0 is kept. A partial unique index makes it unique only among sessions that are not `FINISHED`; a finished session's code can be reused (FR-030).
 - Deleting the source configuration sets `source_configuration_id` to NULL and keeps the session and its rounds. Deleting a problem used by a session round, or a session that has rounds, is restricted (FR-108).
-- `host_user_id` holds the temporary `X-Owner-Id` until HOST-AUTH adds its foreign key.
+- `host_user_id` is the account of the host who launched the game. Its foreign key came with V10 (below).
 
-Round timing and the session's `ended_at` came with V5 (below); host disconnect, grace, and suspension columns with LS-7. The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
+Round timing and the session's `ended_at` came with V5, the host's absence and the game's end reason with V6, and two more end reasons with V7 (below). The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
 
 [V3](../../backend/src/main/resources/db/migration/V3__create_participants_table.sql) (LIVE-SESSION LS-2) implements `participants`, the racer seats; the overview and DBML below keep the singular `participant` name. Settled here:
 
@@ -26,7 +26,7 @@ Round timing and the session's `ended_at` came with V5 (below); host disconnect,
 - `seat_token_digest` is the unique SHA-256 hex digest of the `mfr_seat` cookie's token; the token itself is never stored (NFR-020, NFR-025).
 - `removed_at` marks a seat the host removed; it is never earlier than `joined_at`. Deleting a session that has seats is restricted.
 
-A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, `reconnect_expires_at` with LS-7, and the `(session_id, id)` key for attempts with LS-3.
+A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby rule (only in `LOBBY`, at most 25 active seats for now, nickname free), and inserts the seat in one transaction, so two players can never both take the last place; the partial unique index is the database's last guard. `user_id` comes with HOST-AUTH, and the `(session_id, id)` key for attempts came with LS-3. A seat has no expiry column: it works while the game is unfinished and for 1 hour after its `ended_at` (`SeatLifetime`, LS-7e). The browser keeps the cookie for 12 hours from joining.
 
 [V5](../../backend/src/main/resources/db/migration/V5__add_round_timing_and_results.sql) (LIVE-SESSION LS-4c) adds round timing, the game's end, and round points. Settled here:
 
@@ -36,12 +36,64 @@ A join locks the session row (`SELECT ... FOR NO KEY UPDATE`), applies the lobby
 - `player_attempts.completion_points` is written when the round ends: `NULL` while `SOLVING`, exactly 0 for `TIMEOUT` and `ENDED_BY_HOST` (FR-080), and 0 to 1000 for a verified finish, which has none until its round ends (owner, 2026-12-15). A live scoreboard works a finisher's points out from the round's times and the attempt's finish, which never change afterwards, so the stored points equal what it showed.
 - An attempt has no end time of its own: it closes when its round ends, and the round's `ended_at` is that one fact (owner, 2026-12-15).
 
-Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored attempts) leave every new column `NULL` and stay valid. Checks that span rows, such as "an `IN_ROUND` game has exactly one running round" or "a `FINISHED` game has ended every round", stay in `GameSession` and the locked adapters, without triggers.
+Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored attempts) leave every new column `NULL` and stay valid. Checks that span rows, such as "an `IN_ROUND` game has exactly one running round" or "a `COMPLETED` game has ended every round", stay in `GameSession` and the locked adapters, without triggers.
+
+[V6](../../backend/src/main/resources/db/migration/V6__add_host_absence_and_game_end_reason.sql) (LIVE-SESSION LS-7b) adds the host's absence and the game's end reason (FR-104 to FR-109). Settled here:
+
+- `game_sessions.host_disconnected_at` starts as the launch time, is cleared when the host first watches the game's host topic, and is set again when their last such subscription ends; it is never before the launch. Starting at the launch means a lobby whose host never opens the live page is still closed and frees its join code (owner, 2026-12-22). Only that moment is stored: the 2-minute grace and the 5-minute suspension are worked out from it in the domain (`HostAbsence`), so saved rows keep working if those lengths change (owner, 2026-12-22).
+- `game_sessions.end_reason` is `COMPLETED` (the last round ended) or `HOST_LEFT` (the game closed because its host never came back), set exactly when the game is `FINISHED`. A `HOST_LEFT` game had its host away and closed no earlier than they left; its `ended_at` is the closing. Games already `FINISHED` before V6 are `COMPLETED`.
+- A closing never cuts a running round short, so only a `HOST_LEFT` game finishes with rounds it never started. That spans rows, so `GameSession` refuses a stored reason that contradicts the rounds when the game is loaded, and the adapter always writes the reason the domain works out (owner, 2026-12-22).
+- A partial index on `host_disconnected_at` over unfinished games whose host is away serves the closing job (LS-7d).
+
+[V7](../../backend/src/main/resources/db/migration/V7__add_game_closing_reasons.sql) (LIVE-SESSION LS-8b) lets a game finish before its last round for two more reasons. It adds no column:
+
+- `game_sessions.end_reason` may also be `ENDED_BY_HOST` (the host ended the game, FR-101) or `OPEN_TOO_LONG` (no round started for 8 hours). V6's rules hold for them too: a reason exactly when the game is `FINISHED`, and `ended_at` is the closing. Neither needs the host to be away.
+- The 8 hours count from `launched_at` and start again at each round's `ended_at` (owner, 2026-12-23). They are worked out in the domain (`GameSession.IDLE_LIMIT`) and not stored, like the host's 7 minutes.
+- Like `HOST_LEFT`, both finish a game with rounds it never started, and `GameSession` refuses a stored reason that contradicts the rounds.
+- A partial index on `launched_at` over games in `LOBBY` or `BETWEEN_ROUNDS` serves the job that closes forgotten games (LS-8c).
+
+[V8](../../backend/src/main/resources/db/migration/V8__create_account_tables.sql) (HOST-AUTH HA-1b) creates `app_users` and `password_credentials` (FR-002). Settled here:
+
+- An account has an email and no display name (owner, 2026-12-24). The email is stored in one form, lower case without spaces around it, so its unique constraint also stops the same email in other letter case. The full email rules are in the domain (`Email`).
+- The password hash is a row of its own, so an account can have a password, a Google login, or both. A check refuses text that does not look like a hash, and deleting an account deletes its password.
+- Every owner ID in use before V8 gets a reserved account, `owner-<id>@dev.invalid`, without a password, and new IDs continue after the highest one. Without this, the first person to register would get ID 1 and with it somebody's games. A database without games gets none.
+- The adapter saves the account and its hash in one transaction with `INSERT ... ON CONFLICT (email) DO NOTHING`, so of two registrations of one email at the same moment only the first is saved.
+- The foreign keys from the owner and host columns came with HA-3 (V10, below). When an email was confirmed came with HA-6 (V11, below).
+
+[V9](../../backend/src/main/resources/db/migration/V9__create_login_session_tables.sql) (HOST-AUTH HA-2b) creates `spring_session` and `spring_session_attributes`, where Spring Session keeps who is logged in, so a login survives a restart of the backend. The backend deletes rows itself in one case: changing the password deletes the account's logins in the same transaction (HA-2e). Settled here:
+
+- The columns are the ones of Spring Session's own file for PostgreSQL, because its code writes and deletes the rows. Its row IDs are UUIDs, the one exception to the rule that every table counts its own IDs. Compare them with its file again before a new major version. Spring's automatic table creation is off, so only Flyway changes the database.
+- `session_id` is readable, but it is worthless alone: the login cookie also needs a signature that only the backend can make (HA-2c).
+- `principal_name` holds the account's ID as text and not the email, which can be longer than its 100 characters. It has no foreign key to `app_users`.
+- Expired sessions are deleted every minute by Spring Session, and what a session remembers is deleted with it.
+
+[V10](../../backend/src/main/resources/db/migration/V10__add_owner_foreign_keys.sql) (HOST-AUTH HA-3) connects the owner of a problem, a saved game, and a live game to an account in `app_users`. Settled here:
+
+- An owner who still had no account got a placeholder first, as in V8. Every row kept its owner.
+- An account that owns something can't be deleted. What happens to its games is decided when deleting an account becomes a feature.
+- In development, the first request of a host without an account creates the same kind of placeholder, so a fresh database works at once. A server without that shortcut never does this.
+
+[V11](../../backend/src/main/resources/db/migration/V11__add_email_links.sql) (HOST-AUTH HA-6) adds `app_users.email_confirmed_at` and creates `email_links`, the links that were sent by email to confirm an address or to choose a new password. Settled here:
+
+- `email_confirmed_at` is empty until the owner opens a link that was sent to the address. An empty one locks nothing (owner, 2026-12-26). Accounts from before V11 start empty.
+- Only the SHA-256 digest of a link's secret is saved, as for the players' seats. The secret itself is only in the email.
+- A partial unique index allows one open link per account and purpose, so a newer link replaces the older one also when two are asked for at the same moment.
+- An ended link stays, because it counts for the limit of 3 an hour per account and purpose. The next link of the same kind deletes the ones older than an hour, so an account has at most three rows of each kind and no cleanup job is needed.
+
+[V12](../../backend/src/main/resources/db/migration/V12__add_google_logins.sql) (HOST-AUTH HA-5) creates `google_logins`, which says which account a person at Google opens. Settled here:
+
+- The person is Google's own number for them (`sub`), as text, and not their email. An email can change at Google or go to somebody else.
+- The account's ID is the primary key, so an account has at most one Google login, and a unique constraint gives each person at most one account.
+- Nothing else from Google is saved: no name, no photo, no key.
+- Adding a Google login locks the account's row. When its email was never confirmed, the same transaction deletes the password, ends the account's logins, and ends its open links.
 
 ## Relationship overview
 
 ```mermaid
 erDiagram
+    app_user ||--o| password_credential : logs_in_with
+    app_user ||--o| google_login : logs_in_with_google
+    app_user ||--o{ email_link : gets_by_email
     app_user ||--o{ game_configurations : owns
     app_user ||--o{ game_session : hosts
     app_user |o--o{ participant : optional_account
@@ -66,7 +118,9 @@ This overview shows domain relationships. The DBML also includes containment key
 
 | Area | Tables | Responsibility |
 | --- | --- | --- |
-| Registered identity | `app_user` | Stable identity for configuration owners, hosts, and optional registered racers. Authentication details are deferred. |
+| Registered identity | `app_user`, `password_credential` | Stable identity, with an email, for configuration owners, hosts, and optional registered racers, and the hash of its password when it has one (V8). |
+| Links in emails | `email_link` | The links to confirm an email or to choose a new password: a digest, until when it works, and whether it ended (V11). |
+| Logins | `spring_session`, `spring_session_attributes` | Who is logged in and until when, written by Spring Session (V9). |
 | Saved games | `game_configurations`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
 | Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
 | Live play | `game_session`, `session_round` | Frozen settings and problem selections alongside authoritative lifecycle timestamps. |
@@ -91,9 +145,9 @@ Deleting a saved configuration cascades to its editable round slots and clears `
 
 ## Identifiers
 
-Every table with its own `id` uses an auto-increment `bigint` (PostgreSQL `BIGINT GENERATED ALWAYS AS IDENTITY`), as V1 does; no row ID is a UUID. Rows the domain must name inside a parent before the database assigns an `id` use a per-parent number: `graph_nodes.node_key`, `graph_edge.id`, and `configuration_round.round_number` as composite keys (implemented in V1), and `augmentation_step.step_number` alongside its own `id`.
+Every table with its own `id` uses an auto-increment `bigint` (PostgreSQL `BIGINT GENERATED ALWAYS AS IDENTITY`), as V1 does; no row ID is a UUID, except in Spring Session's own table (V9). Rows the domain must name inside a parent before the database assigns an `id` use a per-parent number: `graph_nodes.node_key`, `graph_edge.id`, and `configuration_round.round_number` as composite keys (implemented in V1), and `augmentation_step.step_number` alongside its own `id`.
 
-The only UUIDs are `client_action_id` idempotency keys. The browser creates one before sending a command, so a retry after a lost reply can be recognised; an auto-increment value only exists after the server inserts a row, so the browser could not know it in advance.
+The only UUIDs of our own are `client_action_id` idempotency keys. The browser creates one before sending a command, so a retry after a lost reply can be recognised; an auto-increment value only exists after the server inserts a row, so the browser could not know it in advance.
 
 ## Graph identity and residual state
 
@@ -138,7 +192,7 @@ Round start, deadline, and actual end timestamps are server-owned. Persisted hos
 ## Access and transient state
 
 - Store the private seat token's digest (`seat_token_digest`) on the racer seat. An account ID, nickname, seat ID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
-- The host's registered identity anchors presenter authorization and recovery. The authentication mechanism and credential lifecycle still need design.
+- The host's registered identity anchors presenter authorization and recovery. Hosts log in with a password or Google and keep a session cookie; the decisions and steps are under HOST-AUTH in the [feature list](../feature_list.json).
 - Do not expose private reference maximum-flow values, future round graphs, other racers' snapshots, or internal validation details through entity serialization. Challenge draft receipts must contain no correctness hints (FR-027, FR-075, FR-091).
 - Socket connections, viewer subscriptions/counts, generic activity, and unsubmitted path/residual edits are ephemeral. They do not need authoritative database tables for the current requirements. Durable snapshots remain the recovery boundary (FR-087 through FR-093, FR-110).
 - Host/player are session responsibilities rather than permanent roles on `app_user`. Validate that a session's host cannot also be its racer.
@@ -159,8 +213,8 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- Authentication method, account credential schema, and the seat cookie's expiry and rotation (LS-7). Issuing the seat token at join is settled by V3.
-- Host recovery transitions and restart permissions. Session and round states are settled by V2, round end reasons and timing by V5.
+- Accounts and passwords are settled by V8, login sessions by V9, links in emails by V11, and Google logins by V12. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
+- Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, host recovery by V6, and the host's own ending and the 8-hour limit by V7.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.
 - Retention, deletion/anonymization, and historical results visibility. The join-code format and reuse are settled by V2.

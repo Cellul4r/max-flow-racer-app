@@ -11,9 +11,21 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NicknameProblem;
-import io.github.cellul4r.max_flow_racer.livesession.domain.RoundControlRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.GameSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.InvalidSessionRequestException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.JoinCodeUnavailableException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.game.LaunchConfigurationNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.InvalidPlayerInputException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.JoinRefusedException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.NotInLobbyException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.OpenSessionNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.ParticipantNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.player.SeatNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.round.RoundControlRefusedException;
+import io.github.cellul4r.max_flow_racer.livesession.application.error.round.RoundNotFoundException;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NicknameProblem;
+import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 
 /**
  * Every live-session error: its category (the handler turns it into an HTTP

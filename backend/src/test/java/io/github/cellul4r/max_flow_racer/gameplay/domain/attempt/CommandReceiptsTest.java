@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.ClientA
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.RedoAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerFailure;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
@@ -56,8 +57,19 @@ class CommandReceiptsTest {
     }
 
     @Test
+    void knowsWhichCommandsItAccepted() {
+        receipts.record(new UndoAugmentation(id, 0), reply);
+
+        assertTrue(receipts.accepted(new UndoAugmentation(id, 0)));
+        assertFalse(receipts.accepted(new UndoAugmentation(
+                new ClientActionId(UUID.fromString("00000000-0000-0000-0000-000000000002")), 0)));
+        assertFalse(receipts.accepted(new RedoAugmentation(id, 0)), "a reused ID is not a retry, and does not throw");
+    }
+
+    @Test
     void rejectsMissingInput() {
         assertThrows(IllegalArgumentException.class, () -> receipts.replay(null));
+        assertThrows(IllegalArgumentException.class, () -> receipts.accepted(null));
         assertThrows(IllegalArgumentException.class, () -> receipts.record(null, reply));
         assertThrows(IllegalArgumentException.class, () -> receipts.record(new UndoAugmentation(id, 0), null));
         assertThrows(IllegalArgumentException.class, () -> new ClientActionId(null));

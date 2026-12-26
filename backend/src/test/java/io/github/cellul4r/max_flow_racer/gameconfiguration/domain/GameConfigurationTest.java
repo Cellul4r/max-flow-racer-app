@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,7 +54,7 @@ class GameConfigurationTest {
         input.ownerId = Long.MAX_VALUE;
         input.revision = Long.MAX_VALUE;
         input.updatedAt = CREATED.plusSeconds(1);
-        input.rounds = List.of(new RoundConfiguration(Long.MAX_VALUE, 1, Long.MAX_VALUE, Integer.MAX_VALUE));
+        input.rounds = List.of(new RoundConfiguration(Long.MAX_VALUE, 1, Long.MAX_VALUE, RoundSchedule.MAX_TIME_LIMIT_MINUTES));
 
         var configuration = input.build();
 

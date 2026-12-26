@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -28,12 +29,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.problem.domain.SavedProblem;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GeneratedProblem;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GenerationProvenance;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAnalysis;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAnalysis;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.reference.ReferenceAugmentation;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.Edge;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.EdgeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
@@ -41,6 +42,7 @@ import io.github.cellul4r.max_flow_racer.problem.domain.graph.NodeId;
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualDirection;
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so the
@@ -90,6 +92,11 @@ class JpaProblemPersistenceAdapterTest {
                 TRUNCATE round_configurations, game_configurations, graph_edges, graph_nodes, graph_problems
                 RESTART IDENTITY CASCADE
                 """);
+    }
+
+    @BeforeEach
+    void theOwnersHaveAccounts() {
+        TestAccounts.withIds(jdbc, OWNER, OTHER_OWNER);
     }
 
     @Test

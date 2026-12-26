@@ -1,210 +1,208 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, ArrowRight, CheckCircle2, Flag, CircleHelp, GitBranch, Network as NetworkIcon, RotateCcw, Undo2 } from 'lucide-react'
-import { Dialog } from 'radix-ui'
+import { useEffect, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+import { House, RotateCcw, TimerReset, Users, Waypoints } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { Link } from 'react-router'
+import type { Graph } from '@/api/generated/models'
+import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { Button } from '@/components/ui/button'
-import { MoveEditor } from './MoveEditor'
-import { FinalCheck } from './FinalCheck'
-import { LegendEdge } from './LegendEdge'
-import { useFinalSubmission } from './useFinalSubmission'
-import { activeHistory, availableArcs, currentCapacities, initialSession, network, pathNodes, recordMove, undoMove } from './model'
-import type { Arc, Mode, Session, Stage } from './model'
-import './playground.css'
+import { moveToStep, redo, startAttempt, submitFinalAnswer, submitMove, undo } from '@/features/gameplay/attempt'
+import type { AttemptResult } from '@/features/gameplay/attempt'
+import type { FinalAnswer } from '@/features/gameplay/finalAnswer'
+import { GameBoard } from '@/features/gameplay/GameBoard'
+import { MODES } from '@/features/gameplay/moves'
+import type { Mode } from '@/features/gameplay/moves'
+import { Question } from '@/features/gameplay/Question'
+import { ReplayBoard } from '@/features/gameplay/ReplayBoard'
+import { useBoard } from '@/features/gameplay/useBoard'
+import { cn } from '@/lib/utils'
+import { network } from './network'
+import { NewNetwork } from './NewNetwork'
+import { PracticeResult } from './PracticeResult'
+import { savedPractice, savePractice } from './savedPractice'
+import type { Practice } from './savedPractice'
+import { isUsed, stopped, unused } from './stopwatch'
+import type { Stopwatch } from './stopwatch'
+import { StopwatchButton } from './StopwatchButton'
 
-const FlowCanvas = lazy(() => import('./FlowCanvas').then(module => ({ default: module.FlowCanvas })))
+const KEPT = 'Your practice stays in this tab until you close it.'
 
+const newPractice = (graph: Graph, mode: Mode): Practice => ({ attempt: startAttempt(graph, mode), answer: null, stopwatch: unused })
+
+/**
+ * Practice on one network at a time, checked in the browser and kept in its tab. The board, the editor
+ * and their rules are the ones of a real round.
+ */
 export function Playground() {
-  const [session, setSession] = useState<Session>(() => initialSession())
-  const [stage, setStage] = useState<Stage>(0)
-  const [expanded, setExpanded] = useState(true)
-  const [showZero, setShowZero] = useState(false)
-  const [choices, setChoices] = useState<Arc[]>([])
-  const [confirmation, setConfirmation] = useState<'reset' | 'undo' | 'path' | Mode | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const [pendingPath, setPendingPath] = useState<{ path: string[]; started: boolean } | null>(null)
-  const moveDirty = useRef(false)
-  const markMoveDirty = useCallback((dirty: boolean) => { moveDirty.current = dirty }, [])
-  const finish = useCallback(() => setSession(previous => ({ ...previous, finished: true, path: [], started: false, notice: null })), [])
-  const submission = useFinalSubmission(network, session, finish)
-  const canvasMode = submission.stage ?? 'augment'
-  const updatePath = useCallback((path: string[], started: boolean) => {
-    if (moveDirty.current) {
-      setPendingPath({ path, started })
-      setConfirmation('path')
-      return
-    }
-    setSession(previous => ({ ...previous, path, started, notice: null }))
-    setStage(0)
-    setChoices([])
-  }, [])
-  const errorSummary = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (session.notice?.kind === 'error') {
-      errorSummary.current?.focus({ preventScroll: true })
-      errorSummary.current?.scrollIntoView({ block: 'start', behavior: 'instant' })
-    }
-  }, [session.notice])
-  const snapshot = currentCapacities(session, network)
-  const history = activeHistory(session)
-  const selected = session.started ? pathNodes(session.path, network) : []
+  const [practice, setPractice] = useState(() => savedPractice() ?? newPractice(network, 'GUIDED'))
+  useEffect(() => savePractice(practice), [practice])
+  // Counts the new networks. Everything on the board starts afresh with each one.
+  const [networks, setNetworks] = useState(0)
+  const [choosing, setChoosing] = useState(false)
+  const [clears, setClears] = useState(false)
 
-  const clearDraft = useCallback(() => updatePath([], false), [updatePath])
+  return (
+    <>
+      <PracticeBoard
+        key={networks}
+        practice={practice}
+        onChange={setPractice}
+        onNewNetwork={somethingToLose => {
+          setClears(somethingToLose)
+          setChoosing(true)
+        }}
+      />
+      <NewNetwork
+        open={choosing}
+        onOpenChange={setChoosing}
+        clears={clears}
+        onNetwork={graph => {
+          setPractice(newPractice(graph, practice.attempt.mode))
+          setNetworks(networks + 1)
+          setChoosing(false)
+        }}
+        // The new board is there by then, and every path starts at S.
+        whenGone={() => document.querySelector(`.react-flow__node[data-id="${practice.attempt.graph.source}"] button`)}
+      />
+    </>
+  )
+}
 
-  const selectArc = useCallback((id: string) => {
-    if (session.finished) return
-    const arc = availableArcs(session, network).find(candidate => candidate.id === id)
-    if (!arc) {
-      setSession(previous => ({ ...previous, notice: { kind: 'error', text: session.started
-        ? 'Choose an arc leaving the last node, with positive capacity in your displayed graph.' : 'Tap S to start your path.' } }))
-      return
-    }
-    updatePath([...session.path, id], true)
-  }, [session, updatePath])
+function PracticeBoard({ practice, onChange, onNewNetwork }: {
+  practice: Practice
+  onChange: Dispatch<SetStateAction<Practice>>
+  /** Says whether the player has something here that a new network would clear. */
+  onNewNetwork: (somethingToLose: boolean) => void
+}) {
+  const { attempt, answer: solution, stopwatch } = practice
+  const { graph, mode } = attempt
+  const finished = attempt.status !== 'SOLVING'
+  // The mode to start over in, while the player is asked about it.
+  const [restart, setRestart] = useState<Mode | null>(null)
+  const [replay, setReplay] = useState<'open' | 'closed' | null>(null)
+  const board = useBoard(attempt, {
+    saveMove: move => take(submitMove(attempt, move)),
+    undo: () => take(undo(attempt)),
+    redo: () => take(redo(attempt)),
+    continueFrom: step => take(moveToStep(attempt, step)),
+    submitAnswer,
+  })
 
-  const selectNode = useCallback((id: string) => {
-    if (session.finished) return
-    if (!session.started) {
-      if (id === network.source) updatePath([], true)
-      else setSession(previous => ({ ...previous, notice: { kind: 'error', text: 'Start your augmenting path at source S.' } }))
-      return
-    }
-    const nodes = pathNodes(session.path, network)
-    const earlier = nodes.indexOf(id)
-    if (earlier >= 0) {
-      updatePath(session.path.slice(0, Math.max(0, earlier - 1)), earlier > 0)
-      return
-    }
-    const candidates = availableArcs(session, network, id)
-    if (candidates.length === 1) selectArc(candidates[0].id)
-    else if (candidates.length > 1) { setChoices(candidates); setExpanded(true); setStage(0) }
-    else setSession(previous => ({ ...previous, notice: { kind: 'error', text: 'That node is not connected by a positive outgoing arc in your displayed graph.' } }))
-  }, [session, selectArc, updatePath])
-
-  function save(bottleneck: number, values: Record<string, string>) {
-    const next = recordMove(session, network, bottleneck, values)
-    setSession(next)
-    if (next.notice?.kind === 'error') {
-      setExpanded(true)
-      if (next.notice.field === 'bottleneck') setStage(1)
-    }
-    if (next.revision !== session.revision) { setStage(0); setChoices([]) }
+  /** Keeps what an action leads to, or returns why it was refused. */
+  function take(result: AttemptResult, more?: (before: Practice) => Partial<Practice>) {
+    if ('problem' in result) return result.problem
+    onChange(before => ({ ...before, attempt: result.attempt, ...more?.(before) }))
+    return null
   }
 
-  function undo() {
-    submission.close()
-    if (session.started) setConfirmation('undo')
-    else { setSession(previous => undoMove(previous)); setStage(0); setChoices([]) }
+  function submitAnswer(answer: FinalAnswer) {
+    const now = Date.now()
+    return take(submitFinalAnswer(attempt, answer), before => ({ answer, stopwatch: stopped(before.stopwatch, now) }))
   }
 
-  function changeMode(mode: Mode) {
-    if (mode === session.mode) return
-    if (session.moves.length || session.started || submission.dirty) setConfirmation(mode)
-    else { submission.reset(); setSession(initialSession(mode)); setAttempt(value => value + 1); setStage(0); setChoices([]) }
+  function startOver(next: Mode) {
+    onChange(newPractice(graph, next))
+    board.clear()
+    setRestart(null)
+    setReplay(null)
   }
 
-  function confirmAction() {
-    if (confirmation === 'path' && pendingPath) {
-      setSession(previous => ({ ...previous, ...pendingPath, notice: null }))
-      setPendingPath(null)
-    } else if (confirmation === 'undo') setSession(previous => undoMove(previous))
-    else {
-      submission.reset()
-      setSession(initialSession(confirmation === 'guided' || confirmation === 'challenge' ? confirmation : session.mode))
-      setAttempt(value => value + 1)
-    }
-    setStage(0)
-    setChoices([])
-    setConfirmation(null)
+  // A solved network is over, and a time alone is not worth a question.
+  const somethingToLose = !finished && (attempt.steps.length > 0 || board.move.path !== null || board.answer.started)
+
+  /** Asks first when there is something to lose. */
+  function askToStartOver(next: Mode) {
+    if (somethingToLose) setRestart(next)
+    else startOver(next)
   }
 
-  return <div className="playground-page">
-    <header className="site-header"><a className="brand" href="/" aria-label="MaxFlow Racer home"><span className="brand-mark"><NetworkIcon size={22} /></span>MaxFlow <strong>Racer</strong></a>
-      <span className="practice-badge"><span /> Local playground</span>
-    </header>
-    <main className="playground-main">
-      <div className="page-heading"><div><p className="section-label">Single-player practice</p><h1>Find your next path.</h1></div>
-        <div className="mode-switch" role="group" aria-label="Validation mode">
-          <button type="button" aria-pressed={session.mode === 'guided'} onClick={() => changeMode('guided')}>Guided</button>
-          <button type="button" aria-pressed={session.mode === 'challenge'} onClick={() => changeMode('challenge')}>Challenge</button>
-        </div>
-      </div>
-      {session.notice && !submission.stage ? <div ref={errorSummary} tabIndex={-1} className={`notice ${session.notice.kind}`} role={session.notice.kind === 'error' ? 'alert' : 'status'}>
-        {session.notice.kind === 'success' ? <CheckCircle2 size={18} /> : session.notice.kind === 'error' ? <AlertCircle size={18} /> : <CircleHelp size={18} />}
-        <div>{session.notice.kind === 'error' ? <strong>Check your move</strong> : null}<span>{session.notice.text}</span>
-          {session.notice.field ? <button type="button" className="error-link" onClick={() => {
-            const field = session.notice!.field!
-            setExpanded(true)
-            setStage(field === 'bottleneck' ? 1 : 2)
-            requestAnimationFrame(() => {
-              const element = document.getElementById(field === 'bottleneck' ? field : `capacity-${field}`)
-              element?.focus({ preventScroll: true })
-              element?.scrollIntoView({ block: 'center', behavior: 'instant' })
-            })
-          }}>Review this field →</button> : null}
-        </div>
-      </div> : null}
-      <div className="workspace">
-        <section className="network-panel" aria-labelledby="network-title">
-          <div className="network-heading"><div><h2 id="network-title">{canvasMode === 'cut' ? 'Original network' : 'Residual network'}</h2><span>{canvasMode === 'cut' ? 'Original capacities · select minimum-cut edges' : 'Source S to sink T · 6 nodes · 8 original edges'}</span></div>
-            <button type="button" className="icon-button" aria-label="Reset playground" title="Reset playground" onClick={() => setConfirmation('reset')}><RotateCcw size={18} /></button>
-          </div>
-          <Suspense fallback={<div className="graph-canvas graph-loading" role="status">Opening your graph…</div>}>
-            <FlowCanvas graph={network} session={session} snapshot={snapshot} showZero={showZero} mode={canvasMode} selectedNodes={submission.nodes} selectedEdges={submission.edges}
-              onNode={canvasMode === 'augment' ? selectNode : submission.toggleNode} onArc={canvasMode === 'augment' ? selectArc : submission.toggleEdge} />
-          </Suspense>
-          <div className="graph-caption"><span><span className="source-chip">S</span> Source</span><span><span className="sink-chip">T</span> Sink</span><span className="gesture-hint">Drag to pan. Pinch to zoom.</span></div>
-          <div className="graph-legend">{canvasMode === 'cut' ? <>
-            <span><LegendEdge kind="forward" />Original edge</span><span><LegendEdge kind="selected" />Selected cut edge</span>
-          </> : <>
-            <span><LegendEdge kind="forward" />Forward edge</span><span title="Backward edge: lets you undo flow you sent earlier."><LegendEdge kind="backward" />Backward edge</span>
-            {canvasMode === 'augment' ? <span><LegendEdge kind="available" />Available next</span> : null}
-            <label><input type="checkbox" checked={showZero} onChange={event => setShowZero(event.target.checked)} /> Show zero arcs</label>
-          </>}</div>
-          {canvasMode === 'augment' ? <div className="path-strip"><span className="path-label">Your path</span>
-            <div className="path-chips" aria-label="Selected path">{selected.length ? selected.map((id, index) => <span key={`${id}-${index}`}>
-              {index > 0 ? <ArrowRight className="path-arrow" size={14} aria-hidden="true" /> : null}
-              <button type="button" onClick={() => selectNode(id)} aria-label={`Remove ${id} and following nodes from path`}>{id}</button>
-            </span>) : <span className="path-placeholder">Tap S, then choose your next node.</span>}</div>
-          </div> : null}
-        </section>
-        <div className="editor-column">
-        {submission.stage ? <FinalCheck session={session} graph={network} submission={submission} /> : <>
-        <MoveEditor key={`${attempt}-${session.mode}-${session.revision}-${session.started}-${session.path.join(',')}`}
-          graph={network} session={session} snapshot={snapshot} stage={stage} expanded={expanded} choices={choices}
-          onExpand={() => setExpanded(value => !value)} onStage={next => { setStage(next); setExpanded(true) }}
-          onClear={clearDraft} onArc={selectArc} onSave={save} onDirtyChange={markMoveDirty}
-          onBackNode={() => { if (selected.length > 1) selectNode(selected[selected.length - 1]) }}
-          onInvalid={(text, field) => {
-            setSession(previous => ({ ...previous, notice: { kind: 'error', text, field } }))
-            setStage(field === 'bottleneck' ? 1 : 2)
-            setExpanded(true)
-          }} />
-        <div className="finish-launch">
-          <Button variant="outline" type="button" className="finish-button" disabled={session.started || session.finished} onClick={() => { setSession(previous => ({ ...previous, notice: null })); submission.open() }}><Flag size={17} />Submit solution</Button>
-          {session.started ? <div className="final-draft-warning" role="status"><p>Record your current move or clear its path before checking your final solution.</p><button type="button" className="text-action" onClick={clearDraft}>Clear current path</button></div> : null}
-        </div>
-        </>}
-        </div>
-      </div>
-      {session.finished ? <div className="notice success" role="status"><CheckCircle2 size={18} />Practice complete. Reset the playground to try again.</div> : null}
-      <section className="history-section" aria-labelledby="history-title">
-        <div className="history-heading"><div><GitBranch size={18} /><h2 id="history-title">Your moves</h2><span className="move-count" aria-label="Recorded move count">{history.length}</span></div>
-          <Button variant="outline" type="button" disabled={!session.headId || session.finished} onClick={undo}>
-            <Undo2 size={15} /> Undo last move
-          </Button>
-        </div>
-        {history.length ? <ol className="move-history">{history.map((move, index) => <li key={move.id}>
-          <span className="move-number">{index + 1}</span><div><strong>{pathNodes(move.path, network).join(' → ')}</strong><small>{session.mode === 'guided' ? 'Checked locally' : 'Draft recorded'}</small></div>
-          <span className="bottleneck-tag">Bottleneck <strong>{move.bottleneck}</strong></span>
-        </li>)}</ol> : <p className="history-empty">Your recorded augmentations will appear here. One thoughtful move at a time.</p>}
-      </section>
-      <footer className="playground-footer"><span>MaxFlow Racer</span><span>Practice data and validation run locally. Refreshing starts a new attempt.</span></footer>
-    </main>
-    <Dialog.Root open={confirmation !== null} onOpenChange={open => { if (!open) setConfirmation(null) }}>
-      <Dialog.Portal><Dialog.Overlay className="dialog-overlay" /><Dialog.Content className="confirm-dialog">
-        <Dialog.Title>{confirmation === 'path' ? 'Discard your entered move values?' : confirmation === 'undo' ? 'Discard the draft and undo?' : confirmation === 'reset' ? 'Start a fresh attempt?' : 'Switch mode and start fresh?'}</Dialog.Title>
-        <Dialog.Description>{confirmation === 'path' ? 'Changing the path clears the bottleneck and residual capacities you typed for this move. Your recorded moves stay available.' : confirmation === 'undo' ? 'Your unsubmitted path and field edits will be discarded. The previous recorded snapshot will be restored.' : 'The current local attempt and unsubmitted edits will be cleared. The original network stays the same.'}</Dialog.Description>
-        <div className="dialog-actions"><Dialog.Close asChild><Button variant="outline">Keep working</Button></Dialog.Close><Button onClick={confirmAction}>{confirmation === 'path' ? 'Discard values and change path' : confirmation === 'undo' ? 'Undo last move' : 'Start fresh'}</Button></div>
-      </Dialog.Content></Dialog.Portal>
-    </Dialog.Root>
-  </div>
+  // Once the network is solved, the time belongs to the result.
+  const canResetTimer = isUsed(stopwatch) && !finished
+  const setStopwatch = (next: Stopwatch) => onChange(before => ({ ...before, stopwatch: next }))
+
+  const modeSwitch = (after?: () => void) => (
+    <ModeSwitch mode={mode} onChange={next => { after?.(); if (next !== mode) askToStartOver(next) }} />
+  )
+
+  if (replay === 'open') return <ReplayBoard attempt={attempt} onClose={() => setReplay('closed')} />
+  return (
+    <>
+      <GameBoard
+        board={board}
+        title="Playground"
+        mode={MODES[mode]}
+        timer={<StopwatchButton stopwatch={stopwatch} over={finished} onChange={setStopwatch} />}
+        menu={close => (
+          <>
+            {modeSwitch(close)}
+            <Button type="button" variant="ghost" className={menuItem} onClick={() => { close(); onNewNetwork(somethingToLose) }}><Waypoints aria-hidden className="size-5" />New network</Button>
+            <Button type="button" variant="ghost" className={menuItem} onClick={() => { close(); askToStartOver(mode) }}><RotateCcw aria-hidden className="size-5" />Start again</Button>
+            {canResetTimer ? <Button type="button" variant="ghost" className={menuItem} onClick={() => { close(); setStopwatch(unused) }}><TimerReset aria-hidden className="size-5" />Reset timer</Button> : null}
+            <ThemeToggle showLabel className={menuItem} />
+            <Button asChild variant="ghost" className={menuItem}><Link to="/join"><Users aria-hidden className="size-5" />Join game</Link></Button>
+            <Button asChild variant="ghost" className={menuItem}><Link to="/"><House aria-hidden className="size-5" />Home</Link></Button>
+            <p className="px-2 pt-1 pb-1.5 text-[13px] text-muted-foreground">{KEPT}</p>
+          </>
+        )}
+        tools={(
+          <>
+            {modeSwitch()}
+            <Tool icon={Waypoints} name="New network" onClick={() => onNewNetwork(somethingToLose)} />
+            <Tool icon={RotateCcw} name="Start again" onClick={() => askToStartOver(mode)} />
+            <Button asChild variant="tonal" className="h-11 px-4"><Link to="/join">Join game</Link></Button>
+            <ThemeToggle />
+          </>
+        )}
+        solution={solution}
+        result={(
+          <PracticeResult
+            attempt={attempt} stopwatch={stopwatch} replayed={replay === 'closed'}
+            onAgain={() => startOver(mode)} onNew={() => onNewNetwork(false)} onReplay={() => setReplay('open')}
+          />
+        )}
+        listNote={<p className="text-[13px] text-muted-foreground">{KEPT}</p>}
+      />
+      <Question
+        ask={restart ? {
+          title: restart === mode ? 'Start again?' : `Switch to ${MODES[restart]}?`,
+          text: `Your moves ${isUsed(stopwatch) ? 'and time ' : ''}are cleared. The network stays the same.`,
+          stay: 'Cancel', go: restart === mode ? 'Start again' : 'Switch', onGo: () => startOver(restart),
+        } : null}
+        onStay={() => setRestart(null)}
+      />
+    </>
+  )
+}
+
+/** In a computer's bar. Only from 1280px on is there room for its name. */
+function Tool({ icon: Icon, name, onClick }: { icon: LucideIcon; name: string; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" className="h-11 px-3 max-xl:w-11 max-xl:px-0" title={name} onClick={onClick}>
+      <Icon aria-hidden className="size-5 xl:hidden" />
+      <span className="max-xl:sr-only">{name}</span>
+    </Button>
+  )
+}
+
+const menuItem = 'h-11 w-full justify-start gap-3 px-2 text-[15px]'
+
+function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
+  return (
+    <div role="group" aria-label="Mode" className="flex rounded-lg bg-muted p-1 max-md:mb-1">
+      {(Object.keys(MODES) as Mode[]).map(each => (
+        <button
+          key={each}
+          type="button"
+          aria-pressed={each === mode}
+          onClick={() => onChange(each)}
+          className={cn(
+            'h-11 flex-1 cursor-pointer rounded-md px-3 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:h-10 md:px-4',
+            each === mode ? 'bg-card text-primary shadow-sm hover:text-primary-hover' : 'text-muted-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-pressed',
+          )}
+        >
+          {MODES[each]}
+        </button>
+      ))}
+    </div>
+  )
 }

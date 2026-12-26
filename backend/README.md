@@ -15,7 +15,7 @@ mvn -f backend/pom.xml spring-boot:run
 The development backend normally listens at `http://localhost:8080`.
 
 For local PostgreSQL development, start the database services with
-`docker compose --env-file .env.dev up -d --wait`, then run:
+`docker compose --env-file .env.dev up -d --wait`, which also starts a test inbox for [emails](#emails), then run:
 
 ```bash
 ./scripts/dev-backend.sh
@@ -62,15 +62,470 @@ Example for `{"difficulty":"MEDIMUM"}` (HTTP 400):
 }
 ```
 
+## Registering an account
+
+`POST /api/accounts` registers a host (FR-002, HOST-AUTH HA-1). It does not log the person in. They get an email with a link to [confirm the address](#confirming-the-email).
+
+```json
+{ "email": "ann@school.com", "password": "blue-river7" }
+```
+
+| Answer | When |
+| --- | --- |
+| 201 with `{ "email": "ann@school.com" }` | Registered. The email is saved in lower case, and only an Argon2id hash of the password is saved. |
+| 400 | The email, the password, or both are wrong. `errors` has one entry for each. A password has 8 to 128 characters with a number and a special character. |
+| 409 | The email already has an account, in any letter case. |
+| 503 | Too many passwords are being hashed at once. Trying again in a moment works. |
+
+Each hash needs 19 MiB of memory, so at most 4 run at the same time and the others wait up to 2 seconds (`LimitedPasswordHasher`, set in `AccountConfiguration`).
+
+## Logging in
+
+Someone with an account logs in, and their browser keeps a login cookie (HOST-AUTH HA-2). Their games belong to that login: [Who may call what](#who-may-call-what) lists what needs one.
+
+| Request | Answer |
+| --- | --- |
+| `POST /api/login` with the email and password | 200 with the email, when the login ends, and the cookie. 401 when they don't belong together, without saying which one is wrong. 503 as above. |
+| `GET /api/accounts/me` | 200 with the same answer for whoever is logged in, or 401 |
+| `GET /api/login/google` | Goes to Google and comes back logged in: see [Logging in with Google](#logging-in-with-google) |
+| `GET /api/login/methods` | 200 with `{ "google": true }` when this server offers Google |
+| `POST /api/login/extend` | 200 with the new end, or 401. Doing it again changes nothing. |
+| `POST /api/logout` | 204. This browser's login ends, and logins on other devices go on. |
+
+The cookie `__Host-mfr_login` holds the login's ID and a signature. Spring Session keeps the ID readable in the database (`spring_session`), but only a server that knows `LOGIN_COOKIE_SECRET` can make the signature, so an ID copied from the database can't be used. Its name and flags are in `LoginCookieConfiguration`.
+
+### How long a login lasts
+
+- **30 minutes without a request.** Every request of the browser starts them again, also one to a URL that needs no login. So does an open host page while its game goes on: see [A host's live connection](#a-hosts-live-connection).
+- **8 hours after the login**, however active the person is. They can extend this once, to 10 hours. Afterwards they log in again.
+
+The rules are in `LoginLifetime`, and `LoginTimeLimitFilter` checks them in front of every controller. The answer has what a page needs to warn in time; `canExtend` is `false` once the login was extended. `hasPassword` is `false` for someone who came with Google and has never chosen one:
+
+```json
+{ "email": "ann@school.com", "emailConfirmed": false, "hasPassword": true, "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true, "serverTime": "2026-12-26T10:00:00Z" }
+```
+
+### The secret
+
+- **On a real server** set `LOGIN_COOKIE_SECRET` to at least 32 random characters. Without it the backend does not start. Changing it logs everyone out.
+- **In development** you need nothing: the backend makes one up at each start, so a restart logs you out.
+- Every developer and every server makes their own. Never commit it or send it in a chat.
+
+Make a secret (64 random letters and digits; on Windows use Git Bash):
+
+```bash
+openssl rand -hex 32
+```
+
+To stay logged in when your development backend restarts, make one and save it in your own `.env.dev`, which Git ignores. Run this once from the repository root, then restart the backend:
+
+```bash
+printf '\nLOGIN_COOKIE_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env.dev
+```
+
+### Try it
+
+Register, log in, see who you are, and log out. `cookies.txt` plays the browser that keeps the cookie:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+ME='{"email": "ann@school.com", "password": "blue-river7"}'
+
+curl -i -H "$JSON" -d "$ME" $API/accounts                      # 201, registered (409 the second time)
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200, look at Set-Cookie
+curl -i -b cookies.txt $API/accounts/me                        # 200, ann@school.com
+curl -i -b cookies.txt -c cookies.txt -X POST $API/logout      # 204, logged out
+curl -i -b cookies.txt $API/accounts/me                        # 401, Please log in first.
+rm cookies.txt
+```
+
+Nobody has to wait 8 hours to see a login end. Log in and extend the login, in the same terminal as above:
+
+```bash
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200, "canExtend":true
+curl -i -b cookies.txt -X POST $API/login/extend               # 200, "canExtend":false, ends 2 hours later
+```
+
+This command pretends that 8 more hours have passed for every login in your development database. Run it from the repository root:
+
+```bash
+docker compose --env-file .env.dev exec postgres sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE spring_session SET creation_time = creation_time - 28800000"'
+```
+
+Then ask who is logged in. The extended login still answers 200. After running the command a second time it answers 401, and so does a login that wasn't extended after the first time:
+
+```bash
+curl -i -b cookies.txt $API/accounts/me
+```
+
+## Logging in with Google
+
+A host can log in with their Google account instead of a password (HOST-AUTH HA-5). It is off until the server has [its settings](#turn-it-on); everything else works without them.
+
+```text
+Browser -- GET /api/login/google --> the backend --> Google's page, with a one-time number
+Browser -- picks an account there --> back to /api/login/google/callback with a code
+Backend -- swaps the code with Google for a signed note about the person, and checks it
+        -- finds or makes the account --> starts a normal login --> /host/games
+```
+
+| Who comes from Google | What happens |
+| --- | --- |
+| Someone new | An account is made. Its email is confirmed and it has no password. |
+| Someone who came with Google before | The same account, also when their email changed at Google |
+| Someone whose email has a password account with a **confirmed** email | The same account. Both ways work from now on, and an [email](#emails) says so. |
+| Someone whose email has a password account with an **unconfirmed** email | The same account and games. Its password is deleted, every other login and open link ends, and an email says so. |
+
+**Why the password goes in the last case:** somebody else could have registered the address first, and would wait for its owner to use the site.
+
+When it doesn't work, the browser goes to the login page with the reason:
+
+| Address | When |
+| --- | --- |
+| `/login?google=cancelled` | They clicked Cancel at Google |
+| `/login?google=use-password` | The email has an account that this Google login may not open |
+| `/login?google=email-not-confirmed` | Google hasn't checked the person's email |
+| `/login?google=failed` | Google is slow or down, or the attempt is older than 10 minutes, used up, or not from this browser |
+
+Whoever was logged in before stays logged in then.
+
+The rules, and where they are:
+
+- **Google's number of the person decides, not the email** (`google_logins`). An email can change or go to somebody else. An account has at most one Google login.
+- **Not every address is proof** (`GoogleIdentity`). Google runs Gmail and the addresses of schools that use Google Workspace. It checked any other address once, maybe years ago: enough for a new account, but not to open an existing one. This is [Google's own rule](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+- **We ask only for the email**, and save only the email and the number: no name, no photo, and no key to ask Google for more.
+- **The login is a normal one** (`LoginSession`), with the same cookie and the same limits. Spring Security does the trip to Google (`GoogleLoginConfiguration`), but it never decides who is logged in: Google's numbers look like our account IDs.
+- **A person waits at most 10 seconds** when Google doesn't answer, and no database connection waits with them.
+
+Someone without a password can choose one through [Forgot password](#forgot-password). Then both ways work, also after their school closes the Google account.
+
+### Turn it on
+
+It is free. Every developer makes their own client, and a real server gets one of its own. You do this once:
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/auth/clients), log in with any Google account, and make a new project, such as `max-flow-racer-dev`.
+2. The page "Google Auth Platform" asks for details the first time. Click **Get started** and fill in an app name and your email. Choose **External** as the audience, and finish.
+3. Open **Clients**, click **Create client**, and choose **Web application**.
+4. Under **Authorized redirect URIs** click **Add URI** and paste this, letter for letter:
+
+   ```text
+   http://localhost:5173/api/login/google/callback
+   ```
+
+5. Click **Create**. Copy the client ID and the client secret now, because Google shows the secret only once.
+6. Add both to your own `.env.dev`, which Git ignores:
+
+   ```properties
+   GOOGLE_CLIENT_ID=the ID, which ends with .apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=the secret
+   ```
+
+7. Restart the backend.
+
+With only one of the two the backend doesn't start, and says which one is missing. The secret is like a password: never commit it or send it in a chat. Google says that changes to a client can take from 5 minutes to a few hours to work, and it deletes a client that nobody has used for 6 months.
+
+### Try the Google login
+
+The button comes with WEB-12f, so open the link yourself. Start the backend with `scripts/dev-backend.sh`, the frontend with `npm --prefix frontend run dev`, and Mailpit as [below](#read-them-in-development).
+
+1. Open `http://localhost:5173/api/login/methods`. It says `{"google":true}`.
+2. Open `http://localhost:5173/api/login/google` and pick your account. You land on My games. It shows your new account's games and not host 1's, because a real login comes first.
+3. Open `http://localhost:5173/api/accounts/me`. It shows your email, with `"emailConfirmed":true` and `"hasPassword":false`.
+4. To be host 1 again, log out in the browser's console:
+
+   ```js
+   await fetch('/api/logout', { method: 'POST' }).then(answer => answer.status)   // 204
+   ```
+
+5. To see an email, do it the other way round with another Gmail address: register it with a password first, as in [Try it](#try-it), and then log in with Google. The email at `http://localhost:8025` says that the password was removed, because the address wasn't confirmed yet.
+
+It works only on `localhost`. Google doesn't accept an address like `192.168.1.5`, so it can't be tried on a phone with `dev:phone`.
+
+### On a real server with Google
+
+Make a client of its own, with `https://<your site>/api/login/google/callback` as the redirect URI. `SITE_URL` must be the same address, because the backend takes it from there and never from a request. Before the site is public, Google asks for a home page with links to a privacy policy and terms, on a domain of your own.
+
+### When a Google login doesn't work
+
+The log says what kind of problem it was. It never has an email, a code, or Google's answer:
+
+| What you see | What to do |
+| --- | --- |
+| Google says `redirect_uri_mismatch` | The redirect URI at Google isn't exactly the one above. After a change, wait a little. |
+| 401 `Please log in first.` at `/api/login/google` | It is off. At its start the backend logged `Logging in with Google is off`. |
+| `Logging in with Google failed: invalid_token_response (..., Unauthorized)` | `GOOGLE_CLIENT_SECRET` is wrong |
+| `Logging in with Google failed: ... SocketTimeoutException` | Google didn't answer in time |
+| `Logging in with Google failed: invalid_id_token (..., JwtValidationException)` | The note isn't for this site or is too old. Is the server's clock right? |
+| `/login?google=failed` and no log line | The attempt was too old or used already. Start again at `/api/login/google`. |
+
+## Changing the password
+
+`POST /api/accounts/me/password` changes the password of whoever is logged in (HOST-AUTH HA-2e):
+
+```json
+{ "currentPassword": "blue-river7", "newPassword": "green-lake8" }
+```
+
+| Answer | When |
+| --- | --- |
+| 200, the same as logging in | Changed. Every login of the account has ended, on every device, and this browser gets a new one with a new cookie. |
+| 400 with a sentence under `currentPassword` | The current password is wrong |
+| 400 with a sentence under `newPassword` | The new password breaks a rule, or it is the current one |
+| 401 | Nobody is logged in |
+| 503 | As when logging in |
+
+Afterwards the owner gets an [email](#emails) that says so, in case it wasn't them.
+
+The new hash is saved and the logins are deleted in one transaction, so the old logins never go on after a change. That is why `AccountJpaRepository.endLogins` deletes Spring Session's rows itself: Spring Session's own delete always runs in a separate transaction. One small gap is left: someone who logs in with the old password at the very moment of the change can stay logged in, until that login ends or the password is changed again.
+
+Try it in the terminal where you ran the commands of [Logging in](#try-it). `laptop.txt` and `phone.txt` play two devices:
+
+```bash
+curl -i -H "$JSON" -d "$ME" -c laptop.txt $API/login           # 200
+curl -i -H "$JSON" -d "$ME" -c phone.txt $API/login            # 200
+curl -i -H "$JSON" -d '{"currentPassword": "blue-river7", "newPassword": "green-lake8"}' \
+  -b laptop.txt -c laptop.txt $API/accounts/me/password        # 200, look at Set-Cookie
+curl -i -b phone.txt $API/accounts/me                          # 401, the phone is logged out
+curl -i -b laptop.txt $API/accounts/me                         # 200, the laptop is not
+curl -i -H "$JSON" -d "$ME" $API/login                         # 401, the old password
+```
+
+Change it back, so you can run everything again:
+
+```bash
+curl -i -H "$JSON" -d '{"currentPassword": "green-lake8", "newPassword": "blue-river7"}' \
+  -b laptop.txt $API/accounts/me/password                      # 200
+rm laptop.txt phone.txt
+```
+
+## Emails
+
+The backend writes an email and hands it to an email service, which delivers it (HOST-AUTH HA-6). It speaks SMTP, which every email service knows, so another service means other settings and no new code. There are five emails, all in `AccountEmails`:
+
+| Email | When |
+| --- | --- |
+| Please confirm your email for MaxFlow Racer | After registering, when someone asks for a new link, and after correcting the address |
+| Choose a new MaxFlow Racer password | When someone forgot their password |
+| Your MaxFlow Racer password was changed | After every change |
+| You can now log in to MaxFlow Racer with Google | When someone with a password logs in [with Google](#logging-in-with-google) for the first time |
+| Your MaxFlow Racer password was removed | The same, but the account's email was never confirmed |
+
+No page waits for an email. It is sent after everything is saved, by 2 background threads (`QueuedBackgroundWork`). At most 100 emails wait; more are dropped. Each one is tried 3 times. When the server stops normally, it sends the waiting ones first, for up to 20 seconds. After a crash they are gone, and people ask again.
+
+### Read them in development
+
+Mailpit is a test inbox in `docker-compose.yml`. It keeps every email of your development backend and never sends one on, so a test can't reach a stranger. Start it once from the repository root:
+
+```bash
+docker compose --env-file .env.dev up -d mailpit
+```
+
+Then open `http://localhost:8025`. Without Mailpit everything else still works, and the log says which kind of email was not sent.
+
+### Send them to a real inbox
+
+Add an email service to your own `.env.dev`, which Git ignores, and restart the backend. With Gmail, turn on 2-Step Verification and make an [app password](https://myaccount.google.com/apppasswords); your normal password doesn't work:
+
+```properties
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=you@gmail.com
+MAIL_PASSWORD=the app password, without spaces
+MAIL_FROM=you@gmail.com
+```
+
+Now every email really goes out, so register only with addresses that are yours. Remove the lines to go back to Mailpit.
+
+### On a real server
+
+The backend does not start without these, and says which one is missing:
+
+| Setting | What it is |
+| --- | --- |
+| `MAIL_HOST`, `MAIL_PORT` | The email service. The port is 587 when it isn't set. For Azure the host is `smtp.azurecomm.net`. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | The login at that service. The password is a secret: never commit it. |
+| `MAIL_FROM` | The sender. The service must allow it, so it is usually an address of your own domain. |
+| `SITE_URL` | The address of the site, such as `https://example.com`. The links in the emails start with it, and Google sends people back to it. It never comes from a request, because a request could name any site. |
+
+A service that can't encrypt the connection is refused. The health check stays `UP` while the service is down, because the rest of the site goes on working.
+
+### When an email doesn't arrive
+
+The log never has an address or a link, only the kind of email and the reason:
+
+| Log line | What to do |
+| --- | --- |
+| `Not sent: confirmation email (MailSendException, ...)` | The service can't be reached. Is Mailpit running? Are `MAIL_HOST` and `MAIL_PORT` right? |
+| `Not sent: confirmation email (MailAuthenticationException, ...)` | `MAIL_USERNAME` or `MAIL_PASSWORD` is wrong |
+| `Too much background work, so this was not done: confirmation email` | 100 emails were waiting already |
+| None of them | The service took it. Look in the spam folder. |
+
+## Forgot password
+
+Someone who forgot their password asks for a link, and chooses a new password with it. Nobody is logged in for this. Someone who came with Google and has no password gets their first one the same way.
+
+| Request | Answer |
+| --- | --- |
+| `POST /api/forgot-password` with the email | Always 204, and equally fast, whether or not the email has an account. 400 when it can't be an email. |
+| `POST /api/new-password` with the link's secret and a new password | 204: saved, every login of the account has ended, and the email is confirmed. They log in afterwards. 400 when the password breaks a rule; the link goes on working. 410 when the link doesn't work any more. |
+
+The rules of a link (`LinkToken`, `NewEmailLink`, `JpaEmailLinkAdapter`):
+
+- It works once and for 1 hour. A newer one replaces it, and changing the password ends it.
+- An account gets at most 3 of them in an hour, so nobody can fill an inbox. After that the answer is still 204, but no email comes.
+- The database has only a digest of the secret, so nobody can use a link from a copy of the database.
+- The secret stands after a `#` in the link. Browsers never send that part to a server, so it is in no log.
+
+## Confirming the email
+
+After registering, a link comes by email. **Nothing is locked until it is clicked**: the host can make and host games at once, and no account is deleted. `emailConfirmed` in the login's answer lets the page show a reminder.
+
+| Request | Answer |
+| --- | --- |
+| `POST /api/confirm-email` with the link's secret | 204, also the second time. 410 when the link doesn't work any more. Nobody has to be logged in, so the link works on a phone too. |
+| `POST /api/accounts/me/confirmation-email` | 204: a new link is on its way. 409 when the email is confirmed already, 429 after 3 links in an hour. |
+| `PUT /api/accounts/me/email` with the right `email` and the `currentPassword` | 200: a mistyped address is corrected, and a link goes to the new one. 400, 409 when the email has another account or the old one is confirmed already, 429 as above. |
+
+The link works for 24 hours. A page must confirm only when the person clicks a button and not when it opens, because some school mail systems open every link by themselves.
+
+### Try both
+
+The pages come with WEB-12e, so these commands do what the pages will do. Start the backend with `scripts/dev-backend.sh` and Mailpit as [above](#read-them-in-development). `secret` reads the link from the newest email in Mailpit:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+KIM='{"email": "kim@school.com", "password": "blue-river7"}'
+secret() { sleep 1; curl -s http://localhost:8025/view/latest.txt | tr -d '\r' | sed -n 's/.*#//p'; }
+
+curl -i -H "$JSON" -d "$KIM" $API/accounts                     # 201 (409 when kim is registered already)
+CONFIRM=$(secret); echo "$CONFIRM"                             # the part after the # in the email
+curl -i -H "$JSON" -d "$KIM" -c kim.txt $API/login             # 200, "emailConfirmed":false
+curl -i -H "$JSON" -d "{\"token\": \"$CONFIRM\"}" $API/confirm-email    # 204
+curl -i -b kim.txt $API/accounts/me                            # 200, "emailConfirmed":true
+
+curl -i -H "$JSON" -d '{"email": "kim@school.com"}' $API/forgot-password      # 204, and an email comes
+NEW=$(secret); echo "$NEW"
+curl -i -H "$JSON" -d '{"email": "nobody@school.com"}' $API/forgot-password   # 204 too, but no email
+curl -i -H "$JSON" -d "{\"token\": \"$NEW\", \"newPassword\": \"green-lake8\"}" $API/new-password   # 204
+curl -i -H "$JSON" -d "{\"token\": \"$NEW\", \"newPassword\": \"red-hill99\"}" $API/new-password    # 410, it worked once
+curl -i -b kim.txt $API/accounts/me                            # 401, every login has ended
+curl -i -H "$JSON" -d '{"email": "kim@school.com", "password": "green-lake8"}' $API/login    # 200
+rm kim.txt
+```
+
+Look at `http://localhost:8025`: the third email says that the password was changed.
+
+To run everything again, or to correct a mistyped address, register another email:
+
+```bash
+LEO='{"email": "leo@scool.com", "password": "blue-river7"}'
+curl -i -H "$JSON" -d "$LEO" $API/accounts                     # 201
+curl -i -H "$JSON" -d "$LEO" -c leo.txt $API/login             # 200
+curl -i -X PUT -H "$JSON" -d '{"email": "leo@school.com", "currentPassword": "blue-river7"}' \
+  -b leo.txt $API/accounts/me/email                            # 200, and a link goes to leo@school.com
+curl -i -X POST -b leo.txt $API/accounts/me/confirmation-email # 204, a newer link
+curl -i -X POST -b leo.txt $API/accounts/me/confirmation-email # 429, that would be the fourth in an hour
+rm leo.txt
+```
+
+## Who may call what
+
+Every URL asks for a login unless `SecurityConfiguration` lists it as open (HOST-AUTH HA-3). So a URL that somebody adds and forgets is closed, and one that doesn't exist answers 401 too.
+
+| Open without a login | Why |
+| --- | --- |
+| `POST /api/accounts`, `/api/login`, `/api/logout` | Becoming someone who is logged in |
+| `GET /api/login/methods`, `/api/login/google`, `/api/login/google/callback` | The same with Google. The last two are answered in front of the controllers, and only when Google is on. |
+| `POST /api/forgot-password`, `/api/new-password`, `/api/confirm-email` | For links in emails: the secret in the link is the proof |
+| `POST /api/problem-previews` | The playground is for everyone |
+| `/api/join-codes/**`, `/api/seats/**` | Players have a seat cookie and never an account |
+| `/api/live` | CONNECT decides who it is: see [live events](../docs/api/live-events.md) |
+| `/actuator/health`, and the API documentation where a profile switches it on | For whoever runs the server |
+
+Without a login the answer is 401 with `{ "message": "Please log in first." }`, and no controller runs. Another host's game answers 404, as if it didn't exist.
+
+**Adding an endpoint for hosts:** it is closed already. Its controller gets the host with `@AccountId long hostId`, which only the login can fill in. **Adding an open one:** list it in `SecurityConfiguration`, and in `SecurityIntegrationTest`, which goes through every URL of the backend.
+
+### Host 1 in development
+
+While the login pages don't exist (WEB-12), a development backend has a shortcut: a request without a login that carries `X-Owner-Id: 1` acts as host 1. The frontend sends this header with every request, so its host pages work as before. A real login comes before the header, and one's own account and login (`/api/accounts/me`, `/api/login/extend`) don't know the shortcut.
+
+> **Never start a server that others can reach with the `dev` profile.** Anyone could then be any host. The setting is `max-flow-racer.development-host.enabled`. It is `false` in `application.properties`, and only `application-dev.properties`, which `scripts/dev-backend.sh` uses, sets it to `true`.
+
+The first request of a number that has no account creates one without a password, `owner-1@dev.invalid`, because every game belongs to an account.
+
+### Try who you are
+
+With a backend from `scripts/dev-backend.sh`:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+ME='{"email": "ann@school.com", "password": "blue-river7"}'
+
+curl -i $API/game-configurations                               # 401, Please log in first.
+curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 200, the games of host 1
+curl -i -H "$JSON" -d "$ME" $API/accounts                      # 201 (409 when ann is registered already)
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200
+curl -i -b cookies.txt -H 'X-Owner-Id: 1' $API/game-configurations   # 200, ann's games and not host 1's
+curl -i $API/made-up                                           # 401, also a URL that doesn't exist
+rm cookies.txt
+```
+
+To see what a real server does, stop the backend and start it without the shortcut, from the repository root:
+
+```bash
+./scripts/dev-backend.sh -Dspring-boot.run.arguments=--max-flow-racer.development-host.enabled=false
+```
+
+Then the header does nothing:
+
+```bash
+curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 401
+```
+
+## A host's live connection
+
+A request shows its login each time. The live connection of a host page (`/api/live`) shows it only once, when it opens, and then stays open for hours. So `HostLoginsJob` looks at every open host page every 10 seconds (HOST-AUTH HA-4):
+
+- **The login has ended:** the page gets the message `Please log in first.` and its connection closes. It doesn't matter how the login ended: by logging out, by changing the password, or because its time was over. The game goes on under the rules for an absent host, so a host who logs in again in time continues it.
+- **The page watches a game that hasn't finished:** this counts as activity, so a host who explains at the board for more than 30 minutes stays logged in. The login still ends after its 8 or 10 hours.
+
+`max-flow-racer.host-logins.check-interval` sets how often it looks (`10s`). Keep it far below 30 minutes. `max-flow-racer.round-timer.enabled=false` switches it off together with the [round deadline job](#round-deadline-job).
+
+A browser can be a host's and a player's at the same time, and it sends both cookies with every page. That is why each page says on CONNECT whose it is: see [live events](../docs/api/live-events.md#connecting).
+
+### Try hosting with a real login
+
+Start the backend with `scripts/dev-backend.sh` and the frontend with `npm --prefix frontend run dev`. Open `http://localhost:5173/host/games`, and paste this into the browser's console:
+
+```js
+const send = (path, body) => fetch('/api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(answer => answer.status)
+const ann = { email: 'ann@school.com', password: 'blue-river7' }
+await send('/accounts', ann)   // 201, or 409 when ann is registered already
+await send('/login', ann)      // 200
+```
+
+1. Reload the page. My games now shows ann's games and not host 1's.
+2. Make a game and host it. Join it in another browser: the player appears at once.
+3. In the host page's console, log out. The reload removed `send`, so this line is complete:
+
+   ```js
+   await fetch('/api/logout', { method: 'POST' }).then(answer => answer.status)   // 204
+   ```
+
+Within 10 seconds the host page loses its live connection. Without ann's login the page is host 1 again, who doesn't know ann's game, so it says that the game wasn't found. On a real server nobody would be logged in there. Asking for the password in that moment comes with the login pages (WEB-12b).
+
 ## Game configuration API
 
-Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). Every request needs an `X-Owner-Id` header with a positive owner ID.
-
-> **`X-Owner-Id` is temporary and is not authentication.** Any caller can claim any owner ID. It stands in for the host identity until host authentication (FR-006) exists, and will then be replaced by the authenticated user.
+Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). The owner is whoever is logged in, and without a login every request answers 401 (see [Who may call what](#who-may-call-what)).
 
 | Operation | Request | Success | Errors |
 | --- | --- | --- | --- |
-| List the owner's configurations | `GET /api/game-configurations` | 200, array in creation order (`[]` when none) | 400 |
+| List the owner's configurations | `GET /api/game-configurations` | 200, array in creation order (`[]` when none) | |
 | Get one | `GET /api/game-configurations/{id}` | 200 | 400, 404 |
 | Create | `POST /api/game-configurations` with `GameConfigurationRequest` | 201 with `Location`, revision 0 | 400 |
 | Update | `PUT /api/game-configurations/{id}` with `{ "expectedRevision": n, "configuration": GameConfigurationRequest }` | 200, revision n + 1 | 400, 404, 409 |
@@ -78,25 +533,43 @@ Hosts' reusable game configurations are served at `/api/game-configurations` (FR
 
 - **Ownership:** a configuration that is missing or belongs to another owner returns 404 in both cases, so ownership is not revealed. Responses never include the owner ID.
 - **Problem selection:** each round's `problem` names its kind in `type`. `{ "type": "PREVIEW", "requestedSeed": "<signed 64-bit integer as a string>", "generatorVersion": "dag-v1" }` regenerates the previewed graph on the server and saves it. `{ "type": "EXISTING", "problemId": n }` keeps a problem that this configuration already uses, and is accepted only on update and only at the same difficulty. Regenerating one round (FR-024) is an update that keeps the other rounds as `EXISTING`. A missing or unknown `type` returns a field error such as `rounds[0].problem.type`.
+- **Rule errors name their field:** a rule the host can break answers 400 with `errors[0]` naming the field and a sentence written for the host. It is the same sentence the game editor's form shows, so the frontend puts it under that input. On update the path starts with `configuration.`, like bean validation's paths. Mistakes only a program makes (rounds not numbered from 1, bad IDs, a negative revision) keep a developer `message` and no `errors`.
+
+  | Rule | Field | Message |
+  | --- | --- | --- |
+  | Blank title (FR-008) | `title` | Enter a title. |
+  | Title over 100 characters (FR-008) | `title` | Keep the title to 100 characters or fewer. |
+  | Description over 500 characters (FR-008) | `description` | Keep the description to 500 characters or fewer. |
+  | Not 1 to 3 rounds (FR-009) | `rounds` | A game has 1 to 3 rounds. |
+  | Time limit outside 1 to 120 (FR-010) | `rounds[i].timeLimitMinutes` | Enter a whole number of minutes from 1 to 120. |
+  | Penalties in Guided Mode (FR-013) | `penaltiesEnabled` | Penalties are only available in Challenge Mode. |
+  | Another generator version, or an `EXISTING` problem that isn't allowed | `rounds[i].problem` | This round needs a new problem. Regenerate it. |
+
 - **Optimistic concurrency:** `expectedRevision` must equal the stored revision. Otherwise the update returns 409 and changes nothing; reload, then retry. Delete takes no revision.
 - **Deletion** removes the configuration and its rounds; generated problems are kept because they are immutable.
 - **Timestamps** have microsecond precision, matching PostgreSQL `timestamptz`, so a create or update response reports the same `createdAt`/`updatedAt` as later reads.
 
-`GameConfigurationControllerTest` covers HTTP behaviour with mocked use cases. `GameConfigurationApiIntegrationTest` runs the whole application against a disposable Postgres container through MockMvc: create and read back, update and a stale retry, another owner's requests, deletion, and rejected creations that save nothing.
+`GameConfigurationControllerTest` covers HTTP behaviour with mocked use cases. `GameConfigurationApiIntegrationTest` runs the whole application against a disposable Postgres container through MockMvc: create and read back, update and a stale retry, another owner's requests, deletion, rejected creations that save nothing, and rule errors under their fields on create and update.
 
 ## Round deadline job
 
-A live round ends in one of three ways (LIVE-SESSION LS-4f): the host's `POST /api/sessions/{sessionId}/rounds/{roundNumber}/end`, the last verified finish, or a scheduled deadline job (`RoundTimerJob`). Each tick of the job does two things:
+A live round ends in one of three ways (LIVE-SESSION LS-4f): the host's `POST /api/sessions/{sessionId}/rounds/{roundNumber}/end`, the last verified finish, or a scheduled deadline job (`RoundTimerJob`). The host's `POST /api/sessions/{id}/end` ends the whole game, and a running round with it (LS-8d). Each tick of the job does five things, in this order:
 
 - It ends every round past its deadline as `TIME_UP`.
 - It saves `ACTIVE` for rounds whose 5-second countdown is over.
+- It tells players, once, that their host has been away for 2 minutes (`HOST_AWAY`, LS-7d).
+- It closes games whose host has been away for 7 minutes and that have no running round (`GAME_CLOSED`). They finish with end reason `HOST_LEFT`, keep the rounds played, and free their PIN.
+- It closes games in which no round has started for 8 hours, counted from the launch or the last round's end, even if their host is there (`GAME_CLOSED`, end reason `OPEN_TOO_LONG`, LS-8c). A running round is never cut short.
 
-Two settings in `application.properties` control it:
+Three settings in `application.properties` control it:
 
 | Property | Default | Meaning |
 | --- | --- | --- |
 | `max-flow-racer.round-timer.enabled` | `true` | Runs the job. The full-context tests (`support/PostgresContainerTest`) set it to `false` and call `CloseDueRoundsUseCase` themselves. |
 | `max-flow-racer.round-timer.interval` | `1s` | Delay between the end of one tick and the start of the next. A slow tick is never overtaken. |
+| `max-flow-racer.close-abandoned-games.enabled` | `true` | Tells players about away hosts and closes their games. A host is present only while their page listens to the game's host topic, so with this on, a game played only through Swagger closes 7 minutes after its launch, or when its running round ends. Set it to `false` for that; rounds still end on time. `hostAwaySince` and `closesAt` in the game views stay the same either way, but with `false` nothing closes the game at that time. The 8-hour limit applies either way. |
+
+The `openapi` profile, which exports the API contract from the dev database, runs no job and doesn't mark hosts away at startup, so an export never changes your dev games.
 
 The interval only sets how soon a round's results appear after its deadline. Players can never act late: every action is checked against the round's stored deadline, and a save into an ended round is refused.
 
@@ -111,7 +584,7 @@ Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire write
 - [HTML coverage report](target/site/jacoco/index.html): open in a browser to inspect coverage by package, class, and source line.
 - `backend/target/site/jacoco/jacoco.xml`: machine-readable coverage for tooling.
 
-The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`, `GameConfigurationApiIntegrationTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it. They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
+The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`, `GameConfigurationApiIntegrationTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it, and a Mailpit that receives the emails (`support/TestInbox`). They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
 
 Migration tests use plain JUnit, Flyway, and JDBC with Boot-managed Testcontainers dependencies. They require a running Docker-compatible daemon and access to the `postgres:18.6` image. Each test migrates a unique schema inside a disposable container, without reading development database credentials or touching Compose volumes. Docker unavailability fails these tests rather than silently skipping them. Checks cover fresh and repeat migration, generated IDs, signed seed boundaries, constraints, scoped graph references, and cascade/restrict behavior. Adapter transaction rollback and concurrent-update guarantees remain untested until the adapter is implemented.
 
@@ -143,11 +616,11 @@ The OpenAPI Spring profile configures temporary generation ports and development
 
 ## Domain graph generation
 
-The pure-Java domain supports versioned Easy, Medium, and Hard presets. Types are grouped under `problem.domain.graph`, `problem.domain.residual`, and `problem.domain.generation`.
+The pure-Java domain supports versioned Easy, Medium, and Hard presets. Types are grouped under `problem.domain.graph`, `problem.domain.residual`, and `problem.domain.generation` (with its presets in `generation.settings` and the reference solution in `generation.reference`).
 
 ```java
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 var problem = new GraphGenerator().generate(Difficulty.HARD, 42L);
 var graph = problem.graph();

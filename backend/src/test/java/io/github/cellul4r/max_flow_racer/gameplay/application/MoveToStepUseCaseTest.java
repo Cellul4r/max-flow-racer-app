@@ -12,10 +12,10 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptReply;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.HistoryActionRejectedException;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
-import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.MoveToStep;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
 
 /** GAMEPLAY-CORE US4: continue from any listed move, several steps back at once, keeping Redo. */

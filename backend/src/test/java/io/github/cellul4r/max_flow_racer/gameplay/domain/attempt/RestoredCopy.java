@@ -2,6 +2,8 @@ package io.github.cellul4r.max_flow_racer.gameplay.domain.attempt;
 
 import java.util.List;
 
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.AttemptHistory;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.SavedStep;
 import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 
 /**

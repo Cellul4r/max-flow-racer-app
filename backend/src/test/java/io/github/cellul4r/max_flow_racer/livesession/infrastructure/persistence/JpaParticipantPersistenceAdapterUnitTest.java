@@ -10,6 +10,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,19 +20,19 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.JoinResult;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Avatar;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinCode;
-import io.github.cellul4r.max_flow_racer.livesession.domain.JoinRefusal;
-import io.github.cellul4r.max_flow_racer.livesession.domain.NewParticipant;
-import io.github.cellul4r.max_flow_racer.livesession.domain.Nickname;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SeatTokenDigest;
-import io.github.cellul4r.max_flow_racer.livesession.domain.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinResult;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.JoinCode;
+import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Avatar;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.JoinRefusal;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.NewParticipant;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Nickname;
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenDigest;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.ParticipantEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
-import io.github.cellul4r.max_flow_racer.problem.domain.generation.Difficulty;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 
 /**
  * The adapter's own decisions, with Spring Data replaced by mocks: which
@@ -43,8 +45,9 @@ class JpaParticipantPersistenceAdapterUnitTest {
 
     private final ParticipantJpaRepository participants = mock(ParticipantJpaRepository.class);
     private final GameSessionJpaRepository sessions = mock(GameSessionJpaRepository.class);
+    private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final JpaParticipantPersistenceAdapter adapter = new JpaParticipantPersistenceAdapter(participants,
-            sessions);
+            sessions, clock);
     private final NewParticipant alex = new NewParticipant(new Nickname("Alex"), Avatar.STAR,
             new SeatTokenDigest("ab".repeat(32)), NOW);
 
@@ -92,9 +95,13 @@ class JpaParticipantPersistenceAdapterUnitTest {
     }
 
     @Test
-    void rejectsMissingRepositories() {
-        assertThrows(IllegalArgumentException.class, () -> new JpaParticipantPersistenceAdapter(null, sessions));
-        assertThrows(IllegalArgumentException.class, () -> new JpaParticipantPersistenceAdapter(participants, null));
+    void rejectsMissingDependencies() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaParticipantPersistenceAdapter(null, sessions, clock));
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaParticipantPersistenceAdapter(participants, null, clock));
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaParticipantPersistenceAdapter(participants, sessions, null));
     }
 
     private static GameSessionEntity session(SessionState state) {

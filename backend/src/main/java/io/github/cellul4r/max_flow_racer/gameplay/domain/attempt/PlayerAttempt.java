@@ -18,6 +18,11 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.Restart
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitAugmentation;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.SubmitFinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAugmentation;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.AttemptHistory;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.AugmentationStep;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryActionRejectedException;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.HistoryEntry;
+import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.history.StepId;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerFailure;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.PlayerSnapshot;
@@ -231,6 +236,15 @@ public final class PlayerAttempt {
         }
     }
 
+    /**
+     * True when this exact action was already accepted, so sending it again
+     * only gets its earlier reply and changes nothing. Lets a retry through
+     * after the round has ended (NFR-012).
+     */
+    public boolean hasAccepted(AttemptCommand command) {
+        return receipts.accepted(command);
+    }
+
     public long revision() {
         return revision;
     }
@@ -246,6 +260,11 @@ public final class PlayerAttempt {
     /** The server time of the verified final answer; empty until then. */
     public Optional<Instant> finishedAt() {
         return finishedAt;
+    }
+
+    /** The round's graph this attempt is played on. */
+    public FlowNetwork network() {
+        return network;
     }
 
     public GameMode mode() {

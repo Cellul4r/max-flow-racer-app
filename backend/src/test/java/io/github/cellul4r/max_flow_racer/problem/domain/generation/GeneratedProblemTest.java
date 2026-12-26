@@ -5,6 +5,8 @@ import java.util.OptionalLong;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeneratedProblemTest {

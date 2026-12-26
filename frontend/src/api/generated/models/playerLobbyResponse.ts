@@ -6,11 +6,18 @@
  * OpenAPI spec version: 0.0.1
  */
 import type { LobbyPlayerResponse } from './lobbyPlayerResponse';
+import type { PlayerLobbyResponseEndReason } from './playerLobbyResponseEndReason';
 import type { PlayerLobbyResponseState } from './playerLobbyResponseState';
 import type { RoundProgressResponse } from './roundProgressResponse';
 import type { SeatResponse } from './seatResponse';
 
 export interface PlayerLobbyResponse {
+  /** When the game closes at the earliest if the host stays away; a running round ends on its own first. Null when hostAwaySince is. */
+  closesAt?: string;
+  /** Why the game is FINISHED; null until then. */
+  endReason?: PlayerLobbyResponseEndReason;
+  /** Since when players wait for the host; null while the host is there, during the first 2 minutes away, and once the game is FINISHED. */
+  hostAwaySince?: string;
   me: SeatResponse;
   players: LobbyPlayerResponse[];
   rounds: RoundProgressResponse[];
