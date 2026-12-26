@@ -2745,8 +2745,22 @@
             {
               "id": "HA-2b",
               "title": "Spring Security and the session tables",
-              "status": "todo",
-              "description": "Spring Security and Spring Session JDBC, with the session tables in V9. Every URL stays open and works as before."
+              "status": "done",
+              "description": "Spring Security and Spring Session JDBC, with the session tables in V9. Every URL stays open and works as before.",
+              "acceptanceCriteria": [
+                "Visitors, players and the development host use every URL as before, without a login and without a CSRF token, and the live connection opens.",
+                "Spring Security adds no login or logout page, makes up no user, and prints no password.",
+                "Only a login will be remembered: other requests get no cookie and save no session.",
+                "The tables are the ones Spring Session defines, created by Flyway. A login is found by its ID and by its account's ID, which is kept instead of the email because the column holds 100 characters.",
+                "Every answer has Spring Security's protective headers, such as Cache-Control: no-store."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/SecurityConfiguration.java",
+                "backend/src/main/resources/db/migration/V9__create_login_session_tables.sql"
+              ],
+              "tests": [
+                "SecurityIntegrationTest, LoginSessionTablesTest"
+              ]
             },
             {
               "id": "HA-2c",

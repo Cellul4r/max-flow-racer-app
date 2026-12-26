@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, V7 two more end reasons, and V8 accounts and their password hashes; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, V7 two more end reasons, and V8 accounts and their password hashes, and V9 the login sessions; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -60,6 +60,12 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - The adapter saves the account and its hash in one transaction with `INSERT ... ON CONFLICT (email) DO NOTHING`, so of two registrations of one email at the same moment only the first is saved.
 - The foreign keys from the owner and host columns come with HA-3, because until then `X-Owner-Id` may carry any number. When an email was verified comes with HA-6.
 
+[V9](../../backend/src/main/resources/db/migration/V9__create_login_session_tables.sql) (HOST-AUTH HA-2b) creates `spring_session` and `spring_session_attributes`, where Spring Session keeps who is logged in, so a login survives a restart of the backend. Nobody can log in until HA-2c. Settled here:
+
+- The columns are the ones of Spring Session's own file for PostgreSQL, because its code writes and deletes the rows. Its row IDs are UUIDs, the one exception to the rule that every table counts its own IDs. Compare them with its file again before a new major version. Spring's automatic table creation is off, so only Flyway changes the database.
+- `principal_name` holds the account's ID as text and not the email, which can be longer than its 100 characters. It has no foreign key to `app_users`.
+- Expired sessions are deleted every minute by Spring Session, and what a session remembers is deleted with it.
+
 ## Relationship overview
 
 ```mermaid
@@ -90,6 +96,7 @@ This overview shows domain relationships. The DBML also includes containment key
 | Area | Tables | Responsibility |
 | --- | --- | --- |
 | Registered identity | `app_user`, `password_credential` | Stable identity, with an email, for configuration owners, hosts, and optional registered racers, and the hash of its password when it has one (V8). |
+| Logins | `spring_session`, `spring_session_attributes` | Who is logged in and until when, written by Spring Session (V9). |
 | Saved games | `game_configurations`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
 | Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
 | Live play | `game_session`, `session_round` | Frozen settings and problem selections alongside authoritative lifecycle timestamps. |
@@ -114,9 +121,9 @@ Deleting a saved configuration cascades to its editable round slots and clears `
 
 ## Identifiers
 
-Every table with its own `id` uses an auto-increment `bigint` (PostgreSQL `BIGINT GENERATED ALWAYS AS IDENTITY`), as V1 does; no row ID is a UUID. Rows the domain must name inside a parent before the database assigns an `id` use a per-parent number: `graph_nodes.node_key`, `graph_edge.id`, and `configuration_round.round_number` as composite keys (implemented in V1), and `augmentation_step.step_number` alongside its own `id`.
+Every table with its own `id` uses an auto-increment `bigint` (PostgreSQL `BIGINT GENERATED ALWAYS AS IDENTITY`), as V1 does; no row ID is a UUID, except in Spring Session's own table (V9). Rows the domain must name inside a parent before the database assigns an `id` use a per-parent number: `graph_nodes.node_key`, `graph_edge.id`, and `configuration_round.round_number` as composite keys (implemented in V1), and `augmentation_step.step_number` alongside its own `id`.
 
-The only UUIDs are `client_action_id` idempotency keys. The browser creates one before sending a command, so a retry after a lost reply can be recognised; an auto-increment value only exists after the server inserts a row, so the browser could not know it in advance.
+The only UUIDs of our own are `client_action_id` idempotency keys. The browser creates one before sending a command, so a retry after a lost reply can be recognised; an auto-increment value only exists after the server inserts a row, so the browser could not know it in advance.
 
 ## Graph identity and residual state
 
@@ -182,7 +189,7 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- The tables for login sessions, Google logins, and email links, which come with HOST-AUTH HA-2, HA-5, and HA-6. Accounts and passwords are settled by V8. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
+- The tables for Google logins and email links, which come with HOST-AUTH HA-5 and HA-6. Accounts and passwords are settled by V8, and login sessions by V9. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
 - Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, host recovery by V6, and the host's own ending and the 8-hour limit by V7.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.

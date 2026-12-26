@@ -90,10 +90,15 @@
 		<artifactId>postgresql</artifactId>
 		<scope>runtime</scope>
 	</dependency>
-	<!-- Password hashing only (HOST-AUTH): no filters, so no URL is locked by this. -->
+	<!-- HOST-AUTH: the filters in front of every controller (SecurityConfiguration), and password hashing. -->
 	<dependency>
-		<groupId>org.springframework.security</groupId>
-		<artifactId>spring-security-crypto</artifactId>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-security</artifactId>
+	</dependency>
+	<!-- HOST-AUTH: keeps the login sessions in PostgreSQL (V9), so they survive a restart. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-session-jdbc</artifactId>
 	</dependency>
 	<!-- Does the Argon2 calculation for spring-security-crypto, which does not bring it along. -->
 	<dependency>
