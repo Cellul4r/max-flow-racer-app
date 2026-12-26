@@ -32,6 +32,7 @@ import type {
   CorrectEmailRequest,
   ForgotPasswordRequest,
   LogInRequest,
+  LoginMethodsResponse,
   LoginResponse,
   NewPasswordRequest,
   RegisterAccountRequest
@@ -801,7 +802,104 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getExtendLoginMutationOptions(options), queryClient);
     }
-    export const getLogOutUrl = () => {
+    export const getGetLoginMethodsUrl = () => {
+
+
+
+
+  return `/api/login/methods`
+}
+
+/**
+ * The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.
+ */
+export const getLoginMethods = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LoginMethodsResponse> => {
+
+  return apiFetch<LoginMethodsResponse>(getGetLoginMethodsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLoginMethodsQueryKey = () => {
+    return [
+    `/api/login/methods`
+    ] as const;
+    }
+
+
+export const getGetLoginMethodsQueryOptions = <TData = Awaited<ReturnType<typeof getLoginMethods>>, TError = ErrorType<ApiErrorResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginMethods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLoginMethodsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLoginMethods>>> = ({ signal }) => getLoginMethods({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLoginMethods>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLoginMethodsQueryResult = NonNullable<Awaited<ReturnType<typeof getLoginMethods>>>
+export type GetLoginMethodsQueryError = ErrorType<ApiErrorResponse>
+
+
+export function useGetLoginMethods<TData = Awaited<ReturnType<typeof getLoginMethods>>, TError = ErrorType<ApiErrorResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginMethods>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLoginMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getLoginMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLoginMethods<TData = Awaited<ReturnType<typeof getLoginMethods>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginMethods>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLoginMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getLoginMethods>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLoginMethods<TData = Awaited<ReturnType<typeof getLoginMethods>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginMethods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLoginMethods<TData = Awaited<ReturnType<typeof getLoginMethods>>, TError = ErrorType<ApiErrorResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLoginMethods>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLoginMethodsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getLogOutUrl = () => {
 
 
 

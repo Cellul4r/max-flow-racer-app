@@ -6,5 +6,6 @@ package io.github.cellul4r.max_flow_racer.account.application.gateway;
  * (interface segregation).
  */
 public interface AccountRepository
-        extends CreateAccountGateway, FindAccountGateway, FindPasswordLoginGateway, ChangePasswordGateway {
+        extends CreateAccountGateway, FindAccountGateway, FindAccountDetailsGateway, FindAccountByEmailGateway,
+        FindPasswordLoginGateway, ChangePasswordGateway {
 }

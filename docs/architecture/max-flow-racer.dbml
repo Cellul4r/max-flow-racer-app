@@ -5,7 +5,7 @@
 // cross-table keys are checked at commit; V5 adds the round timing, game_sessions.ended_at, and
 // player_attempts.completion_points; V8 implements app_users and password_credentials;
 // V9 implements the login sessions, whose tables belong to Spring Session; V11 implements
-// email_links and app_users.email_confirmed_at. Their SQL
+// email_links and app_users.email_confirmed_at; V12 implements google_logins. Their SQL
 // is authoritative; this broader proposal retains the singular table names and proposed fields
 // of the tables not yet built.
 // See entity-relationship-design.md.
@@ -56,6 +56,15 @@ Table password_credential {
   user_id bigint [pk]
   password_hash text [not null, note: 'Starts with its method, such as $argon2id$; never the password itself.']
   Note: 'V8 password_credentials. Kept apart from app_user, because an account can also log in without a password.'
+}
+
+Table google_login {
+  user_id bigint [pk, note: 'At most one Google login per account.']
+  google_id text [not null, unique, note: "Google's own number for the person (sub), not the email."]
+  checks {
+    `char_length(google_id) BETWEEN 1 AND 255`
+  }
+  Note: 'V12 google_logins. Nothing else from Google is saved.'
 }
 
 Table email_link {
@@ -340,6 +349,7 @@ Table augmentation_step {
 }
 
 Ref: password_credential.user_id - app_user.id [delete: cascade]
+Ref: google_login.user_id - app_user.id [delete: cascade]
 Ref: email_link.user_id > app_user.id [delete: cascade]
 Ref: spring_session_attributes.session_primary_id > spring_session.primary_id [delete: cascade]
 Ref: game_configurations.owner_user_id > app_user.id [delete: no action]

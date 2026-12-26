@@ -19,6 +19,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -36,6 +37,7 @@ import io.github.cellul4r.max_flow_racer.account.application.error.NotLoggedInEx
 import io.github.cellul4r.max_flow_racer.account.application.error.PasswordHasherBusyException;
 import io.github.cellul4r.max_flow_racer.account.application.error.WrongLoginException;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.AccountDetails;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.LoginLifetime;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
@@ -66,6 +68,11 @@ class LoginControllerTest {
         Clock clock() {
             return Clock.fixed(Instant.parse("2026-12-26T15:50:00Z"), ZoneOffset.UTC);
         }
+
+        @Bean
+        GoogleLogin googleLogin() {
+            return GoogleLogin.off();
+        }
     }
 
     @Test
@@ -76,7 +83,7 @@ class LoginControllerTest {
         postLogin("{\"email\": \"Ann@School.com\", \"password\": \"blue-river7\"}")
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "emailConfirmed": true,
+                        {"email": "ann@school.com", "emailConfirmed": true, "hasPassword": true,
                          "loginEndsAt": "2026-12-26T16:00:00Z", "canExtend": true,
                          "serverTime": "2026-12-26T15:50:00Z"}
                         """, JsonCompareMode.STRICT));
@@ -84,27 +91,44 @@ class LoginControllerTest {
 
     @Test
     void whoeverIsLoggedInGetsTheirEmailAndUntilWhen() throws Exception {
-        when(getAccount.execute(990_002)).thenReturn(ANN);
+        when(getAccount.execute(990_002)).thenReturn(new AccountDetails(ANN, true));
         when(session.lifetimeOf(any())).thenReturn(LOGIN);
 
         mvc.perform(get("/api/accounts/me").principal(() -> "990002"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "emailConfirmed": true,
+                        {"email": "ann@school.com", "emailConfirmed": true, "hasPassword": true,
                          "loginEndsAt": "2026-12-26T16:00:00Z", "canExtend": true,
                          "serverTime": "2026-12-26T15:50:00Z"}
                         """, JsonCompareMode.STRICT));
     }
 
+    /** They came with Google, so the page offers to choose a password instead of changing it. */
+    @Test
+    void theAnswerSaysWhenThereIsNoPassword() throws Exception {
+        when(getAccount.execute(990_002)).thenReturn(new AccountDetails(ANN, false));
+        when(session.lifetimeOf(any())).thenReturn(LOGIN);
+
+        mvc.perform(get("/api/accounts/me").principal(() -> "990002"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.hasPassword").value(false));
+    }
+
+    @Test
+    void theLoginPageLearnsWhichWaysThereAre() throws Exception {
+        mvc.perform(get("/api/login/methods"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"google\": false}", JsonCompareMode.STRICT));
+    }
+
     @Test
     void extendingAnswersTheNewEnd() throws Exception {
-        when(getAccount.execute(990_002)).thenReturn(ANN);
+        when(getAccount.execute(990_002)).thenReturn(new AccountDetails(ANN, true));
         when(session.extend(any())).thenReturn(LOGIN.extend());
 
         mvc.perform(post("/api/login/extend").principal(() -> "990002"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "emailConfirmed": true,
+                        {"email": "ann@school.com", "emailConfirmed": true, "hasPassword": true,
                          "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": false,
                          "serverTime": "2026-12-26T15:50:00Z"}
                         """, JsonCompareMode.STRICT));
@@ -172,10 +196,15 @@ class LoginControllerTest {
     @Test
     void needsAllItsParts() {
         Clock clock = Clock.systemUTC();
-        assertThrows(IllegalArgumentException.class, () -> new LoginController(null, getAccount, session, clock));
-        assertThrows(IllegalArgumentException.class, () -> new LoginController(logIn, null, session, clock));
-        assertThrows(IllegalArgumentException.class, () -> new LoginController(logIn, getAccount, null, clock));
-        assertThrows(IllegalArgumentException.class, () -> new LoginController(logIn, getAccount, session, null));
+        GoogleLogin google = GoogleLogin.off();
+        for (Executable incomplete : List.<Executable>of(
+                () -> new LoginController(null, getAccount, session, google, clock),
+                () -> new LoginController(logIn, null, session, google, clock),
+                () -> new LoginController(logIn, getAccount, null, google, clock),
+                () -> new LoginController(logIn, getAccount, session, null, clock),
+                () -> new LoginController(logIn, getAccount, session, google, null))) {
+            assertThrows(IllegalArgumentException.class, incomplete);
+        }
     }
 
     private ResultActions postLogin(String body) throws Exception {

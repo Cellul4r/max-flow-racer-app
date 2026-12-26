@@ -12,7 +12,7 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.scheduling.concurrent.CustomizableThreadFactory;
 
 import io.github.cellul4r.max_flow_racer.account.application.gateway.BackgroundWork;
-import io.github.cellul4r.max_flow_racer.account.infrastructure.FailureNames;
+import io.github.cellul4r.max_flow_racer.shared.FailureNames;
 
 /**
  * A few threads of its own and a line of waiting work, so a slow email service

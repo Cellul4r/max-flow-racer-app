@@ -1,10 +1,10 @@
-package io.github.cellul4r.max_flow_racer.account.infrastructure;
+package io.github.cellul4r.max_flow_racer.shared;
 
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * What the log says about a failure in the background: the names of the
+ * What the log says about a failure that no page shows: the names of the
  * exceptions, such as "MailSendException, ConnectException". Never their
  * messages, because those can quote an email address.
  */

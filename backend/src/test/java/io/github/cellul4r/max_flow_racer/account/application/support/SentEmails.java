@@ -29,6 +29,16 @@ public final class SentEmails implements AccountEmailsGateway {
         links.add(link);
     }
 
+    @Override
+    public void googleLoginAdded(Email to) {
+        sent.add("Google login added: " + to.value());
+    }
+
+    @Override
+    public void passwordRemoved(Email to) {
+        sent.add("password removed: " + to.value());
+    }
+
     /** The secret in the newest email with a link. */
     public String lastLink() {
         return links.getLast().value();

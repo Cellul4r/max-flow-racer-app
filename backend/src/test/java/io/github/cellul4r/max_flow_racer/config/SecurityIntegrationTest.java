@@ -96,6 +96,7 @@ class SecurityIntegrationTest extends PostgresContainerTest {
                 "/api/forgot-password POST",
                 "/api/join-codes/{joinCode} GET",
                 "/api/login POST",
+                "/api/login/methods GET",
                 "/api/logout POST",
                 "/api/new-password POST",
                 "/api/problem-previews POST",

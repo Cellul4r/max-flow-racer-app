@@ -270,14 +270,16 @@ class JpaEmailLinkAdapterTest {
         assertEquals(OLD, hashOf(ann));
     }
 
-    /** Later an account can use only Google. */
+    /** Somebody who came with Google and has no password yet. */
     @Test
-    void anAccountWithoutAPasswordCannotChooseOneWithALink() {
-        LinkTokenDigest link = linkFor(ann, PASSWORD, TEN);
+    void anAccountWithoutAPasswordGetsItsFirstOneWithALink() {
         jdbc.update("DELETE FROM password_credentials WHERE user_id = ?", ann.id());
 
-        assertEquals(Optional.empty(), links.choosePassword(link, NEW, after(1)));
-        assertFalse(isConfirmed(ann));
+        Account changed = links.choosePassword(linkFor(ann, PASSWORD, TEN), NEW, after(1)).orElseThrow();
+
+        assertEquals(ann.id(), changed.id());
+        assertEquals(NEW, hashOf(ann));
+        assertEquals(OLD, hashOf(ben));
     }
 
     /** The earlier links went to the wrong address, where a stranger may read them. */

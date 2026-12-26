@@ -102,6 +102,11 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-security</artifactId>
 	</dependency>
+	<!-- HOST-AUTH: the trip to Google and back, and checking what Google answers. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+	</dependency>
 	<!-- HOST-AUTH: keeps the login sessions in PostgreSQL (V9), so they survive a restart. -->
 	<dependency>
 		<groupId>org.springframework.boot</groupId>

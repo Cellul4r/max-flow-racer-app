@@ -47,10 +47,10 @@ class LoginApiIntegrationTest extends PostgresContainerTest {
 
     @Test
     void afterLoggingInTheBrowserIsKnown() throws Exception {
-        register("known@school.com");
+        register("known.browser@school.com");
 
-        whoIsLoggedIn(logIn("Known@School.com"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("known@school.com"));
+        whoIsLoggedIn(logIn("Known.Browser@School.com"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("known.browser@school.com"));
     }
 
     /**
@@ -133,10 +133,10 @@ class LoginApiIntegrationTest extends PostgresContainerTest {
 
     @Test
     void loggingOutOnThePhoneKeepsTheLaptopLoggedIn() throws Exception {
-        register("devices@school.com");
-        Cookie laptop = logIn("devices@school.com");
-        Cookie phone = logIn("devices@school.com");
-        assertEquals(2, loginsOf("devices@school.com").size());
+        register("two.devices@school.com");
+        Cookie laptop = logIn("two.devices@school.com");
+        Cookie phone = logIn("two.devices@school.com");
+        assertEquals(2, loginsOf("two.devices@school.com").size());
 
         mvc.perform(post("/api/logout").cookie(phone));
 

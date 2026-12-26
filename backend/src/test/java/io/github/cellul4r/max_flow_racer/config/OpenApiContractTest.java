@@ -475,8 +475,26 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .containsKey("content"));
         assertEquals(Set.of("email", "password"), Set.copyOf(
                 JsonPath.<List<String>>read(docs, "$.components.schemas.LogInRequest.required")));
-        assertEquals(Set.of("email", "emailConfirmed", "loginEndsAt", "canExtend", "serverTime"), Set.copyOf(
-                JsonPath.<List<String>>read(docs, "$.components.schemas.LoginResponse.required")));
+        assertEquals(Set.of("email", "emailConfirmed", "hasPassword", "loginEndsAt", "canExtend", "serverTime"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, "$.components.schemas.LoginResponse.required")));
+    }
+
+    /** Going to Google is a link and not a request of a page, so only the question whether it is on is listed. */
+    @Test
+    void theLoginPageCanAskWhichWaysToLogInThereAre() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+        String methods = "$.paths['/api/login/methods'].get";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "#/components/schemas/";
+
+        assertEquals("getLoginMethods", JsonPath.read(docs, methods + ".operationId"));
+        assertEquals(List.of("accounts"), JsonPath.read(docs, methods + ".tags"));
+        assertEquals(Set.of("200", "500"),
+                JsonPath.<Map<String, Object>>read(docs, methods + ".responses").keySet());
+        assertEquals(schemas + "LoginMethodsResponse", JsonPath.read(docs, methods + ".responses['200']" + json));
+        assertEquals(schemas + "ApiErrorResponse", JsonPath.read(docs, methods + ".responses['500']" + json));
+        assertEquals(List.of("google"),
+                JsonPath.read(docs, "$.components.schemas.LoginMethodsResponse.required"));
     }
 
     /**

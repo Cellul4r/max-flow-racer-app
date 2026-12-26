@@ -8,7 +8,7 @@ import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
 
-import io.github.cellul4r.max_flow_racer.account.infrastructure.FailureNames;
+import io.github.cellul4r.max_flow_racer.shared.FailureNames;
 
 /**
  * Gives the sender inside it three tries, because an email service is

@@ -74,6 +74,13 @@ public final class LoginSession {
         }
     }
 
+    /** Forgets a visitor's attempt to log in. Whoever is logged in stays logged in. */
+    public void endUnlessLoggedIn(HttpServletRequest request) {
+        if (!logins.containsContext(request)) {
+            end(request);
+        }
+    }
+
     private static LoginLifetime lifetimeOf(HttpSession session) {
         return new LoginLifetime(Instant.ofEpochMilli(session.getCreationTime()),
                 session.getAttribute(LoginsGateway.EXTENDED) != null);

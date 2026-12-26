@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.account.application.error.InvalidEmailException;
-import io.github.cellul4r.max_flow_racer.account.application.gateway.FindPasswordLoginGateway;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountByEmailGateway;
 import io.github.cellul4r.max_flow_racer.account.application.support.LinkFixtures;
 
 /** "Forgot password?" (HOST-AUTH HA-6): whoever asks never learns whether the email has an account. */
@@ -30,6 +30,17 @@ class RequestNewPasswordUseCaseTest {
         assertEquals(List.of("choose a new password: ann@school.com"), given.emails.sent());
     }
 
+    /** Somebody who came with Google can choose a password too, so they get in when Google is blocked. */
+    @Test
+    void anAccountWithoutAPasswordGetsALinkToo() {
+        given.logInWithGoogle("kim-1", "kim@school.com");
+
+        forgot.execute("kim@school.com");
+        given.background.doAll();
+
+        assertEquals(List.of("choose a new password: kim@school.com"), given.emails.sent());
+    }
+
     @Test
     void anEmailWithoutAnAccountGetsNothing() {
         forgot.execute("nobody@school.com");
@@ -41,7 +52,7 @@ class RequestNewPasswordUseCaseTest {
     /** Looking for the account takes time, and more when there is one, so the answer must not wait for it. */
     @Test
     void theAnswerComesBeforeAnyoneLooksForTheAccount() {
-        FindPasswordLoginGateway untouched = email -> {
+        FindAccountByEmailGateway untouched = email -> {
             throw new AssertionError("looked for " + email);
         };
 

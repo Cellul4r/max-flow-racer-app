@@ -13,6 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
+import io.github.cellul4r.max_flow_racer.account.presentation.GoogleLogin;
 import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 import jakarta.servlet.DispatcherType;
 
@@ -25,6 +26,8 @@ import jakarta.servlet.DispatcherType;
 public class SecurityConfiguration {
     /** Becoming someone who is logged in. */
     private static final String[] LOGGING_IN = {"/api/accounts", "/api/login", "/api/logout"};
+    /** Whether the login page shows "Log in with Google". That login itself is answered before this list. */
+    private static final String LOGIN_METHODS = "/api/login/methods";
     /** What people do after opening a link in an email, or to get one. The secret in the link is the proof. */
     private static final String[] LINKS_IN_EMAILS = {"/api/forgot-password", "/api/new-password",
             "/api/confirm-email"};
@@ -49,11 +52,13 @@ public class SecurityConfiguration {
      */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationEntryPoint notLoggedIn,
-            DevelopmentHost developmentHost, PrepareDevelopmentHostUseCase prepareHost) {
+            DevelopmentHost developmentHost, PrepareDevelopmentHostUseCase prepareHost, GoogleLogin googleLogin) {
+        googleLogin.addTo(http);
         return http
                 .authorizeHttpRequests(urls -> urls
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, LOGGING_IN).permitAll()
+                        .requestMatchers(HttpMethod.GET, LOGIN_METHODS).permitAll()
                         .requestMatchers(HttpMethod.POST, LINKS_IN_EMAILS).permitAll()
                         .requestMatchers(HttpMethod.POST, PLAYGROUND).permitAll()
                         .requestMatchers(PLAYERS).permitAll()

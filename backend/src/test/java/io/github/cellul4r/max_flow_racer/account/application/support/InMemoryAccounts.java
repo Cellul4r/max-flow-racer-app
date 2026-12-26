@@ -1,84 +1,105 @@
 package io.github.cellul4r.max_flow_racer.account.application.support;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepository;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.AccountDetails;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
 
 /**
- * Accounts without a database. It keeps the gateways' promises: a taken email
- * saves nothing and answers empty, and so does looking for an unknown one.
+ * Accounts without a database, with a password or without one. It keeps the
+ * gateways' promises: a taken email saves nothing and answers empty, and so
+ * does looking for an unknown one.
  */
 public final class InMemoryAccounts implements AccountRepository {
-    private final Map<Email, PasswordLogin> logins = new LinkedHashMap<>();
+    private final Map<Long, Account> accounts = new LinkedHashMap<>();
+    private final Map<Long, PasswordHash> passwords = new LinkedHashMap<>();
     private final List<Long> loginsEnded = new ArrayList<>();
 
     @Override
     public Optional<Account> createIfEmailFree(NewAccount account) {
-        if (logins.containsKey(account.email())) {
+        Optional<Account> saved = createWithoutPassword(account.email(), account.createdAt());
+        saved.ifPresent(created -> passwords.put(created.id(), account.passwordHash()));
+        return saved;
+    }
+
+    /** What only Google can do, for {@link InMemoryGoogleLogins}. */
+    Optional<Account> createWithoutPassword(Email email, Instant now) {
+        if (findAccountByEmail(email).isPresent()) {
             return Optional.empty();
         }
-        Account saved = new Account(logins.size() + 1, account.email(), account.createdAt(), false);
-        logins.put(saved.email(), new PasswordLogin(saved, account.passwordHash()));
+        Account saved = new Account(accounts.size() + 1, email, now, false);
+        accounts.put(saved.id(), saved);
         return Optional.of(saved);
     }
 
     @Override
     public Optional<Account> findById(long id) {
-        return logins.values().stream().map(PasswordLogin::account).filter(account -> account.id() == id).findFirst();
+        return Optional.ofNullable(accounts.get(id));
+    }
+
+    @Override
+    public Optional<AccountDetails> findDetails(long accountId) {
+        return findById(accountId).map(account -> new AccountDetails(account, passwords.containsKey(accountId)));
     }
 
     @Override
     public Optional<PasswordLogin> findByEmail(Email email) {
-        return Optional.ofNullable(logins.get(email));
+        return findAccountByEmail(email).flatMap(account -> findByAccountId(account.id()));
     }
 
     @Override
     public Optional<PasswordLogin> findByAccountId(long accountId) {
-        return findById(accountId).map(account -> logins.get(account.email()));
+        return Optional.ofNullable(passwords.get(accountId))
+                .map(password -> new PasswordLogin(accounts.get(accountId), password));
     }
 
     @Override
     public boolean changeAndEndLogins(long accountId, PasswordHash current, PasswordHash next) {
-        Optional<PasswordLogin> saved = findByAccountId(accountId)
-                .filter(login -> login.passwordHash().equals(current));
-        saved.ifPresent(login -> {
-            logins.put(login.account().email(), new PasswordLogin(login.account(), next));
-            loginsEnded.add(accountId);
-        });
-        return saved.isPresent();
+        if (!current.equals(passwords.get(accountId))) {
+            return false;
+        }
+        choosePassword(accountId, next);
+        return true;
     }
 
     /** What only a link can change, for {@link InMemoryEmailLinks}. */
     void choosePassword(long accountId, PasswordHash next) {
-        replace(accountId, login -> new PasswordLogin(login.account(), next));
+        passwords.put(accountId, next);
         loginsEnded.add(accountId);
     }
 
+    boolean removePassword(long accountId) {
+        loginsEnded.add(accountId);
+        return passwords.remove(accountId) != null;
+    }
+
     void confirmEmail(long accountId) {
-        replace(accountId, login -> new PasswordLogin(new Account(accountId, login.account().email(),
-                login.account().createdAt(), true), login.passwordHash()));
+        Account account = accounts.get(accountId);
+        accounts.put(accountId, new Account(accountId, account.email(), account.createdAt(), true));
+    }
+
+    public void confirmEmailOf(Account account) {
+        confirmEmail(account.id());
     }
 
     void correctEmail(long accountId, Email email) {
-        replace(accountId, login -> new PasswordLogin(new Account(accountId, email,
-                login.account().createdAt(), false), login.passwordHash()));
+        accounts.put(accountId, new Account(accountId, email, accounts.get(accountId).createdAt(), false));
     }
 
-    private void replace(long accountId, UnaryOperator<PasswordLogin> change) {
-        PasswordLogin changed = change.apply(findByAccountId(accountId).orElseThrow());
-        logins.values().removeIf(login -> login.account().id() == accountId);
-        logins.put(changed.account().email(), changed);
+    @Override
+    public Optional<Account> findAccountByEmail(Email email) {
+        return accounts.values().stream().filter(account -> account.email().equals(email)).findFirst();
     }
 
     /** The accounts whose logins were ended, in order. */
@@ -88,7 +109,7 @@ public final class InMemoryAccounts implements AccountRepository {
 
     /** Every saved password hash, by email. */
     public Map<String, String> hashesByEmail() {
-        return logins.values().stream().collect(Collectors.toUnmodifiableMap(
-                login -> login.account().email().value(), login -> login.passwordHash().value()));
+        return passwords.entrySet().stream().collect(Collectors.toUnmodifiableMap(
+                password -> accounts.get(password.getKey()).email().value(), password -> password.getValue().value()));
     }
 }

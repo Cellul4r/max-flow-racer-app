@@ -785,6 +785,18 @@
         ],
         "type": "object"
       },
+      "LoginMethodsResponse": {
+        "properties": {
+          "google": {
+            "description": "Whether GET /api/login/google sends the browser to Google",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "google"
+        ],
+        "type": "object"
+      },
       "LoginResponse": {
         "properties": {
           "canExtend": {
@@ -795,6 +807,9 @@
             "type": "string"
           },
           "emailConfirmed": {
+            "type": "boolean"
+          },
+          "hasPassword": {
             "type": "boolean"
           },
           "loginEndsAt": {
@@ -810,6 +825,7 @@
           "canExtend",
           "email",
           "emailConfirmed",
+          "hasPassword",
           "loginEndsAt",
           "serverTime"
         ],
@@ -2620,6 +2636,37 @@
               }
             },
             "description": "Nobody is logged in"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/login/methods": {
+      "get": {
+        "description": "The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.",
+        "operationId": "getLoginMethods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethodsResponse"
+                }
+              }
+            },
+            "description": "Which ways this server offers"
           },
           "500": {
             "content": {

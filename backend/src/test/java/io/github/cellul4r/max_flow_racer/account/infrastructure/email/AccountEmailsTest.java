@@ -52,7 +52,7 @@ class AccountEmailsTest {
 
                 It works once, for 1 hour.
 
-                If it wasn't you, you can ignore this email. Your password stays the same.
+                If it wasn't you, you can ignore this email. Nothing changes.
                 """)), sent);
     }
 
@@ -70,6 +70,40 @@ class AccountEmailsTest {
                 The link works for 24 hours. You can already make and host games before that.
 
                 If you didn't register, you can ignore this email.
+                """)), sent);
+    }
+
+    @Test
+    void afterAddingGoogleToAnAccountWithAPassword() {
+        emails.googleLoginAdded(ANN);
+
+        assertEquals(List.of(new EmailMessage("Google-login-added email", ANN,
+                "You can now log in to MaxFlow Racer with Google", """
+                Hi,
+
+                Google login was just added to your MaxFlow Racer account. Your password still works too.
+
+                If it was you, there is nothing to do.
+
+                If it wasn't you, someone can use your Google account, so please change your Google password first.
+                """)), sent);
+    }
+
+    @Test
+    void afterRemovingAPasswordThatSomebodyElseMayHaveChosen() {
+        emails.passwordRemoved(ANN);
+
+        assertEquals(List.of(new EmailMessage("password-removed email", ANN,
+                "Your MaxFlow Racer password was removed", """
+                Hi,
+
+                You just logged in to MaxFlow Racer with Google.
+
+                Your account also had a password, but its email was never confirmed, so somebody else could have
+                chosen it. We removed it and logged out every other device. Your games are still there.
+
+                If you want a password too, choose one here:
+                https://maxflow.example/forgot-password
                 """)), sent);
     }
 

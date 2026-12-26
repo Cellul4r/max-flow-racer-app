@@ -17,4 +17,10 @@ public interface AccountEmailsGateway {
 
     /** With the link to the page where the person says that this is their email. */
     void confirmEmail(Email to, LinkToken link);
+
+    /** Google can open the account from now on, beside its password. So the owner notices when somebody else did it. */
+    void googleLoginAdded(Email to);
+
+    /** Google can open the account from now on, and its password is gone, because its email was never confirmed. */
+    void passwordRemoved(Email to);
 }

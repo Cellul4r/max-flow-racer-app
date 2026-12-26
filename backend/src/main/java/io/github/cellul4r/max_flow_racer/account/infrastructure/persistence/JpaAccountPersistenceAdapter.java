@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepository;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.AccountDetails;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
@@ -59,6 +60,19 @@ public class JpaAccountPersistenceAdapter implements AccountRepository {
     @Transactional(readOnly = true)
     public Optional<Account> findById(long id) {
         return accounts.findById(id).map(AccountEntityMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<AccountDetails> findDetails(long accountId) {
+        return accounts.findById(accountId).map(AccountEntityMapper::toDomain)
+                .map(account -> new AccountDetails(account, passwords.existsById(accountId)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Account> findAccountByEmail(Email email) {
+        return accounts.findByEmail(email.value()).map(AccountEntityMapper::toDomain);
     }
 
     @Override

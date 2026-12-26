@@ -73,7 +73,7 @@ class PasswordControllerTest {
         change("blue-river7", "green-lake8")
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "emailConfirmed": false,
+                        {"email": "ann@school.com", "emailConfirmed": false, "hasPassword": true,
                          "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true,
                          "serverTime": "2026-12-26T10:00:00Z"}
                         """, JsonCompareMode.STRICT));

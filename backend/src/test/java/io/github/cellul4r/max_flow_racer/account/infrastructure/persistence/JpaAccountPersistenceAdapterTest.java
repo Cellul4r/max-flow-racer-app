@@ -34,6 +34,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.AccountDetails;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
@@ -185,6 +186,18 @@ class JpaAccountPersistenceAdapterTest {
         assertEquals(Optional.of(ann), adapter.findById(ann.id()));
         assertEquals(BEN, adapter.findById(ann.id() - 1).orElseThrow().email());
         assertEquals(Optional.empty(), adapter.findById(ann.id() + 1));
+    }
+
+    /** So a page offers someone who came with Google to choose a password, not to change it. */
+    @Test
+    void theDetailsSayWhetherThereIsAPassword() {
+        jdbc.update("INSERT INTO app_users (email, created_at) VALUES ('ben@school.com', now())");
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+        Account ben = adapter.findAccountByEmail(BEN).orElseThrow();
+
+        assertEquals(Optional.of(new AccountDetails(ann, true)), adapter.findDetails(ann.id()));
+        assertEquals(Optional.of(new AccountDetails(ben, false)), adapter.findDetails(ben.id()));
+        assertEquals(Optional.empty(), adapter.findDetails(ann.id() + 1));
     }
 
     @Test

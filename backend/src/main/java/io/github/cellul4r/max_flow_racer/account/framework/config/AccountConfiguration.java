@@ -21,6 +21,7 @@ import io.github.cellul4r.max_flow_racer.account.application.CorrectEmailUseCase
 import io.github.cellul4r.max_flow_racer.account.application.EmailLinks;
 import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
+import io.github.cellul4r.max_flow_racer.account.application.LogInWithGoogleUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RequestNewPasswordUseCase;
@@ -36,16 +37,21 @@ import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateAccou
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateEmailLinkGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.DevelopmentAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.EmailLinkRepository;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountByEmailGateway;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountDetailsGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindPasswordLoginGateway;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.GoogleLoginGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.LoginsGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaAccountPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaDevelopmentAccountAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaEmailLinkAdapter;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaGoogleLoginAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.SpringSessionLoginsAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.EmailLinkJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.GoogleLoginJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.Argon2PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.LimitedPasswordHasher;
@@ -91,7 +97,7 @@ public class AccountConfiguration {
     }
 
     @Bean
-    public RequestNewPasswordUseCase requestNewPasswordUseCase(FindPasswordLoginGateway accounts, EmailLinks links,
+    public RequestNewPasswordUseCase requestNewPasswordUseCase(FindAccountByEmailGateway accounts, EmailLinks links,
             BackgroundWork background, AccountEmailsGateway emails) {
         return new RequestNewPasswordUseCase(accounts, links, background, emails);
     }
@@ -120,7 +126,7 @@ public class AccountConfiguration {
     }
 
     @Bean
-    public GetAccountUseCase getAccountUseCase(FindAccountGateway accounts) {
+    public GetAccountUseCase getAccountUseCase(FindAccountDetailsGateway accounts) {
         return new GetAccountUseCase(accounts);
     }
 
@@ -145,6 +151,18 @@ public class AccountConfiguration {
     @Bean
     public LogInUseCase logInUseCase(PasswordHasher hasher, FindPasswordLoginGateway logins) {
         return new LogInUseCase(hasher, logins);
+    }
+
+    @Bean
+    public GoogleLoginGateway googleLoginGateway(AccountJpaRepository accounts, GoogleLoginJpaRepository googleLogins,
+            PasswordCredentialJpaRepository passwords, EmailLinkJpaRepository links) {
+        return new JpaGoogleLoginAdapter(accounts, googleLogins, passwords, links);
+    }
+
+    @Bean
+    public LogInWithGoogleUseCase logInWithGoogleUseCase(GoogleLoginGateway logins, Clock clock,
+            BackgroundWork background, AccountEmailsGateway emails) {
+        return new LogInWithGoogleUseCase(logins, clock, background, emails);
     }
 
     @Bean

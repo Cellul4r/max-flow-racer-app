@@ -21,6 +21,11 @@ public interface AccountJpaRepository extends JpaRepository<AccountEntity, Long>
     @Query("SELECT account FROM AccountEntity account WHERE account.id = :id")
     Optional<AccountEntity> lockById(long id);
 
+    /** The same by email. Someone may change the email while this waits, and then it finds nothing. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT account FROM AccountEntity account WHERE account.email = :email")
+    Optional<AccountEntity> lockByEmail(String email);
+
     /**
      * Inserts an account; returns 1, or 0 when the email already has one. If
      * another registration of the same email is still being saved, this waits

@@ -21,6 +21,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.AccountEntity;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.EmailLinkEntity;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.PasswordCredentialEntity;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.EmailLinkJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
@@ -81,10 +82,11 @@ public class JpaEmailLinkAdapter implements EmailLinkRepository {
     @Transactional
     public Optional<Account> choosePassword(LinkTokenDigest link, PasswordHash next, Instant now) {
         Optional<AccountEntity> found = lockAccountOf(link, NEW_PASSWORD, now);
-        if (found.isEmpty() || passwords.setHash(found.get().getId(), next.value()) == 0) {
+        if (found.isEmpty()) {
             return Optional.empty();
         }
         AccountEntity account = found.get();
+        passwords.save(new PasswordCredentialEntity(account.getId(), next.value()));
         account.confirmEmail(now);
         links.endOpenLinks(account.getId());
         accounts.endLogins(Long.toString(account.getId()));

@@ -2587,7 +2587,7 @@
           "id": "WEB-12",
           "title": "Register and login pages",
           "status": "todo",
-          "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because hosting with a real login needs both. Google's button comes with HA-5. The wording and the look are agreed with the owner first.",
+          "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because hosting with a real login needs both. Google's button is WEB-12f, on the backend of HA-5. The wording and the look are agreed with the owner first.",
           "steps": [
             {
               "id": "WEB-12a",
@@ -2599,19 +2599,19 @@
               "id": "WEB-12b",
               "title": "A login that ended while you worked",
               "status": "todo",
-              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again."
+              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again. A host without a password (hasPassword is false) logs in with Google again in a new tab, so nothing they typed is lost."
             },
             {
               "id": "WEB-12c",
               "title": "Still here, and the warning before the end",
               "status": "todo",
-              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice."
+              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice. For a host without a password it offers Google in a new tab."
             },
             {
               "id": "WEB-12d",
               "title": "Change the password",
               "status": "todo",
-              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out."
+              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out. When hasPassword is false it offers 'Choose a password' instead, which sends the link of 'Forgot password?'."
             },
             {
               "id": "WEB-12e",
@@ -2625,6 +2625,20 @@
                 "A link that doesn't work any more says so and offers a new one.",
                 "The pages take the secret out of the address bar at once, and never save it or send it anywhere else.",
                 "While emailConfirmed is false, the host pages show a small reminder with the address, 'Send a new link', and a way to correct a mistyped address, which asks for the password. It never blocks anything and is not on the big screen of a game."
+              ]
+            },
+            {
+              "id": "WEB-12f",
+              "title": "Log in with Google",
+              "status": "todo",
+              "description": "The button on the login and register pages, on the backend of HA-5. It is a normal link to /api/login/google and not a request of the page.",
+              "acceptanceCriteria": [
+                "The button shows only when GET /api/login/methods says google is true, and looks as Google's rules for the button ask.",
+                "/login?google=use-password says 'This email already has an account. Please log in with your password.'",
+                "/login?google=email-not-confirmed says \"Google hasn't confirmed your email yet. Please register with a password.\"",
+                "/login?google=failed says \"Logging in with Google didn't work. Please try again.\" After cancelling (google=cancelled) the login page says nothing.",
+                "Some apps open links in a browser of their own, where Google refuses to log in. There the page says 'Open this page in your normal browser.'",
+                "Before the site goes online there is a public home page with links to a privacy policy and terms, on a domain of our own, because Google asks for them."
               ]
             }
           ]
@@ -2663,6 +2677,9 @@
         "Wrong passwords are not limited (owner, 2026-12-25): nobody is locked out, however often they try. The accepted risk: someone can keep guessing, and a common password such as Password1! is found in the end. Only LimitedPasswordHasher slows it down, to about 60 guesses per second for the whole site on the development computer (one check takes about 65 ms, 4 run at once), and such a flood also makes real hosts wait or get 'We're busy right now'. A limit can be added in SEC-4 without changing the login.",
         "Registering does not log the person in: they log in afterwards (owner, 2026-12-25).",
         "One email, two logins (owner, 2026-12-24): when Google proves an email that has a password account whose email was never verified, that password is deleted and its sessions end before the Google login is added. Otherwise someone could register another person's email first and keep their way in (account pre-hijacking).",
+        "Google login (owner, 2026-12-26): someone who came with Google and has no password can choose one through 'Forgot password?', and then both ways work, also after their school closes the Google account.",
+        "Google login (2026-12-26): Google's own number says who a person is, never the email, and an account has at most one Google login. Google vouches only for the addresses it runs itself: Gmail and Google Workspace. Another verified address is enough for a new account, but not to open an existing one; that person logs in with the password. We ask Google only for the email and save nothing else. Google always asks which account, because school computers are shared.",
+        "Google login (2026-12-26): it is off when the server has no settings for it, so no developer needs a Google client. With half of them the server does not start.",
         "Closed unless listed (owner, 2026-12-24): Spring Security's filter chain, which runs before the controllers, asks for a login on every URL that is not listed as open. Open are registering, logging in, /api/join-codes/**, /api/seats/** (which keep the seat cookie), POST /api/problem-previews (owner, 2026-12-25: the playground is open to everyone, and a preview saves nothing), and the handshake of /api/live, where CONNECT decides. With HA-3 also logging out, the health check, and the API documentation where a profile switches it on. A URL that does not exist answers 401 too, so strangers do not learn what exists. The use cases do not change: they already receive the host's ID.",
         "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and in development a host number without one gets it with its first request. The shortcut is no login of its own: /api/accounts/me answers 401 to it. Host 1 gets an email and password from .env.dev, which is not committed, when the login page needs them (WEB-12a).",
         "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker: the email goes out on its own few background threads, after the database work is committed and with a time limit, so a slow email service never holds a request, a database connection, or the round timer.",
@@ -2949,13 +2966,33 @@
         {
           "id": "HA-5",
           "title": "Google login",
-          "status": "todo",
-          "description": "Spring Security's OAuth2 login. A Google login is kept by Google's own ID for the user, not by the email. The client secret comes from the environment (NFR-024).",
+          "status": "done",
+          "description": "Spring Security goes to Google and checks its signed answer; our own login begins after that, with the same cookie and limits as with a password. A Google login is kept by Google's own number for the person, not by the email. The client secret comes from the environment (NFR-024). The button and its sentences are WEB-12f.",
           "acceptanceCriteria": [
-            "A first Google login creates an account, and the next one finds the same account, also when the email changed at Google.",
+            "A first Google login creates an account with a confirmed email and no password, and the next one finds the same account, also when the email changed at Google.",
             "An email that Google has not verified is refused.",
-            "Google login with the email of an unverified password account deletes that password and ends its sessions; with a verified one it adds the login to the same account.",
-            "The session rules are the same as for a password login."
+            "Google login with the email of an unverified password account deletes that password and ends its sessions and open links, all at once or not at all; with a verified one it adds the login to the same account. An email tells the owner in both cases.",
+            "An address that Google does not run itself opens no existing account, and neither does a second Google login for the same account.",
+            "The session rules are the same as for a password login. The browser gets a new login ID, and an earlier login of this browser ends.",
+            "Nothing of Google's answer stays: the database has only the email and Google's number, and the log only the kind of problem.",
+            "A login that was cancelled, forged, too old, used before, or started in another browser logs nobody in, and leads to the login page with the reason. Whoever was logged in stays logged in.",
+            "When Google does not answer, the person waits 10 seconds at most.",
+            "GET /api/login/methods says whether Google is on, and the login's answer whether the account has a password.",
+            "Without settings Google login is off and everything else works; with only one of the two the server does not start and names the other.",
+            "backend/README.md has every step to make a client at Google and to try it."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/domain/GoogleIdentity.java, AddedGoogleLogin.java, AccountDetails.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/application/LogInWithGoogleUseCase.java, gateway/GoogleLoginGateway.java, gateway/FindAccountByEmailGateway.java, gateway/FindAccountDetailsGateway.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/infrastructure/persistence/JpaGoogleLoginAdapter.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/presentation/GoogleLogin.java, GoogleLoginStart.java, GoogleLoginAttempts.java, ForgottenGoogleKeys.java, BackFromGoogle.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/framework/config/GoogleLoginConfiguration.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/SecurityConfiguration.java, shared/FailureNames.java",
+            "backend/src/main/resources/db/migration/V12__add_google_logins.sql",
+            ".env.dev.example"
+          ],
+          "tests": [
+            "GoogleLoginIntegrationTest (with support/PretendGoogle), LogInWithGoogleUseCaseTest, GoogleIdentityTest, JpaGoogleLoginAdapterTest, GoogleLoginConfigurationTest, ForgottenGoogleKeysTest, JpaEmailLinkAdapterTest, AccountEmailsTest, GetAccountUseCaseTest, LoginControllerTest"
           ]
         },
         {
@@ -3088,12 +3125,13 @@
               "id": "SEC-4b",
               "title": "Emails and passwords",
               "status": "todo",
-              "description": "Registering and asking for links (HA-1, HA-6). Whether wrong passwords are slowed down too is an open question. Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email.",
+              "description": "Registering and asking for links (HA-1, HA-6). Whether wrong passwords are slowed down too is an open question. Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5).",
               "acceptanceCriteria": [
                 "A visitor who registers or asks for links again and again is stopped for a while.",
                 "The whole site sends at most a fixed number of emails an hour, below the limit of the email service, so nobody can use it up or cost us money. An email that says a password was changed still goes out.",
                 "Asking for a new password still answers the same for every address, so a limit doesn't tell who has an account.",
-                "The limit of Azure for a new domain is checked first: an answer in Microsoft's forum says about 100 emails an hour and 30 a minute."
+                "The limit of Azure for a new domain is checked first: an answer in Microsoft's forum says about 100 emails an hour and 30 a minute.",
+                "Someone who opens /api/login/google again and again is stopped for a while, so the rows can't fill the database."
               ]
             },
             {

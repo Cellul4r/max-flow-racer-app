@@ -87,6 +87,8 @@ Someone with an account logs in, and their browser keeps a login cookie (HOST-AU
 | --- | --- |
 | `POST /api/login` with the email and password | 200 with the email, when the login ends, and the cookie. 401 when they don't belong together, without saying which one is wrong. 503 as above. |
 | `GET /api/accounts/me` | 200 with the same answer for whoever is logged in, or 401 |
+| `GET /api/login/google` | Goes to Google and comes back logged in: see [Logging in with Google](#logging-in-with-google) |
+| `GET /api/login/methods` | 200 with `{ "google": true }` when this server offers Google |
 | `POST /api/login/extend` | 200 with the new end, or 401. Doing it again changes nothing. |
 | `POST /api/logout` | 204. This browser's login ends, and logins on other devices go on. |
 
@@ -97,10 +99,10 @@ The cookie `__Host-mfr_login` holds the login's ID and a signature. Spring Sessi
 - **30 minutes without a request.** Every request of the browser starts them again, also one to a URL that needs no login. So does an open host page while its game goes on: see [A host's live connection](#a-hosts-live-connection).
 - **8 hours after the login**, however active the person is. They can extend this once, to 10 hours. Afterwards they log in again.
 
-The rules are in `LoginLifetime`, and `LoginTimeLimitFilter` checks them in front of every controller. The answer has what a page needs to warn in time; `canExtend` is `false` once the login was extended:
+The rules are in `LoginLifetime`, and `LoginTimeLimitFilter` checks them in front of every controller. The answer has what a page needs to warn in time; `canExtend` is `false` once the login was extended. `hasPassword` is `false` for someone who came with Google and has never chosen one:
 
 ```json
-{ "email": "ann@school.com", "emailConfirmed": false, "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true, "serverTime": "2026-12-26T10:00:00Z" }
+{ "email": "ann@school.com", "emailConfirmed": false, "hasPassword": true, "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true, "serverTime": "2026-12-26T10:00:00Z" }
 ```
 
 ### The secret
@@ -158,6 +160,106 @@ Then ask who is logged in. The extended login still answers 200. After running t
 curl -i -b cookies.txt $API/accounts/me
 ```
 
+## Logging in with Google
+
+A host can log in with their Google account instead of a password (HOST-AUTH HA-5). It is off until the server has [its settings](#turn-it-on); everything else works without them.
+
+```text
+Browser -- GET /api/login/google --> the backend --> Google's page, with a one-time number
+Browser -- picks an account there --> back to /api/login/google/callback with a code
+Backend -- swaps the code with Google for a signed note about the person, and checks it
+        -- finds or makes the account --> starts a normal login --> /host/games
+```
+
+| Who comes from Google | What happens |
+| --- | --- |
+| Someone new | An account is made. Its email is confirmed and it has no password. |
+| Someone who came with Google before | The same account, also when their email changed at Google |
+| Someone whose email has a password account with a **confirmed** email | The same account. Both ways work from now on, and an [email](#emails) says so. |
+| Someone whose email has a password account with an **unconfirmed** email | The same account and games. Its password is deleted, every other login and open link ends, and an email says so. |
+
+**Why the password goes in the last case:** somebody else could have registered the address first, and would wait for its owner to use the site.
+
+When it doesn't work, the browser goes to the login page with the reason:
+
+| Address | When |
+| --- | --- |
+| `/login?google=cancelled` | They clicked Cancel at Google |
+| `/login?google=use-password` | The email has an account that this Google login may not open |
+| `/login?google=email-not-confirmed` | Google hasn't checked the person's email |
+| `/login?google=failed` | Google is slow or down, or the attempt is older than 10 minutes, used up, or not from this browser |
+
+Whoever was logged in before stays logged in then.
+
+The rules, and where they are:
+
+- **Google's number of the person decides, not the email** (`google_logins`). An email can change or go to somebody else. An account has at most one Google login.
+- **Not every address is proof** (`GoogleIdentity`). Google runs Gmail and the addresses of schools that use Google Workspace. It checked any other address once, maybe years ago: enough for a new account, but not to open an existing one. This is [Google's own rule](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+- **We ask only for the email**, and save only the email and the number: no name, no photo, and no key to ask Google for more.
+- **The login is a normal one** (`LoginSession`), with the same cookie and the same limits. Spring Security does the trip to Google (`GoogleLoginConfiguration`), but it never decides who is logged in: Google's numbers look like our account IDs.
+- **A person waits at most 10 seconds** when Google doesn't answer, and no database connection waits with them.
+
+Someone without a password can choose one through [Forgot password](#forgot-password). Then both ways work, also after their school closes the Google account.
+
+### Turn it on
+
+It is free. Every developer makes their own client, and a real server gets one of its own. You do this once:
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/auth/clients), log in with any Google account, and make a new project, such as `max-flow-racer-dev`.
+2. The page "Google Auth Platform" asks for details the first time. Click **Get started** and fill in an app name and your email. Choose **External** as the audience, and finish.
+3. Open **Clients**, click **Create client**, and choose **Web application**.
+4. Under **Authorized redirect URIs** click **Add URI** and paste this, letter for letter:
+
+   ```text
+   http://localhost:5173/api/login/google/callback
+   ```
+
+5. Click **Create**. Copy the client ID and the client secret now, because Google shows the secret only once.
+6. Add both to your own `.env.dev`, which Git ignores:
+
+   ```properties
+   GOOGLE_CLIENT_ID=the ID, which ends with .apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=the secret
+   ```
+
+7. Restart the backend.
+
+With only one of the two the backend doesn't start, and says which one is missing. The secret is like a password: never commit it or send it in a chat. Google says that changes to a client can take from 5 minutes to a few hours to work, and it deletes a client that nobody has used for 6 months.
+
+### Try the Google login
+
+The button comes with WEB-12f, so open the link yourself. Start the backend with `scripts/dev-backend.sh`, the frontend with `npm --prefix frontend run dev`, and Mailpit as [below](#read-them-in-development).
+
+1. Open `http://localhost:5173/api/login/methods`. It says `{"google":true}`.
+2. Open `http://localhost:5173/api/login/google` and pick your account. You land on My games. It shows your new account's games and not host 1's, because a real login comes first.
+3. Open `http://localhost:5173/api/accounts/me`. It shows your email, with `"emailConfirmed":true` and `"hasPassword":false`.
+4. To be host 1 again, log out in the browser's console:
+
+   ```js
+   await fetch('/api/logout', { method: 'POST' }).then(answer => answer.status)   // 204
+   ```
+
+5. To see an email, do it the other way round with another Gmail address: register it with a password first, as in [Try it](#try-it), and then log in with Google. The email at `http://localhost:8025` says that the password was removed, because the address wasn't confirmed yet.
+
+It works only on `localhost`. Google doesn't accept an address like `192.168.1.5`, so it can't be tried on a phone with `dev:phone`.
+
+### On a real server with Google
+
+Make a client of its own, with `https://<your site>/api/login/google/callback` as the redirect URI. `SITE_URL` must be the same address, because the backend takes it from there and never from a request. Before the site is public, Google asks for a home page with links to a privacy policy and terms, on a domain of your own.
+
+### When a Google login doesn't work
+
+The log says what kind of problem it was. It never has an email, a code, or Google's answer:
+
+| What you see | What to do |
+| --- | --- |
+| Google says `redirect_uri_mismatch` | The redirect URI at Google isn't exactly the one above. After a change, wait a little. |
+| 401 `Please log in first.` at `/api/login/google` | It is off. At its start the backend logged `Logging in with Google is off`. |
+| `Logging in with Google failed: invalid_token_response (..., Unauthorized)` | `GOOGLE_CLIENT_SECRET` is wrong |
+| `Logging in with Google failed: ... SocketTimeoutException` | Google didn't answer in time |
+| `Logging in with Google failed: invalid_id_token (..., JwtValidationException)` | The note isn't for this site or is too old. Is the server's clock right? |
+| `/login?google=failed` and no log line | The attempt was too old or used already. Start again at `/api/login/google`. |
+
 ## Changing the password
 
 `POST /api/accounts/me/password` changes the password of whoever is logged in (HOST-AUTH HA-2e):
@@ -200,13 +302,15 @@ rm laptop.txt phone.txt
 
 ## Emails
 
-The backend writes an email and hands it to an email service, which delivers it (HOST-AUTH HA-6). It speaks SMTP, which every email service knows, so another service means other settings and no new code. There are three emails, all in `AccountEmails`:
+The backend writes an email and hands it to an email service, which delivers it (HOST-AUTH HA-6). It speaks SMTP, which every email service knows, so another service means other settings and no new code. There are five emails, all in `AccountEmails`:
 
 | Email | When |
 | --- | --- |
 | Please confirm your email for MaxFlow Racer | After registering, when someone asks for a new link, and after correcting the address |
 | Choose a new MaxFlow Racer password | When someone forgot their password |
 | Your MaxFlow Racer password was changed | After every change |
+| You can now log in to MaxFlow Racer with Google | When someone with a password logs in [with Google](#logging-in-with-google) for the first time |
+| Your MaxFlow Racer password was removed | The same, but the account's email was never confirmed |
 
 No page waits for an email. It is sent after everything is saved, by 2 background threads (`QueuedBackgroundWork`). At most 100 emails wait; more are dropped. Each one is tried 3 times. When the server stops normally, it sends the waiting ones first, for up to 20 seconds. After a crash they are gone, and people ask again.
 
@@ -243,7 +347,7 @@ The backend does not start without these, and says which one is missing:
 | `MAIL_HOST`, `MAIL_PORT` | The email service. The port is 587 when it isn't set. For Azure the host is `smtp.azurecomm.net`. |
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | The login at that service. The password is a secret: never commit it. |
 | `MAIL_FROM` | The sender. The service must allow it, so it is usually an address of your own domain. |
-| `SITE_URL` | The address of the site, such as `https://example.com`. The links in the emails start with it. It never comes from a request, because a request could name any site. |
+| `SITE_URL` | The address of the site, such as `https://example.com`. The links in the emails start with it, and Google sends people back to it. It never comes from a request, because a request could name any site. |
 
 A service that can't encrypt the connection is refused. The health check stays `UP` while the service is down, because the rest of the site goes on working.
 
@@ -260,7 +364,7 @@ The log never has an address or a link, only the kind of email and the reason:
 
 ## Forgot password
 
-Someone who forgot their password asks for a link, and chooses a new password with it. Nobody is logged in for this.
+Someone who forgot their password asks for a link, and chooses a new password with it. Nobody is logged in for this. Someone who came with Google and has no password gets their first one the same way.
 
 | Request | Answer |
 | --- | --- |
@@ -334,6 +438,7 @@ Every URL asks for a login unless `SecurityConfiguration` lists it as open (HOST
 | Open without a login | Why |
 | --- | --- |
 | `POST /api/accounts`, `/api/login`, `/api/logout` | Becoming someone who is logged in |
+| `GET /api/login/methods`, `/api/login/google`, `/api/login/google/callback` | The same with Google. The last two are answered in front of the controllers, and only when Google is on. |
 | `POST /api/forgot-password`, `/api/new-password`, `/api/confirm-email` | For links in emails: the secret in the link is the proof |
 | `POST /api/problem-previews` | The playground is for everyone |
 | `/api/join-codes/**`, `/api/seats/**` | Players have a seat cookie and never an account |

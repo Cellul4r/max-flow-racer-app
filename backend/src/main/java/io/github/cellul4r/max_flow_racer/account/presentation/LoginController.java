@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.AccountDetails;
 import io.github.cellul4r.max_flow_racer.account.domain.LoginLifetime;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.LogInRequest;
+import io.github.cellul4r.max_flow_racer.account.presentation.dto.LoginMethodsResponse;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.LoginResponse;
 import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
@@ -29,6 +31,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * HTTP adapter for logging in and out, and for who is logged in until when.
  * The use case checks the email and the password, and {@link LoginSession}
  * remembers the login; errors are mapped by {@link AccountExceptionHandler}.
+ * Someone who logs in with Google comes through {@link BackFromGoogle}.
  */
 @Tag(name = AccountApi.TAG, description = AccountApi.TAG_DESCRIPTION)
 @RestController
@@ -36,16 +39,19 @@ public class LoginController {
     private final LogInUseCase logInUseCase;
     private final GetAccountUseCase getAccountUseCase;
     private final LoginSession loginSession;
+    private final GoogleLogin googleLogin;
     private final Clock clock;
 
     public LoginController(LogInUseCase logInUseCase, GetAccountUseCase getAccountUseCase, LoginSession loginSession,
-            Clock clock) {
-        if (logInUseCase == null || getAccountUseCase == null || loginSession == null || clock == null) {
+            GoogleLogin googleLogin, Clock clock) {
+        if (logInUseCase == null || getAccountUseCase == null || loginSession == null || googleLogin == null
+                || clock == null) {
             throw new IllegalArgumentException("Login controller dependencies must not be null");
         }
         this.logInUseCase = logInUseCase;
         this.getAccountUseCase = getAccountUseCase;
         this.loginSession = loginSession;
+        this.googleLogin = googleLogin;
         this.clock = clock;
     }
 
@@ -72,7 +78,23 @@ public class LoginController {
     public LoginResponse logIn(@RequestBody LogInRequest typed, HttpServletRequest request,
             HttpServletResponse response) {
         Account account = logInUseCase.execute(typed.email(), typed.password());
-        return answer(account, loginSession.start(account.id(), request, response));
+        return answer(new AccountDetails(account, true), loginSession.start(account.id(), request, response));
+    }
+
+    @Operation(operationId = "getLoginMethods", description = "The ways to log in besides a password. When google is "
+            + "true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to "
+            + "/host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Which ways this server offers",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = LoginMethodsResponse.class))),
+            @ApiResponse(responseCode = "500", description = "Unexpected server error",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    @GetMapping(path = "/api/login/methods", produces = "application/json")
+    public LoginMethodsResponse getLoginMethods() {
+        return new LoginMethodsResponse(googleLogin.isOn());
     }
 
     @Operation(operationId = "getMyAccount", description = "Who is logged in in this browser, and until when.")
@@ -124,7 +146,7 @@ public class LoginController {
         return ResponseEntity.noContent().build();
     }
 
-    private LoginResponse answer(Account account, LoginLifetime login) {
-        return LoginResponse.from(account, login, clock.instant());
+    private LoginResponse answer(AccountDetails details, LoginLifetime login) {
+        return LoginResponse.from(details, login, clock.instant());
     }
 }

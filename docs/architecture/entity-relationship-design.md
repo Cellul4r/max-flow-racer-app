@@ -80,11 +80,19 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - A partial unique index allows one open link per account and purpose, so a newer link replaces the older one also when two are asked for at the same moment.
 - An ended link stays, because it counts for the limit of 3 an hour per account and purpose. The next link of the same kind deletes the ones older than an hour, so an account has at most three rows of each kind and no cleanup job is needed.
 
+[V12](../../backend/src/main/resources/db/migration/V12__add_google_logins.sql) (HOST-AUTH HA-5) creates `google_logins`, which says which account a person at Google opens. Settled here:
+
+- The person is Google's own number for them (`sub`), as text, and not their email. An email can change at Google or go to somebody else.
+- The account's ID is the primary key, so an account has at most one Google login, and a unique constraint gives each person at most one account.
+- Nothing else from Google is saved: no name, no photo, no key.
+- Adding a Google login locks the account's row. When its email was never confirmed, the same transaction deletes the password, ends the account's logins, and ends its open links.
+
 ## Relationship overview
 
 ```mermaid
 erDiagram
     app_user ||--o| password_credential : logs_in_with
+    app_user ||--o| google_login : logs_in_with_google
     app_user ||--o{ email_link : gets_by_email
     app_user ||--o{ game_configurations : owns
     app_user ||--o{ game_session : hosts
@@ -184,7 +192,7 @@ Round start, deadline, and actual end timestamps are server-owned. Persisted hos
 ## Access and transient state
 
 - Store the private seat token's digest (`seat_token_digest`) on the racer seat. An account ID, nickname, seat ID, or public join code alone is not proof of seat ownership (FR-005, FR-103).
-- The host's registered identity anchors presenter authorization and recovery. Hosts will log in with a password or Google and keep a session cookie; the decisions and steps are under HOST-AUTH in the [feature list](../feature_list.json).
+- The host's registered identity anchors presenter authorization and recovery. Hosts log in with a password or Google and keep a session cookie; the decisions and steps are under HOST-AUTH in the [feature list](../feature_list.json).
 - Do not expose private reference maximum-flow values, future round graphs, other racers' snapshots, or internal validation details through entity serialization. Challenge draft receipts must contain no correctness hints (FR-027, FR-075, FR-091).
 - Socket connections, viewer subscriptions/counts, generic activity, and unsubmitted path/residual edits are ephemeral. They do not need authoritative database tables for the current requirements. Durable snapshots remain the recovery boundary (FR-087 through FR-093, FR-110).
 - Host/player are session responsibilities rather than permanent roles on `app_user`. Validate that a session's host cannot also be its racer.
@@ -205,7 +213,7 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- The table for Google logins, which comes with HOST-AUTH HA-5. Accounts and passwords are settled by V8, login sessions by V9, and links in emails by V11. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
+- Accounts and passwords are settled by V8, login sessions by V9, links in emails by V11, and Google logins by V12. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
 - Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, host recovery by V6, and the host's own ending and the 8-hour limit by V7.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.

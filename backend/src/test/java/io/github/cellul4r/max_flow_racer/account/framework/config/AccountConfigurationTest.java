@@ -19,6 +19,7 @@ import io.github.cellul4r.max_flow_racer.account.application.support.SentEmails;
 import io.github.cellul4r.max_flow_racer.account.application.support.WaitingWork;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.EmailLinkJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.GoogleLoginJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.LimitedPasswordHasher;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
@@ -26,7 +27,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Wiring only: the Spring Data repositories, the saved logins and the emails are
- * stand-ins because no database or email service runs here. Real persistence is covered by {@code JpaAccountPersistenceAdapterTest}.
+ * stand-ins because no database or email service runs here. Real persistence is
+ * covered by {@code JpaAccountPersistenceAdapterTest}.
  */
 class AccountConfigurationTest {
 
@@ -35,6 +37,7 @@ class AccountConfigurationTest {
             .withBean(JsonMapper.class, JsonMapper::new)
             .withBean(AccountJpaRepository.class, () -> mock(AccountJpaRepository.class))
             .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class))
+            .withBean(GoogleLoginJpaRepository.class, () -> mock(GoogleLoginJpaRepository.class))
             .withBean(EmailLinkJpaRepository.class, () -> mock(EmailLinkJpaRepository.class))
             .withBean(PlatformTransactionManager.class, () -> mock(PlatformTransactionManager.class))
             .withBean(BackgroundWork.class, WaitingWork::new)

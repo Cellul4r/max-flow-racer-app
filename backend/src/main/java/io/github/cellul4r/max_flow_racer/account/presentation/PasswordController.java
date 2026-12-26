@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import io.github.cellul4r.max_flow_racer.account.application.ChangePasswordUseCase;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
+import io.github.cellul4r.max_flow_racer.account.domain.AccountDetails;
 import io.github.cellul4r.max_flow_racer.account.domain.LoginLifetime;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.ChangePasswordRequest;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.LoginResponse;
@@ -69,6 +70,6 @@ public class PasswordController {
             HttpServletRequest request, HttpServletResponse response) {
         Account account = changePasswordUseCase.execute(accountId, typed.currentPassword(), typed.newPassword());
         LoginLifetime newLogin = loginSession.start(account.id(), request, response);
-        return LoginResponse.from(account, newLogin, clock.instant());
+        return LoginResponse.from(new AccountDetails(account, true), newLogin, clock.instant());
     }
 }
