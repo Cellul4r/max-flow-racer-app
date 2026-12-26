@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { RotateCw, TriangleAlert } from 'lucide-react'
 import { ApiError } from '@/api/http'
 import { ConnectionBanner } from '@/components/session/ConnectionBanner'
+import { useConnectionNews } from '@/components/session/useConnectionNews'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EndGameDialog } from './EndGameDialog'
@@ -33,6 +34,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
     connectLive,
   )
 
+  const connectionNews = useConnectionNews(connection)
   const [question, setQuestion] = useState<'exit' | 'endGame' | null>(null)
   const questionTriggerRef = useRef<HTMLElement | null>(null)
   const endedHeadingRef = useRef<HTMLHeadingElement | null>(null)
@@ -67,7 +69,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         onExit={unfinished ? trigger => ask('exit', trigger) : undefined}
       />
       {unfinished ? (
-        <ConnectionBanner connection={connection}>
+        <ConnectionBanner connection={connection} news={connectionNews}>
           {connection.state === 'reconnecting' ? (
             <HostClosingNotice session={session} clockOffsetMs={clockOffsetMs} lostAt={connection.lostAt} />
           ) : null}

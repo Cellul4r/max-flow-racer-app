@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  getGetMyAttemptQueryKey, moveMyAttemptToStep, redoMyMove, restartMyAttempt, submitMyFinalAnswer, submitMyMove, undoMyMove,
+  moveMyAttemptToStep, redoMyMove, restartMyAttempt, submitMyFinalAnswer, submitMyMove, undoMyMove,
   useGetMyAttempt,
 } from '@/api/generated/gameplay/gameplay'
 import { getGetMyLobbyQueryKey } from '@/api/generated/live-sessions/live-sessions'
@@ -9,6 +9,7 @@ import type { ApiErrorResponse, AttemptReplyResponse, HistoryActionRequest, Play
 import { ApiError } from '@/api/http'
 import type { Problem } from '@/features/gameplay/attempt'
 import type { BoardActions, Outcome } from '@/features/gameplay/useBoard'
+import { attemptQueryKey, noAnswer } from './attemptQuery'
 import { afterAnswer, afterHistoryAction, afterMove, attemptFrom, moveProblem } from './roundAttempt'
 
 /** An action without an answer by then is sent again. */
@@ -18,8 +19,6 @@ const LONGEST_WAIT_MS = 5_000
 const NOT_STARTED_WAIT_MS = 300
 const READS = 3
 
-/** The request or its answer got lost, or the server is down. It may have done its work all the same. */
-const noAnswer = (error: Error) => !(error instanceof ApiError) || error.status >= 500
 const isStatus = (error: Error | null, ...statuses: number[]) => error instanceof ApiError && statuses.includes(error.status)
 /** 1, 2, 4, then every 5 seconds. */
 const wait = (tries: number) => Math.min(1_000 * 2 ** tries, LONGEST_WAIT_MS)
@@ -39,8 +38,7 @@ export function useRoundAttempt({ sessionId, roundNumber, connected }: {
   connected: boolean
 }) {
   const queryClient = useQueryClient()
-  // The URL doesn't name the game, and a player may play another one in the same tab.
-  const queryKey = useMemo(() => [...getGetMyAttemptQueryKey(roundNumber), sessionId], [roundNumber, sessionId])
+  const queryKey = useMemo(() => attemptQueryKey(roundNumber, sessionId), [roundNumber, sessionId])
   const onPage = useRef(true)
   useEffect(() => {
     onPage.current = true

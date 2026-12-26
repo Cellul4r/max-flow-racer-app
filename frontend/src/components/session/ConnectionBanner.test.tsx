@@ -2,12 +2,17 @@ import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LiveConnection } from '@/api/live'
 import { ConnectionBanner } from './ConnectionBanner'
+import { useConnectionNews } from './useConnectionNews'
 
 const start = Date.parse('2026-12-22T09:00:00Z')
 const tryingIn = (seconds: number): LiveConnection =>
   ({ state: 'reconnecting', lostAt: start, nextTryAt: Date.now() + seconds * 1000 })
 const trying: LiveConnection = { state: 'reconnecting', lostAt: start, nextTryAt: null }
 const connected: LiveConnection = { state: 'connected' }
+
+function Page({ connection }: { connection: LiveConnection }) {
+  return <ConnectionBanner connection={connection} news={useConnectionNews(connection)}>The game closes soon.</ConnectionBanner>
+}
 
 describe('ConnectionBanner', () => {
   beforeEach(() => {
@@ -20,9 +25,8 @@ describe('ConnectionBanner', () => {
   const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 
   function show(first: LiveConnection) {
-    const view = render(<ConnectionBanner connection={first}>The game closes soon.</ConnectionBanner>)
-    return (next: LiveConnection) =>
-      view.rerender(<ConnectionBanner connection={next}>The game closes soon.</ConnectionBanner>)
+    const view = render(<Page connection={first} />)
+    return (next: LiveConnection) => view.rerender(<Page connection={next} />)
   }
 
   it('says nothing while the first connection is made and works', () => {

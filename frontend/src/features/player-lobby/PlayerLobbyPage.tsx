@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { Hourglass, RotateCw } from 'lucide-react'
 import { Link, Navigate } from 'react-router'
-import type { PlayerLobbyResponse } from '@/api/generated/models'
 import { CenteredMessage } from '@/components/session/CenteredMessage'
 import { ConnectionBanner } from '@/components/session/ConnectionBanner'
 import { PlayerPage } from '@/components/session/PlayerPage'
+import { useConnectionNews } from '@/components/session/useConnectionNews'
 import { WaitingDots } from '@/components/session/WaitingDots'
 import { Button } from '@/components/ui/button'
 import { loadRoundEarly } from '@/features/player-round/load'
+import { AfterRounds } from './AfterRounds'
 import { LeaveGame } from './LeaveGame'
 import { RoundView } from './RoundView'
 import { usePlayerLobbyLive, type PlayerLiveClientFactory } from './usePlayerLobbyLive'
@@ -16,6 +17,7 @@ import { WaitingRoom } from './WaitingRoom'
 /** /lobby: the player's place in their game, found from the seat cookie, through every round, to the end of the game. */
 export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerLiveClientFactory }) {
   const { lobbyQuery, connection, status, leftGame, showLeft, openOtherGame, clockOffsetMs } = usePlayerLobbyLive(connectLive)
+  const connectionNews = useConnectionNews(connection)
   const lobby = status === 'joinedAnother' ? undefined : lobbyQuery.data
   useEffect(loadRoundEarly, [])
 
@@ -29,7 +31,7 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
   const notices = playing ? (
     <>
       {lobby.closesAt ? <HostAwayNotice until={lobby.closesAt} inRound={lobby.state === 'IN_ROUND'} /> : null}
-      <ConnectionBanner connection={connection} />
+      <ConnectionBanner connection={connection} news={connectionNews} />
     </>
   ) : null
 
@@ -39,8 +41,10 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
     return <RoundView key={running.roundNumber} lobby={lobby} round={running} connected={connection.state === 'connected'} notices={notices} clockOffsetMs={clockOffsetMs} />
   }
 
+  if (status === 'seated' && lobby && lobby.state !== 'LOBBY') return <AfterRounds lobby={lobby} notices={notices} />
+
   return (
-    <PlayerPage title={lobby?.title} tools={playing && lobby.state === 'LOBBY' ? <LeaveGame onLeft={showLeft} /> : null} notices={notices}>
+    <PlayerPage title={lobby?.title} tools={playing ? <LeaveGame onLeft={showLeft} /> : null} notices={notices}>
       {status === 'removed' ? (
         <CenteredMessage>
           <h1 className="text-2xl font-semibold text-balance">The host removed you from this game</h1>
@@ -52,7 +56,7 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
           <Button className="h-12 px-6 text-base" onClick={openOtherGame}>Go to your game</Button>
         </CenteredMessage>
       ) : lobby ? (
-        <Stage lobby={lobby} />
+        <WaitingRoom lobby={lobby} />
       ) : lobbyQuery.isError ? (
         <CenteredMessage>
           <p role="alert" className="text-base font-medium text-destructive">This game couldn&apos;t be loaded.</p>
@@ -68,46 +72,6 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
       )}
     </PlayerPage>
   )
-}
-
-/** Everything but a round that is on. */
-function Stage({ lobby }: { lobby: PlayerLobbyResponse }) {
-  if (lobby.state === 'LOBBY') return <WaitingRoom lobby={lobby} />
-  if (lobby.state === 'FINISHED') {
-    return (
-      <CenteredMessage>
-        <h1 className="text-3xl font-semibold tracking-tight">This game has ended</h1>
-        <p className="text-base text-pretty text-muted-foreground">
-          {whyItEnded(lobby)}
-        </p>
-        <Button asChild className="h-12 px-6 text-base"><Link to="/join">Join another game</Link></Button>
-      </CenteredMessage>
-    )
-  }
-  const ended = lobby.rounds.filter(round => round.state === 'ENDED').map(round => round.roundNumber)
-  const next = lobby.rounds.find(round => round.state === 'PENDING')
-  return (
-    <CenteredMessage>
-      <h1 className="text-3xl font-semibold tracking-tight">Round {Math.max(1, ...ended)} finished</h1>
-      {next ? (
-        <p className="text-base text-muted-foreground">Round {next.roundNumber} starts soon<WaitingDots /></p>
-      ) : null}
-    </CenteredMessage>
-  )
-}
-
-function whyItEnded({ endReason, me }: PlayerLobbyResponse): string {
-  const thanks = `Thanks for playing, ${me.nickname}.`
-  switch (endReason) {
-    case 'HOST_LEFT':
-      return "The host didn't come back, so the game closed."
-    case 'ENDED_BY_HOST':
-      return `The host ended the game. ${thanks}`
-    case 'OPEN_TOO_LONG':
-      return 'This game was open for too long, so it closed.'
-    default:
-      return thanks
-  }
 }
 
 /** The server closes a game whose host stays away, but never cuts a running round short (FR-106, FR-109). */

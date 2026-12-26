@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { snapshotAt, visibleHistory } from './attempt'
 import { BoardFrame } from './BoardFrame'
+import { BoardNetwork } from './BoardNetwork'
 import { EdgeLegend } from './EdgeLegend'
 import type { FinalAnswer } from './finalAnswer'
 import { FinalAnswerEditor } from './FinalAnswerEditor'
@@ -16,8 +17,6 @@ import { phoneSheet } from './phoneSheet'
 import { Question } from './Question'
 import type { Board } from './useBoard'
 import { WrongAnswers } from './WrongAnswers'
-
-const FlowCanvas = lazy(() => import('./FlowCanvas').then(module => ({ default: module.FlowCanvas })))
 
 /**
  * The network with its editors and the list of moves, in a page as large as the window. The playground
@@ -88,8 +87,8 @@ export function GameBoard({ board, wrongAnswers, solution, result, listNote, ...
           </Dialog>
         )}
         board={(
-          <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">Opening your network…</div>}>
-            <FlowCanvas
+          <>
+            <BoardNetwork
               graph={graph} snapshot={snapshotAt(attempt, viewed ? viewed.step : attempt.head)} showZero={showZero} mode={shows}
               path={viewed ? viewedPath : move.path}
               locked={finished || viewed !== null} selectedNodes={solution?.sourceSide ?? answer.nodes} selectedEdges={solution?.cutEdges ?? answer.edges}
@@ -97,7 +96,7 @@ export function GameBoard({ board, wrongAnswers, solution, result, listNote, ...
               onEdge={shows === 'augment' ? move.tapEdge : id => answer.tapEdge(Number(id))}
             />
             {viewed ? <div aria-hidden className="pointer-events-none absolute inset-0 border-2 border-primary" /> : null}
-          </Suspense>
+          </>
         )}
         legend={<EdgeLegend network={shows === 'solved' ? 'solved' : shows === 'cut' ? 'original' : 'residual'} showZero={showZero} onShowZero={setShowZero} />}
         editor={(

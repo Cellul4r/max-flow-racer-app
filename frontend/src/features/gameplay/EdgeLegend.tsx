@@ -5,17 +5,21 @@ type Kind = 'forward' | 'backward' | 'available' | 'selected' | 'flow' | 'empty'
 
 /** What the lines on the board mean, and the choice to show edges with capacity 0. */
 export function EdgeLegend({ network, showZero, onShowZero }: {
-  /** The one that shows: the original one to choose the minimum cut, or also with the flow of a solved one. */
-  network: 'residual' | 'original' | 'solved'
-  showZero: boolean
-  onShowZero: (show: boolean) => void
+  /**
+   * The one that shows: the residual one, also while a move is played again, or the original one to choose
+   * the minimum cut, or with the flow, or with both once it is solved.
+   */
+  network: 'residual' | 'replay' | 'original' | 'flow' | 'solved'
+  /** Without it there is no such choice. */
+  showZero?: boolean
+  onShowZero?: (show: boolean) => void
 }) {
-  if (network !== 'residual') {
+  if (network === 'original' || network === 'flow' || network === 'solved') {
     return (
       <>
         <Entry kind="forward">Original edge</Entry>
-        <Entry kind="selected">{network === 'solved' ? 'Minimum cut' : 'Selected cut edge'}</Entry>
-        {network === 'solved' ? <Entry kind="flow">Your flow</Entry> : null}
+        {network === 'flow' ? null : <Entry kind="selected">{network === 'solved' ? 'Minimum cut' : 'Selected cut edge'}</Entry>}
+        {network === 'original' ? null : <Entry kind="flow">Your flow</Entry>}
       </>
     )
   }
@@ -23,12 +27,12 @@ export function EdgeLegend({ network, showZero, onShowZero }: {
     <>
       <Entry kind="forward">Forward edge</Entry>
       <Entry kind="backward">Backward edge</Entry>
-      <Entry kind="available">Available next</Entry>
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm md:ml-auto md:text-[13px]">
+      <Entry kind={network === 'replay' ? 'flow' : 'available'}>{network === 'replay' ? 'Your flow' : 'Available next'}</Entry>
+      {onShowZero ? <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm md:ml-auto md:text-[13px]">
         <input type="checkbox" className="size-4 cursor-pointer accent-primary" checked={showZero} onChange={event => onShowZero(event.target.checked)} />
         <EdgeLine kind="empty" />
         Show edges with capacity 0
-      </label>
+      </label> : null}
     </>
   )
 }

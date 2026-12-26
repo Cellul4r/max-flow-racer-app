@@ -13,6 +13,7 @@ import { GameBoard } from '@/features/gameplay/GameBoard'
 import { MODES } from '@/features/gameplay/moves'
 import type { Mode } from '@/features/gameplay/moves'
 import { Question } from '@/features/gameplay/Question'
+import { ReplayBoard } from '@/features/gameplay/ReplayBoard'
 import { useBoard } from '@/features/gameplay/useBoard'
 import { cn } from '@/lib/utils'
 import { network } from './network'
@@ -78,6 +79,7 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
   const finished = attempt.status !== 'SOLVING'
   // The mode to start over in, while the player is asked about it.
   const [restart, setRestart] = useState<Mode | null>(null)
+  const [replay, setReplay] = useState<'open' | 'closed' | null>(null)
   const board = useBoard(attempt, {
     saveMove: move => take(submitMove(attempt, move)),
     undo: () => take(undo(attempt)),
@@ -102,6 +104,7 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
     onChange(newPractice(graph, next))
     board.clear()
     setRestart(null)
+    setReplay(null)
   }
 
   // A solved network is over, and a time alone is not worth a question.
@@ -121,6 +124,7 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
     <ModeSwitch mode={mode} onChange={next => { after?.(); if (next !== mode) askToStartOver(next) }} />
   )
 
+  if (replay === 'open') return <ReplayBoard attempt={attempt} onClose={() => setReplay('closed')} />
   return (
     <>
       <GameBoard
@@ -150,7 +154,12 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
           </>
         )}
         solution={solution}
-        result={<PracticeResult attempt={attempt} stopwatch={stopwatch} onAgain={() => startOver(mode)} onNew={() => onNewNetwork(false)} />}
+        result={(
+          <PracticeResult
+            attempt={attempt} stopwatch={stopwatch} replayed={replay === 'closed'}
+            onAgain={() => startOver(mode)} onNew={() => onNewNetwork(false)} onReplay={() => setReplay('open')}
+          />
+        )}
         listNote={<p className="text-[13px] text-muted-foreground">{KEPT}</p>}
       />
       <Question

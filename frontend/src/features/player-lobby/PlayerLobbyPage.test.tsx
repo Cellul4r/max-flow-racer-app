@@ -69,6 +69,7 @@ function Join() {
 function startRound() {
   const attempt = roundServer({ graph: ruleExamples.graph })
   server.use(http.get(`${testOrigin}/api/seats/me/rounds/1/attempt`, () => HttpResponse.json(attempt.view())))
+  return attempt
 }
 
 const serve = (get: () => Response) => server.use(http.get(`${testOrigin}/api/seats/me`, get))
@@ -140,6 +141,21 @@ describe('PlayerLobbyPage', () => {
     live.connection({ state: 'connected' })
     expect(screen.getAllByText('Reconnected')).not.toHaveLength(0)
     expect(screen.queryByText(/Connection lost/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['in the lobby', () => lobby()],
+    ['during a round', () => lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE'), lobby().rounds[1]] })],
+  ])('says it is back, also when the round ended meanwhile: lost %s', async (_, before) => {
+    startRound()
+    const live = await open(before())
+    live.connection(dropped())
+    expect(await screen.findByText(/reconnecting in/)).toBeInTheDocument()
+    serve(() => HttpResponse.json(lobby({ state: 'BETWEEN_ROUNDS', rounds: [round(-480_000, 'ENDED'), lobby().rounds[1]] })))
+    live.connection({ state: 'connected' })
+    live.connected()
+    expect(await screen.findByRole('heading', { name: 'Round 1 finished' })).toBeInTheDocument()
+    expect(screen.getByTestId('connection-banner')).toHaveTextContent('Reconnected')
   })
 
   it('keeps showing the network while the connection is lost', async () => {
@@ -351,6 +367,136 @@ describe('PlayerLobbyPage', () => {
     live.event(type, { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [], standings: [] })
     expect(await screen.findByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Join another game' })).toHaveAttribute('href', '/join')
+  })
+
+  describe('watching a replay', () => {
+    const { graph, moves } = ruleExamples
+    const ended = (roundNumber: number): RoundProgressResponse => ({ ...round(-480_000, 'ENDED'), roundNumber })
+    const between = lobby({ state: 'BETWEEN_ROUNDS', rounds: [ended(1), lobby().rounds[1]] })
+
+    /** What the player did in a round that is over. */
+    function played(roundNumber: number, ...names: string[]) {
+      const attempt = roundServer({ graph })
+      for (const name of names) attempt.elsewhere('moves', { move: moves[name] })
+      server.use(http.get(`${testOrigin}/api/seats/me/rounds/${roundNumber}/attempt`, () => HttpResponse.json(attempt.view())))
+      return attempt
+    }
+    const watch = () => screen.findByRole('button', { name: 'Watch replay' })
+    const replay = () => screen.findByRole('region', { name: 'Replay' })
+    // Phones and computers have a "Close" each, and CSS shows one of them.
+    const close = () => userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
+
+    it('is there between rounds, plays my moves of the round that just ended, and leads back', async () => {
+      played(1, 'S-2-T', 'S-3-T').elsewhere('undo')
+      await open(between)
+      await userEvent.click(await watch())
+      expect(within(await replay()).getByRole('heading', { name: 'Move 1 of 1' })).toBeInTheDocument()
+      expect(screen.getByRole('banner')).toHaveTextContent('Replay of round 1')
+      expect(screen.queryByText('Graph basics')).not.toBeInTheDocument()
+
+      await close()
+      expect(screen.getByRole('heading', { name: 'Round 1 finished' })).toBeInTheDocument()
+      expect(await watch()).toHaveFocus()
+    })
+
+    it('has the last move, even if its answer never reached this page', async () => {
+      const attempt = startRound()
+      const running = lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE'), lobby().rounds[1]] })
+      const live = await open(running)
+      await screen.findByRole('list', { name: 'Move history' })
+      attempt.elsewhere('moves', { move: moves['S-2-T'] })
+      serve(() => HttpResponse.json(between))
+      live.event('ROUND_ENDED', { roundNumber: 1 })
+      expect(await watch()).toBeInTheDocument()
+    })
+
+    it('closes when the next countdown starts, and stays closed after that round', async () => {
+      played(1, 'S-2-T')
+      played(2, 'S-3-T')
+      const live = await open(between)
+      await userEvent.click(await watch())
+      await replay()
+
+      const second = { ...round(5_000), roundNumber: 2 }
+      serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [ended(1), second] })))
+      live.event('COUNTDOWN_STARTED', second)
+      expect(await screen.findByText('Round 2 starts in')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Replay' })).not.toBeInTheDocument()
+
+      serve(() => HttpResponse.json(lobby({ state: 'BETWEEN_ROUNDS', rounds: [ended(1), ended(2), { ...lobby().rounds[1], roundNumber: 3 }] })))
+      live.event('ROUND_ENDED', { roundNumber: 2 })
+      expect(await screen.findByRole('heading', { name: 'Round 2 finished' })).toBeInTheDocument()
+      expect(await watch()).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Replay' })).not.toBeInTheDocument()
+    })
+
+    it('goes on when the game ends meanwhile, and shows the messages of the game before that', async () => {
+      played(1, 'S-2-T')
+      const live = await open(between)
+      await userEvent.click(await watch())
+      await replay()
+      live.connection({ state: 'reconnecting', lostAt: Date.now(), nextTryAt: Date.now() + 4_000 })
+      expect(screen.getAllByText(/Connection lost/)).not.toHaveLength(0)
+
+      serve(() => HttpResponse.json(lobby({ state: 'FINISHED', endReason: 'ENDED_BY_HOST', rounds: [ended(1), lobby().rounds[1]] })))
+      live.event('GAME_FINISHED', { sessionId: 10, title: 'Graph basics', state: 'FINISHED', endedRounds: [1], standings: [] })
+      await waitFor(() => expect(screen.queryByText(/Connection lost/)).not.toBeInTheDocument())
+      expect(await replay()).toBeInTheDocument()
+      await close()
+      expect(screen.getByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    })
+
+    it('offers every round with a move after the game', async () => {
+      played(1, 'S-2-T')
+      played(2)
+      played(3, 'S-2-T', 'S-3-T')
+      await open(lobby({ state: 'FINISHED', endReason: 'COMPLETED', rounds: [ended(1), ended(2), ended(3)] }))
+      const replays = await screen.findByRole('group', { name: 'Watch your replays' })
+      await waitFor(() => expect(within(replays).getAllByRole('button').map(button => button.textContent)).toEqual(['Round 1', 'Round 3']))
+
+      await userEvent.click(within(replays).getByRole('button', { name: 'Round 3' }))
+      expect(within(await replay()).getByRole('heading', { name: 'Move 1 of 2' })).toBeInTheDocument()
+      await close()
+      expect(await screen.findByRole('button', { name: 'Round 3' })).toHaveFocus()
+      expect(screen.getByRole('link', { name: 'Join another game' })).toBeInTheDocument()
+    })
+
+    it('is one button after a game with one round', async () => {
+      played(1, 'S-2-T')
+      await open(lobby({ state: 'FINISHED', endReason: 'COMPLETED', rounds: [ended(1)] }))
+      expect(await watch()).toBeInTheDocument()
+      expect(screen.queryByText('Watch your replays')).not.toBeInTheDocument()
+    })
+
+    it('is not there without a move, or when the moves cannot be loaded', async () => {
+      const reads: string[] = []
+      server.events.on('response:mocked', ({ request }) => reads.push(new URL(request.url).pathname))
+      played(1)
+      server.use(http.get(`${testOrigin}/api/seats/me/rounds/2/attempt`, () => HttpResponse.json({ message: 'no' }, { status: 401 })))
+      await open(lobby({ state: 'FINISHED', endReason: 'COMPLETED', rounds: [ended(1), ended(2)] }))
+      await waitFor(() => expect(reads.filter(path => path.endsWith('/attempt'))).toHaveLength(2))
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+      server.events.removeAllListeners()
+      expect(screen.queryByRole('button', { name: /replay|Round/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'This game has ended' })).toBeInTheDocument()
+    })
+
+    it('shows no moves of another game played in the same tab', async () => {
+      played(1, 'S-2-T')
+      const live = await open(between)
+      await watch()
+      // Round 1 of the new game has no move of mine.
+      let answer = () => {}
+      server.use(http.get(`${testOrigin}/api/seats/me/rounds/1/attempt`, () => new Promise<Response>(resolve => {
+        answer = () => resolve(HttpResponse.json(roundServer({ graph }).view()))
+      })))
+      serve(() => HttpResponse.json({ ...between, sessionId: 11, title: 'Second game' }))
+      live.refuse('no seat')
+      await userEvent.click(await screen.findByRole('button', { name: 'Go to your game' }, { timeout: 3000 }))
+      expect(await screen.findByText('Second game')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Watch replay' })).not.toBeInTheDocument()
+      act(() => answer())
+    })
   })
 
   describe('leaving the lobby', () => {

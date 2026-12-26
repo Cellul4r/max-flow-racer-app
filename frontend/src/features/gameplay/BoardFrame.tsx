@@ -73,7 +73,7 @@ export function BoardFrame({ title, longTitle, mode, timer, notice, menu, tools,
           <Link to="/" aria-label="MaxFlow Racer home" className={cn(logo, 'outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50')}><LogoWords /></Link>
         ) : <span className={logo}><LogoWords /></span>}
         <span aria-hidden className="hidden h-5 w-px shrink-0 bg-border md:block md:max-[819px]:group-has-[[data-testid=timer]>button]/bar:hidden" />
-        <h1 className={cn('shrink-0 text-[15px] leading-5 font-semibold whitespace-nowrap md:text-base md:font-medium md:text-muted-foreground', menu ? roomForTitle : 'max-[359px]:sr-only')}>
+        <h1 className={cn('shrink-0 text-[15px] leading-5 font-semibold whitespace-nowrap md:text-base md:font-medium md:text-muted-foreground', menu ? roomForTitle : 'max-[359px]:group-has-[[data-testid=timer]:not(:empty)]/bar:sr-only')}>
           <span className={cn(longTitle && 'md:hidden')}>{title}</span>
           {longTitle ? <span className="max-md:hidden">{longTitle}</span> : null}
         </h1>

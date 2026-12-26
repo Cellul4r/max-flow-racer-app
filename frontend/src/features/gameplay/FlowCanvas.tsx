@@ -15,8 +15,8 @@ import { edgeKey, nodeName, oppositeEdge, residualEdges } from './residual'
 import type { ResidualEdge, Snapshot } from './residual'
 import { useTouchViewport, ZOOM } from './useTouchViewport'
 
-/** What the board is for: finding a path, giving the three parts of the final answer, or the flow of a solved network. */
-export type CanvasMode = 'augment' | 'flow' | 'reachable' | 'cut' | 'solved'
+/** What the board is for: finding a path, giving the three parts of the final answer, the flow of a solved network, or a move played again. */
+export type CanvasMode = 'augment' | 'flow' | 'reachable' | 'cut' | 'solved' | 'replay'
 type Size = { width: number; height: number }
 
 const nodeTypes = { board: BoardNode }
@@ -38,7 +38,7 @@ const FINGER = 22
  * The network to play on, as large as fits in its frame. The player pans it with one finger or the
  * mouse, and zooms with two fingers or the buttons.
  */
-export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, locked = false, selectedNodes = [], selectedEdges = [], onNode, onEdge }: {
+export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, changed = [], locked = false, selectedNodes = [], selectedEdges = [], onNode, onEdge }: {
   graph: Graph
   snapshot: Snapshot
   /** Also show edges with capacity 0. */
@@ -46,6 +46,8 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
   mode?: CanvasMode
   /** The path so far, empty with only S on it, or null before the player starts one. Or the path of the move they look at. */
   path: ResidualEdge[] | null
+  /** The keys of the residual edges whose new numbers pop once. */
+  changed?: string[]
   /** Nothing can be chosen: the attempt is over, or the player looks at an earlier move. */
   locked?: boolean
   selectedNodes?: number[]
@@ -85,8 +87,9 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
   }, [waiting, graph.source])
 
   const originalView = mode === 'cut' || mode === 'solved'
-  const onPath = mode === 'augment' ? path : null
-  const chosenNodes = mode === 'augment' ? (path ? pathNodes(graph, path) : []) : selectedNodes
+  const pathShows = mode === 'augment' || mode === 'replay'
+  const onPath = pathShows ? path : null
+  const chosenNodes = pathShows ? (path ? pathNodes(graph, path) : []) : selectedNodes
   const next = onPath && !locked ? nextEdges(graph, snapshot, onPath) : []
 
   const nodes: DrawnNode[] = (layout?.nodes ?? []).map(({ id, label, role, x, y }) => ({
@@ -102,7 +105,7 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
       label,
       role,
       chosen: chosenNodes.includes(id),
-      current: mode === 'augment' && chosenNodes.at(-1) === id,
+      current: pathShows && chosenNodes.at(-1) === id,
       available: next.some(edge => edge.to === id),
       disabled: locked || (mode !== 'augment' && (mode !== 'reachable' || id === graph.source)),
       reachable: mode === 'reachable',
@@ -132,7 +135,8 @@ export function FlowCanvas({ graph, snapshot, showZero, mode = 'augment', path, 
           chosen: originalView ? selectedEdges.includes(edge.edge) : !!onPath?.some(({ key }) => key === edge.key),
           available: next.some(({ key }) => key === edge.key),
           // What goes through an edge is what could go back.
-          flowing: mode === 'solved' && snapshot[edgeKey(oppositeEdge(edge))] > 0,
+          flowing: mode === 'solved' ? snapshot[edgeKey(oppositeEdge(edge))] > 0 : mode === 'replay' && !!onPath?.some(({ key }) => key === edge.key),
+          pops: changed.includes(edge.key),
           disabled: locked || (mode !== 'augment' && mode !== 'cut'),
         },
       }

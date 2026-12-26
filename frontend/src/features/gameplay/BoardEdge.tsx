@@ -21,6 +21,8 @@ export type DrawnEdge = Edge<{
   available: boolean
   /** The player's flow is shown travelling along it. */
   flowing: boolean
+  /** Its number has just changed in a replay. */
+  pops: boolean
   disabled: boolean
 }, 'board'>
 
@@ -31,7 +33,7 @@ export type DrawnEdge = Edge<{
  */
 export const BoardEdge = memo(function BoardEdge({ id, data }: EdgeProps<DrawnEdge>) {
   if (!data) return null
-  const { line: { curve, label }, from, to, capacity, backward, original, chosen, available, flowing, disabled } = data
+  const { line: { curve, label }, from, to, capacity, backward, original, chosen, available, flowing, pops, disabled } = data
   const empty = capacity === 0
   // The line stops inside its arrowhead, so a thick one doesn't stick out past the tip.
   const shaft = trimmed(curve, { center: curve.from, radius: 0 }, { center: curve.to, radius: 6 })
@@ -89,6 +91,7 @@ export const BoardEdge = memo(function BoardEdge({ id, data }: EdgeProps<DrawnEd
               (chosen || available) && 'border-2 border-current',
               (chosen || available) && !backward && 'bg-accent text-primary',
               available && 'border-dashed font-bold',
+              pops && 'motion-safe:animate-tile-pop',
             )}
           >
             {capacity}

@@ -60,6 +60,14 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 - The colors of the last minute and the last 10 seconds, and 0:00 in the middle of a move.
 - The fields above a phone's keyboard under a message, a move with the keyboard alone, and one by touch.
 
+`replay.spec.ts` covers "Watch replay", after practice and, with a simulated server, in a real game:
+
+- Every move and the end at 320px, 390px, 768px, and 1440px in both themes, with the network where the result had it.
+- Playing by itself, in real time: the path from S to T, then the new numbers and the total, about 2 seconds for each move.
+- The longest path of a Hard network on the smallest phone, and dots on a backward edge.
+- Less motion, the keyboard alone, and by touch.
+- Between two rounds until the next countdown, with a wrong Challenge number as it was typed, and every round after the game.
+
 `openBoard(page, graph)` in `board.ts` opens another network by leaving it in the tab's saved practice, as a player would.
 
 `theme.spec.ts` checks both palettes at 320px, 390px, 768px, and 1440px: the contrast of every text in all three steps of a move, a mistake, every step of the final answer, its summary, a wrong and a right one, the timer and the window for a new network, and a phone's menu, moves and legend, arrowhead fills, primary hover/pressed states, the borders of focused and wrong fields, questions, restrained hover feedback, and live theme changes without losing Challenge entries or final answers. Chromium captures representative light/dark phone and desktop screenshots in its test output directories.

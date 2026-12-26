@@ -1968,6 +1968,7 @@
         "Board layout (owner, 2026-12-23): on phones the network runs from S at the top to T at the bottom, on wider screens from left to right. The bottom sheet is small while the player picks a path, because the graph is the input then, and grows for the bottleneck and residual steps. The Stitch mockups (player-gameplay-guided, player-gameplay-challenge, final-answer-flow) are the starting point, with these differences: no 'Flow' total anywhere before the result, because the final answer's first step asks for it; no 'Valid' badge while picking a path, because nothing hints at correctness before a move is submitted; and always 'Forward edge' and 'Backward edge', never 'Fwd' and 'Rev'.",
         "After a right final answer in a real round (owner, 2026-12-23) the player sees 'You finished!' with their time and the round's time left until the round ends. Their solved board is hidden, so a neighbor can't copy it.",
         "Replay (owner, 2026-12-23): 'Watch replay' on the result plays the player's own moves, so they can look back at their solution and be proud of it. The playground offers it after a right final answer; a real round offers it only once the round has ended, to every player who made at least one move, finished or not. It shows the moves as the player entered them, with no right or wrong marks.",
+        "When a real game offers the replay (owner, 2026-12-26, WEB-7i): between rounds for the round that has just ended, and after the game for every round with a move. The next round starts by itself, so a long replay may be cut off by its countdown, but it can be watched again at the end. Easy and Medium networks usually need 2 to 4 moves, Hard ones 4 to 5, at 2 seconds each.",
         "Frontend skills for WEB-7 (owner, 2026-12-23: a great design without spending much context): each step loads only the skills named in it. WEB-7c is the one full design pass, and WEB-7d and WEB-7e follow it; the owner checks its screenshots (light and dark, phone and desktop) before WEB-7d starts. test-driven-development applies to every step.",
         "The lobby music is remembered in this browser, on or off and its volume (owner, 2026-12-23; localStorage mfr-lobby-music and mfr-lobby-volume), so a refresh or the next game's lobby goes on with it. Chrome plays no sound in a refreshed tab until it is clicked, so there the music starts at the host's first click anywhere, and the button says 'Music off' until then.",
         "No music button for players (owner, 2026-12-23): the lobby music plays only on the host's page. Many phones in one room would each play it at a slightly different moment.",
@@ -1991,7 +1992,6 @@
         "Duplicate stays hidden until GC-DUP is built.",
         "The join address shown in the host lobby (mfr.example/join in the mockups) waits for the deployment domain.",
         "Idea for later (owner, 2026-12-23): the host's big screen replays a player's solution, such as the round winner's, for the whole class. It needs a new backend endpoint and a rule about showing one player's solution to everyone.",
-        "WEB-7i: the next round now starts by itself 10 seconds after a round (WEB-11b), and the replay closes when its countdown starts, so a replay between rounds has time for about 5 moves. Decide whether to offer it between rounds, or only after the last round.",
         "WEB-11: during the last round the live ranking still shows the totals, so the class can guess the winner before the podium. Decide whether it should show only that round's points then, like a contest board that is frozen near the end."
       ],
       "userStories": [],
@@ -2245,7 +2245,7 @@
         {
           "id": "WEB-7",
           "title": "One game board: playground and real rounds",
-          "status": "in_progress",
+          "status": "done",
           "description": "One phone-first board for solving a round, used by the playground (/playground) and by a real round (/lobby, on the LS-5 endpoints), with a stopwatch for practice and a replay at the end. Built in steps WEB-7a to WEB-7i, one at a time; the playground keeps working after each one, and each ends with lint, build, the Vitest suite and its Playwright journeys. WEB-7a to WEB-7f don't touch host-session or player-lobby; WEB-7h and WEB-7i do. Not part of WEB-7: the host's live round page and the round and final results pages (LS-4g, LS-6), which are WEB-11. WEB-7 comes before the rest of WEB-11 (owner, 2026-12-24); the decisions say which files belong to which task.",
           "steps": [
             {
@@ -2375,14 +2375,16 @@
             {
               "id": "WEB-7i",
               "title": "Replay",
-              "status": "todo",
-              "description": "'Watch replay' on the playground's result and, in a real round, once the round has ended. No backend change: the attempt can still be read after its round ends. It reuses the start page's moving dots (NetworkDiagram's flow, animate-network-flow). Skill: frontend-design, for the motion only.",
+              "status": "done",
+              "description": "'Watch replay' on the playground's result and, in a real game, once a round has ended. No backend change: the attempt can still be read after its round ends, until the seat stops working. replay.ts (src/features/gameplay/) turns an attempt into a list of pictures, useReplay plays them, and ReplayBoard is the page, on the board's own drawing (FlowCanvas mode 'replay') and frame. In a real game player-round/WatchReplay has the buttons, and player-lobby/AfterRounds is the page between rounds and after the game.",
               "acceptanceCriteria": [
-                "The moves play in order, about 2 seconds each: the path lights up from S to T, dots travel along it, the numbers change to the ones the player entered, and the total grows by the bottleneck. It ends with the whole flow moving and the final total.",
-                "It plays once, with 'Pause', 'Previous', 'Next' and 'Play again'.",
-                "Undone moves are left out, and no move is marked right or wrong.",
-                "With reduced motion, each move is a still picture and the same buttons step through them.",
-                "In a real round it is offered to every player with at least one move, finished or not, never before the round ends, and it closes when the next round's countdown starts."
+                "The moves play in order, 2 seconds each: the path lights up from S to T with dots travelling along it, then the numbers change to the ones the player entered and the total grows by the bottleneck. It ends with the original network, dots on every edge that carries flow, and the final total.",
+                "It starts by itself and plays once. 'Previous' and 'Next' stop it at a whole move, 'Pause' and 'Play' stop it and go on, and at the end there is 'Play again'. 'Close' leads back to where the player was.",
+                "Undone moves are left out, and no move is marked right or wrong. A wrong Challenge number shows as it was typed, and the total adds up the bottlenecks the player typed.",
+                "With reduced motion it waits at the first move, each move is a still picture, and the same buttons work.",
+                "In a real game it is offered to every player with at least one move, finished or not, and never while a round runs: between rounds for the round that has just ended, and after the game for every round, also after a reload (owner, 2026-12-26). It closes when the next round's countdown starts. If the moves can't be loaded, there is no button.",
+                "The network keeps its place when the replay opens. It fits 320, 390, 768 and 1440px, also with the longest path of a Hard network, passes the contrast checks in light and dark, and works by touch and with the keyboard alone, without losing the focus (NFR-045).",
+                "Checked against a real backend with a game of two rounds."
               ]
             }
           ]
@@ -2561,7 +2563,7 @@
               "id": "WEB-11c",
               "title": "Round results on players' phones",
               "status": "todo",
-              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in its own file, player-lobby/RoundResults.tsx. It keeps the 'Watch replay' button of WEB-7i.",
+              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in its own file, player-lobby/RoundResults.tsx, on the page player-lobby/AfterRounds.tsx, which has the 'Watch replay' buttons of WEB-7i.",
               "acceptanceCriteria": [
                 "Between rounds the player's place in the game and total come first in large text ('You're in 3rd place'), then what the round gave them ('+780 points, solved in 2:12', or 'You didn't solve round 2'), then the full ranking with their line marked. They have about 10 seconds, so the first two fit on a 390px phone without scrolling, together with 'Round 3 starts soon'.",
                 "The round comes from ROUND_ENDED and, after a reload, from GET /api/seats/me/rounds/{n}/results; places and totals come from GET /api/seats/me/results. Results of another game played in the same tab are never shown. If they can't be loaded, the page still says that the round is over and the next one starts soon.",

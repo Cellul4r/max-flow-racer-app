@@ -23,7 +23,7 @@ Vite prints the development URL, normally `http://localhost:5173`.
 | --- | --- |
 | `/` | Introduction to MaxFlow Racer |
 | `/join` | Join a game with its PIN and a nickname. `/join?pin=042719` fills in the PIN; the QR code in the host lobby opens this link |
-| `/lobby` | The player's lobby with its Leave button, the countdown, and the round to play, found from the seat cookie |
+| `/lobby` | The player's lobby with its Leave button, the countdown, the round to play, and the replays of rounds that are over, found from the seat cookie |
 | `/playground` | Fixture-backed practice playground |
 | `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
 | `/host/sessions/:sessionId` | The projector lobby, then each round's network, countdown, live ranking, and the fastest player and changes in the top 5, after which the next round starts by itself, with End game and Exit in the top bar |
@@ -37,6 +37,14 @@ A round on `/lobby` uses the playground's board (`GameBoard.tsx` and `useBoard.t
 - A wrong Guided move opens the step the server names. The browser's copy of the rules only finds the field to mark, and never in Challenge Mode.
 - The time follows the server's clock. At 0:00 the board closes, also in the middle of a move, and the server ends the round about a second later.
 - After the right answer the network is gone and the player sees their time. The phone's screen stays on until then, if the browser can do it (it needs HTTPS, as in `dev:phone`).
+
+Once a round is over, the player can watch their own moves again (`WatchReplay.tsx`): between two rounds the one that has just ended, until the next countdown starts, and after the game every round in which they made a move. The attempt is read from the server once more, which gives it until one hour after the game.
+
+The replay itself is in `src/features/gameplay/`, because the playground has it too:
+
+- `replay.ts` turns an attempt into a list of pictures, without React or a clock. Undone moves are left out, and wrong Challenge numbers stay as they were typed. A move takes 2 seconds, however long its path is.
+- `useReplay.ts` turns the pages: play, pause, and whole moves with "Previous" and "Next". For players who want less motion it waits at the first move and shows each one as a still picture.
+- `ReplayBoard.tsx` is the page. It never says whether a move was right.
 
 To try it alone, start the database, the backend and the site, the last two each in a terminal of its own:
 
