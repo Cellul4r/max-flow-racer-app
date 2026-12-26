@@ -58,6 +58,23 @@ describe('HostSessionPage', () => {
     expect(screen.queryByRole('img', { name: /Network with/i })).not.toBeInTheDocument()
   })
 
+  it('enlarges the QR code in a modal dialog for the projector and closes cleanly', async () => {
+    server.use(
+      http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(baseSession)),
+      http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json([])),
+    )
+    const user = userEvent.setup()
+    renderLobby()
+
+    await user.click(await screen.findByRole('button', { name: 'Enlarge QR code' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Scan to join' })
+    expect(within(dialog).getByRole('img', { name: 'Large QR code to join with PIN 042719' })).toBeInTheDocument()
+    expect(within(dialog).getByText('042 719')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('toggles lobby music on and off from the projector header and hides it once round 1 starts', async () => {
     const startedAt = new Date(Date.now() + 5_000).toISOString()
     const deadlineAt = new Date(Date.now() + 485_000).toISOString()

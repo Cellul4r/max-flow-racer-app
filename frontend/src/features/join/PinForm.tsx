@@ -67,12 +67,12 @@ export function PinForm({ pin, error, checkAtOnce, onAccepted }: {
           placeholder="000000"
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? errorId('joinCode') : undefined}
-          className="h-16 text-center text-4xl font-bold tracking-[0.2em] tabular-nums placeholder:font-normal placeholder:text-muted-foreground/40 md:text-4xl"
+          className="h-16 text-center font-mono text-4xl font-bold tracking-[0.22em] tabular-nums placeholder:font-normal placeholder:text-muted-foreground/40 md:text-4xl"
         />
         <FieldError name="joinCode" message={message} />
       </div>
       {failure ? <p role="alert" className="text-sm font-medium text-destructive">{failure}</p> : null}
-      <Button type="submit" className="h-12 text-base" disabled={formState.isSubmitting}>
+      <Button type="submit" className="h-12 text-base active:scale-[0.98]" disabled={formState.isSubmitting}>
         {formState.isSubmitting ? 'Checking…' : 'Continue'}
       </Button>
     </form>

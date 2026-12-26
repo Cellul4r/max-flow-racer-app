@@ -356,15 +356,48 @@ html:has([data-board-page]) {
   animation: eq-bar 680ms ease-in-out infinite;
 }
 
-/* A dot of flow travelling along the edge between two waiting avatars. */
+/* Subtle neutral blueprint dot-grid connecting /join and lobbies to the cobalt .stage-arena. */
+.lobby-grid {
+  background-image: radial-gradient(circle, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.dark .lobby-grid {
+  background-image: radial-gradient(circle, rgba(232, 238, 249, 0.065) 1px, transparent 1px);
+}
+
+/* A dot of flow travelling along the edge between two waiting avatars using GPU transform. */
 @keyframes edge-flow {
-  0% { left: 0; opacity: 0; }
+  0% { transform: translateX(0); opacity: 0; }
   20%, 80% { opacity: 1; }
-  100% { left: calc(100% - 0.375rem); opacity: 0; }
+  100% { transform: translateX(calc(100% - 0.375rem)); opacity: 0; }
 }
 
 @utility animate-edge-flow {
   animation: edge-flow 1.8s ease-in-out infinite;
+}
+
+/* Playful spring squish-bounce when a player taps their own avatar in the waiting room. */
+@keyframes avatar-boop {
+  0% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.14, 0.88) rotate(-5deg); }
+  55% { transform: scale(0.94, 1.08) rotate(4deg); }
+  80% { transform: scale(1.03, 0.98) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@utility animate-avatar-boop {
+  animation: avatar-boop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes boop-bubble {
+  0% { opacity: 0; transform: translateY(6px) scale(0.88); }
+  14%, 82% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.95); }
+}
+
+@utility animate-boop-bubble {
+  animation: boop-bubble 1900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /*

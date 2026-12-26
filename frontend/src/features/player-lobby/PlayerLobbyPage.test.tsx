@@ -307,6 +307,34 @@ describe('PlayerLobbyPage', () => {
     await waitFor(() => expect(within(picker).getByRole('radio', { name: 'Min-Cut Goblin' })).toBeChecked())
   })
 
+  it('cycles playful boop quips when tapping your own avatar', async () => {
+    await open()
+    const mine = screen.getByRole('region', { name: 'You' })
+    const boopButton = within(mine).getByRole('button', { name: 'Boop 6-7 Node' })
+
+    await userEvent.click(boopButton)
+    expect(within(mine).getByText('6-7!')).toBeInTheDocument()
+
+    await userEvent.click(boopButton)
+    expect(within(mine).getByText('Stuck at 6.5 flow')).toBeInTheDocument()
+  })
+
+  it('picks a different random avatar with Random in the picker', async () => {
+    const saved: string[] = []
+    server.use(http.put(`${testOrigin}/api/seats/me/avatar`, async ({ request }) => {
+      const body = await request.json() as { avatar: string }
+      saved.push(body.avatar)
+      return HttpResponse.json({ ...lobby().me, avatar: body.avatar })
+    }))
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Change avatar' }))
+    const picker = await screen.findByRole('dialog', { name: 'Choose your avatar' })
+
+    await userEvent.click(within(picker).getByRole('button', { name: 'Random' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).not.toBe('CIRCLE')
+  })
+
   it('counts down when the host starts, then opens the network', async () => {
     const live = await open()
     startRound()
