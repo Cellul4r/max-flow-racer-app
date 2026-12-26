@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -264,7 +265,8 @@ class GameplayControllerTest {
                 new HistoryEntry(1, new StepId(1), FIRST_MOVE, true, false),
                 new HistoryEntry(2, new StepId(2), solution().get(1), false, true));
         when(getAttempt.execute(7, 15)).thenReturn(new PlayerAttemptView(3, AttemptStatus.SOLVING,
-                GameMode.GUIDED, network(), Optional.of(new StepId(1)), AFTER_FIRST_MOVE, history, 2));
+                GameMode.GUIDED, network(), Optional.of(new StepId(1)), AFTER_FIRST_MOVE, history, 2,
+                Optional.empty(), true));
 
         mvc.perform(get(ATTEMPT).cookie(SEAT))
                 .andExpect(status().isOk())
@@ -288,12 +290,27 @@ class GameplayControllerTest {
                                                {"edge": 2, "direction": "BACKWARD", "capacity": 2},
                                                {"edge": 5, "direction": "FORWARD", "capacity": 1},
                                                {"edge": 5, "direction": "BACKWARD", "capacity": 2}]}}],
-                         "incorrectFinalSubmissions": 2}
+                         "incorrectFinalSubmissions": 2, "finishedAt": null, "penaltiesEnabled": true}
                         """.formatted(AFTER_FIRST_MOVE_JSON, FIRST_MOVE_JSON), JsonCompareMode.STRICT));
 
         InOrder order = inOrder(findPlayerRound, getAttempt);
         order.verify(findPlayerRound).execute(Optional.of(TOKEN), 2);
         order.verify(getAttempt).execute(7, 15);
+    }
+
+    /** WEB-7g: after a reload "You finished!" still knows the time. */
+    @Test
+    void aFinishedAttemptSaysWhenThePlayerFinished() throws Exception {
+        seated();
+        when(getAttempt.execute(7, 15)).thenReturn(new PlayerAttemptView(4, AttemptStatus.VERIFIED_FINISHED,
+                GameMode.GUIDED, network(), Optional.of(new StepId(1)), AFTER_FIRST_MOVE, List.of(), 0,
+                Optional.of(Instant.parse("2026-12-26T09:03:41.250Z")), false));
+
+        mvc.perform(get(ATTEMPT).cookie(SEAT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("VERIFIED_FINISHED"))
+                .andExpect(jsonPath("$.finishedAt").value("2026-12-26T09:03:41.250Z"))
+                .andExpect(jsonPath("$.penaltiesEnabled").value(false));
     }
 
     @Test

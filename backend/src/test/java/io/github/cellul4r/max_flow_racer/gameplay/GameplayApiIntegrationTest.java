@@ -14,7 +14,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -145,17 +148,62 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This round has ended."));
 
-        attempt(alex, 1).andExpect(status().isOk())
+        String reloaded = body(attempt(alex, 1).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("VERIFIED_FINISHED"))
                 .andExpect(jsonPath("$.incorrectFinalSubmissions").value(1))
-                .andExpect(jsonPath("$.history", hasSize(alexRun.moves())));
-        mvc.perform(get("/api/seats/me/rounds/1/results").cookie(bo))
+                .andExpect(jsonPath("$.penaltiesEnabled").value(false))
+                .andExpect(jsonPath("$.history", hasSize(alexRun.moves()))));
+        String results = body(mvc.perform(get("/api/seats/me/rounds/1/results").cookie(bo))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.endReason").value("ALL_FINISHED"))
                 .andExpect(jsonPath("$.rows", hasSize(2)))
                 .andExpect(jsonPath("$.rows[*].status", everyItem(is("FINISHED"))))
                 .andExpect(jsonPath("$.rows[?(@.nickname == 'Alex')].wrongFinalAnswers").value(1))
-                .andExpect(jsonPath("$.rows[?(@.nickname == 'Bo')].wrongFinalAnswers").value(0));
+                .andExpect(jsonPath("$.rows[?(@.nickname == 'Bo')].wrongFinalAnswers").value(0)));
+        Duration alexTime = Duration.between(Instant.parse(JsonPath.read(body(lobby(alex)), "$.rounds[0].startedAt")),
+                Instant.parse(JsonPath.read(reloaded, "$.finishedAt")));
+        assertEquals(List.of(alexTime.toMillis()),
+                JsonPath.<List<Number>>read(results, "$.rows[?(@.nickname == 'Alex')].timeTakenMillis").stream()
+                        .map(Number::longValue).toList(),
+                "'You finished!' shows the same time as the results page");
+    }
+
+    /**
+     * WEB-7g: in a Challenge game with penalties a reload says so and counts
+     * the wrong final answer (FR-078, FR-083), but neither the attempt nor its
+     * moves say that the recorded move was wrong (FR-075).
+     */
+    @Test
+    void aChallengePlayerLearnsAboutPenaltiesButNotAboutAWrongMove() throws Exception {
+        Game game = launchGame(1, "CHALLENGE", true);
+        Cookie alex = seatCookie(join(game.pin(), "Alex").andReturn());
+        startRound(game, 1).andExpect(status().isOk());
+        skipTheCountdown(game, 1);
+        String start = body(attempt(alex, 1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.penaltiesEnabled").value(true))
+                .andExpect(jsonPath("$.finishedAt").isEmpty()));
+        FlowNetwork network = networkOf(start);
+        ReferenceAugmentation first = new ReferenceFlowAnalyzer().analyze(network).augmentations().get(0);
+
+        Position wrongMove = Position.of(body(move(alex, 1, Position.of(start),
+                moveJson(first, first.bottleneck() + 1, Position.of(start).snapshot())).andExpect(status().isOk())));
+        Set<Long> cut = network.edges().stream().filter(edge -> edge.from().equals(network.source()))
+                .map(edge -> edge.id().value()).collect(Collectors.toSet());
+        finalAnswer(alex, 1, answerBody(wrongMove, 1,
+                new Solved(1, Set.of(network.source().value()), cut, wrongMove, 1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SOLVING"));
+
+        Map<String, Object> reloaded = JsonPath.read(body(attempt(alex, 1).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SOLVING"))
+                .andExpect(jsonPath("$.incorrectFinalSubmissions").value(1))
+                .andExpect(jsonPath("$.penaltiesEnabled").value(true))
+                .andExpect(jsonPath("$.finishedAt").isEmpty())
+                .andExpect(jsonPath("$.history", hasSize(1)))), "$");
+        assertEquals(JsonPath.<Map<String, Object>>read(start, "$").keySet(), reloaded.keySet(),
+                "the same fields before and after a wrong move");
+        assertEquals(Set.of("number", "step", "move", "current", "undone"),
+                JsonPath.<Map<String, Object>>read(reloaded, "$.history[0]").keySet());
     }
 
     /**
@@ -194,7 +242,9 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(jsonPath("$.mode").value("GUIDED"))
                 .andExpect(jsonPath("$.head").isEmpty())
                 .andExpect(jsonPath("$.history", hasSize(0)))
-                .andExpect(jsonPath("$.incorrectFinalSubmissions").value(0)));
+                .andExpect(jsonPath("$.incorrectFinalSubmissions").value(0))
+                .andExpect(jsonPath("$.finishedAt").isEmpty())
+                .andExpect(jsonPath("$.penaltiesEnabled").value(false)));
         FlowNetwork network = networkOf(start);
         assertEquals(List.of("S"), JsonPath.read(start, "$.graph.nodes[?(@.id == %d)].label"
                 .formatted(network.source().value())));
@@ -244,6 +294,10 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
 
     /** A Guided game of {@code rounds} 5-minute rounds, launched by a host of its own. */
     private Game launchGame(int rounds) throws Exception {
+        return launchGame(rounds, "GUIDED", false);
+    }
+
+    private Game launchGame(int rounds, String mode, boolean penalties) throws Exception {
         long host = HOSTS.incrementAndGet();
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
@@ -254,10 +308,10 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
         MvcResult configuration = mvc.perform(post("/api/game-configurations").header(OWNER_HEADER, host)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                { "title": "Guided race", "description": null, "difficulty": "EASY",
-                                  "mode": "GUIDED", "penaltiesEnabled": false, "spectatingEnabled": false,
+                                { "title": "Friday race", "description": null, "difficulty": "EASY",
+                                  "mode": "%s", "penaltiesEnabled": %b, "spectatingEnabled": false,
                                   "rounds": [ %s ] }
-                                """.formatted(roundsJson)))
+                                """.formatted(mode, penalties, roundsJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
         MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)

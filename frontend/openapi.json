@@ -858,6 +858,11 @@
       },
       "PlayerAttemptResponse": {
         "properties": {
+          "finishedAt": {
+            "description": "When the server accepted the right final answer; null until then, and for a player whose round ended first",
+            "format": "date-time",
+            "type": "string"
+          },
           "graph": {
             "$ref": "#/components/schemas/Graph"
           },
@@ -882,6 +887,10 @@
               "CHALLENGE"
             ],
             "type": "string"
+          },
+          "penaltiesEnabled": {
+            "description": "Whether each incorrect final submission costs points in this game; always false in Guided Mode",
+            "type": "boolean"
           },
           "revision": {
             "format": "int64",
@@ -908,6 +917,7 @@
           "history",
           "incorrectFinalSubmissions",
           "mode",
+          "penaltiesEnabled",
           "revision",
           "snapshot",
           "status"

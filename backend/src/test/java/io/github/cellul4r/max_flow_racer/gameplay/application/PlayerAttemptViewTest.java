@@ -25,7 +25,7 @@ class PlayerAttemptViewTest {
     @Test
     void rejectsMissingParts() {
         assertThrows(IllegalArgumentException.class, () -> new PlayerAttemptView(1, AttemptStatus.SOLVING,
-                GameMode.GUIDED, null, Optional.empty(), START, List.of(), 0));
+                GameMode.GUIDED, null, Optional.empty(), START, List.of(), 0, Optional.empty(), false));
         assertThrows(IllegalArgumentException.class, () -> view(null, GameMode.GUIDED, Optional.empty(), START,
                 List.of()));
         assertThrows(IllegalArgumentException.class, () -> view(AttemptStatus.SOLVING, null, Optional.empty(),
@@ -36,14 +36,16 @@ class PlayerAttemptViewTest {
                 Optional.empty(), null, List.of()));
         assertThrows(IllegalArgumentException.class, () -> view(AttemptStatus.SOLVING, GameMode.GUIDED,
                 Optional.empty(), START, null));
+        assertThrows(IllegalArgumentException.class, () -> new PlayerAttemptView(1, AttemptStatus.SOLVING,
+                GameMode.GUIDED, network(), Optional.empty(), START, List.of(), 0, null, false));
     }
 
     @Test
     void rejectsANegativeRevisionOrCount() {
         assertThrows(IllegalArgumentException.class, () -> new PlayerAttemptView(-1, AttemptStatus.SOLVING,
-                GameMode.GUIDED, network(), Optional.empty(), START, List.of(), 0));
+                GameMode.GUIDED, network(), Optional.empty(), START, List.of(), 0, Optional.empty(), false));
         assertThrows(IllegalArgumentException.class, () -> new PlayerAttemptView(0, AttemptStatus.SOLVING,
-                GameMode.GUIDED, network(), Optional.empty(), START, List.of(), -1));
+                GameMode.GUIDED, network(), Optional.empty(), START, List.of(), -1, Optional.empty(), false));
     }
 
     @Test
@@ -60,6 +62,7 @@ class PlayerAttemptViewTest {
 
     private static PlayerAttemptView view(AttemptStatus status, GameMode mode, Optional<StepId> head,
             PlayerSnapshot snapshot, List<HistoryEntry> history) {
-        return new PlayerAttemptView(1, status, mode, network(), head, snapshot, history, 0);
+        return new PlayerAttemptView(1, status, mode, network(), head, snapshot, history, 0, Optional.empty(),
+                false);
     }
 }

@@ -515,12 +515,14 @@ class OpenApiContractTest extends PostgresContainerTest {
         String components = "$.components.schemas.";
         assertEquals(schemas + "Graph", JsonPath.read(docs, components + "PlayerAttemptResponse.properties.graph['$ref']"));
         assertEquals(Set.of("revision", "status", "mode", "graph", "snapshot", "history",
-                "incorrectFinalSubmissions"),
+                "incorrectFinalSubmissions", "penaltiesEnabled"),
                 Set.copyOf(JsonPath.<List<String>>read(docs, components + "PlayerAttemptResponse.required")));
+        assertEquals("date-time",
+                JsonPath.read(docs, components + "PlayerAttemptResponse.properties.finishedAt.format"));
         Map<String, Object> properties = JsonPath.read(docs, components + "PlayerAttemptResponse.properties");
-        for (String hidden : new String[] {"participantId", "roundId", "seatToken"}) {
-            assertEquals(false, properties.containsKey(hidden), "PlayerAttemptResponse must not expose " + hidden);
-        }
+        assertEquals(Set.of("revision", "status", "mode", "head", "graph", "snapshot", "history",
+                "incorrectFinalSubmissions", "finishedAt", "penaltiesEnabled"), properties.keySet(),
+                "no participant, round, or seat token, and nothing about whether a move is right (FR-075)");
         assertEquals(Set.of("clientActionId", "expectedRevision", "move"),
                 Set.copyOf(JsonPath.<List<String>>read(docs, components + "SubmitMoveRequest.required")));
         assertEquals("uuid", JsonPath.read(docs, components + "HistoryActionRequest.properties.clientActionId.format"));

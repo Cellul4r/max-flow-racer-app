@@ -22,6 +22,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerAtte
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundPenaltiesGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswerChecker;
@@ -39,8 +40,8 @@ import io.github.cellul4r.max_flow_racer.gameplay.infrastructure.persistence.rep
  * Picks the real class behind each gameplay port, builds the move rules once,
  * and hands them with the shared runner to the six player-action use cases,
  * next to the read of the player's attempt. The round lookup, the round door,
- * the round clock, the all-finished check, and the seat lookup come from
- * live-session's configuration, so gameplay never depends on live-session;
+ * the round clock, the penalty setting, the all-finished check, and the seat
+ * lookup come from live-session's configuration, so gameplay never depends on it;
  * live-session's end-round transaction uses the round's attempts from here.
  */
 @Configuration
@@ -99,8 +100,9 @@ public class GameplayConfiguration {
     /** The player's position after a reload, once the round has started; it only reads, so it gets no save role. */
     @Bean
     GetPlayerAttemptUseCase getPlayerAttemptUseCase(PlayerAttemptRepository attempts,
-            RoundProblemGateway roundProblems, ActiveRoundGateway rounds, Clock clock) {
-        return new GetPlayerAttemptUseCase(attempts, roundProblems, rounds, clock);
+            RoundProblemGateway roundProblems, ActiveRoundGateway rounds, RoundPenaltiesGateway penalties,
+            Clock clock) {
+        return new GetPlayerAttemptUseCase(attempts, roundProblems, rounds, penalties, clock);
     }
 
     /** The steps every player action shares; one repository serves both the load and the save role. */

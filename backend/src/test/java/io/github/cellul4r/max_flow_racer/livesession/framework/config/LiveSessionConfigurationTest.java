@@ -14,6 +14,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerFini
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundPenaltiesGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
@@ -78,6 +79,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaActiveRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaPlayerRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundPenaltiesAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
@@ -244,6 +246,15 @@ class LiveSessionConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(RoundProblemGateway.class)).isInstanceOf(JpaRoundProblemAdapter.class);
+        });
+    }
+
+    /** Gameplay's "do wrong final answers cost points?" is answered from live-session's games. */
+    @Test
+    void wiresTheJpaPenaltySettingForGameplay() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(RoundPenaltiesGateway.class)).isInstanceOf(JpaRoundPenaltiesAdapter.class);
         });
     }
 

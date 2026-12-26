@@ -12,12 +12,16 @@ import type { PlayerAttemptResponseStatus } from './playerAttemptResponseStatus'
 import type { ResidualCapacityResponse } from './residualCapacityResponse';
 
 export interface PlayerAttemptResponse {
+  /** When the server accepted the right final answer; null until then, and for a player whose round ended first */
+  finishedAt?: string;
   graph: Graph;
   /** The current step; null at Start */
   head?: number;
   history: HistoryEntryResponse[];
   incorrectFinalSubmissions: number;
   mode: PlayerAttemptResponseMode;
+  /** Whether each incorrect final submission costs points in this game; always false in Guided Mode */
+  penaltiesEnabled: boolean;
   revision: number;
   snapshot: ResidualCapacityResponse[];
   status: PlayerAttemptResponseStatus;

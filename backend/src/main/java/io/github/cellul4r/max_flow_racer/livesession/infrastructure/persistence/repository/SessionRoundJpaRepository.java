@@ -26,6 +26,10 @@ public interface SessionRoundJpaRepository extends JpaRepository<SessionRoundEnt
             """)
     Optional<RoundProblemRow> findProblemAndMode(long roundId);
 
+    /** Whether the round's game has penalties on, as one column; empty for an unknown round. */
+    @Query("SELECT s.penaltiesEnabled FROM SessionRoundEntity r JOIN r.session s WHERE r.id = :roundId")
+    Optional<Boolean> findPenaltiesEnabled(long roundId);
+
     /**
      * The round with a shared lock on its row until the transaction ends
      * (PostgreSQL: {@code SELECT ... FOR SHARE}). Shared locks do not wait for

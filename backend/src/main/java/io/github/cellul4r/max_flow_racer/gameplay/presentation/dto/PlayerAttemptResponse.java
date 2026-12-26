@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameplay.presentation.dto;
 
+import java.time.Instant;
 import java.util.List;
 
 import io.github.cellul4r.max_flow_racer.gameconfiguration.domain.GameMode;
@@ -22,13 +23,19 @@ public record PlayerAttemptResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Graph graph,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ResidualCapacityResponse> snapshot,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<HistoryEntryResponse> history,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int incorrectFinalSubmissions) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int incorrectFinalSubmissions,
+        @Schema(description = "When the server accepted the right final answer; null until then, and for a player "
+                + "whose round ended first")
+        Instant finishedAt,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Whether each incorrect final submission "
+                + "costs points in this game; always false in Guided Mode")
+        boolean penaltiesEnabled) {
 
     public static PlayerAttemptResponse from(PlayerAttemptView view) {
         return new PlayerAttemptResponse(view.revision(), view.status(), view.mode(),
                 view.head().map(StepId::value).orElse(null), Graph.from(view.network()),
                 ResidualCapacityResponse.from(view.snapshot()),
                 view.history().stream().map(HistoryEntryResponse::from).toList(),
-                view.incorrectFinalSubmissions());
+                view.incorrectFinalSubmissions(), view.finishedAt().orElse(null), view.penaltiesEnabled());
     }
 }

@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerFini
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.PlayerRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundAttemptsGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundDoorGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundPenaltiesGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.WrongFinalAnswerGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.game.GetGameSessionUseCase;
@@ -83,6 +84,7 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaActiveRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaPlayerRoundAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundPenaltiesAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundProblemAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.ParticipantJpaRepository;
@@ -367,6 +369,12 @@ public class LiveSessionConfiguration {
     @Bean
     ActiveRoundGateway activeRoundGateway(SessionRoundJpaRepository rounds) {
         return new JpaActiveRoundAdapter(rounds);
+    }
+
+    /** Gameplay's "do wrong final answers cost points?", answered from the round's game. */
+    @Bean
+    RoundPenaltiesGateway roundPenaltiesGateway(SessionRoundJpaRepository rounds) {
+        return new JpaRoundPenaltiesAdapter(rounds);
     }
 
     /** Gameplay's round door: attempt saves hold it open, and ending the round shuts it. */

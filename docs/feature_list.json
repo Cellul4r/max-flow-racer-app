@@ -2343,10 +2343,12 @@
             {
               "id": "WEB-7g",
               "title": "Finish time and penalties in the player's attempt (backend)",
-              "status": "todo",
-              "description": "GET /api/seats/me/rounds/{n}/attempt gains two fields the player's API doesn't have today: when the player finished, which 'You finished!' needs after a reload, and whether penalties are on, which 'Incorrect final submissions: 1 (−50 pts)' needs (FR-083). Both are already stored, so there is no migration. Skill: java-springboot.",
+              "status": "done",
+              "description": "GET /api/seats/me/rounds/{n}/attempt has two more fields: finishedAt, which 'You finished!' needs after a reload, and penaltiesEnabled, which 'Incorrect final submissions: 1 (−50 pts)' needs (FR-083). Both were already stored, so there is no migration. Gameplay asks for the penalty setting through a port of its own, RoundPenaltiesGateway, which livesession answers.",
               "acceptanceCriteria": [
-                "The attempt returns the finish time once it is VERIFIED_FINISHED and null before, and whether the game has penalties.",
+                "The attempt returns the finish time once it is VERIFIED_FINISHED and null before, and whether the game has penalties, also before the first move.",
+                "finishedAt minus the round's startedAt from GET /api/seats/me is the time on the results page. The final answer's own reply is unchanged, so the page reads the attempt again after it (WEB-7h).",
+                "The page works out the points shown from the rule: 50 for each wrong final answer, up to 250 (FR-078). The score itself still comes only from the server.",
                 "Nothing in the answer says whether a recorded move is right (FR-075).",
                 "./mvnw verify, api:sync, api:test and api:check pass."
               ]

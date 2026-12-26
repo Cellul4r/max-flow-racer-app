@@ -8,6 +8,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.application.exception.RoundNot
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.ActiveRoundGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptKey;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.LoadPlayerAttemptGateway;
+import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundPenaltiesGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblem;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.RoundProblemGateway;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.PlayerAttempt;
@@ -24,16 +25,18 @@ public final class GetPlayerAttemptUseCase {
     private final LoadPlayerAttemptGateway attempts;
     private final RoundProblemGateway roundProblems;
     private final ActiveRoundGateway rounds;
+    private final RoundPenaltiesGateway penalties;
     private final Clock clock;
 
     public GetPlayerAttemptUseCase(LoadPlayerAttemptGateway attempts, RoundProblemGateway roundProblems,
-            ActiveRoundGateway rounds, Clock clock) {
-        if (attempts == null || roundProblems == null || rounds == null || clock == null) {
+            ActiveRoundGateway rounds, RoundPenaltiesGateway penalties, Clock clock) {
+        if (attempts == null || roundProblems == null || rounds == null || penalties == null || clock == null) {
             throw new IllegalArgumentException("Attempt read dependencies must not be null");
         }
         this.attempts = attempts;
         this.roundProblems = roundProblems;
         this.rounds = rounds;
+        this.penalties = penalties;
         this.clock = clock;
     }
 
@@ -43,7 +46,8 @@ public final class GetPlayerAttemptUseCase {
         if (!rounds.hasStarted(roundId, clock.instant())) {
             throw new RoundNotStartedException();
         }
-        return PlayerAttemptView.of(savedOrStarting(new AttemptKey(roundId, participantId)));
+        PlayerAttempt attempt = savedOrStarting(new AttemptKey(roundId, participantId));
+        return PlayerAttemptView.of(attempt, penalties.hasPenalties(roundId));
     }
 
     /** The saved attempt, or the round's starting state, which is not saved; an unknown round is not found. */

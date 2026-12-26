@@ -5,6 +5,7 @@ import static io.github.cellul4r.max_flow_racer.gameplay.domain.GameplayFixtures
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -37,16 +38,18 @@ class GetPlayerAttemptUseCaseTest {
     private final InMemoryPlayerAttemptRepository attempts = new InMemoryPlayerAttemptRepository();
     private final InMemoryRoundProblems roundProblems = roundIn(GameMode.CHALLENGE);
     private final FakeActiveRoundGateway rounds = new FakeActiveRoundGateway();
+    private final FakeRoundPenaltiesGateway penalties = new FakeRoundPenaltiesGateway();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final GetPlayerAttemptUseCase useCase = new GetPlayerAttemptUseCase(attempts, roundProblems, rounds,
-            clock);
+            penalties, clock);
 
     @Test
     void beforeTheFirstActionShowsTheRoundsStartingStateAndStoresNothing() {
         PlayerAttemptView view = useCase.execute(PARTICIPANT, ROUND);
 
         assertEquals(new PlayerAttemptView(0, AttemptStatus.SOLVING, GameMode.CHALLENGE, network(),
-                Optional.empty(), PlayerSnapshot.initial(network()), List.of(), 0), view);
+                Optional.empty(), PlayerSnapshot.initial(network()), List.of(), 0,
+                Optional.empty(), false), view);
         assertEquals(Optional.empty(), attempts.stored(KEY), "reading starts nothing in storage");
         assertEquals(0, attempts.saves());
     }
@@ -81,17 +84,44 @@ class GetPlayerAttemptUseCaseTest {
     }
 
     @Test
-    void showsAFinishedAttemptsStatusAndWrongAnswerCount() {
+    void showsAFinishedAttemptsStatusFinishTimeAndWrongAnswerCount() {
+        Instant finish = NOW.minusSeconds(30);
         PlayerAttempt attempt = store(played(GameMode.GUIDED, solution().toArray(AugmentationMove[]::new)));
-        attempt.submitFinalAnswer(answer(attempt, WRONG_FLOW), CHECKER, NOW);
-        attempt.submitFinalAnswer(answer(attempt, RIGHT), CHECKER, NOW);
+        attempt.submitFinalAnswer(answer(attempt, WRONG_FLOW), CHECKER, finish.minusSeconds(60));
+        attempt.submitFinalAnswer(answer(attempt, RIGHT), CHECKER, finish);
 
         PlayerAttemptView view = useCase.execute(PARTICIPANT, ROUND);
 
         assertEquals(AttemptStatus.VERIFIED_FINISHED, view.status());
+        assertEquals(Optional.of(finish), view.finishedAt(), "when the answer was accepted, not when it is read");
         assertEquals(1, view.incorrectFinalSubmissions());
         assertEquals(GameMode.GUIDED, view.mode());
         assertEquals(attempt.revision(), view.revision());
+    }
+
+    /** WEB-7g: the player learns that they are not finished, and nothing about why (FR-075). */
+    @Test
+    void anAttemptStillBeingSolvedHasNoFinishTimeAlsoAfterAWrongAnswer() {
+        PlayerAttempt attempt = store(played(GameMode.CHALLENGE, C));
+        attempt.submitFinalAnswer(answer(attempt, WRONG_FLOW), CHECKER, NOW);
+
+        PlayerAttemptView view = useCase.execute(PARTICIPANT, ROUND);
+
+        assertEquals(AttemptStatus.SOLVING, view.status());
+        assertEquals(Optional.empty(), view.finishedAt());
+    }
+
+    /** WEB-7g, FR-078: known from the start, so the page can say it before the first wrong answer. */
+    @Test
+    void saysWhetherTheGameHasPenaltiesBeforeAndAfterTheFirstMove() {
+        assertFalse(useCase.execute(PARTICIPANT, ROUND).penaltiesEnabled());
+        penalties.on();
+        assertTrue(useCase.execute(PARTICIPANT, ROUND).penaltiesEnabled());
+
+        store(played(GameMode.CHALLENGE, A));
+
+        assertTrue(useCase.execute(PARTICIPANT, ROUND).penaltiesEnabled());
+        assertEquals(List.of(ROUND, ROUND, ROUND), penalties.asked());
     }
 
     @Test
@@ -113,6 +143,7 @@ class GetPlayerAttemptUseCaseTest {
         assertEquals("This round hasn't started yet.", exception.getMessage());
         assertEquals(0, attempts.loads(), "nothing is read for a round that hasn't started");
         assertEquals(0, roundProblems.lookups(), "the graph stays hidden");
+        assertEquals(List.of(), penalties.asked());
     }
 
     @Test
@@ -145,13 +176,15 @@ class GetPlayerAttemptUseCaseTest {
     @Test
     void rejectsMissingDependencies() {
         assertThrows(IllegalArgumentException.class,
-                () -> new GetPlayerAttemptUseCase(null, roundProblems, rounds, clock));
+                () -> new GetPlayerAttemptUseCase(null, roundProblems, rounds, penalties, clock));
         assertThrows(IllegalArgumentException.class,
-                () -> new GetPlayerAttemptUseCase(attempts, null, rounds, clock));
+                () -> new GetPlayerAttemptUseCase(attempts, null, rounds, penalties, clock));
         assertThrows(IllegalArgumentException.class,
-                () -> new GetPlayerAttemptUseCase(attempts, roundProblems, null, clock));
+                () -> new GetPlayerAttemptUseCase(attempts, roundProblems, null, penalties, clock));
         assertThrows(IllegalArgumentException.class,
-                () -> new GetPlayerAttemptUseCase(attempts, roundProblems, rounds, null));
+                () -> new GetPlayerAttemptUseCase(attempts, roundProblems, rounds, null, clock));
+        assertThrows(IllegalArgumentException.class,
+                () -> new GetPlayerAttemptUseCase(attempts, roundProblems, rounds, penalties, null));
     }
 
     private static SubmitFinalAnswer answer(PlayerAttempt attempt, FinalAnswer answer) {
