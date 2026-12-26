@@ -81,15 +81,27 @@ Each hash needs 19 MiB of memory, so at most 4 run at the same time and the othe
 
 ## Logging in
 
-Someone with an account logs in, and their browser keeps a login cookie (HOST-AUTH HA-2c). The host endpoints still read `X-Owner-Id` until HA-3, so a login does not change them yet.
+Someone with an account logs in, and their browser keeps a login cookie (HOST-AUTH HA-2). The host endpoints still read `X-Owner-Id` until HA-3, so a login does not change them yet.
 
 | Request | Answer |
 | --- | --- |
-| `POST /api/login` with the email and password | 200 with `{ "email": "ann@school.com" }` and the cookie. 401 when they don't belong together, without saying which one is wrong. 503 as above. |
-| `GET /api/accounts/me` | 200 with the email of whoever is logged in, or 401 |
+| `POST /api/login` with the email and password | 200 with the email, when the login ends, and the cookie. 401 when they don't belong together, without saying which one is wrong. 503 as above. |
+| `GET /api/accounts/me` | 200 with the same answer for whoever is logged in, or 401 |
+| `POST /api/login/extend` | 200 with the new end, or 401. Doing it again changes nothing. |
 | `POST /api/logout` | 204. This browser's login ends, and logins on other devices go on. |
 
 The cookie `__Host-mfr_login` holds the login's ID and a signature. Spring Session keeps the ID readable in the database (`spring_session`), but only a server that knows `LOGIN_COOKIE_SECRET` can make the signature, so an ID copied from the database can't be used. Its name and flags are in `LoginCookieConfiguration`.
+
+### How long a login lasts
+
+- **30 minutes without a request.** Every request of the browser starts them again, also one to a URL that needs no login.
+- **8 hours after the login**, however active the person is. They can extend this once, to 10 hours. Afterwards they log in again.
+
+The rules are in `LoginLifetime`, and `LoginTimeLimitFilter` checks them in front of every controller. The answer has what a page needs to warn in time; `canExtend` is `false` once the login was extended:
+
+```json
+{ "email": "ann@school.com", "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true, "serverTime": "2026-12-26T10:00:00Z" }
+```
 
 ### The secret
 
@@ -124,6 +136,26 @@ curl -i -b cookies.txt $API/accounts/me                        # 200, ann@school
 curl -i -b cookies.txt -c cookies.txt -X POST $API/logout      # 204, logged out
 curl -i -b cookies.txt $API/accounts/me                        # 401, Please log in first.
 rm cookies.txt
+```
+
+Nobody has to wait 8 hours to see a login end. Log in and extend the login, in the same terminal as above:
+
+```bash
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200, "canExtend":true
+curl -i -b cookies.txt -X POST $API/login/extend               # 200, "canExtend":false, ends 2 hours later
+```
+
+This command pretends that 8 more hours have passed for every login in your development database. Run it from the repository root:
+
+```bash
+docker compose --env-file .env.dev exec postgres sh -c \
+  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE spring_session SET creation_time = creation_time - 28800000"'
+```
+
+Then ask who is logged in. The extended login still answers 200. After running the command a second time it answers 401, and so does a login that wasn't extended after the first time:
+
+```bash
+curl -i -b cookies.txt $API/accounts/me
 ```
 
 ## Game configuration API

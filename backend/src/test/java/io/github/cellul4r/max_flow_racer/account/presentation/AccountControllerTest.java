@@ -2,7 +2,6 @@ package io.github.cellul4r.max_flow_racer.account.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -21,11 +20,9 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.error.EmailAlreadyUsedException;
 import io.github.cellul4r.max_flow_racer.account.application.error.InvalidRegistrationException;
-import io.github.cellul4r.max_flow_racer.account.application.error.NotLoggedInException;
 import io.github.cellul4r.max_flow_racer.account.application.error.PasswordHasherBusyException;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
@@ -33,7 +30,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.EmailProblem;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordProblem;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionHandler;
 
-/** Web layer only: the use cases are mocks, so no database, hashing or rules run here. */
+/** Web layer only: the use case is a mock, so no database, hashing or rules run here. */
 @WebMvcTest(AccountController.class)
 @Import({ApiExceptionHandler.class, AccountExceptionHandler.class})
 class AccountControllerTest {
@@ -45,9 +42,6 @@ class AccountControllerTest {
 
     @MockitoBean
     private RegisterAccountUseCase register;
-
-    @MockitoBean
-    private GetAccountUseCase getAccount;
 
     @Test
     void aNewAccountAnswers201WithOnlyItsEmail() throws Exception {
@@ -106,27 +100,8 @@ class AccountControllerTest {
     }
 
     @Test
-    void whoeverIsLoggedInGetsTheirEmail() throws Exception {
-        when(getAccount.execute(990_002)).thenReturn(ANN);
-
-        mvc.perform(get("/api/accounts/me").principal(() -> "990002"))
-                .andExpect(status().isOk())
-                .andExpect(content().json("{\"email\": \"ann@school.com\"}", JsonCompareMode.STRICT));
-    }
-
-    @Test
-    void aLoginWithoutAnAccountAnswers401() throws Exception {
-        when(getAccount.execute(990_003)).thenThrow(new NotLoggedInException());
-
-        mvc.perform(get("/api/accounts/me").principal(() -> "990003"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().json("{\"message\": \"Please log in first.\"}", JsonCompareMode.STRICT));
-    }
-
-    @Test
-    void needsItsUseCases() {
-        assertThrows(IllegalArgumentException.class, () -> new AccountController(null, getAccount));
-        assertThrows(IllegalArgumentException.class, () -> new AccountController(register, null));
+    void needsTheUseCase() {
+        assertThrows(IllegalArgumentException.class, () -> new AccountController(null));
     }
 
     private ResultActions postAccount(String body) throws Exception {

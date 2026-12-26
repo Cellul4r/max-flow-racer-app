@@ -3,9 +3,11 @@ package io.github.cellul4r.max_flow_racer.account.framework.config;
 import java.time.Clock;
 import java.time.Duration;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.session.web.http.SessionRepositoryFilter;
 
 import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
@@ -21,6 +23,7 @@ import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repo
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.Argon2PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.LimitedPasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.presentation.LoginSession;
+import io.github.cellul4r.max_flow_racer.account.presentation.LoginTimeLimitFilter;
 import io.github.cellul4r.max_flow_racer.account.presentation.NotLoggedInEntryPoint;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -54,8 +57,16 @@ public class AccountConfiguration {
     }
 
     @Bean
-    public LoginSession loginSession() {
-        return new LoginSession();
+    public LoginSession loginSession(Clock clock) {
+        return new LoginSession(clock);
+    }
+
+    /** After Spring Session, which finds the login, and before Spring Security, which asks who it is. */
+    @Bean
+    public FilterRegistrationBean<LoginTimeLimitFilter> loginTimeLimit(LoginSession loginSession) {
+        var filter = new FilterRegistrationBean<>(new LoginTimeLimitFilter(loginSession));
+        filter.setOrder(SessionRepositoryFilter.DEFAULT_ORDER + 1);
+        return filter;
     }
 
     @Bean

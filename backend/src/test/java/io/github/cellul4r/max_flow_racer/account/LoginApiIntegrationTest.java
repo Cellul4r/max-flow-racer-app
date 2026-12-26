@@ -3,12 +3,15 @@ package io.github.cellul4r.max_flow_racer.account;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -23,6 +26,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.jayway.jsonpath.JsonPath;
 
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 import jakarta.servlet.http.Cookie;
@@ -137,6 +142,101 @@ class LoginApiIntegrationTest extends PostgresContainerTest {
 
         whoIsLoggedIn(phone).andExpect(status().isUnauthorized());
         whoIsLoggedIn(laptop).andExpect(status().isOk());
+    }
+
+    @Test
+    void aLoginEndsAfterThirtyMinutesWithoutActivity() throws Exception {
+        register("idle@school.com");
+        Cookie login = logIn("idle@school.com");
+
+        letTimePass("idle@school.com", Duration.ofMinutes(29));
+        whoIsLoggedIn(login).andExpect(status().isOk());
+        letTimePass("idle@school.com", Duration.ofMinutes(30));
+        whoIsLoggedIn(login).andExpect(status().isUnauthorized());
+    }
+
+    /** Also to a URL that is open to everyone: the person is there, whatever their page asks for. */
+    @Test
+    void anyRequestStartsTheThirtyMinutesAgain() throws Exception {
+        register("active@school.com");
+        Cookie login = logIn("active@school.com");
+
+        letTimePass("active@school.com", Duration.ofMinutes(20));
+        mvc.perform(get("/api/join-codes/000000").cookie(login)).andExpect(status().isNotFound());
+        letTimePass("active@school.com", Duration.ofMinutes(20));
+
+        whoIsLoggedIn(login).andExpect(status().isOk());
+    }
+
+    @Test
+    void afterEightHoursAnActiveLoginEndsToo() throws Exception {
+        register("eight@school.com");
+        Cookie login = logIn("eight@school.com");
+        letActiveTimePass("eight@school.com", Duration.ofMinutes(7 * 60 + 59));
+        whoIsLoggedIn(login).andExpect(status().isOk());
+
+        letActiveTimePass("eight@school.com", Duration.ofMinutes(1));
+        MockHttpServletResponse answer = whoIsLoggedIn(login).andReturn().getResponse();
+
+        assertEquals(401, answer.getStatus());
+        assertEquals(0, answer.getCookie(COOKIE).getMaxAge());
+        assertEquals(List.of(), loginsOf("eight@school.com"));
+    }
+
+    @Test
+    void anExtendedLoginLastsTenHoursAndNoLonger() throws Exception {
+        register("ten@school.com");
+        Cookie login = logIn("ten@school.com");
+        letActiveTimePass("ten@school.com", Duration.ofMinutes(7 * 60 + 55));
+        mvc.perform(post("/api/login/extend").cookie(login))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.canExtend").value(false));
+
+        letActiveTimePass("ten@school.com", Duration.ofMinutes(2 * 60));
+        whoIsLoggedIn(login).andExpect(status().isOk());
+        mvc.perform(post("/api/login/extend").cookie(login)).andExpect(status().isOk());
+        letActiveTimePass("ten@school.com", Duration.ofMinutes(5));
+
+        whoIsLoggedIn(login).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void onlyALoginThatStillRunsCanBeExtended() throws Exception {
+        register("late@school.com");
+        Cookie login = logIn("late@school.com");
+        letActiveTimePass("late@school.com", Duration.ofHours(8));
+
+        mvc.perform(post("/api/login/extend").cookie(login)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/login/extend")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loggingInAgainGivesEightNewHours() throws Exception {
+        register("new-hours@school.com");
+        Cookie first = logIn("new-hours@school.com");
+        letActiveTimePass("new-hours@school.com", Duration.ofHours(7));
+
+        String answer = sent(login("new-hours@school.com", "blue-river7").cookie(first)).getContentAsString();
+
+        Duration left = Duration.between(Instant.parse(JsonPath.read(answer, "$.serverTime")),
+                Instant.parse(JsonPath.read(answer, "$.loginEndsAt")));
+        assertTrue(left.compareTo(Duration.ofHours(8)) <= 0 && left.compareTo(Duration.ofMinutes(479)) > 0,
+                "left: " + left);
+        assertEquals(true, JsonPath.read(answer, "$.canExtend"));
+    }
+
+    /** Nobody asked for anything in this time. Moves the login's times back, as Spring Session saved them. */
+    private void letTimePass(String email, Duration time) {
+        letActiveTimePass(email, time);
+        jdbc.update("""
+                UPDATE spring_session SET last_access_time = last_access_time - ?, expiry_time = expiry_time - ?
+                WHERE session_id = ?
+                """, time.toMillis(), time.toMillis(), loginsOf(email).getFirst());
+    }
+
+    /** The person was active all the time, so only the login's start is longer ago. */
+    private void letActiveTimePass(String email, Duration time) {
+        jdbc.update("UPDATE spring_session SET creation_time = creation_time - ? WHERE session_id = ?",
+                time.toMillis(), loginsOf(email).getFirst());
     }
 
     /** The IDs of an account's logins. They are saved under the account's ID: an email can be too long for the column. */

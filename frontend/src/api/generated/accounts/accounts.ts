@@ -28,6 +28,7 @@ import type {
   AccountResponse,
   ApiErrorResponse,
   LogInRequest,
+  LoginResponse,
   RegisterAccountRequest
 } from '../models';
 
@@ -147,11 +148,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 }
 
 /**
- * Who is logged in in this browser.
+ * Who is logged in in this browser, and until when.
  */
-export const getMyAccount = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AccountResponse> => {
+export const getMyAccount = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LoginResponse> => {
 
-  return apiFetch<AccountResponse>(getGetMyAccountUrl(),
+  return apiFetch<LoginResponse>(getGetMyAccountUrl(),
   {
     ...options,
     method: 'GET'
@@ -246,7 +247,7 @@ export const getLogInUrl = () => {
 /**
  * Logs in with an email and a password. The browser keeps the login in a cookie that it sends by itself. An earlier login of this browser ends.
  */
-export const logIn = async (logInRequest: LogInRequest, options?: Parameters<typeof apiFetch>[1]): Promise<AccountResponse> => {
+export const logIn = async (logInRequest: LogInRequest, options?: Parameters<typeof apiFetch>[1]): Promise<LoginResponse> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -262,7 +263,7 @@ export const logIn = async (logInRequest: LogInRequest, options?: Parameters<typ
     }
     return headers;
   };
-return apiFetch<AccountResponse>(getLogInUrl(),
+return apiFetch<LoginResponse>(getLogInUrl(),
   {
     ...options,
     method: 'POST',
@@ -318,6 +319,76 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getLogInMutationOptions(options), queryClient);
+    }
+    export const getExtendLoginUrl = () => {
+
+
+
+
+  return `/api/login/extend`
+}
+
+/**
+ * Makes this browser's login last 10 hours from its start instead of 8. Doing it again changes nothing.
+ */
+export const extendLogin = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LoginResponse> => {
+
+  return apiFetch<LoginResponse>(getExtendLoginUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getExtendLoginMutationKey = () => ['extendLogin'] as const;
+
+export const getExtendLoginMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extendLogin>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof extendLogin>>, TError,void, TContext> => {
+
+const mutationKey = getExtendLoginMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof extendLogin>>, void> = () => {
+
+
+          return  extendLogin(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExtendLoginMutationResult = NonNullable<Awaited<ReturnType<typeof extendLogin>>>
+
+    export type ExtendLoginMutationError = ErrorType<ApiErrorResponse>
+
+
+    export const useExtendLogin = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof extendLogin>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof extendLogin>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getExtendLoginMutationOptions(options), queryClient);
     }
     export const getLogOutUrl = () => {
 

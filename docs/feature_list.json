@@ -1,6 +1,6 @@
 {
   "$comment": "Working feature list for in-progress development. Requirement IDs refer to docs/requirements/functional-requirements.md (FR-###) and docs/requirements/non-functional-requirements.md (NFR-###). Jira remains the owner's backlog of record; this file records what is being built in the repository, the agreed decisions, and the acceptance criteria per step. Features are listed in planned order. userStories state acceptance criteria as user stories (As a <role>, I want <goal>, so that <reason>). Status values for features and tasks: todo, in_progress, done, deferred (recorded but not planned for implementation yet). A task too large for one step may list steps, each with its own id, status, description, and acceptance criteria, done in order. An optional uiPrototype object records agreed UI changes for the design mockups: target says which docs/design/stitch-prompts.md prompts to update, changes lists the rules, and stitchEditPrompt is ready to paste into Google Stitch to edit the existing screens; set its status to done once stitch-prompts.md is updated.",
-  "updated": "2026-12-25",
+  "updated": "2026-12-26",
   "features": [
     {
       "id": "GC-API",
@@ -2573,6 +2573,32 @@
               ]
             }
           ]
+        },
+        {
+          "id": "WEB-12",
+          "title": "Register and login pages",
+          "status": "todo",
+          "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because before HA-3 no page needs a login. Google's button comes with HA-5, and 'Forgot password?' with HA-6. The wording and the look are agreed with the owner first.",
+          "steps": [
+            {
+              "id": "WEB-12a",
+              "title": "Register, log in, and log out",
+              "status": "todo",
+              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent."
+            },
+            {
+              "id": "WEB-12b",
+              "title": "A login that ended while you worked",
+              "status": "todo",
+              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game."
+            },
+            {
+              "id": "WEB-12c",
+              "title": "Still here, and the warning before the end",
+              "status": "todo",
+              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice."
+            }
+          ]
         }
       ]
     },
@@ -2597,7 +2623,10 @@
         "SameSite is Lax, not the Strict first decided (owner, 2026-12-24): the browser comes back from Google's site, and a Strict cookie would not be sent then. Lax still keeps the cookie out of other sites' POST, PUT, and DELETE requests. The players' seat cookie stays Strict.",
         "The login cookie is signed (owner, 2026-12-26). Spring Session keeps the IDs of the logins readable in the database, so without a signature anyone who can read it, or a backup, could use them. The cookie holds the ID and an HMAC-SHA256 of it, and an unsigned or changed one counts as no cookie. The secret is LOGIN_COOKIE_SECRET, at least 32 characters: without it the backend does not start, and changing it logs everyone out. In development it is made up at each start, so none is committed (NFR-024). The name starts with __Host-, so browsers refuse a cookie set by another subdomain.",
         "Someone can be logged in on several devices at once, and logging out ends only the login of that browser (owner, 2026-12-26).",
-        "Session length follows OWASP's Session Management Cheat Sheet (owner, 2026-12-24): a session ends after 30 minutes without activity, and 8 hours after the login even when it is active. The server enforces both. Every login gets a new session ID, and there is no 'Keep me logged in'.",
+        "Session length follows OWASP's Session Management Cheat Sheet (owner, 2026-12-24): a session ends after 30 minutes without activity, and 8 hours after the login even when it is active, or 10 hours when it was extended. The server enforces all of it. Every login gets a new session ID, and there is no 'Keep me logged in'.",
+        "Extending a login (asked for by the owner, 2026-12-26): every request starts the 30 minutes again by itself. The 8 hours are extended only by a person who clicks 'Stay logged in', and only once, so a login ends at the latest 10 hours after it started; then the password is needed again. The accepted risk: someone at a computer left open can click too, but gains 2 hours at most. The page warns 10 minutes before the end (WEB-12c).",
+        "Typing in the game editor counts as activity (2026-12-26): the 30 minutes stay, and while the host types or clicks the page tells the server 'still here' at most every 5 minutes, with GET /api/accounts/me (WEB-12c). It never does so by itself, because a signal on a timer would keep a forgotten computer logged in. A login that ended never loses what the host typed (WEB-12b).",
+        "The finished site needs a login for My games, the game editor, saving, and hosting, and none for the playground, joining, and playing (2026-12-26). Until HA-3 the pages use the temporary host 1. So the site must not go online for real hosts before HA-3, HA-4, and WEB-12 are done.",
         "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
         "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
         "Accounts have an email and no display name (owner, 2026-12-24). The password hash is kept apart from app_user, so an account can have a password, a Google login, or both.",
@@ -2609,10 +2638,9 @@
         "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and host 1 can have an email and password from .env.dev, which is not committed.",
         "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker: the email goes out on its own few background threads, after the database work is committed and with a time limit, so a slow email service never holds a request, a database connection, or the round timer.",
         "CSRF tokens stay in SEC-1 (WEB-SECURITY). Until then Spring Security's own CSRF check is switched off, because it would refuse every POST, also the players' joins.",
-        "Working beside WEB-7 (owner, 2026-12-24): the backend is built on the branch dev, in the same folder as the frontend work, so each step must leave the running frontend working. The register and login pages are a WEB-APP step after WEB-7."
+        "Working beside WEB-7 (owner, 2026-12-24): the backend is built on the branch dev, in the same folder as the frontend work, so each step must leave the running frontend working. The register and login pages are WEB-12, after WEB-7."
       ],
       "openQuestions": [
-        "The 8 hours can end during a game. Proposed, not decided (2026-12-24): the host page warns 10 minutes before, and logging in again there starts a new 8 hours without leaving the game.",
         "Whether a password account can host before its email is verified.",
         "Proposed, not decided (2026-12-23): Microsoft or GitHub login after Google, and two-factor login last. Spring Security has GitHub built in, and Microsoft with extra settings; a code or link by email, or a passkey, can be the second factor, while an authenticator app needs a library.",
         "Proposed, not decided (2026-12-23): hosting without login. A guest host is recognized by a cookie and keeps their games if they sign up later. It needs a small change to NFR-019, which asks for authentication for host commands, plus limits on guest games and a cleanup of old ones.",
@@ -2693,7 +2721,7 @@
               "id": "HA-1d",
               "title": "The registration endpoint",
               "status": "done",
-              "description": "POST /api/accounts, with the tag accounts, and the frontend's generated API files. Registering does not log the person in. The register page is a WEB-APP step after WEB-7.",
+              "description": "POST /api/accounts, with the tag accounts, and the frontend's generated API files. Registering does not log the person in. The register page is WEB-12a.",
               "acceptanceCriteria": [
                 "A new account answers 201 with only its email. The account's ID stays inside, because it would show how many accounts exist.",
                 "A wrong email and a wrong password answer 400 together, each with its sentence under its own field. A taken email answers 409 under the email.",
@@ -2791,8 +2819,25 @@
             {
               "id": "HA-2d",
               "title": "How long a login lasts",
-              "status": "todo",
-              "description": "A session ends after 30 minutes without activity, and always 8 hours after the login."
+              "status": "done",
+              "description": "A login ends after 30 minutes without activity and 8 hours after it started, or 10 hours when the person extended it with POST /api/login/extend. The answers of the login say when it ends. No page uses it yet: the warning is WEB-12c.",
+              "acceptanceCriteria": [
+                "After 30 minutes without a request the cookie is refused; after 29 it still works. Any request starts the 30 minutes again, also one to an open URL.",
+                "8 hours after the login an active login is refused too, its row is deleted, and the browser deletes the cookie.",
+                "An extended login ends 10 hours after it started. Extending again adds nothing, and extending without a login or after its end answers 401.",
+                "Logging in again gives 8 new hours.",
+                "POST /api/login, GET /api/accounts/me, and POST /api/login/extend answer email, loginEndsAt, canExtend, and serverTime.",
+                "backend/README.md has the commands to extend a login and to pretend that 8 hours have passed."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/domain/LoginLifetime.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/presentation/{LoginController, LoginSession, LoginTimeLimitFilter}.java, dto/LoginResponse.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/framework/config/AccountConfiguration.java",
+                "frontend/openapi.json, frontend/src/api/generated/accounts/"
+              ],
+              "tests": [
+                "LoginLifetimeTest, LoginApiIntegrationTest, LoginControllerTest, LoginTimeLimitFilterTest, OpenApiContractTest"
+              ]
             },
             {
               "id": "HA-2e",
@@ -2823,7 +2868,7 @@
           "acceptanceCriteria": [
             "A browser that is logged in as a host and also has a seat is a player on the player's page and the host on the host's page.",
             "Saying 'host' without a login is refused, and a host can't listen to another host's game.",
-            "While a host page is connected to a game that has not finished, the 30 minutes start again; without one they run out. The 8 hours always end the session.",
+            "While a host page is connected to a game that has not finished, the 30 minutes start again; without one they run out. The end after 8 hours, or 10 when extended, always holds.",
             "Logging out closes the session's live connections, and the host-away rules begin.",
             "The development host still works on the live connection in the dev profile, and only there."
           ]

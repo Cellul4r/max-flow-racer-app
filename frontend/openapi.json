@@ -716,6 +716,32 @@
         ],
         "type": "object"
       },
+      "LoginResponse": {
+        "properties": {
+          "canExtend": {
+            "type": "boolean"
+          },
+          "email": {
+            "example": "ann@school.com",
+            "type": "string"
+          },
+          "loginEndsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "serverTime": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "canExtend",
+          "email",
+          "loginEndsAt",
+          "serverTime"
+        ],
+        "type": "object"
+      },
       "MoveRequest": {
         "properties": {
           "bottleneck": {
@@ -1652,18 +1678,18 @@
     },
     "/api/accounts/me": {
       "get": {
-        "description": "Who is logged in in this browser.",
+        "description": "Who is logged in in this browser, and until when.",
         "operationId": "getMyAccount",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             },
-            "description": "Logged in: the account"
+            "description": "Logged in: the account, and when the login ends"
           },
           "401": {
             "content": {
@@ -2113,11 +2139,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccountResponse"
+                  "$ref": "#/components/schemas/LoginResponse"
                 }
               }
             },
-            "description": "Logged in: the account"
+            "description": "Logged in: the account, and when the login ends"
           },
           "400": {
             "content": {
@@ -2158,6 +2184,47 @@
               }
             },
             "description": "Too many people at once; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/login/extend": {
+      "post": {
+        "description": "Makes this browser's login last 10 hours from its start instead of 8. Doing it again changes nothing.",
+        "operationId": "extendLogin",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Extended: the account, and the new end"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
           }
         },
         "tags": [
