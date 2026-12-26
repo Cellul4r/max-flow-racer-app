@@ -46,7 +46,7 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 class PasswordControllerTest {
     private static final Instant TEN = Instant.parse("2026-12-26T10:00:00Z");
     private static final Account ANN = new Account(990_002, Email.of("ann@school.com"),
-            Instant.parse("2026-12-25T10:00:00Z"));
+            Instant.parse("2026-12-25T10:00:00Z"), false);
 
     @Autowired
     private MockMvc mvc;
@@ -73,7 +73,8 @@ class PasswordControllerTest {
         change("blue-river7", "green-lake8")
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true,
+                        {"email": "ann@school.com", "emailConfirmed": false,
+                         "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true,
                          "serverTime": "2026-12-26T10:00:00Z"}
                         """, JsonCompareMode.STRICT));
     }

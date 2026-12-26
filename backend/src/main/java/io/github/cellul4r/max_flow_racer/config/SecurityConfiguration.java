@@ -25,6 +25,9 @@ import jakarta.servlet.DispatcherType;
 public class SecurityConfiguration {
     /** Becoming someone who is logged in. */
     private static final String[] LOGGING_IN = {"/api/accounts", "/api/login", "/api/logout"};
+    /** What people do after opening a link in an email, or to get one. The secret in the link is the proof. */
+    private static final String[] LINKS_IN_EMAILS = {"/api/forgot-password", "/api/new-password",
+            "/api/confirm-email"};
     /** The playground makes networks without an account. */
     private static final String PLAYGROUND = "/api/problem-previews";
     /** Players have a seat cookie and never an account. */
@@ -51,6 +54,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(urls -> urls
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, LOGGING_IN).permitAll()
+                        .requestMatchers(HttpMethod.POST, LINKS_IN_EMAILS).permitAll()
                         .requestMatchers(HttpMethod.POST, PLAYGROUND).permitAll()
                         .requestMatchers(PLAYERS).permitAll()
                         .requestMatchers(LIVE_UPDATES).permitAll()

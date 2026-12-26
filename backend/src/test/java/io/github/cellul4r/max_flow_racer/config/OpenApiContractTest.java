@@ -371,6 +371,54 @@ class OpenApiContractTest extends PostgresContainerTest {
         assertEquals(128, JsonPath.<Integer>read(docs, request + ".properties.newPassword.maxLength"));
     }
 
+    @Test
+    void documentsTheLinksInEmails() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEmailOperation(docs, "['/api/forgot-password'].post", "requestNewPassword", "ForgotPasswordRequest",
+                Set.of("204", "400", "500"));
+        assertEmailOperation(docs, "['/api/new-password'].post", "chooseNewPassword", "NewPasswordRequest",
+                Set.of("204", "400", "410", "500", "503"));
+        assertEmailOperation(docs, "['/api/confirm-email'].post", "confirmEmail", "ConfirmEmailRequest",
+                Set.of("204", "400", "410", "500"));
+        assertEmailOperation(docs, "['/api/accounts/me/confirmation-email'].post", "sendConfirmationEmail", null,
+                Set.of("204", "401", "409", "429", "500"));
+        assertEmailOperation(docs, "['/api/accounts/me/email'].put", "correctEmail", "CorrectEmailRequest",
+                Set.of("200", "400", "401", "409", "429", "500", "503"));
+
+        String schemas = "$.components.schemas.";
+        assertEquals(List.of("email"), JsonPath.read(docs, schemas + "ForgotPasswordRequest.required"));
+        assertEquals(List.of("token"), JsonPath.read(docs, schemas + "ConfirmEmailRequest.required"));
+        assertEquals(Set.of("token", "newPassword"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, schemas + "NewPasswordRequest.required")));
+        assertEquals(8, JsonPath.<Integer>read(docs, schemas + "NewPasswordRequest.properties.newPassword.minLength"));
+        assertEquals(Set.of("email", "currentPassword"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, schemas + "CorrectEmailRequest.required")));
+        assertEquals("#/components/schemas/AccountResponse", JsonPath.read(docs, "$.paths['/api/accounts/me/email']"
+                + ".put.responses['200'].content['application/json'].schema['$ref']"));
+    }
+
+    /** Every refusal has a sentence, and an answer without a body documents none. */
+    private static void assertEmailOperation(String docs, String path, String id, String request, Set<String> codes) {
+        String operation = "$.paths" + path;
+        String json = ".content['application/json'].schema['$ref']";
+        assertEquals(id, JsonPath.read(docs, operation + ".operationId"));
+        assertEquals(List.of("accounts"), JsonPath.read(docs, operation + ".tags"));
+        assertEquals(false, JsonPath.<Map<String, Object>>read(docs, operation).containsKey("parameters"), id);
+        assertEquals(codes, JsonPath.<Map<String, Object>>read(docs, operation + ".responses").keySet(), id);
+        if (request != null) {
+            assertEquals("#/components/schemas/" + request, JsonPath.read(docs, operation + ".requestBody" + json));
+        }
+        for (String code : codes) {
+            String answer = operation + ".responses['" + code + "']";
+            if (code.equals("204")) {
+                assertEquals(false, JsonPath.<Map<String, Object>>read(docs, answer).containsKey("content"), id);
+            } else if (!code.equals("200")) {
+                assertEquals("#/components/schemas/ApiErrorResponse", JsonPath.read(docs, answer + json), id + code);
+            }
+        }
+    }
+
     /** The host comes from the login, so no operation asks who it is, and each one says what happens without a login. */
     @Test
     void documentsEveryHostOperationAsOneThatNeedsALogin() throws Exception {
@@ -427,7 +475,7 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .containsKey("content"));
         assertEquals(Set.of("email", "password"), Set.copyOf(
                 JsonPath.<List<String>>read(docs, "$.components.schemas.LogInRequest.required")));
-        assertEquals(Set.of("email", "loginEndsAt", "canExtend", "serverTime"), Set.copyOf(
+        assertEquals(Set.of("email", "emailConfirmed", "loginEndsAt", "canExtend", "serverTime"), Set.copyOf(
                 JsonPath.<List<String>>read(docs, "$.components.schemas.LoginResponse.required")));
     }
 

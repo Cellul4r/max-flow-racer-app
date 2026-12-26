@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.account;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -21,6 +22,7 @@ import com.jayway.jsonpath.JsonPath;
 
 import io.github.cellul4r.max_flow_racer.support.Browser;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+import io.github.cellul4r.max_flow_racer.support.TestInbox;
 
 /** Changing the password for real: HTTP, the login cookie, Spring Security, Spring Session and Postgres. */
 @SpringBootTest
@@ -79,6 +81,17 @@ class PasswordApiIntegrationTest extends PostgresContainerTest {
 
         assertEquals(401, phone.logIn("next@school.com", OLD));
         assertEquals(200, phone.logIn("next@school.com", NEW));
+    }
+
+    @Test
+    void theOwnerGetsAnEmailAboutTheChange() throws Exception {
+        register("told@school.com");
+        laptop.logIn("told@school.com", OLD);
+
+        laptop.changePassword(OLD, NEW);
+
+        String text = TestInbox.shared().await("told@school.com", "password was changed").text();
+        assertFalse(text.contains(OLD) || text.contains(NEW), text);
     }
 
     @Test

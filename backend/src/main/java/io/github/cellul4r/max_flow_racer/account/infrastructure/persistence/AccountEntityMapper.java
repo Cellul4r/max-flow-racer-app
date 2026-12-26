@@ -14,7 +14,8 @@ final class AccountEntityMapper {
 
     /** Uses {@code new Email}, not {@code Email.of}, so a bad row fails instead of being cleaned up. */
     static Account toDomain(AccountEntity entity) {
-        return new Account(entity.getId(), new Email(entity.getEmail()), entity.getCreatedAt());
+        return new Account(entity.getId(), new Email(entity.getEmail()), entity.getCreatedAt(),
+                entity.isEmailConfirmed());
     }
 
     static PasswordLogin toPasswordLogin(AccountEntity account, PasswordCredentialEntity password) {

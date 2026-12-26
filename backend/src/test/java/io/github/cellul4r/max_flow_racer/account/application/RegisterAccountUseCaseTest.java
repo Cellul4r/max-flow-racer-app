@@ -2,7 +2,9 @@ package io.github.cellul4r.max_flow_racer.account.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -20,6 +22,9 @@ import io.github.cellul4r.max_flow_racer.account.application.error.EmailAlreadyU
 import io.github.cellul4r.max_flow_racer.account.application.error.InvalidRegistrationException;
 import io.github.cellul4r.max_flow_racer.account.application.support.FakePasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.application.support.InMemoryAccounts;
+import io.github.cellul4r.max_flow_racer.account.application.support.InMemoryEmailLinks;
+import io.github.cellul4r.max_flow_racer.account.application.support.SentEmails;
+import io.github.cellul4r.max_flow_racer.account.application.support.WaitingWork;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.EmailProblem;
@@ -32,14 +37,32 @@ class RegisterAccountUseCaseTest {
     private final InMemoryAccounts accounts = new InMemoryAccounts();
     private final FakePasswordHasher hasher = new FakePasswordHasher();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    private final RegisterAccountUseCase register = new RegisterAccountUseCase(hasher, accounts, clock);
+    private final InMemoryEmailLinks savedLinks = new InMemoryEmailLinks(accounts);
+    private final EmailLinks links = new EmailLinks(savedLinks, new SecureRandom(), clock);
+    private final WaitingWork background = new WaitingWork();
+    private final SentEmails emails = new SentEmails();
+    private final RegisterAccountUseCase register =
+            new RegisterAccountUseCase(hasher, accounts, clock, links, background, emails);
 
     @Test
     void savesANewAccountWithTheHashOfItsPassword() {
         Account account = register.execute(" Ann@School.com", "blue-river7");
 
-        assertEquals(new Account(1, Email.of("ann@school.com"), NOW), account);
+        assertEquals(new Account(1, Email.of("ann@school.com"), NOW, false), account);
         assertEquals(Map.of("ann@school.com", "$test$blue-river7"), accounts.hashesByEmail());
+    }
+
+    /** They can host at once; the link only proves that the email is theirs. */
+    @Test
+    void theNewOwnerGetsALinkToConfirmTheirEmailAfterThePageGotItsAnswer() {
+        register.execute("ann@school.com", "blue-river7");
+        assertEquals(List.of(), emails.sent());
+
+        background.doAll();
+
+        assertEquals(List.of("confirm: ann@school.com"), emails.sent());
+        new ConfirmEmailUseCase(savedLinks, clock).execute(emails.lastLink());
+        assertTrue(accounts.findById(1).orElseThrow().emailConfirmed());
     }
 
     @Test
@@ -60,14 +83,25 @@ class RegisterAccountUseCaseTest {
         assertEquals(Optional.ofNullable(emailProblem), refused.emailProblem());
         assertEquals(Optional.ofNullable(passwordProblem), refused.passwordProblem());
         assertEquals(List.of(), hasher.hashed());
+        background.doAll();
+        assertEquals(List.of(), emails.sent());
         assertEquals(Map.of(), accounts.hashesByEmail());
     }
 
     @Test
-    void needsAHasherAnAccountStoreAndAClock() {
-        assertThrows(IllegalArgumentException.class, () -> new RegisterAccountUseCase(null, accounts, clock));
-        assertThrows(IllegalArgumentException.class, () -> new RegisterAccountUseCase(hasher, null, clock));
-        assertThrows(IllegalArgumentException.class, () -> new RegisterAccountUseCase(hasher, accounts, null));
+    void needsAllItsParts() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegisterAccountUseCase(null, accounts, clock, links, background, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegisterAccountUseCase(hasher, null, clock, links, background, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegisterAccountUseCase(hasher, accounts, null, links, background, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegisterAccountUseCase(hasher, accounts, clock, null, background, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegisterAccountUseCase(hasher, accounts, clock, links, null, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new RegisterAccountUseCase(hasher, accounts, clock, links, background, null));
     }
 
     static Stream<Arguments> wrongInputs() {

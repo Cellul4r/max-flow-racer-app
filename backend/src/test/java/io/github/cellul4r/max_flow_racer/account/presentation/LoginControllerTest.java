@@ -45,7 +45,7 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 @Import({ApiExceptionHandler.class, AccountExceptionHandler.class})
 class LoginControllerTest {
     private static final Account ANN = new Account(990_002, Email.of("ann@school.com"),
-            Instant.parse("2026-12-25T10:00:00Z"));
+            Instant.parse("2026-12-25T10:00:00Z"), true);
     private static final LoginLifetime LOGIN = new LoginLifetime(Instant.parse("2026-12-26T08:00:00Z"), false);
 
     @Autowired
@@ -76,7 +76,8 @@ class LoginControllerTest {
         postLogin("{\"email\": \"Ann@School.com\", \"password\": \"blue-river7\"}")
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "loginEndsAt": "2026-12-26T16:00:00Z", "canExtend": true,
+                        {"email": "ann@school.com", "emailConfirmed": true,
+                         "loginEndsAt": "2026-12-26T16:00:00Z", "canExtend": true,
                          "serverTime": "2026-12-26T15:50:00Z"}
                         """, JsonCompareMode.STRICT));
     }
@@ -89,7 +90,8 @@ class LoginControllerTest {
         mvc.perform(get("/api/accounts/me").principal(() -> "990002"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "loginEndsAt": "2026-12-26T16:00:00Z", "canExtend": true,
+                        {"email": "ann@school.com", "emailConfirmed": true,
+                         "loginEndsAt": "2026-12-26T16:00:00Z", "canExtend": true,
                          "serverTime": "2026-12-26T15:50:00Z"}
                         """, JsonCompareMode.STRICT));
     }
@@ -102,7 +104,8 @@ class LoginControllerTest {
         mvc.perform(post("/api/login/extend").principal(() -> "990002"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"email": "ann@school.com", "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": false,
+                        {"email": "ann@school.com", "emailConfirmed": true,
+                         "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": false,
                          "serverTime": "2026-12-26T15:50:00Z"}
                         """, JsonCompareMode.STRICT));
     }

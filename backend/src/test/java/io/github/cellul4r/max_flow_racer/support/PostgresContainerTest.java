@@ -7,7 +7,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Base class for full application-context tests. The application always runs
  * with a database, so these tests point the datasource at a PostgreSQL
- * container. Requires a running Docker daemon.
+ * container, and their emails go to a {@link TestInbox}. Requires a running
+ * Docker daemon.
  *
  * <p>One container serves the whole test run (the Testcontainers singleton
  * pattern): it starts once and is removed when the JVM exits. Spring caches
@@ -29,5 +30,7 @@ public abstract class PostgresContainerTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.mail.host", () -> TestInbox.shared().host());
+        registry.add("spring.mail.port", () -> TestInbox.shared().port());
     }
 }

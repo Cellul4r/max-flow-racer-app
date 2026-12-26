@@ -20,10 +20,12 @@ public class AccountEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private String email;
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+    /** Null until its owner opened a link that was sent to the email. */
+    private Instant emailConfirmedAt;
 
     protected AccountEntity() {
     }
@@ -38,5 +40,20 @@ public class AccountEntity {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public boolean isEmailConfirmed() {
+        return emailConfirmedAt != null;
+    }
+
+    /** The first time counts. */
+    public void confirmEmail(Instant now) {
+        if (emailConfirmedAt == null) {
+            emailConfirmedAt = now;
+        }
+    }
+
+    public void correctEmail(String corrected) {
+        email = corrected;
     }
 }

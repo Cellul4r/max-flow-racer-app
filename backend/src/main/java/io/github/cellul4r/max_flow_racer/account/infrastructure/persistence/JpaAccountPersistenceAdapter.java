@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.AccountEntity;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.PasswordCredentialEntity;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.EmailLinkJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 
 /**
@@ -20,7 +21,8 @@ import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repo
  * are saved in one transaction, so there is never one without the other. The
  * database decides whether an email is free, in the same statement that saves
  * it, so two registrations at the same moment can't both succeed. In the same
- * way a changed password and the end of the account's logins are saved together.
+ * way a changed password and the end of the account's logins and links are saved
+ * together.
  *
  * <p>Not component-scanned: like every adapter in this project, it is
  * registered as a bean in its module's configuration.
@@ -29,13 +31,16 @@ public class JpaAccountPersistenceAdapter implements AccountRepository {
 
     private final AccountJpaRepository accounts;
     private final PasswordCredentialJpaRepository passwords;
+    private final EmailLinkJpaRepository links;
 
-    public JpaAccountPersistenceAdapter(AccountJpaRepository accounts, PasswordCredentialJpaRepository passwords) {
-        if (accounts == null || passwords == null) {
+    public JpaAccountPersistenceAdapter(AccountJpaRepository accounts, PasswordCredentialJpaRepository passwords,
+            EmailLinkJpaRepository links) {
+        if (accounts == null || passwords == null || links == null) {
             throw new IllegalArgumentException("Repositories must not be null");
         }
         this.accounts = accounts;
         this.passwords = passwords;
+        this.links = links;
     }
 
     @Override
@@ -75,6 +80,7 @@ public class JpaAccountPersistenceAdapter implements AccountRepository {
             return false;
         }
         accounts.endLogins(Long.toString(accountId));
+        links.endOpenLinks(accountId);
         return true;
     }
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -73,7 +74,9 @@ class DevelopmentHostIntegrationTest extends PostgresContainerTest {
     @Test
     void itIsNoRealLogin() throws Exception {
         for (MockHttpServletRequestBuilder own : List.of(get("/api/accounts/me"), post("/api/login/extend"),
-                Browser.json(post("/api/accounts/me/password"), "currentPassword", "a", "newPassword", "b"))) {
+                Browser.json(post("/api/accounts/me/password"), "currentPassword", "a", "newPassword", "b"),
+                post("/api/accounts/me/confirmation-email"),
+                Browser.json(put("/api/accounts/me/email"), "email", "a@school.com", "currentPassword", "b"))) {
             assertEquals(401, new Browser(mvc).send(own.header(HEADER, 1)).getStatus());
         }
     }

@@ -13,8 +13,8 @@ class AccountTest {
 
     @Test
     void needsAPositiveIdAnEmailAndATime() {
-        assertThrows(IllegalArgumentException.class, () -> new Account(0, EMAIL, NOW));
-        assertThrows(IllegalArgumentException.class, () -> new Account(1, null, NOW));
-        assertThrows(IllegalArgumentException.class, () -> new Account(1, EMAIL, null));
+        assertThrows(IllegalArgumentException.class, () -> new Account(0, EMAIL, NOW, false));
+        assertThrows(IllegalArgumentException.class, () -> new Account(1, null, NOW, false));
+        assertThrows(IllegalArgumentException.class, () -> new Account(1, EMAIL, null, false));
     }
 }

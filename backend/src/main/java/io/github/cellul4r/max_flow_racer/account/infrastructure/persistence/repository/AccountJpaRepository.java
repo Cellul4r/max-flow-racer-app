@@ -4,15 +4,22 @@ import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.AccountEntity;
+import jakarta.persistence.LockModeType;
 
 /** Spring Data repository of the accounts. */
 public interface AccountJpaRepository extends JpaRepository<AccountEntity, Long> {
 
     Optional<AccountEntity> findByEmail(String email);
+
+    /** Finds the account and makes others who want to lock or change it wait until this transaction ends. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT account FROM AccountEntity account WHERE account.id = :id")
+    Optional<AccountEntity> lockById(long id);
 
     /**
      * Inserts an account; returns 1, or 0 when the email already has one. If

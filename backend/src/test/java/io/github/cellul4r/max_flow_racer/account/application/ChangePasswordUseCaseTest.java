@@ -18,6 +18,8 @@ import io.github.cellul4r.max_flow_racer.account.application.error.WrongCurrentP
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.application.support.FakePasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.application.support.InMemoryAccounts;
+import io.github.cellul4r.max_flow_racer.account.application.support.SentEmails;
+import io.github.cellul4r.max_flow_racer.account.application.support.WaitingWork;
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
@@ -31,7 +33,10 @@ class ChangePasswordUseCaseTest {
 
     private final InMemoryAccounts accounts = new InMemoryAccounts();
     private final FakePasswordHasher hasher = new FakePasswordHasher();
-    private final ChangePasswordUseCase changePassword = new ChangePasswordUseCase(hasher, accounts);
+    private final WaitingWork background = new WaitingWork();
+    private final SentEmails emails = new SentEmails();
+    private final ChangePasswordUseCase changePassword =
+            new ChangePasswordUseCase(hasher, accounts, background, emails);
     private final Account ann = accounts.createIfEmailFree(new NewAccount(
             Email.of("ann@school.com"), new PasswordHash("$test$blue-river7"), NOW)).orElseThrow();
 
@@ -41,6 +46,17 @@ class ChangePasswordUseCaseTest {
 
         assertEquals(Map.of("ann@school.com", "$test$green-lake8"), accounts.hashesByEmail());
         assertEquals(List.of(ann.id()), accounts.loginsEnded());
+    }
+
+    /** The owner reads it when somebody else did it. The email service can be slow, so the page doesn't wait. */
+    @Test
+    void theOwnerGetsAnEmailAfterThePageGotItsAnswer() {
+        changePassword.execute(ann.id(), "blue-river7", "green-lake8");
+        assertEquals(List.of(), emails.sent());
+
+        background.doAll();
+
+        assertEquals(List.of("password changed: ann@school.com"), emails.sent());
     }
 
     /** Whoever sits down at an open computer doesn't know it. */
@@ -102,20 +118,30 @@ class ChangePasswordUseCaseTest {
             }
         };
 
-        assertThrows(WrongCurrentPasswordException.class, () -> new ChangePasswordUseCase(slowHasher, accounts)
-                .execute(ann.id(), "blue-river7", "green-lake8"));
+        assertThrows(WrongCurrentPasswordException.class, () -> new ChangePasswordUseCase(
+                slowHasher, accounts, background, emails).execute(ann.id(), "blue-river7", "green-lake8"));
         assertEquals(Map.of("ann@school.com", "$test$red-hill9"), accounts.hashesByEmail());
+        background.doAll();
+        assertEquals(List.of(), emails.sent());
     }
 
     @Test
-    void needsAHasherAndTheSavedPasswords() {
-        assertThrows(IllegalArgumentException.class, () -> new ChangePasswordUseCase(null, accounts));
-        assertThrows(IllegalArgumentException.class, () -> new ChangePasswordUseCase(hasher, null));
+    void needsAllItsParts() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChangePasswordUseCase(null, accounts, background, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChangePasswordUseCase(hasher, null, background, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChangePasswordUseCase(hasher, accounts, null, emails));
+        assertThrows(IllegalArgumentException.class,
+                () -> new ChangePasswordUseCase(hasher, accounts, background, null));
     }
 
     private void nothingChanged() {
         assertEquals(Map.of("ann@school.com", "$test$blue-river7"), accounts.hashesByEmail());
         assertEquals(List.of(), hasher.hashed());
         assertEquals(List.of(), accounts.loginsEnded());
+        background.doAll();
+        assertEquals(List.of(), emails.sent());
     }
 }

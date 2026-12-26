@@ -1,6 +1,6 @@
 # Entity-Relationship Design
 
-> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, V7 two more end reasons, and V8 accounts and their password hashes, and V9 the login sessions; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
+> **Status:** Broader PostgreSQL design proposal for review. V1 implements the five graph/configuration tables, V2 the two session tables, V3 the participants table, V4 the three attempt tables, V5 the round timing and round points, V6 the host's absence and the game's end reason, V7 two more end reasons, V8 accounts and their password hashes, V9 the login sessions, V10 the foreign keys of owners and hosts, and V11 the links in emails; the remaining identity model is proposed. It builds on the existing requirements and attempt design; unresolved rules remain open.
 
 The [DBML source](max-flow-racer.dbml) contains the full diagram, keys, indexes, and relationship notes. Paste its contents into the editor at [dbdiagram.io](https://dbdiagram.io/d). DBML supports tables, composite keys, foreign keys, notes, and table groups; see the [official DBML documentation](https://dbml.dbdiagram.io/docs/).
 
@@ -58,7 +58,7 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - The password hash is a row of its own, so an account can have a password, a Google login, or both. A check refuses text that does not look like a hash, and deleting an account deletes its password.
 - Every owner ID in use before V8 gets a reserved account, `owner-<id>@dev.invalid`, without a password, and new IDs continue after the highest one. Without this, the first person to register would get ID 1 and with it somebody's games. A database without games gets none.
 - The adapter saves the account and its hash in one transaction with `INSERT ... ON CONFLICT (email) DO NOTHING`, so of two registrations of one email at the same moment only the first is saved.
-- The foreign keys from the owner and host columns came with HA-3 (V10, below). When an email was verified comes with HA-6.
+- The foreign keys from the owner and host columns came with HA-3 (V10, below). When an email was confirmed came with HA-6 (V11, below).
 
 [V9](../../backend/src/main/resources/db/migration/V9__create_login_session_tables.sql) (HOST-AUTH HA-2b) creates `spring_session` and `spring_session_attributes`, where Spring Session keeps who is logged in, so a login survives a restart of the backend. The backend deletes rows itself in one case: changing the password deletes the account's logins in the same transaction (HA-2e). Settled here:
 
@@ -73,11 +73,19 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - An account that owns something can't be deleted. What happens to its games is decided when deleting an account becomes a feature.
 - In development, the first request of a host without an account creates the same kind of placeholder, so a fresh database works at once. A server without that shortcut never does this.
 
+[V11](../../backend/src/main/resources/db/migration/V11__add_email_links.sql) (HOST-AUTH HA-6) adds `app_users.email_confirmed_at` and creates `email_links`, the links that were sent by email to confirm an address or to choose a new password. Settled here:
+
+- `email_confirmed_at` is empty until the owner opens a link that was sent to the address. An empty one locks nothing (owner, 2026-12-26). Accounts from before V11 start empty.
+- Only the SHA-256 digest of a link's secret is saved, as for the players' seats. The secret itself is only in the email.
+- A partial unique index allows one open link per account and purpose, so a newer link replaces the older one also when two are asked for at the same moment.
+- An ended link stays, because it counts for the limit of 3 an hour per account and purpose. The next link of the same kind deletes the ones older than an hour, so an account has at most three rows of each kind and no cleanup job is needed.
+
 ## Relationship overview
 
 ```mermaid
 erDiagram
     app_user ||--o| password_credential : logs_in_with
+    app_user ||--o{ email_link : gets_by_email
     app_user ||--o{ game_configurations : owns
     app_user ||--o{ game_session : hosts
     app_user |o--o{ participant : optional_account
@@ -103,6 +111,7 @@ This overview shows domain relationships. The DBML also includes containment key
 | Area | Tables | Responsibility |
 | --- | --- | --- |
 | Registered identity | `app_user`, `password_credential` | Stable identity, with an email, for configuration owners, hosts, and optional registered racers, and the hash of its password when it has one (V8). |
+| Links in emails | `email_link` | The links to confirm an email or to choose a new password: a digest, until when it works, and whether it ended (V11). |
 | Logins | `spring_session`, `spring_session_attributes` | Who is logged in and until when, written by Spring Session (V9). |
 | Saved games | `game_configurations`, `configuration_round` | Editable reusable settings and the selected problem/time limit for each round. |
 | Original problems | `graph_problems`, `graph_nodes`, `graph_edge` | Complete validated immutable graphs owned by the creating host, generator seed/version, and private reference maximum flow. Ownership survives configuration deletion. |
@@ -196,7 +205,7 @@ Indexes cover configuration ownership, session round ordering, racer attempts/re
 
 ## Open decisions
 
-- The tables for Google logins and email links, which come with HOST-AUTH HA-5 and HA-6. Accounts and passwords are settled by V8, and login sessions by V9. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
+- The table for Google logins, which comes with HOST-AUTH HA-5. Accounts and passwords are settled by V8, login sessions by V9, and links in emails by V11. Issuing the seat token at join is settled by V3; the seat works until 1 hour after the game's `ended_at` (LS-7e), without rotation.
 - Restart permissions. Session and round states are settled by V2, round end reasons and timing by V5, host recovery by V6, and the host's own ending and the 8-hour limit by V7.
 - Structural numeric bounds for player-entered snapshots; domain generation presets and topology are defined in [graph generation](graph-generation.md).
 - Whether one registered account may hold multiple racer seats in a session. Nickname uniqueness is settled by V3.

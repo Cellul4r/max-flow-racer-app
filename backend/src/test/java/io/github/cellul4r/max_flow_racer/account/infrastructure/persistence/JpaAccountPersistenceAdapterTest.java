@@ -39,6 +39,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.EmailLinkJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 
 /**
@@ -78,6 +79,8 @@ class JpaAccountPersistenceAdapterTest {
     private PasswordCredentialJpaRepository passwords;
 
     @Autowired
+    private EmailLinkJpaRepository links;
+    @Autowired
     private JdbcTemplate jdbc;
 
     @Autowired
@@ -92,7 +95,7 @@ class JpaAccountPersistenceAdapterTest {
     void savesTheAccountAndItsPasswordHash() {
         Account saved = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
 
-        assertEquals(new Account(saved.id(), ANN, NOW), saved);
+        assertEquals(new Account(saved.id(), ANN, NOW, false), saved);
         assertEquals(List.of(saved.id() + " ann@school.com"), jdbc.queryForList(
                 "SELECT id || ' ' || email FROM app_users", String.class));
         assertEquals(List.of(saved.id() + " " + HASH.value()), jdbc.queryForList(
@@ -239,9 +242,11 @@ class JpaAccountPersistenceAdapterTest {
     }
 
     @Test
-    void needsBothRepositories() {
-        assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(null, passwords));
-        assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(accounts, null));
+    void needsAllRepositories() {
+        assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(null, passwords, links));
+        assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(accounts, null, links));
+        assertThrows(IllegalArgumentException.class,
+                () -> new JpaAccountPersistenceAdapter(accounts, passwords, null));
     }
 
     /** A login as Spring Session saves it: under the account's ID. */

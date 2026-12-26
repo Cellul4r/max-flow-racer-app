@@ -15,7 +15,7 @@ mvn -f backend/pom.xml spring-boot:run
 The development backend normally listens at `http://localhost:8080`.
 
 For local PostgreSQL development, start the database services with
-`docker compose --env-file .env.dev up -d --wait`, then run:
+`docker compose --env-file .env.dev up -d --wait`, which also starts a test inbox for [emails](#emails), then run:
 
 ```bash
 ./scripts/dev-backend.sh
@@ -64,7 +64,7 @@ Example for `{"difficulty":"MEDIMUM"}` (HTTP 400):
 
 ## Registering an account
 
-`POST /api/accounts` registers a host (FR-002, HOST-AUTH HA-1). It does not log the person in.
+`POST /api/accounts` registers a host (FR-002, HOST-AUTH HA-1). It does not log the person in. They get an email with a link to [confirm the address](#confirming-the-email).
 
 ```json
 { "email": "ann@school.com", "password": "blue-river7" }
@@ -100,7 +100,7 @@ The cookie `__Host-mfr_login` holds the login's ID and a signature. Spring Sessi
 The rules are in `LoginLifetime`, and `LoginTimeLimitFilter` checks them in front of every controller. The answer has what a page needs to warn in time; `canExtend` is `false` once the login was extended:
 
 ```json
-{ "email": "ann@school.com", "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true, "serverTime": "2026-12-26T10:00:00Z" }
+{ "email": "ann@school.com", "emailConfirmed": false, "loginEndsAt": "2026-12-26T18:00:00Z", "canExtend": true, "serverTime": "2026-12-26T10:00:00Z" }
 ```
 
 ### The secret
@@ -174,6 +174,8 @@ curl -i -b cookies.txt $API/accounts/me
 | 401 | Nobody is logged in |
 | 503 | As when logging in |
 
+Afterwards the owner gets an [email](#emails) that says so, in case it wasn't them.
+
 The new hash is saved and the logins are deleted in one transaction, so the old logins never go on after a change. That is why `AccountJpaRepository.endLogins` deletes Spring Session's rows itself: Spring Session's own delete always runs in a separate transaction. One small gap is left: someone who logs in with the old password at the very moment of the change can stay logged in, until that login ends or the password is changed again.
 
 Try it in the terminal where you ran the commands of [Logging in](#try-it). `laptop.txt` and `phone.txt` play two devices:
@@ -196,6 +198,135 @@ curl -i -H "$JSON" -d '{"currentPassword": "green-lake8", "newPassword": "blue-r
 rm laptop.txt phone.txt
 ```
 
+## Emails
+
+The backend writes an email and hands it to an email service, which delivers it (HOST-AUTH HA-6). It speaks SMTP, which every email service knows, so another service means other settings and no new code. There are three emails, all in `AccountEmails`:
+
+| Email | When |
+| --- | --- |
+| Please confirm your email for MaxFlow Racer | After registering, when someone asks for a new link, and after correcting the address |
+| Choose a new MaxFlow Racer password | When someone forgot their password |
+| Your MaxFlow Racer password was changed | After every change |
+
+No page waits for an email. It is sent after everything is saved, by 2 background threads (`QueuedBackgroundWork`). At most 100 emails wait; more are dropped. Each one is tried 3 times. When the server stops normally, it sends the waiting ones first, for up to 20 seconds. After a crash they are gone, and people ask again.
+
+### Read them in development
+
+Mailpit is a test inbox in `docker-compose.yml`. It keeps every email of your development backend and never sends one on, so a test can't reach a stranger. Start it once from the repository root:
+
+```bash
+docker compose --env-file .env.dev up -d mailpit
+```
+
+Then open `http://localhost:8025`. Without Mailpit everything else still works, and the log says which kind of email was not sent.
+
+### Send them to a real inbox
+
+Add an email service to your own `.env.dev`, which Git ignores, and restart the backend. With Gmail, turn on 2-Step Verification and make an [app password](https://myaccount.google.com/apppasswords); your normal password doesn't work:
+
+```properties
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=you@gmail.com
+MAIL_PASSWORD=the app password, without spaces
+MAIL_FROM=you@gmail.com
+```
+
+Now every email really goes out, so register only with addresses that are yours. Remove the lines to go back to Mailpit.
+
+### On a real server
+
+The backend does not start without these, and says which one is missing:
+
+| Setting | What it is |
+| --- | --- |
+| `MAIL_HOST`, `MAIL_PORT` | The email service. The port is 587 when it isn't set. For Azure the host is `smtp.azurecomm.net`. |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | The login at that service. The password is a secret: never commit it. |
+| `MAIL_FROM` | The sender. The service must allow it, so it is usually an address of your own domain. |
+| `SITE_URL` | The address of the site, such as `https://example.com`. The links in the emails start with it. It never comes from a request, because a request could name any site. |
+
+A service that can't encrypt the connection is refused. The health check stays `UP` while the service is down, because the rest of the site goes on working.
+
+### When an email doesn't arrive
+
+The log never has an address or a link, only the kind of email and the reason:
+
+| Log line | What to do |
+| --- | --- |
+| `Not sent: confirmation email (MailSendException, ...)` | The service can't be reached. Is Mailpit running? Are `MAIL_HOST` and `MAIL_PORT` right? |
+| `Not sent: confirmation email (MailAuthenticationException, ...)` | `MAIL_USERNAME` or `MAIL_PASSWORD` is wrong |
+| `Too much background work, so this was not done: confirmation email` | 100 emails were waiting already |
+| None of them | The service took it. Look in the spam folder. |
+
+## Forgot password
+
+Someone who forgot their password asks for a link, and chooses a new password with it. Nobody is logged in for this.
+
+| Request | Answer |
+| --- | --- |
+| `POST /api/forgot-password` with the email | Always 204, and equally fast, whether or not the email has an account. 400 when it can't be an email. |
+| `POST /api/new-password` with the link's secret and a new password | 204: saved, every login of the account has ended, and the email is confirmed. They log in afterwards. 400 when the password breaks a rule; the link goes on working. 410 when the link doesn't work any more. |
+
+The rules of a link (`LinkToken`, `NewEmailLink`, `JpaEmailLinkAdapter`):
+
+- It works once and for 1 hour. A newer one replaces it, and changing the password ends it.
+- An account gets at most 3 of them in an hour, so nobody can fill an inbox. After that the answer is still 204, but no email comes.
+- The database has only a digest of the secret, so nobody can use a link from a copy of the database.
+- The secret stands after a `#` in the link. Browsers never send that part to a server, so it is in no log.
+
+## Confirming the email
+
+After registering, a link comes by email. **Nothing is locked until it is clicked**: the host can make and host games at once, and no account is deleted. `emailConfirmed` in the login's answer lets the page show a reminder.
+
+| Request | Answer |
+| --- | --- |
+| `POST /api/confirm-email` with the link's secret | 204, also the second time. 410 when the link doesn't work any more. Nobody has to be logged in, so the link works on a phone too. |
+| `POST /api/accounts/me/confirmation-email` | 204: a new link is on its way. 409 when the email is confirmed already, 429 after 3 links in an hour. |
+| `PUT /api/accounts/me/email` with the right `email` and the `currentPassword` | 200: a mistyped address is corrected, and a link goes to the new one. 400, 409 when the email has another account or the old one is confirmed already, 429 as above. |
+
+The link works for 24 hours. A page must confirm only when the person clicks a button and not when it opens, because some school mail systems open every link by themselves.
+
+### Try both
+
+The pages come with WEB-12e, so these commands do what the pages will do. Start the backend with `scripts/dev-backend.sh` and Mailpit as [above](#read-them-in-development). `secret` reads the link from the newest email in Mailpit:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+KIM='{"email": "kim@school.com", "password": "blue-river7"}'
+secret() { sleep 1; curl -s http://localhost:8025/view/latest.txt | tr -d '\r' | sed -n 's/.*#//p'; }
+
+curl -i -H "$JSON" -d "$KIM" $API/accounts                     # 201 (409 when kim is registered already)
+CONFIRM=$(secret); echo "$CONFIRM"                             # the part after the # in the email
+curl -i -H "$JSON" -d "$KIM" -c kim.txt $API/login             # 200, "emailConfirmed":false
+curl -i -H "$JSON" -d "{\"token\": \"$CONFIRM\"}" $API/confirm-email    # 204
+curl -i -b kim.txt $API/accounts/me                            # 200, "emailConfirmed":true
+
+curl -i -H "$JSON" -d '{"email": "kim@school.com"}' $API/forgot-password      # 204, and an email comes
+NEW=$(secret); echo "$NEW"
+curl -i -H "$JSON" -d '{"email": "nobody@school.com"}' $API/forgot-password   # 204 too, but no email
+curl -i -H "$JSON" -d "{\"token\": \"$NEW\", \"newPassword\": \"green-lake8\"}" $API/new-password   # 204
+curl -i -H "$JSON" -d "{\"token\": \"$NEW\", \"newPassword\": \"red-hill99\"}" $API/new-password    # 410, it worked once
+curl -i -b kim.txt $API/accounts/me                            # 401, every login has ended
+curl -i -H "$JSON" -d '{"email": "kim@school.com", "password": "green-lake8"}' $API/login    # 200
+rm kim.txt
+```
+
+Look at `http://localhost:8025`: the third email says that the password was changed.
+
+To run everything again, or to correct a mistyped address, register another email:
+
+```bash
+LEO='{"email": "leo@scool.com", "password": "blue-river7"}'
+curl -i -H "$JSON" -d "$LEO" $API/accounts                     # 201
+curl -i -H "$JSON" -d "$LEO" -c leo.txt $API/login             # 200
+curl -i -X PUT -H "$JSON" -d '{"email": "leo@school.com", "currentPassword": "blue-river7"}' \
+  -b leo.txt $API/accounts/me/email                            # 200, and a link goes to leo@school.com
+curl -i -X POST -b leo.txt $API/accounts/me/confirmation-email # 204, a newer link
+curl -i -X POST -b leo.txt $API/accounts/me/confirmation-email # 429, that would be the fourth in an hour
+rm leo.txt
+```
+
 ## Who may call what
 
 Every URL asks for a login unless `SecurityConfiguration` lists it as open (HOST-AUTH HA-3). So a URL that somebody adds and forgets is closed, and one that doesn't exist answers 401 too.
@@ -203,6 +334,7 @@ Every URL asks for a login unless `SecurityConfiguration` lists it as open (HOST
 | Open without a login | Why |
 | --- | --- |
 | `POST /api/accounts`, `/api/login`, `/api/logout` | Becoming someone who is logged in |
+| `POST /api/forgot-password`, `/api/new-password`, `/api/confirm-email` | For links in emails: the secret in the link is the proof |
 | `POST /api/problem-previews` | The playground is for everyone |
 | `/api/join-codes/**`, `/api/seats/**` | Players have a seat cookie and never an account |
 | `/api/live` | CONNECT decides who it is: see [live events](../docs/api/live-events.md) |
@@ -347,7 +479,7 @@ Run `mvn -f backend/pom.xml test` from the repository root. Maven Surefire write
 - [HTML coverage report](target/site/jacoco/index.html): open in a browser to inspect coverage by package, class, and source line.
 - `backend/target/site/jacoco/jacoco.xml`: machine-readable coverage for tooling.
 
-The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`, `GameConfigurationApiIntegrationTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it. They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
+The report includes line and branch coverage for backend production code. Domain tests use plain JUnit without starting Spring. The application always runs with a database, so the full-context tests (`MaxFlowRacerApplicationTests`, `OpenApiContractTest`, `GameConfigurationApiIntegrationTest`) extend `support/PostgresContainerTest`, which starts a `postgres:18.6` Testcontainer and points the datasource at it, and a Mailpit that receives the emails (`support/TestInbox`). They need a running Docker-compatible daemon. Coverage measures executed code, so a high percentage does not establish that all behavior is correct. No minimum coverage threshold is enforced.
 
 Migration tests use plain JUnit, Flyway, and JDBC with Boot-managed Testcontainers dependencies. They require a running Docker-compatible daemon and access to the `postgres:18.6` image. Each test migrates a unique schema inside a disposable container, without reading development database credentials or touching Compose volumes. Docker unavailability fails these tests rather than silently skipping them. Checks cover fresh and repeat migration, generated IDs, signed seed boundaries, constraints, scoped graph references, and cascade/restrict behavior. Adapter transaction rollback and concurrent-update guarantees remain untested until the adapter is implemented.
 

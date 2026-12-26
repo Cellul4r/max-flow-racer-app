@@ -107,6 +107,11 @@
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-session-jdbc</artifactId>
 	</dependency>
+	<!-- HOST-AUTH: hands emails to an email service over SMTP. -->
+	<dependency>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-mail</artifactId>
+	</dependency>
 	<!-- Does the Argon2 calculation for spring-security-crypto, which does not bring it along. -->
 	<dependency>
 		<groupId>org.bouncycastle</groupId>

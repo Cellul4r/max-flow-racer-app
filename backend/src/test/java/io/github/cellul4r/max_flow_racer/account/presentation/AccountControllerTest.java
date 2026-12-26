@@ -35,7 +35,7 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 @Import({ApiExceptionHandler.class, AccountExceptionHandler.class})
 class AccountControllerTest {
     private static final Account ANN = new Account(990_002, Email.of("ann@school.com"),
-            Instant.parse("2026-12-25T10:00:00Z"));
+            Instant.parse("2026-12-25T10:00:00Z"), false);
 
     @Autowired
     private MockMvc mvc;

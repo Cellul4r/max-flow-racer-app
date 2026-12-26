@@ -28,8 +28,12 @@ import type {
   AccountResponse,
   ApiErrorResponse,
   ChangePasswordRequest,
+  ConfirmEmailRequest,
+  CorrectEmailRequest,
+  ForgotPasswordRequest,
   LogInRequest,
   LoginResponse,
+  NewPasswordRequest,
   RegisterAccountRequest
 } from '../models';
 
@@ -237,7 +241,161 @@ export function useGetMyAccount<TData = Awaited<ReturnType<typeof getMyAccount>>
 
 
 
-export const getChangePasswordUrl = () => {
+export const getSendConfirmationEmailUrl = () => {
+
+
+
+
+  return `/api/accounts/me/confirmation-email`
+}
+
+/**
+ * Sends whoever is logged in a new link to confirm their email. It replaces the older one.
+ */
+export const sendConfirmationEmail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSendConfirmationEmailUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getSendConfirmationEmailMutationKey = () => ['sendConfirmationEmail'] as const;
+
+export const getSendConfirmationEmailMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendConfirmationEmail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendConfirmationEmail>>, TError,void, TContext> => {
+
+const mutationKey = getSendConfirmationEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendConfirmationEmail>>, void> = () => {
+
+
+          return  sendConfirmationEmail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendConfirmationEmailMutationResult = NonNullable<Awaited<ReturnType<typeof sendConfirmationEmail>>>
+
+    export type SendConfirmationEmailMutationError = ErrorType<ApiErrorResponse>
+
+
+    export const useSendConfirmationEmail = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendConfirmationEmail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendConfirmationEmail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getSendConfirmationEmailMutationOptions(options), queryClient);
+    }
+    export const getCorrectEmailUrl = () => {
+
+
+
+
+  return `/api/accounts/me/email`
+}
+
+/**
+ * Corrects the mistyped email of whoever is logged in, and sends a link to the new one. Only until the email is confirmed.
+ */
+export const correctEmail = async (correctEmailRequest: CorrectEmailRequest, options?: Parameters<typeof apiFetch>[1]): Promise<AccountResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<AccountResponse>(getCorrectEmailUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(correctEmailRequest)
+  }
+);}
+
+
+
+
+
+export const getCorrectEmailMutationKey = () => ['correctEmail'] as const;
+
+export const getCorrectEmailMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof correctEmail>>, TError,CorrectEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof correctEmail>>, TError,CorrectEmailMutationVariables, TContext> => {
+
+const mutationKey = getCorrectEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof correctEmail>>, CorrectEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  correctEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CorrectEmailMutationResult = NonNullable<Awaited<ReturnType<typeof correctEmail>>>
+    export type CorrectEmailMutationBody = CorrectEmailRequest
+    export type CorrectEmailMutationError = ErrorType<ApiErrorResponse>
+    export type CorrectEmailMutationVariables = {data: CorrectEmailRequest}
+
+    export const useCorrectEmail = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof correctEmail>>, TError,CorrectEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof correctEmail>>,
+        TError,
+        CorrectEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCorrectEmailMutationOptions(options), queryClient);
+    }
+    export const getChangePasswordUrl = () => {
 
 
 
@@ -320,6 +478,174 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getChangePasswordMutationOptions(options), queryClient);
+    }
+    export const getConfirmEmailUrl = () => {
+
+
+
+
+  return `/api/confirm-email`
+}
+
+/**
+ * Confirms an email with the link that was sent to it, which works for 24 hours. Doing it twice does no harm. Call it when the person clicks a button and not when the page opens, because some mail programs open every link by themselves.
+ */
+export const confirmEmail = async (confirmEmailRequest: ConfirmEmailRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<void>(getConfirmEmailUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmEmailRequest)
+  }
+);}
+
+
+
+
+
+export const getConfirmEmailMutationKey = () => ['confirmEmail'] as const;
+
+export const getConfirmEmailMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmEmail>>, TError,ConfirmEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmEmail>>, TError,ConfirmEmailMutationVariables, TContext> => {
+
+const mutationKey = getConfirmEmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmEmail>>, ConfirmEmailMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmEmail(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmEmailMutationResult = NonNullable<Awaited<ReturnType<typeof confirmEmail>>>
+    export type ConfirmEmailMutationBody = ConfirmEmailRequest
+    export type ConfirmEmailMutationError = ErrorType<ApiErrorResponse>
+    export type ConfirmEmailMutationVariables = {data: ConfirmEmailRequest}
+
+    export const useConfirmEmail = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmEmail>>, TError,ConfirmEmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmEmail>>,
+        TError,
+        ConfirmEmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmEmailMutationOptions(options), queryClient);
+    }
+    export const getRequestNewPasswordUrl = () => {
+
+
+
+
+  return `/api/forgot-password`
+}
+
+/**
+ * Sends a link to choose a new password, if the email has an account. The answer is the same when it has none, and after the third link in an hour, when no more are sent.
+ */
+export const requestNewPassword = async (forgotPasswordRequest: ForgotPasswordRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<void>(getRequestNewPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(forgotPasswordRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestNewPasswordMutationKey = () => ['requestNewPassword'] as const;
+
+export const getRequestNewPasswordMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestNewPassword>>, TError,RequestNewPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestNewPassword>>, TError,RequestNewPasswordMutationVariables, TContext> => {
+
+const mutationKey = getRequestNewPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestNewPassword>>, RequestNewPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestNewPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestNewPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof requestNewPassword>>>
+    export type RequestNewPasswordMutationBody = ForgotPasswordRequest
+    export type RequestNewPasswordMutationError = ErrorType<ApiErrorResponse>
+    export type RequestNewPasswordMutationVariables = {data: ForgotPasswordRequest}
+
+    export const useRequestNewPassword = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestNewPassword>>, TError,RequestNewPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestNewPassword>>,
+        TError,
+        RequestNewPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestNewPasswordMutationOptions(options), queryClient);
     }
     export const getLogInUrl = () => {
 
@@ -544,4 +870,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getLogOutMutationOptions(options), queryClient);
+    }
+    export const getChooseNewPasswordUrl = () => {
+
+
+
+
+  return `/api/new-password`
+}
+
+/**
+ * Saves a new password with the link from the email, which works once and for one hour. Every login of the account ends, and nobody is logged in afterwards.
+ */
+export const chooseNewPassword = async (newPasswordRequest: NewPasswordRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<void>(getChooseNewPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(newPasswordRequest)
+  }
+);}
+
+
+
+
+
+export const getChooseNewPasswordMutationKey = () => ['chooseNewPassword'] as const;
+
+export const getChooseNewPasswordMutationOptions = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseNewPassword>>, TError,ChooseNewPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof chooseNewPassword>>, TError,ChooseNewPasswordMutationVariables, TContext> => {
+
+const mutationKey = getChooseNewPasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof chooseNewPassword>>, ChooseNewPasswordMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  chooseNewPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChooseNewPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof chooseNewPassword>>>
+    export type ChooseNewPasswordMutationBody = NewPasswordRequest
+    export type ChooseNewPasswordMutationError = ErrorType<ApiErrorResponse>
+    export type ChooseNewPasswordMutationVariables = {data: NewPasswordRequest}
+
+    export const useChooseNewPassword = <TError = ErrorType<ApiErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof chooseNewPassword>>, TError,ChooseNewPasswordMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof chooseNewPassword>>,
+        TError,
+        ChooseNewPasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChooseNewPasswordMutationOptions(options), queryClient);
     }

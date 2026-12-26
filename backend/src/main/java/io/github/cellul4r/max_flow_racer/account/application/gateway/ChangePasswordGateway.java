@@ -12,10 +12,10 @@ public interface ChangePasswordGateway {
     Optional<PasswordLogin> findByAccountId(long accountId);
 
     /**
-     * Saves the new hash and ends every login of the account, on every device:
-     * both or neither. Returns false, changing nothing, when the saved hash is
-     * no longer the current one, because the password was changed in the
-     * meantime.
+     * Saves the new hash, ends every login of the account, on every device,
+     * and every open link that was sent by email: all or nothing. Returns
+     * false, changing nothing, when the saved hash is no longer the current
+     * one, because the password was changed in the meantime.
      */
     boolean changeAndEndLogins(long accountId, PasswordHash current, PasswordHash next);
 }

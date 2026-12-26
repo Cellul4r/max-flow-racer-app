@@ -92,9 +92,12 @@ class SecurityIntegrationTest extends PostgresContainerTest {
 
         assertEquals(String.join("\n",
                 "/api/accounts POST",
+                "/api/confirm-email POST",
+                "/api/forgot-password POST",
                 "/api/join-codes/{joinCode} GET",
                 "/api/login POST",
                 "/api/logout POST",
+                "/api/new-password POST",
                 "/api/problem-previews POST",
                 "/api/seats POST",
                 "/api/seats/me DELETE",

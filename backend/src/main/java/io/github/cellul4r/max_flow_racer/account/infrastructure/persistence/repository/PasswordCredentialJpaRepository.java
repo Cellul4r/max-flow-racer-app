@@ -20,4 +20,9 @@ public interface PasswordCredentialJpaRepository extends JpaRepository<PasswordC
             WHERE password.userId = :userId AND password.passwordHash = :current
             """)
     int replaceHash(long userId, String current, String next);
+
+    /** Saves the hash whatever the current one is; returns 0 when the account has no password. */
+    @Modifying
+    @Query("UPDATE PasswordCredentialEntity password SET password.passwordHash = :next WHERE password.userId = :userId")
+    int setHash(long userId, String next);
 }

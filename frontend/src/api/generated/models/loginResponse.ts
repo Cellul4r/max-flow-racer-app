@@ -9,6 +9,7 @@
 export interface LoginResponse {
   canExtend: boolean;
   email: string;
+  emailConfirmed: boolean;
   loginEndsAt: string;
   serverTime: string;
 }

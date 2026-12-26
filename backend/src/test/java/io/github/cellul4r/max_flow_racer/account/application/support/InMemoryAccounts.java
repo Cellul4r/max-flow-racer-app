@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepository;
@@ -27,7 +28,7 @@ public final class InMemoryAccounts implements AccountRepository {
         if (logins.containsKey(account.email())) {
             return Optional.empty();
         }
-        Account saved = new Account(logins.size() + 1, account.email(), account.createdAt());
+        Account saved = new Account(logins.size() + 1, account.email(), account.createdAt(), false);
         logins.put(saved.email(), new PasswordLogin(saved, account.passwordHash()));
         return Optional.of(saved);
     }
@@ -56,6 +57,28 @@ public final class InMemoryAccounts implements AccountRepository {
             loginsEnded.add(accountId);
         });
         return saved.isPresent();
+    }
+
+    /** What only a link can change, for {@link InMemoryEmailLinks}. */
+    void choosePassword(long accountId, PasswordHash next) {
+        replace(accountId, login -> new PasswordLogin(login.account(), next));
+        loginsEnded.add(accountId);
+    }
+
+    void confirmEmail(long accountId) {
+        replace(accountId, login -> new PasswordLogin(new Account(accountId, login.account().email(),
+                login.account().createdAt(), true), login.passwordHash()));
+    }
+
+    void correctEmail(long accountId, Email email) {
+        replace(accountId, login -> new PasswordLogin(new Account(accountId, email,
+                login.account().createdAt(), false), login.passwordHash()));
+    }
+
+    private void replace(long accountId, UnaryOperator<PasswordLogin> change) {
+        PasswordLogin changed = change.apply(findByAccountId(accountId).orElseThrow());
+        logins.values().removeIf(login -> login.account().id() == accountId);
+        logins.put(changed.account().email(), changed);
     }
 
     /** The accounts whose logins were ended, in order. */
