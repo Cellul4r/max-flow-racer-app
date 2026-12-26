@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Graph } from '../src/api/generated/models'
+import { startAttempt } from '../src/features/gameplay/attempt'
 import { network } from '../src/features/playground/network'
+import type { Practice } from '../src/features/playground/savedPractice'
 
 /** Names for a network's residual edges, written like 'A->B', as the board's test IDs and edge IDs use them. */
 export function namesIn(graph: Graph) {
@@ -34,11 +36,23 @@ export const { edgeId, residual, original, targets } = namesIn(network)
 
 /** The board itself, while it shows the residual network. */
 export const board = (page: Page): Locator => page.getByRole('application', { name: 'Interactive residual network' })
-/** Opens the playground, and waits until the board has fitted its network in the view. */
-export async function openBoard(page: Page, address = '/playground') {
-  await page.goto(address)
+/** Opens the playground, on its own network or another one, and waits until the board has fitted it in the view. */
+export async function openBoard(page: Page, graph: Graph = network) {
+  if (graph !== network) await leavePractice(page, { attempt: startAttempt(graph, 'GUIDED') })
+  await page.goto('/playground')
   await expect(board(page)).toHaveCSS('opacity', '1')
 }
+
+/** Puts a practice in the tab, as if the player had left it there. It is what the first page they open finds. */
+export async function leavePractice(page: Page, practice: Partial<Practice>) {
+  const saved: Practice = { attempt: startAttempt(network, 'GUIDED'), answer: null, stopwatch: { before: 0, since: null }, ...practice }
+  await page.addInitScript(text => {
+    if (sessionStorage.getItem('mfr-practice') === null) sessionStorage.setItem('mfr-practice', text)
+  }, JSON.stringify(saved))
+}
+
+/** Clears what the tab has kept, so the next `openBoard` starts a new practice. */
+export const forgetPractice = (page: Page) => page.evaluate(() => sessionStorage.removeItem('mfr-practice'))
 
 export const nodesOf = (page: Page): Locator => board(page).getByTestId(/^node-/)
 export const numbersOf = (page: Page): Locator => board(page).getByTestId(/^residual-/)

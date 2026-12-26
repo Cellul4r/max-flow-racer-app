@@ -35,7 +35,14 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
   tall?: boolean
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [menuButton, setMenuButton] = useState<HTMLButtonElement | null>(null)
   const { above, below } = useKeyboardSpace()
+
+  /** Goes back to its button at once: the item that closed it is about to go, and may open a question that returns here. */
+  function closeMenu() {
+    menuButton?.focus({ preventScroll: true })
+    setMenuOpen(false)
+  }
 
   return (
     <div
@@ -48,9 +55,9 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
       <header className="group/bar relative z-20 flex h-12 shrink-0 items-center gap-1 border-b bg-card px-1 max-md:translate-y-(--above) md:h-16 md:gap-2 md:px-4 lg:px-6">
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="size-11 md:hidden" aria-label="Menu"><Menu aria-hidden className="size-5" /></Button>
+            <Button ref={setMenuButton} type="button" variant="ghost" size="icon" className="size-11 md:hidden" aria-label="Menu"><Menu aria-hidden className="size-5" /></Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 gap-1 p-2 md:hidden">{menu(() => setMenuOpen(false))}</PopoverContent>
+          <PopoverContent align="start" className="w-64 gap-1 p-2 md:hidden">{menu(closeMenu)}</PopoverContent>
         </Popover>
         <Link
           to="/"
@@ -60,10 +67,13 @@ export function BoardFrame({ title, mode, timer, menu, tools, moves, board, lege
           <BrandMark className="h-8" />
           <span className="max-lg:hidden">MaxFlow <span className="font-bold text-primary">Racer</span></span>
         </Link>
-        <span aria-hidden className="hidden h-5 w-px shrink-0 bg-border md:block" />
-        {/* The narrowest phones have no room for a timer beside it. */}
-        <h1 className="shrink-0 text-[15px] leading-5 font-semibold whitespace-nowrap max-[359px]:group-has-[[data-testid=timer]:not(:empty)]/bar:sr-only md:text-base md:font-medium md:text-muted-foreground">{title}</h1>
-        <div data-testid="timer" className="flex min-w-0 flex-1 justify-center text-lg font-semibold tabular-nums md:text-2xl">{timer}</div>
+        <span aria-hidden className="hidden h-5 w-px shrink-0 bg-border md:block md:max-[819px]:group-has-[[data-testid=timer]>button]/bar:hidden" />
+        {/*
+          The narrowest phones have no room for it beside the timer's button, most phones have none beside
+          a time, and the narrowest tablets have none beside a time that has a button of its own next to it.
+        */}
+        <h1 className="shrink-0 text-[15px] leading-5 font-semibold whitespace-nowrap max-[359px]:group-has-[[data-testid=timer]:not(:empty)]/bar:sr-only max-[429px]:group-has-[[role=timer]]/bar:sr-only md:max-[819px]:group-has-[[data-testid=timer]>button]/bar:sr-only md:text-base md:font-medium md:text-muted-foreground">{title}</h1>
+        <div data-testid="timer" className="flex min-w-0 flex-1 items-center justify-center text-lg font-semibold tabular-nums md:text-2xl">{timer}</div>
         <span className="px-1 text-sm font-medium text-muted-foreground md:hidden">{mode}</span>
         <div className="md:hidden">{moves}</div>
         <div className="hidden items-center gap-1 md:flex lg:gap-2">{tools}</div>

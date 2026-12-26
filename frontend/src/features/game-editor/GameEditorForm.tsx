@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { difficultyLabel } from '@/features/host-games/format'
+import { difficulties } from '@/lib/difficulties'
 import { cn } from '@/lib/utils'
 import { ChangeDifficultyDialog } from './ChangeDifficultyDialog'
 import { DiscardDialog } from './DiscardDialog'
@@ -40,12 +41,6 @@ import {
   type RoundProblem,
 } from './form'
 import { useRoundProblems } from './useRoundProblems'
-
-const difficulties = [
-  { value: 'EASY', label: 'Easy', hint: '5 nodes, 6 edges' },
-  { value: 'MEDIUM', label: 'Medium', hint: '7 nodes, 10 edges' },
-  { value: 'HARD', label: 'Hard', hint: '9 nodes, 15 edges' },
-] as const
 
 const modes = [
   { value: 'GUIDED', label: 'Guided', hint: 'Checks each move right away and explains mistakes.' },

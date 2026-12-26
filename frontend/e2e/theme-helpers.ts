@@ -5,6 +5,8 @@ import type { Locator, Page } from '@playwright/test'
 export async function theme(page: Page, dark: boolean) {
   await page.evaluate(value => document.documentElement.classList.toggle('dark', value), dark)
   await expect(page.locator('html')).toHaveCSS('color-scheme', dark ? 'dark' : 'light')
+  // Buttons fade to their new colors. Halfway, nothing on them can be read.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter(each => each instanceof CSSTransition).map(each => each.finished)))
 }
 
 export async function tokenColor(page: Page, name: string) {

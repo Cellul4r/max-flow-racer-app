@@ -1,6 +1,6 @@
 import type { Graph } from '@/api/generated/models'
 
-/** The playground's fixed network, until it opens with the start page's (WEB-7f). */
+/** The network on the start page, which a visitor can then try in the playground. */
 export const network: Graph = {
   source: 1,
   sink: 6,
@@ -16,3 +16,6 @@ export const network: Graph = {
     { id: 8, from: 5, to: 6, capacity: 7 },
   ],
 }
+
+/** One of its maximum flows, by edge ID: 11 units reach T. */
+export const maximumFlow = { 1: 6, 2: 5, 3: 1, 4: 5, 5: 6, 6: 1, 7: 4, 8: 7 }

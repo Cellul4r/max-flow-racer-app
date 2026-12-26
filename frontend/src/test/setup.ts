@@ -30,5 +30,6 @@ afterEach(() => {
   server.resetHandlers()
   document.documentElement.classList.remove('dark')
   localStorage.removeItem('mfr-theme')
+  sessionStorage.removeItem('mfr-practice')
 })
 afterAll(() => server.close())

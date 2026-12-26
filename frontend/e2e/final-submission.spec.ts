@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { easyGraph, hardGraph } from '../src/test/networks'
+import { network } from '../src/features/playground/network'
+import { easyGraph, hardGraph, mediumGraph } from '../src/test/networks'
 import { board, edgeId, namesIn, openBoard, original, residual } from './board'
 import { enterFinalAnswer, finalAnswer, flowField, result, sendFinalAnswer } from './final-answer'
 import { answer, back, chooseMode, editor, enterMove, expectMoves, lookAt, lookingBack, next, path, pick, save, saveMoves, submitSolution } from './play'
@@ -266,7 +267,7 @@ for (const size of [phone, computer]) {
 }
 
 test('dots move only along the edges that carry flow, and only after a right answer', async ({ page }) => {
-  await openBoard(page, '/playground?network=easy')
+  await openBoard(page, easyGraph)
   const { original } = namesIn(easyGraph)
   await enterMove(page, ['S', '2', '4', 'T'], '7', [['S', '2', '2'], ['2', 'S', '7'], ['2', '4', '0'], ['4', '2', '7'], ['4', 'T', '2'], ['T', '4', '7']])
   await save(page)
@@ -335,9 +336,9 @@ test('the whole final answer with the keyboard alone, and the focus is never los
   expect(await focused()).toBe(true)
 })
 
-for (const [name, address] of [['practice', '/playground'], ['easy', '/playground?network=easy'], ['medium', '/playground?network=medium'], ['hard', '/playground?network=hard']]) {
+for (const [name, graph] of Object.entries({ practice: network, easy: easyGraph, medium: mediumGraph, hard: hardGraph })) {
   test(`${name} network: the final answer never moves it, and nodes stay large enough to tap`, async ({ page }) => {
-    await openBoard(page, address)
+    await openBoard(page, graph)
     for (const size of [{ width: 320, height: 658 }, { width: 360, height: 640 }, phone, { width: 768, height: 1024 }, computer]) {
       await page.setViewportSize(size)
       const at = `at ${size.width}px`
@@ -401,7 +402,7 @@ test('on a phone a tap beside a small number chooses the closest edge, and dragg
   const context = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await openBoard(page, '/playground?network=hard')
+    await openBoard(page, hardGraph)
     await submitSolution(page).tap()
     await flowField(page).fill('20')
     await next(page).tap()
@@ -446,7 +447,7 @@ test('on a phone a tap beside a small number chooses the closest edge, and dragg
 
 test('with a mouse, the line under the pointer is the one that is chosen', async ({ page }) => {
   await page.setViewportSize(phone)
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   await submitSolution(page).click()
   await flowField(page).fill('20')
   await next(page).click()

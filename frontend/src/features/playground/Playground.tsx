@@ -1,7 +1,9 @@
-import { lazy, Suspense, useRef, useState } from 'react'
-import { House, RotateCcw, Users } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router'
-import type { MoveRequest } from '@/api/generated/models'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+import { House, RotateCcw, TimerReset, Users, Waypoints } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { Link } from 'react-router'
+import type { Graph, MoveRequest } from '@/api/generated/models'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -20,18 +22,69 @@ import { Question } from '@/features/gameplay/Question'
 import { useFinalAnswer } from '@/features/gameplay/useFinalAnswer'
 import { useMove } from '@/features/gameplay/useMove'
 import { cn } from '@/lib/utils'
-import { openedNetwork } from './exampleNetwork'
+import { network } from './network'
+import { NewNetwork } from './NewNetwork'
+import { phoneSheet } from './phoneSheet'
 import { PracticeResult } from './PracticeResult'
+import { savedPractice, savePractice } from './savedPractice'
+import type { Practice } from './savedPractice'
+import { isUsed, stopped, unused } from './stopwatch'
+import type { Stopwatch } from './stopwatch'
+import { StopwatchButton } from './StopwatchButton'
 
 const FlowCanvas = lazy(() => import('@/features/gameplay/FlowCanvas').then(module => ({ default: module.FlowCanvas })))
 
 const MODES: Record<Mode, string> = { GUIDED: 'Guided', CHALLENGE: 'Challenge' }
-const NOT_SAVED = "Practice isn't saved. A refresh starts over."
+const KEPT = 'Your practice stays in this tab until you close it.'
 
-/** Practice on one network, checked in the browser. The board, the editor and their rules are the ones of a real round. */
+const newPractice = (graph: Graph, mode: Mode): Practice => ({ attempt: startAttempt(graph, mode), answer: null, stopwatch: unused })
+
+/**
+ * Practice on one network at a time, checked in the browser and kept in its tab. The board, the editor
+ * and their rules are the ones of a real round.
+ */
 export function Playground() {
-  const [search] = useSearchParams()
-  const [attempt, setAttempt] = useState(() => startAttempt(openedNetwork(search.get('network')), 'GUIDED'))
+  const [practice, setPractice] = useState(() => savedPractice() ?? newPractice(network, 'GUIDED'))
+  useEffect(() => savePractice(practice), [practice])
+  // Counts the new networks. Everything on the board starts afresh with each one.
+  const [networks, setNetworks] = useState(0)
+  const [choosing, setChoosing] = useState(false)
+  const [clears, setClears] = useState(false)
+
+  return (
+    <>
+      <PracticeBoard
+        key={networks}
+        practice={practice}
+        onChange={setPractice}
+        onNewNetwork={somethingToLose => {
+          setClears(somethingToLose)
+          setChoosing(true)
+        }}
+      />
+      <NewNetwork
+        open={choosing}
+        onOpenChange={setChoosing}
+        clears={clears}
+        onNetwork={graph => {
+          setPractice(newPractice(graph, practice.attempt.mode))
+          setNetworks(networks + 1)
+          setChoosing(false)
+        }}
+        // The new board is there by then, and every path starts at S.
+        whenGone={() => document.querySelector(`.react-flow__node[data-id="${practice.attempt.graph.source}"] button`)}
+      />
+    </>
+  )
+}
+
+function PracticeBoard({ practice, onChange, onNewNetwork }: {
+  practice: Practice
+  onChange: Dispatch<SetStateAction<Practice>>
+  /** Says whether the player has something here that a new network would clear. */
+  onNewNetwork: (somethingToLose: boolean) => void
+}) {
+  const { attempt, answer: solution, stopwatch } = practice
   const { graph, mode } = attempt
   const move = useMove(attempt, saveMove)
   const answer = useFinalAnswer(attempt, checkAnswer)
@@ -49,9 +102,9 @@ export function Playground() {
   const viewedPath = viewedMove ? movePath(graph, viewedMove.move) : null
 
   /** Keeps what an action leads to, or returns why it was refused. */
-  function take(result: AttemptResult) {
+  function take(result: AttemptResult, more?: (before: Practice) => Partial<Practice>) {
     if ('problem' in result) return result.problem
-    setAttempt(result.attempt)
+    onChange(before => ({ ...before, attempt: result.attempt, ...more?.(before) }))
     return null
   }
 
@@ -60,7 +113,8 @@ export function Playground() {
   }
 
   function checkAnswer(sent: FinalAnswer) {
-    return take(submitFinalAnswer(attempt, sent))
+    const now = Date.now()
+    return take(submitFinalAnswer(attempt, sent), before => ({ answer: sent, stopwatch: stopped(before.stopwatch, now) }))
   }
 
   /** Undo, Redo, and "Continue from here": the player goes on from another move in their list. */
@@ -82,16 +136,23 @@ export function Playground() {
   function startOver(next: Mode) {
     answer.reset()
     setViewed(null)
-    setAttempt(startAttempt(graph, next))
+    onChange(newPractice(graph, next))
     move.clear()
     setRestart(null)
   }
 
+  // A solved network is over, and a time alone is not worth a question.
+  const somethingToLose = !finished && (attempt.steps.length > 0 || move.path !== null || answer.started)
+
   /** Asks first when there is something to lose. */
   function askToStartOver(next: Mode) {
-    if (attempt.steps.length > 0 || move.path !== null || answer.started) setRestart(next)
+    if (somethingToLose) setRestart(next)
     else startOver(next)
   }
+
+  // Once the network is solved, the time belongs to the result.
+  const canResetTimer = isUsed(stopwatch) && !finished
+  const setStopwatch = (next: Stopwatch) => onChange(before => ({ ...before, stopwatch: next }))
 
   const modeSwitch = (after?: () => void) => (
     <ModeSwitch mode={mode} onChange={next => { after?.(); if (next !== mode) askToStartOver(next) }} />
@@ -110,20 +171,24 @@ export function Playground() {
         title="Playground"
         mode={MODES[mode]}
         tall={shows === 'solved'}
+        timer={<StopwatchButton stopwatch={stopwatch} over={finished} onChange={setStopwatch} />}
         menu={close => (
           <>
             {modeSwitch(close)}
+            <Button type="button" variant="ghost" className={menuItem} onClick={() => { close(); onNewNetwork(somethingToLose) }}><Waypoints aria-hidden className="size-5" />New network</Button>
             <Button type="button" variant="ghost" className={menuItem} onClick={() => { close(); askToStartOver(mode) }}><RotateCcw aria-hidden className="size-5" />Start again</Button>
+            {canResetTimer ? <Button type="button" variant="ghost" className={menuItem} onClick={() => { close(); setStopwatch(unused) }}><TimerReset aria-hidden className="size-5" />Reset timer</Button> : null}
             <ThemeToggle showLabel className={menuItem} />
             <Button asChild variant="ghost" className={menuItem}><Link to="/join"><Users aria-hidden className="size-5" />Join game</Link></Button>
             <Button asChild variant="ghost" className={menuItem}><Link to="/"><House aria-hidden className="size-5" />Home</Link></Button>
-            <p className="px-2 pt-1 pb-1.5 text-[13px] text-muted-foreground">{NOT_SAVED}</p>
+            <p className="px-2 pt-1 pb-1.5 text-[13px] text-muted-foreground">{KEPT}</p>
           </>
         )}
         tools={(
           <>
             {modeSwitch()}
-            <Button type="button" variant="ghost" className="h-11 px-3" onClick={() => askToStartOver(mode)}>Start again</Button>
+            <Tool icon={Waypoints} name="New network" onClick={() => onNewNetwork(somethingToLose)} />
+            <Tool icon={RotateCcw} name="Start again" onClick={() => askToStartOver(mode)} />
             <Button asChild variant="tonal" className="h-11 px-4"><Link to="/join">Join game</Link></Button>
             <ThemeToggle />
           </>
@@ -144,7 +209,7 @@ export function Playground() {
                 event.preventDefault()
                 preview.current.focus()
               }}
-              className="flex flex-col overflow-hidden p-5 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] max-sm:motion-safe:[--dialog-away:translateY(100%)]"
+              className={phoneSheet}
             >
               <DialogHeader>
                 <DialogTitle className="text-lg font-semibold">Your moves</DialogTitle>
@@ -159,7 +224,7 @@ export function Playground() {
             <FlowCanvas
               graph={graph} snapshot={snapshotAt(attempt, viewed ? viewed.step : attempt.head)} showZero={showZero} mode={shows}
               path={viewed ? viewedPath : move.path}
-              locked={finished || viewed !== null} selectedNodes={answer.nodes} selectedEdges={answer.edges}
+              locked={finished || viewed !== null} selectedNodes={solution?.sourceSide ?? answer.nodes} selectedEdges={solution?.cutEdges ?? answer.edges}
               onNode={shows === 'augment' ? move.tapNode : answer.tapNode}
               onEdge={shows === 'augment' ? move.tapEdge : id => answer.tapEdge(Number(id))}
             />
@@ -180,7 +245,7 @@ export function Playground() {
               />
             ) : null}
           >
-            {finished ? <PracticeResult attempt={attempt} onAgain={() => startOver(mode)} />
+            {finished ? <PracticeResult attempt={attempt} stopwatch={stopwatch} onAgain={() => startOver(mode)} onNew={() => onNewNetwork(false)} />
               : answer.stage ? <FinalAnswerEditor answer={answer} />
                 : <MoveEditor move={move} whenIdle={submitButton('h-11 px-3 md:hidden')} />}
           </EditorPlace>
@@ -196,7 +261,7 @@ export function Playground() {
             <section aria-labelledby="your-moves" className="grid gap-3 border-t p-5">
               <h2 id="your-moves" className="flex items-center gap-2 font-semibold">Your moves <MoveCount attempt={attempt} /></h2>
               {moveList}
-              <p className="text-[13px] text-muted-foreground">{NOT_SAVED}</p>
+              <p className="text-[13px] text-muted-foreground">{KEPT}</p>
             </section>
           </>
         )}
@@ -204,12 +269,22 @@ export function Playground() {
       <Question
         ask={restart ? {
           title: restart === mode ? 'Start again?' : `Switch to ${MODES[restart]}?`,
-          text: 'Your moves are cleared. The network stays the same.',
+          text: `Your moves ${isUsed(stopwatch) ? 'and time ' : ''}are cleared. The network stays the same.`,
           stay: 'Cancel', go: restart === mode ? 'Start again' : 'Switch', onGo: () => startOver(restart),
         } : null}
         onStay={() => setRestart(null)}
       />
     </>
+  )
+}
+
+/** In a computer's bar. Only from 1280px on is there room for its name. */
+function Tool({ icon: Icon, name, onClick }: { icon: LucideIcon; name: string; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" className="h-11 px-3 max-xl:w-11 max-xl:px-0" title={name} onClick={onClick}>
+      <Icon aria-hidden className="size-5 xl:hidden" />
+      <span className="max-xl:sr-only">{name}</span>
+    </Button>
   )
 }
 

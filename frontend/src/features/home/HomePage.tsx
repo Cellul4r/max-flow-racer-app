@@ -1,25 +1,8 @@
 import { Link } from 'react-router'
-import type { Graph } from '@/api/generated/models'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { NetworkDiagram } from '@/components/network/NetworkDiagram'
 import { Button } from '@/components/ui/button'
-
-// The generator's own Easy fallback problem, so visitors see a real one.
-const network: Graph = {
-  nodes: [{ id: 1, label: 'S' }, { id: 2, label: '2' }, { id: 3, label: '3' }, { id: 4, label: '4' }, { id: 5, label: 'T' }],
-  edges: [
-    { id: 1, from: 1, to: 2, capacity: 9 },
-    { id: 2, from: 2, to: 3, capacity: 3 },
-    { id: 3, from: 3, to: 4, capacity: 4 },
-    { id: 4, from: 4, to: 5, capacity: 9 },
-    { id: 5, from: 2, to: 4, capacity: 7 },
-    { id: 6, from: 3, to: 5, capacity: 7 },
-  ],
-  source: 1,
-  sink: 5,
-}
-/** One of its maximum flows, by edge ID: 9 units reach T. */
-const maximumFlow = { 1: 9, 2: 3, 4: 6, 5: 6, 6: 3 }
+import { maximumFlow, network } from '@/features/playground/network'
 
 const facts = [
   { term: 'Join with a PIN', detail: 'Type the 6 digits on the screen and pick a nickname. No account needed.' },
@@ -56,7 +39,7 @@ export function HomePage() {
           <figure className="grid justify-items-center gap-3">
             <NetworkDiagram graph={network} flow={maximumFlow} className="w-full max-w-[640px]" />
             <figcaption className="text-center text-sm text-muted-foreground sm:text-base">
-              This one carries 9 at most.{' '}
+              This one carries 11 at most.{' '}
               <Link
                 to="/playground"
                 className="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline underline-offset-4 outline-none hover:text-primary-hover focus-visible:ring-3 focus-visible:ring-ring/50"

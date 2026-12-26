@@ -12,11 +12,11 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 - Undo right after a move, and the final answer with its checks.
 - A whole move with the keyboard alone, without losing the focus, and one by touch.
 - Typed numbers that survive the steps, and the questions before something is cleared.
-- "Submit solution", which waits for the move, room for a timer in the bar, and "Join game".
+- "Submit solution", which waits for the move, and the page's name and "Join game" in the bar.
 - Arrowheads that stay clear of the nodes, and separate places to tap for an edge's two directions.
 - Panning with one finger and the limits of a pinch, also when touch starts after the page has loaded. Touch-specific cases are skipped in Firefox, whose mobile emulation is not used.
 
-`board.spec.ts` covers the board and its frame, on the playground's own network and an Easy, a Medium, and a Hard example (`/playground?network=hard`, development only), at 320 x 658, 360 x 640, 390 x 664, 768 x 1024, and 1440 x 900:
+`board.spec.ts` covers the board and its frame, on the playground's own network and an Easy, a Medium, and a Hard example, at 320 x 658, 360 x 640, 390 x 664, 768 x 1024, and 1440 x 900:
 
 - S at the top and T at the bottom on phones, left and right on wider screens, with at least 44px to tap on every node, and a page that never scrolls.
 - With every edge showing, no node or number is covered or cut off, also not by the small sheet, and no line runs under the board's buttons.
@@ -45,6 +45,15 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 - A whole answer by touch and one with the keyboard alone. On a phone, taps beside the small numbers of a Hard network choose the closest edge, and dragging chooses none. With a mouse the line under it counts.
 - Dotted edges that can come next, and the lines of the path strip.
 
-`theme.spec.ts` checks both palettes at 320px, 390px, 768px, and 1440px: the contrast of every text in all three steps of a move, a mistake, every step of the final answer, its summary, a wrong and a right one, and a phone's menu, moves and legend, arrowhead fills, primary hover/pressed states, the borders of focused and wrong fields, questions, restrained hover feedback, and live theme changes without losing Challenge entries or final answers. Chromium captures representative light/dark phone and desktop screenshots in its test output directories.
+`practice.spec.ts` covers what only the playground has. The specs answer `POST /api/problem-previews` themselves, so no backend is needed:
+
+- A new network in the same mode, with everything of the old one cleared, and the old one with its moves when there is no connection.
+- The timer with the browser's clock moved on: start, stop, going on, a wrong and a right answer, "Reset timer" without losing a move, and back to 0:00 with every new try.
+- A refresh in the middle, with undone moves, with wrong Challenge numbers, and on the result; another tab, a damaged practice, and the way over the start page.
+- Room in the bar at eleven widths from 320px to 1440px, before and after the timer's first start, and everything with the keyboard alone.
+
+`openBoard(page, graph)` in `board.ts` opens another network by leaving it in the tab's saved practice, as a player would.
+
+`theme.spec.ts` checks both palettes at 320px, 390px, 768px, and 1440px: the contrast of every text in all three steps of a move, a mistake, every step of the final answer, its summary, a wrong and a right one, the timer and the window for a new network, and a phone's menu, moves and legend, arrowhead fills, primary hover/pressed states, the borders of focused and wrong fields, questions, restrained hover feedback, and live theme changes without losing Challenge entries or final answers. Chromium captures representative light/dark phone and desktop screenshots in its test output directories.
 
 These tests exercise deterministic local data, not a production backend or real multiplayer. Screenshots and traces are written under ignored test-artifact directories. Add further journeys alongside new behavior and use separate browser contexts for future host/player scenarios.

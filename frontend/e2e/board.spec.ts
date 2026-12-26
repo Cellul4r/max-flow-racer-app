@@ -52,7 +52,7 @@ function linesUnderButtons(page: Page) {
 for (const [name, graph] of Object.entries({ practice: network, easy: easyGraph, medium: mediumGraph, hard: hardGraph })) {
   test(`${name} network: from S to T, large enough to tap, and nothing covered, on every screen`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 658 })
-    await openBoard(page, name === 'practice' ? '/playground' : `/playground?network=${name}`)
+    await openBoard(page, graph)
     await showEmptyEdges(page)
     for (const size of [{ width: 320, height: 658 }, { width: 360, height: 640 }, phone, { width: 768, height: 1024 }, desktop]) {
       await page.setViewportSize(size)
@@ -84,7 +84,7 @@ for (const [name, graph] of Object.entries({ practice: network, easy: easyGraph,
 
 test('the sheet grows over the network, which stays where it is', async ({ page }) => {
   await page.setViewportSize(phone)
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   const start = await places(page)
   const top = async () => (await editor(page).boundingBox())!.y
   const small = await top()
@@ -118,7 +118,7 @@ const keyboard = (page: Page, height: number, scrolled: number) => page.evaluate
 
 test('the longest path shows all its capacities at once, also above the keyboard and with a mistake', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 658 })
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   await pick(page, ['S', '3', '4', '5', '6', '7', '8', 'T'])
   await next(page).click()
   // Nothing hides at a side: the smallest of them is what the player looks for.
@@ -137,7 +137,7 @@ test('the longest path shows all its capacities at once, also above the keyboard
 
 test("a field stays above the phone's keyboard, with the bar still on the screen", async ({ page }) => {
   await page.setViewportSize(phone)
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   await pick(page, ['S', '2', '7', '8', 'T'])
   await next(page).click()
   const start = await places(page)
@@ -167,7 +167,7 @@ test('a move on a Hard network by touch: both directions show side by side, and 
   const context = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await openBoard(page, '/playground?network=hard')
+    await openBoard(page, hardGraph)
     const before = await places(page)
     for (const node of ['S', '2', '7', '8', 'T']) await page.getByTestId(`node-${node}`).tap()
     await expect(path(page)).toHaveText('S278T')
@@ -192,7 +192,7 @@ test('a move on a Hard network by touch: both directions show side by side, and 
 
 test('after dragging and zooming, Fit shows the whole network again', async ({ page }) => {
   await page.setViewportSize(desktop)
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   const start = await places(page)
   const box = (await board(page).boundingBox())!
   await page.mouse.move(box.x + 30, box.y + 30)
@@ -219,7 +219,7 @@ test('a pinch zooms, and Fit works by touch', async ({ browser, browserName }) =
   const context = await browser.newContext({ viewport: phone, isMobile: true, hasTouch: true, baseURL: 'http://127.0.0.1:4173' })
   try {
     const page = await context.newPage()
-    await openBoard(page, '/playground?network=hard')
+    await openBoard(page, hardGraph)
     const start = await places(page)
     const box = (await board(page).boundingBox())!
     const fingers = (spread: number) => [-1, 1].map((side, id) => ({ id, x: box.x + box.width / 2 + side * spread, y: box.y + box.height / 2 }))
@@ -235,7 +235,7 @@ test('a pinch zooms, and Fit works by touch', async ({ browser, browserName }) =
 
 test('a node or number outside the view moves into it when it gets the keyboard focus', async ({ page }) => {
   await page.setViewportSize(desktop)
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   const zoomIn = page.getByRole('button', { name: 'Zoom in' })
   for (let time = 0; time < 3; time++) await zoomIn.click()
   const outside = () => board(page).evaluate(element => {
@@ -263,7 +263,7 @@ test('a node or number outside the view moves into it when it gets the keyboard 
 
 test('edges differ by more than color: dashes, thickness, and an empty arrowhead for capacity 0', async ({ page }) => {
   await page.setViewportSize(phone)
-  await openBoard(page, '/playground?network=hard')
+  await openBoard(page, hardGraph)
   await showEmptyEdges(page)
   await page.getByTestId('node-S').click()
   await page.getByTestId('node-2').click()

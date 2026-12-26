@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { numbersOf, openBoard, residual } from './board'
+import { forgetPractice, numbersOf, openBoard, residual } from './board'
 import { enterFinalAnswer, finalAnswer, flowField, result, sendFinalAnswer } from './final-answer'
 import { answer, bottleneck, capacity, chooseMode, enterMove, expectMoves, lookAt, lookingBack, next, openMoves, path, redoMove, rows, save, saveMoves, solution, submitSolution, undoMove } from './play'
 import { contrastFailures, theme } from './theme-helpers'
@@ -150,6 +150,7 @@ test('Challenge looks back at the exact numbers typed, right or wrong, without a
     await expect(page.getByTestId(residual('S->A'))).toHaveText(edits[0][2])
     const parts = [lookingBack(page), page.getByRole('list', { name: 'Move history' }), page.getByRole('banner')]
     seen.push(await Promise.all(parts.map(async part => (await part.innerHTML()).replaceAll(/_r_\w+_/g, 'id'))))
+    await forgetPractice(page)
   }
   expect(seen[1]).toEqual(seen[0])
 })

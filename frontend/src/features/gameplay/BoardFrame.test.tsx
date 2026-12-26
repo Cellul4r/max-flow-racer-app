@@ -22,3 +22,19 @@ it('has a place for a timer in its bar, and closes the menu when an item says so
   await user.click(screen.getByRole('button', { name: 'Start again' }))
   expect(screen.queryByRole('button', { name: 'Start again' })).not.toBeInTheDocument()
 })
+
+it('is back on the menu button before an item opens a question, so the question can return there', async () => {
+  let focused: Element | null = null
+  render(
+    <MemoryRouter>
+      <BoardFrame
+        title="Round 2" mode="Guided" tools={null} moves={null}
+        menu={close => <button onClick={() => { close(); focused = document.activeElement }}>Start again</button>}
+        board={null} legend={null} editor={null} more={null}
+      />
+    </MemoryRouter>,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Start again' }))
+  expect(focused).toBe(screen.getByRole('button', { name: 'Menu' }))
+})

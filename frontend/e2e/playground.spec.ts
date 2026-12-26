@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { board, numbersOf, openBoard, original, residual, targets } from './board'
+import { board, forgetPractice, numbersOf, openBoard, original, residual, targets } from './board'
 import { enterFinalAnswer, flowField, result, sendFinalAnswer } from './final-answer'
 import { answer, back, bottleneck, capacity, chooseMode, editor, enterCapacities, enterMove, expectMoves, next, path, pick, save, saveMoves, showEmptyEdges, startAgain, submitSolution, undoMove } from './play'
 import type { Capacities } from './play'
@@ -108,6 +108,7 @@ test('a right and a wrong Challenge move look and read the same (FR-075)', async
     await expectMoves(page, 1)
     // React numbers its own IDs per page.
     seen.push(await Promise.all([editor(page), page.getByRole('banner')].map(async part => (await part.innerHTML()).replaceAll(/_r_\w+_/g, 'id'))))
+    await forgetPractice(page)
   }
   expect(seen[1]).toEqual(seen[0])
 })
@@ -243,20 +244,15 @@ test('a complete move by touch', async ({ browser, browserName }) => {
   } finally { await context.close() }
 })
 
-for (const width of [320, 360, 768, 1024]) {
-  test(`the bar says "Playground", and has room for a timer and "Join game" at ${width}px`, async ({ page }) => {
+for (const width of [320, 360, 768, 1024, 1280]) {
+  test(`the bar says "Playground" and has room for "Join game" at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 })
     await openBoard(page)
     const name = page.getByRole('heading', { level: 1, name: 'Playground' })
-    const readable = () => name.evaluate(heading => heading.clientWidth > 60 && heading.scrollWidth <= heading.clientWidth)
-    await expect(name).toBeInViewport({ ratio: 1 })
-    expect(await readable()).toBe(true)
-    // The stopwatch comes with WEB-7f and a round's timer with WEB-7h.
-    await page.getByTestId('timer').evaluate(slot => { slot.textContent = '59:59' })
-    expect(await page.getByTestId('timer').evaluate(slot => slot.scrollWidth <= slot.clientWidth)).toBe(true)
+    // Only the narrowest phones have no room for it beside the timer's button: there it is left to screen readers.
+    await expect(name).toHaveCount(1)
+    expect(await name.evaluate(heading => heading.clientWidth > 60 && heading.scrollWidth <= heading.clientWidth)).toBe(width >= 360)
     expect(await fits(page)).toBe(true)
-    // Only the narrowest phones have no room for both: there the name is left to screen readers.
-    expect(await readable()).toBe(width >= 360)
     if (width < 768) await page.getByRole('button', { name: 'Menu', exact: true }).click()
     const join = page.getByRole('link', { name: 'Join game' })
     await expect(join).toBeInViewport({ ratio: 1 })

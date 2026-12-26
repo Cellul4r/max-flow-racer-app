@@ -67,6 +67,29 @@ for (const width of [320, 390, 768, 1440]) {
   }
 }
 
+for (const width of [320, 768, 1440]) {
+  test(`the timer and the window for a new network are readable at ${width}px in both themes`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 768 ? 568 : 900 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.route('**/api/problem-previews', route => route.fulfill({ status: 500 }))
+    await openBoard(page)
+    await page.getByRole('button', { name: 'Start timer' }).click()
+    await page.getByTestId('node-S').click()
+    if (width < 768) await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.getByRole('button', { name: 'New network', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'New network' })
+    await dialog.getByRole('button', { name: /^Medium/ }).click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    const words = page.getByRole('timer').or(page.getByRole('banner').locator('button span, svg')).or(dialog.locator('button, p, h2, span, svg'))
+    for (const dark of [false, true]) {
+      await theme(page, dark)
+      await expect.poll(() => contrastFailures(words), dark ? 'dark' : 'light').toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await expect(dialog).toBeInViewport({ ratio: 0.99 })
+    }
+  })
+}
+
 for (const width of [320, 390, 768, 1440]) {
   test(`the final answer and its result are readable at ${width}px in both themes`, async ({ page, browserName }, testInfo) => {
     await page.setViewportSize({ width, height: width < 768 ? 664 : 900 })

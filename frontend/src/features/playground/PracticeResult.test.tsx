@@ -5,6 +5,7 @@ import { startAttempt, submitMove, undo } from '@/features/gameplay/attempt'
 import type { AttemptResult } from '@/features/gameplay/attempt'
 import { ruleExamples } from '@/features/gameplay/ruleExamples'
 import { PracticeResult } from './PracticeResult'
+import { unused } from './stopwatch'
 
 const { graph, moves } = ruleExamples
 
@@ -14,19 +15,26 @@ function accepted(result: AttemptResult) {
 }
 const after = (...names: string[]) => names.reduce((attempt, name) => accepted(submitMove(attempt, moves[name])), startAttempt(graph, 'GUIDED'))
 
-it('shows the maximum flow and the number of moves, and starts the same network again', async () => {
-  const onAgain = vi.fn()
-  render(<PracticeResult attempt={after('S-2-T', 'S-3-T', 'S-2-3-T last')} onAgain={onAgain} />)
+it('shows the maximum flow and the number of moves, and goes on with the same network or a new one', async () => {
+  const [onAgain, onNew] = [vi.fn(), vi.fn()]
+  render(<PracticeResult attempt={after('S-2-T', 'S-3-T', 'S-2-3-T last')} stopwatch={unused} onAgain={onAgain} onNew={onNew} />)
 
   expect(screen.getByRole('heading', { name: 'You solved it!' })).toHaveFocus()
   expect(screen.getByText('5')).toBeInTheDocument()
   expect(screen.getByText('Maximum flow, in 3 moves')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Try this one again' }))
   expect(onAgain).toHaveBeenCalledOnce()
+  await userEvent.click(screen.getByRole('button', { name: 'New network' }))
+  expect(onNew).toHaveBeenCalledOnce()
+})
+
+it('shows the time when the player used the timer', () => {
+  render(<PracticeResult attempt={after('S-2-T')} stopwatch={{ before: 125_900, since: null }} onAgain={() => {}} onNew={() => {}} />)
+  expect(screen.getByText('Maximum flow, with 1 move in 2:05')).toBeInTheDocument()
 })
 
 it('counts only the moves that led there, not the undone ones', () => {
-  render(<PracticeResult attempt={accepted(undo(after('S-2-T', 'S-3-T')))} onAgain={() => {}} />)
+  render(<PracticeResult attempt={accepted(undo(after('S-2-T', 'S-3-T')))} stopwatch={unused} onAgain={() => {}} onNew={() => {}} />)
   expect(screen.getByText('2')).toBeInTheDocument()
   expect(screen.getByText('Maximum flow, in 1 move')).toBeInTheDocument()
 })

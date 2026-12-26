@@ -20,7 +20,7 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/join" element={<Suspense fallback={<BlankPage />}><JoinPage /></Suspense>} />
       <Route path="/lobby" element={<Suspense fallback={<BlankPage />}><PlayerLobbyPage /></Suspense>} />
-      {/* Fixture-backed practice: progress and checking stay in this browser. */}
+      {/* Practice: moves are checked and kept in this browser tab, and only a new network comes from the server. */}
       <Route path="/playground" element={<Suspense fallback={<BlankPage />}><Playground /></Suspense>} />
       <Route path="/host" element={<HostLayout />}>
         <Route index element={<Navigate to="games" replace />} />

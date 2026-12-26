@@ -21,7 +21,7 @@ describe('routes', () => {
     expect(within(main).getByRole('link', { name: 'Join a game' })).toHaveAttribute('href', '/join')
     expect(within(main).getByRole('link', { name: 'Host a game' })).toHaveAttribute('href', '/host/games')
     expect(within(main).getByRole('link', { name: 'Try it yourself in the playground' })).toHaveAttribute('href', '/playground')
-    expect(within(main).getByRole('img', { name: 'Network with 5 nodes and 6 edges' })).toBeInTheDocument()
+    expect(within(main).getByRole('img', { name: 'Network with 6 nodes and 8 edges' })).toBeInTheDocument()
   })
 
   it('opens the practice playground at /playground', async () => {
