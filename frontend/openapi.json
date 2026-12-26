@@ -697,6 +697,25 @@
         ],
         "type": "object"
       },
+      "LogInRequest": {
+        "properties": {
+          "email": {
+            "example": "ann@school.com",
+            "format": "email",
+            "type": "string"
+          },
+          "password": {
+            "example": "blue-river7",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object"
+      },
       "MoveRequest": {
         "properties": {
           "bottleneck": {
@@ -1631,6 +1650,47 @@
         ]
       }
     },
+    "/api/accounts/me": {
+      "get": {
+        "description": "Who is logged in in this browser.",
+        "operationId": "getMyAccount",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Logged in: the account"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/game-configurations": {
       "get": {
         "operationId": "listGameConfigurations",
@@ -2031,6 +2091,101 @@
         },
         "tags": [
           "live-sessions"
+        ]
+      }
+    },
+    "/api/login": {
+      "post": {
+        "description": "Logs in with an email and a password. The browser keeps the login in a cookie that it sends by itself. An earlier login of this browser ends.",
+        "operationId": "logIn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Logged in: the account"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Not a JSON body with an email and a password"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Wrong email or password; it never says which one"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too many people at once; try again soon"
+          }
+        },
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/logout": {
+      "post": {
+        "description": "Ends this browser's login. Logins on other devices go on. Without a login it does nothing.",
+        "operationId": "logOut",
+        "responses": {
+          "204": {
+            "description": "Nobody is logged in here any more"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "tags": [
+          "accounts"
         ]
       }
     },
@@ -4067,12 +4222,12 @@
       "name": "game-configurations"
     },
     {
-      "description": "Generated problem previews and saved problems",
-      "name": "problems"
+      "description": "Accounts: registering, logging in and out, and who is logged in",
+      "name": "accounts"
     },
     {
-      "description": "Accounts: registering with an email and a password",
-      "name": "accounts"
+      "description": "Generated problem previews and saved problems",
+      "name": "problems"
     }
   ]
 }

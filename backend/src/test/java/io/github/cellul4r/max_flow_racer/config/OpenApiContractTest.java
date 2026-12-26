@@ -347,11 +347,6 @@ class OpenApiContractTest extends PostgresContainerTest {
                 Set.copyOf(JsonPath.<List<String>>read(docs, components + "SeatResponse.required")));
     }
 
-    /**
-     * The frontend client is generated one folder per tag, so every operation
-     * needs exactly one tag naming its backend module. A controller without
-     * {@code @Tag} would otherwise land in a controller-named folder.
-     */
     @Test
     void documentsRegisteringAnAccount() throws Exception {
         String register = "$.paths['/api/accounts'].post";
@@ -376,6 +371,44 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath(schemas + ".AccountResponse.properties.length()").value(1));
     }
 
+    /** The browser sends the login cookie by itself, so no operation documents it as a parameter. */
+    @Test
+    void documentsLoggingInAndOutWithoutExposingTheLoginCookie() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String logIn = "$.paths['/api/login'].post";
+        String logOut = "$.paths['/api/logout'].post";
+        String me = "$.paths['/api/accounts/me'].get";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "#/components/schemas/";
+
+        Map.of(logIn, "logIn", logOut, "logOut", me, "getMyAccount").forEach((operation, id) -> {
+            assertEquals(id, JsonPath.read(docs, operation + ".operationId"));
+            assertEquals(List.of("accounts"), JsonPath.read(docs, operation + ".tags"));
+            assertEquals(false, JsonPath.<Map<String, Object>>read(docs, operation).containsKey("parameters"), id);
+        });
+        Map<String, Set<String>> answers = Map.of(logIn, Set.of("200", "400", "401", "500", "503"),
+                logOut, Set.of("204", "500"), me, Set.of("200", "401", "500"));
+        answers.forEach((operation, codes) -> {
+            assertEquals(codes, JsonPath.<Map<String, Object>>read(docs, operation + ".responses").keySet());
+            codes.stream().filter(code -> !code.startsWith("2")).forEach(code -> assertEquals(
+                    schemas + "ApiErrorResponse",
+                    JsonPath.read(docs, operation + ".responses['" + code + "']" + json), operation + " " + code));
+        });
+        assertEquals(schemas + "LogInRequest", JsonPath.read(docs, logIn + ".requestBody" + json));
+        assertEquals(schemas + "AccountResponse", JsonPath.read(docs, logIn + ".responses['200']" + json));
+        assertEquals(schemas + "AccountResponse", JsonPath.read(docs, me + ".responses['200']" + json));
+        assertEquals(false, JsonPath.<Map<String, Object>>read(docs, logOut + ".responses['204']")
+                .containsKey("content"));
+        assertEquals(Set.of("email", "password"), Set.copyOf(
+                JsonPath.<List<String>>read(docs, "$.components.schemas.LogInRequest.required")));
+    }
+
+    /**
+     * The frontend client is generated one folder per tag, so every operation
+     * needs exactly one tag naming its backend module. A controller without
+     * {@code @Tag} would otherwise land in a controller-named folder.
+     */
     @Test
     void groupsEveryOperationUnderItsModuleTag() throws Exception {
         String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())

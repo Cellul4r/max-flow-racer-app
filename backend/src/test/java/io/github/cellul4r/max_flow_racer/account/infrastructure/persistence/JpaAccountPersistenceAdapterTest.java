@@ -172,6 +172,17 @@ class JpaAccountPersistenceAdapterTest {
         assertEquals(Optional.empty(), adapter.findByEmail(ANN));
     }
 
+    /** Also one without a password: a login only knows the account's ID. */
+    @Test
+    void findsAnAccountByItsId() {
+        jdbc.update("INSERT INTO app_users (email, created_at) VALUES ('ben@school.com', now())");
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+
+        assertEquals(Optional.of(ann), adapter.findById(ann.id()));
+        assertEquals(BEN, adapter.findById(ann.id() - 1).orElseThrow().email());
+        assertEquals(Optional.empty(), adapter.findById(ann.id() + 1));
+    }
+
     @Test
     void needsBothRepositories() {
         assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(null, passwords));

@@ -2595,6 +2595,8 @@
       "decisions": [
         "Login method: a server session in an HttpOnly, Secure, SameSite=Lax cookie, stored in Postgres with Spring Session JDBC (owner, 2026-12-03; JWT was considered and dropped, and so were a short token with a refresh token on 2026-12-24). One server and one database gain nothing from stateless tokens; sessions give instant logout by deleting the row, survive page reloads and server restarts, are shared by several Azure instances, ride on the WebSocket handshake automatically, and match the players' seat cookie. Login creates the session row; Spring Security reads the host's user ID from the session, replacing X-Owner-Id; logout deletes the row; an idle timeout expires it and Spring Session's cleanup job removes expired rows. The SPRING_SESSION and SPRING_SESSION_ATTRIBUTES tables come from a Flyway migration, with Spring's own schema initialization turned off.",
         "SameSite is Lax, not the Strict first decided (owner, 2026-12-24): the browser comes back from Google's site, and a Strict cookie would not be sent then. Lax still keeps the cookie out of other sites' POST, PUT, and DELETE requests. The players' seat cookie stays Strict.",
+        "The login cookie is signed (owner, 2026-12-26). Spring Session keeps the IDs of the logins readable in the database, so without a signature anyone who can read it, or a backup, could use them. The cookie holds the ID and an HMAC-SHA256 of it, and an unsigned or changed one counts as no cookie. The secret is LOGIN_COOKIE_SECRET, at least 32 characters: without it the backend does not start, and changing it logs everyone out. In development it is made up at each start, so none is committed (NFR-024). The name starts with __Host-, so browsers refuse a cookie set by another subdomain.",
+        "Someone can be logged in on several devices at once, and logging out ends only the login of that browser (owner, 2026-12-26).",
         "Session length follows OWASP's Session Management Cheat Sheet (owner, 2026-12-24): a session ends after 30 minutes without activity, and 8 hours after the login even when it is active. The server enforces both. Every login gets a new session ID, and there is no 'Keep me logged in'.",
         "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
         "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
@@ -2765,8 +2767,26 @@
             {
               "id": "HA-2c",
               "title": "Logging in and out over HTTP",
-              "status": "todo",
-              "description": "POST /api/login, POST /api/logout, and GET /api/accounts/me, with the login cookie and the frontend's generated API files."
+              "status": "done",
+              "description": "POST /api/login, POST /api/logout, and GET /api/accounts/me, with the signed login cookie and the frontend's generated API files. The host endpoints still read X-Owner-Id until HA-3.",
+              "acceptanceCriteria": [
+                "The right email and password answer 200 with the email and give the cookie __Host-mfr_login: HttpOnly, Secure, SameSite=Lax, for the whole site and without an end date. A wrong login answers 401 and gives none.",
+                "A login's ID copied from the database, alone or with a made-up signature, is refused.",
+                "Every login gets a new ID and ends the earlier one of that browser. It remembers only the account's ID.",
+                "After logging out, the old cookie is refused at once and the browser deletes it. Logins on other devices go on, and logging out without a login is fine.",
+                "Asking who is logged in without a login answers 401, 'Please log in first.', and saves no session.",
+                "A login survives a restart of the backend with the same LOGIN_COOKIE_SECRET. Without a secret of at least 32 characters the backend does not start, except in development, where it makes one up.",
+                "backend/README.md has the commands to make a secret and to try the login."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/presentation/{LoginController, LoginSession, NotLoggedInEntryPoint}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/infrastructure/security/{CookieSignature, SignedCookieSerializer}.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/framework/config/LoginCookieConfiguration.java",
+                "frontend/openapi.json, frontend/src/api/generated/accounts/"
+              ],
+              "tests": [
+                "LoginApiIntegrationTest, LoginControllerTest, AccountControllerTest, CookieSignatureTest, SignedCookieSerializerTest, LoginCookieConfigurationTest, NotLoggedInEntryPointTest, GetAccountUseCaseTest, SecurityIntegrationTest, OpenApiContractTest"
+              ]
             },
             {
               "id": "HA-2d",

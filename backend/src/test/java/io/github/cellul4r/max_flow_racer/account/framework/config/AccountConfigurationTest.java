@@ -13,6 +13,7 @@ import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repo
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.LimitedPasswordHasher;
 import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Wiring only: the Spring Data repositories are stand-ins because no database
@@ -22,6 +23,7 @@ class AccountConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(ClockConfiguration.class, AccountConfiguration.class)
+            .withBean(JsonMapper.class, JsonMapper::new)
             .withBean(AccountJpaRepository.class, () -> mock(AccountJpaRepository.class))
             .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class));
 

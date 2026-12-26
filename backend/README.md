@@ -64,7 +64,7 @@ Example for `{"difficulty":"MEDIMUM"}` (HTTP 400):
 
 ## Registering an account
 
-`POST /api/accounts` registers a host (FR-002, HOST-AUTH HA-1). There is no login yet, so an account can't be used for anything until HA-2.
+`POST /api/accounts` registers a host (FR-002, HOST-AUTH HA-1). It does not log the person in.
 
 ```json
 { "email": "ann@school.com", "password": "blue-river7" }
@@ -78,6 +78,53 @@ Example for `{"difficulty":"MEDIMUM"}` (HTTP 400):
 | 503 | Too many passwords are being hashed at once. Trying again in a moment works. |
 
 Each hash needs 19 MiB of memory, so at most 4 run at the same time and the others wait up to 2 seconds (`LimitedPasswordHasher`, set in `AccountConfiguration`).
+
+## Logging in
+
+Someone with an account logs in, and their browser keeps a login cookie (HOST-AUTH HA-2c). The host endpoints still read `X-Owner-Id` until HA-3, so a login does not change them yet.
+
+| Request | Answer |
+| --- | --- |
+| `POST /api/login` with the email and password | 200 with `{ "email": "ann@school.com" }` and the cookie. 401 when they don't belong together, without saying which one is wrong. 503 as above. |
+| `GET /api/accounts/me` | 200 with the email of whoever is logged in, or 401 |
+| `POST /api/logout` | 204. This browser's login ends, and logins on other devices go on. |
+
+The cookie `__Host-mfr_login` holds the login's ID and a signature. Spring Session keeps the ID readable in the database (`spring_session`), but only a server that knows `LOGIN_COOKIE_SECRET` can make the signature, so an ID copied from the database can't be used. Its name and flags are in `LoginCookieConfiguration`.
+
+### The secret
+
+- **On a real server** set `LOGIN_COOKIE_SECRET` to at least 32 random characters. Without it the backend does not start. Changing it logs everyone out.
+- **In development** you need nothing: the backend makes one up at each start, so a restart logs you out.
+- Every developer and every server makes their own. Never commit it or send it in a chat.
+
+Make a secret (64 random letters and digits; on Windows use Git Bash):
+
+```bash
+openssl rand -hex 32
+```
+
+To stay logged in when your development backend restarts, make one and save it in your own `.env.dev`, which Git ignores. Run this once from the repository root, then restart the backend:
+
+```bash
+printf '\nLOGIN_COOKIE_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env.dev
+```
+
+### Try it
+
+Register, log in, see who you are, and log out. `cookies.txt` plays the browser that keeps the cookie:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+ME='{"email": "ann@school.com", "password": "blue-river7"}'
+
+curl -i -H "$JSON" -d "$ME" $API/accounts                      # 201, registered (409 the second time)
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200, look at Set-Cookie
+curl -i -b cookies.txt $API/accounts/me                        # 200, ann@school.com
+curl -i -b cookies.txt -c cookies.txt -X POST $API/logout      # 204, logged out
+curl -i -b cookies.txt $API/accounts/me                        # 401, Please log in first.
+rm cookies.txt
+```
 
 ## Game configuration API
 

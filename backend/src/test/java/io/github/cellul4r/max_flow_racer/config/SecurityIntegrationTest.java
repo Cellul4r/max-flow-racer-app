@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -29,6 +31,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 @ActiveProfiles("test")
 class SecurityIntegrationTest extends PostgresContainerTest {
     private static final MockHttpServletRequestBuilder UNKNOWN_PIN = get("/api/join-codes/000000");
+    private static final MockHttpServletRequestBuilder MY_ACCOUNT = get("/api/accounts/me");
 
     @Autowired
     private MockMvc mvc;
@@ -64,13 +67,24 @@ class SecurityIntegrationTest extends PostgresContainerTest {
         assertEquals(Map.of(), context.getBeansOfType(UserDetailsService.class));
     }
 
-    /** Only a login is remembered, so players and visitors cost the database nothing. */
+    @Test
+    void onlySomeoneWhoIsLoggedInHasAnAccountToSee() throws Exception {
+        mvc.perform(MY_ACCOUNT).andExpect(status().isUnauthorized())
+                .andExpect(content().json("{\"message\": \"Please log in first.\"}", JsonCompareMode.STRICT));
+    }
+
+    /**
+     * Only a login is remembered, so players and visitors cost the database
+     * nothing. By default Spring Security would save a session for everyone
+     * it refuses, to remember which page they wanted.
+     */
     @Test
     void visitingLeavesNoCookieAndNoSession() throws Exception {
         int before = savedSessions();
 
         mvc.perform(UNKNOWN_PIN).andExpect(header().doesNotExist("Set-Cookie"));
         mvc.perform(wrongRegistration()).andExpect(header().doesNotExist("Set-Cookie"));
+        mvc.perform(MY_ACCOUNT).andExpect(header().doesNotExist("Set-Cookie"));
 
         assertEquals(before, savedSessions());
     }

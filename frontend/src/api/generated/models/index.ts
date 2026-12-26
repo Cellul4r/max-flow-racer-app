@@ -45,6 +45,7 @@ export * from './joinSessionRequest';
 export * from './launchSessionRequest';
 export * from './lobbyPlayerResponse';
 export * from './lobbyPlayerResponseAvatar';
+export * from './logInRequest';
 export * from './moveRequest';
 export * from './moveResponse';
 export * from './moveToStepRequest';

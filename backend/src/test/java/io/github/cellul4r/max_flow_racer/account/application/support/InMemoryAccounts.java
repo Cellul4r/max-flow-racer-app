@@ -29,6 +29,11 @@ public final class InMemoryAccounts implements AccountRepository {
     }
 
     @Override
+    public Optional<Account> findById(long id) {
+        return logins.values().stream().map(PasswordLogin::account).filter(account -> account.id() == id).findFirst();
+    }
+
+    @Override
     public Optional<PasswordLogin> findByEmail(Email email) {
         return Optional.ofNullable(logins.get(email));
     }

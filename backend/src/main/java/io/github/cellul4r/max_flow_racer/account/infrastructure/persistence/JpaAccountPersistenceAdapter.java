@@ -49,6 +49,12 @@ public class JpaAccountPersistenceAdapter implements AccountRepository {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Account> findById(long id) {
+        return accounts.findById(id).map(AccountEntityMapper::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<PasswordLogin> findByEmail(Email email) {
         return accounts.findByEmail(email.value()).flatMap(account -> passwords.findById(account.getId())
                 .map(password -> AccountEntityMapper.toPasswordLogin(account, password)));

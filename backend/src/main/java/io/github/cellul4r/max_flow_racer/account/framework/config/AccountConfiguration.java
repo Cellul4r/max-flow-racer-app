@@ -5,11 +5,14 @@ import java.time.Duration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.web.AuthenticationEntryPoint;
 
+import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepository;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateAccountGateway;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindPasswordLoginGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaAccountPersistenceAdapter;
@@ -17,6 +20,9 @@ import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repo
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.Argon2PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.LimitedPasswordHasher;
+import io.github.cellul4r.max_flow_racer.account.presentation.LoginSession;
+import io.github.cellul4r.max_flow_racer.account.presentation.NotLoggedInEntryPoint;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class AccountConfiguration {
@@ -40,6 +46,21 @@ public class AccountConfiguration {
     public RegisterAccountUseCase registerAccountUseCase(PasswordHasher hasher, CreateAccountGateway accounts,
             Clock clock) {
         return new RegisterAccountUseCase(hasher, accounts, clock);
+    }
+
+    @Bean
+    public GetAccountUseCase getAccountUseCase(FindAccountGateway accounts) {
+        return new GetAccountUseCase(accounts);
+    }
+
+    @Bean
+    public LoginSession loginSession() {
+        return new LoginSession();
+    }
+
+    @Bean
+    public AuthenticationEntryPoint notLoggedInEntryPoint(JsonMapper json) {
+        return new NotLoggedInEntryPoint(json);
     }
 
     @Bean
