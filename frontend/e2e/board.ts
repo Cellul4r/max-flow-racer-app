@@ -56,3 +56,30 @@ export const forgetPractice = (page: Page) => page.evaluate(() => sessionStorage
 
 export const nodesOf = (page: Page): Locator => board(page).getByTestId(/^node-/)
 export const numbersOf = (page: Page): Locator => board(page).getByTestId(/^residual-/)
+
+/** The bar's parts from left to right: none is cut off, and none lies over the next one. */
+export async function barFits(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const problems = await page.getByRole('banner').evaluate(header => {
+    const parts = [...header.querySelectorAll('a, button, h1, [role=timer], [data-testid=saved-moves]')]
+      .filter(part => part.getClientRects().length > 0 && part.getBoundingClientRect().width > 1)
+      .map(part => ({ part, box: part.getBoundingClientRect(), name: part.getAttribute('aria-label') ?? part.textContent }))
+    const inside = parts.filter(({ box }) => box.left < 0 || box.right > innerWidth + 0.5).map(({ name }) => `${name} is cut off`)
+    const small = parts.filter(({ part, box }) => part.matches('button') && (box.height < 40 || (box.width < 40))).map(({ name }) => `${name} is small`)
+    const over = parts.flatMap(({ part, box, name }, index) => parts.slice(index + 1)
+      .filter(other => !part.contains(other.part) && !(part.parentElement === other.part.parentElement && other.part.matches('[role=timer]')))
+      .filter(other => box.right > other.box.left + 0.5 && other.box.right > box.left + 0.5)
+      .map(other => `${name} lies over ${other.name}`))
+    return [...inside, ...small, ...over]
+  })
+  expect(problems).toEqual([])
+}
+
+/** Browsers under test have no phone's keyboard: this reports what one does to the visible part of the page. */
+export const keyboard = (page: Page, height: number, scrolled: number) => page.evaluate(([height, scrolled]) => {
+  Object.defineProperties(window.visualViewport!, {
+    height: { configurable: true, get: () => innerHeight - height },
+    offsetTop: { configurable: true, get: () => scrolled },
+  })
+  window.visualViewport!.dispatchEvent(new Event('resize'))
+}, [height, scrolled])

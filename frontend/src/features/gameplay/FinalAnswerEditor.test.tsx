@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ComponentProps } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
@@ -20,7 +21,7 @@ function after(names: string[]): Attempt {
 }
 
 /** The panel with a button per node and edge in place of the board, checked in the browser like the playground. */
-function Practice({ start }: { start: Attempt }) {
+function Practice({ start, ...round }: { start: Attempt } & Partial<ComponentProps<typeof FinalAnswerEditor>>) {
   const [attempt, setAttempt] = useState(start)
   const answer = useFinalAnswer(attempt, sent => {
     const result = submitFinalAnswer(attempt, sent)
@@ -32,15 +33,15 @@ function Practice({ start }: { start: Attempt }) {
     <>
       {graph.nodes.map(({ id }) => <button key={id} onClick={() => answer.tapNode(id)}>node {label(id)}</button>)}
       {graph.edges.map(({ id, from, to }) => <button key={id} onClick={() => answer.tapEdge(id)}>edge {label(from)} to {label(to)}</button>)}
-      {answer.stage ? <FinalAnswerEditor answer={answer} /> : <button onClick={answer.open}>Submit solution</button>}
+      {answer.stage ? <FinalAnswerEditor answer={answer} {...round} /> : <button onClick={answer.open}>Submit solution</button>}
       {attempt.status === 'VERIFIED_FINISHED' ? <p>Finished</p> : null}
     </>
   )
 }
 
-async function open(names = ['S-2-T', 'S-3-T', 'S-2-3-T last']) {
+async function open(names = ['S-2-T', 'S-3-T', 'S-2-3-T last'], round: Partial<ComponentProps<typeof FinalAnswerEditor>> = {}) {
   const user = userEvent.setup()
-  render(<Practice start={after(names)} />)
+  render(<Practice start={after(names)} {...round} />)
   const press = (name: string) => user.click(screen.getByRole('button', { name }))
   await press('Submit solution')
   return {
@@ -159,5 +160,36 @@ describe('FinalAnswerEditor', () => {
     expect(buttons()).toEqual(['Edit answer', 'Back to moves'])
     await press('Back to moves')
     expect(screen.getByRole('button', { name: 'Submit solution' })).toBeInTheDocument()
+  })
+})
+
+describe('in a real round', () => {
+  const question = () => screen.getByRole('alertdialog')
+
+  it.each([
+    ['the cost of a wrong answer', { count: 4, costPoints: true }, 'Your moves are checked too. A wrong answer costs 50 points.'],
+    ['nothing about it once the most is lost', { count: 5, costPoints: true }, 'Your moves are checked too.'],
+    ['nothing about it without penalties', { count: 1, costPoints: false }, 'Your moves are checked too.'],
+  ])('says %s before the answer is sent', async (_, wrongAnswers, text) => {
+    const { fill } = await open(undefined, { wrongAnswers })
+    await fill('5', ['2'], rightCut)
+    expect(within(question()).getByText(/^Your moves/)).toHaveTextContent(new RegExp(`^${text}$`))
+  })
+
+  it('counts the wrong answers next to the reason, and not before', async () => {
+    const { press, fill } = await open(undefined, { wrongAnswers: { count: 2, costPoints: true } })
+    expect(screen.queryByText(/Incorrect final submissions/)).not.toBeInTheDocument()
+    await fill('4', ['2'], rightCut)
+    await press('Submit')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The flow is not maximum.')
+    expect(alert).toHaveTextContent('Incorrect final submissions: 2 (−100 pts)')
+  })
+
+  it('says on its button that an answer takes long', async () => {
+    const { user } = await open(undefined, { saving: true })
+    await user.keyboard('5{Enter}')
+    expect(buttons()).toEqual(['Back', 'Saving…'])
   })
 })

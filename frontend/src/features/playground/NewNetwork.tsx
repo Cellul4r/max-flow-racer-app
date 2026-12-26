@@ -4,8 +4,8 @@ import type { Graph } from '@/api/generated/models'
 import { useGenerateProblemPreview } from '@/api/generated/problems/problems'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { phoneSheet } from '@/features/gameplay/phoneSheet'
 import { difficulties } from '@/lib/difficulties'
-import { phoneSheet } from './phoneSheet'
 
 type Difficulty = (typeof difficulties)[number]['value']
 

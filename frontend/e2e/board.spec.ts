@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { network } from '../src/features/playground/network'
 import { easyGraph, hardGraph, mediumGraph } from '../src/test/networks'
-import { board, namesIn, nodesOf, numbersOf, openBoard } from './board'
+import { board, keyboard, namesIn, nodesOf, numbersOf, openBoard } from './board'
 import { back, bottleneck, capacity, chooseMode, editor, enterMove, expectMoves, next, path, pick, save, showEmptyEdges } from './play'
 import { tokenColor } from './theme-helpers'
 
@@ -106,15 +106,6 @@ test('the sheet grows over the network, which stays where it is', async ({ page 
   await expect.poll(top).toBe(small)
   expect(await covered(nodesOf(page))).toEqual([])
 })
-
-/** Browsers under test have no phone's keyboard: this reports what one does to the visible part of the page. */
-const keyboard = (page: Page, height: number, scrolled: number) => page.evaluate(([height, scrolled]) => {
-  Object.defineProperties(window.visualViewport!, {
-    height: { configurable: true, get: () => innerHeight - height },
-    offsetTop: { configurable: true, get: () => scrolled },
-  })
-  window.visualViewport!.dispatchEvent(new Event('resize'))
-}, [height, scrolled])
 
 test('the longest path shows all its capacities at once, also above the keyboard and with a mistake', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 658 })

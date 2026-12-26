@@ -1,21 +1,23 @@
+import { useEffect } from 'react'
 import { Hourglass, RotateCw } from 'lucide-react'
 import { Link, Navigate } from 'react-router'
 import type { PlayerLobbyResponse } from '@/api/generated/models'
-import { BrandMark } from '@/components/layout/BrandLogo'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { CenteredMessage } from '@/components/session/CenteredMessage'
 import { ConnectionBanner } from '@/components/session/ConnectionBanner'
+import { PlayerPage } from '@/components/session/PlayerPage'
 import { WaitingDots } from '@/components/session/WaitingDots'
 import { Button } from '@/components/ui/button'
-import { CenteredMessage } from './CenteredMessage'
+import { loadRoundEarly } from '@/features/player-round/load'
 import { LeaveGame } from './LeaveGame'
 import { RoundView } from './RoundView'
 import { usePlayerLobbyLive, type PlayerLiveClientFactory } from './usePlayerLobbyLive'
 import { WaitingRoom } from './WaitingRoom'
 
-/** /lobby: the player's place in their game, found from the seat cookie, until rounds are played here (WEB-7). */
+/** /lobby: the player's place in their game, found from the seat cookie, through every round, to the end of the game. */
 export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerLiveClientFactory }) {
   const { lobbyQuery, connection, status, leftGame, showLeft, openOtherGame, clockOffsetMs } = usePlayerLobbyLive(connectLive)
   const lobby = status === 'joinedAnother' ? undefined : lobbyQuery.data
+  useEffect(loadRoundEarly, [])
 
   if (status === 'left') {
     return <Navigate to="/join" replace state={{ notice: `You left ${leftGame}.` }} />
@@ -24,57 +26,53 @@ export default function PlayerLobbyPage({ connectLive }: { connectLive?: PlayerL
     return <Navigate to="/join" replace state={{ notice: "You're not in this game. Enter the game PIN to join." }} />
   }
   const playing = status === 'seated' && lobby && lobby.state !== 'FINISHED'
+  const notices = playing ? (
+    <>
+      {lobby.closesAt ? <HostAwayNotice until={lobby.closesAt} inRound={lobby.state === 'IN_ROUND'} /> : null}
+      <ConnectionBanner connection={connection} />
+    </>
+  ) : null
+
+  const running = playing && lobby.state === 'IN_ROUND' ? lobby.rounds.find(({ state }) => state === 'COUNTDOWN' || state === 'ACTIVE') : undefined
+  if (playing && running) {
+    // A new round starts with nothing left of the one before.
+    return <RoundView key={running.roundNumber} lobby={lobby} round={running} connected={connection.state === 'connected'} notices={notices} clockOffsetMs={clockOffsetMs} />
+  }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <title>{lobby ? `${lobby.title} · MaxFlow Racer` : 'Lobby · MaxFlow Racer'}</title>
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-card px-3 sm:h-16 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <BrandMark className="h-6 shrink-0 sm:h-8" />
-          <p className="truncate text-sm font-semibold sm:text-base">{lobby?.title ?? 'MaxFlow Racer'}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {playing && lobby.state === 'LOBBY' ? <LeaveGame onLeft={showLeft} /> : null}
-          <ThemeToggle />
-        </div>
-      </header>
-      {playing && lobby.closesAt ? <HostAwayNotice until={lobby.closesAt} inRound={lobby.state === 'IN_ROUND'} /> : null}
-      {playing ? <ConnectionBanner connection={connection} /> : null}
-      <main className="flex flex-1 flex-col">
-        {status === 'removed' ? (
-          <CenteredMessage>
-            <h1 className="text-2xl font-semibold text-balance">The host removed you from this game</h1>
-            <Button asChild className="h-12 px-6 text-base"><Link to="/join">Join a game</Link></Button>
-          </CenteredMessage>
-        ) : status === 'joinedAnother' ? (
-          <CenteredMessage>
-            <h1 className="text-2xl font-semibold text-balance">You joined another game</h1>
-            <Button className="h-12 px-6 text-base" onClick={openOtherGame}>Go to your game</Button>
-          </CenteredMessage>
-        ) : lobby ? (
-          <Stage lobby={lobby} clockOffsetMs={clockOffsetMs} />
-        ) : lobbyQuery.isError ? (
-          <CenteredMessage>
-            <p role="alert" className="text-base font-medium text-destructive">This game couldn&apos;t be loaded.</p>
-            <Button variant="outline" className="h-11 px-4" disabled={lobbyQuery.isFetching} onClick={() => void lobbyQuery.refetch()}>
-              <RotateCw aria-hidden />
-              Try again
-            </Button>
-          </CenteredMessage>
-        ) : (
-          <CenteredMessage>
-            <p role="status" className="text-muted-foreground">Finding your game<WaitingDots /></p>
-          </CenteredMessage>
-        )}
-      </main>
-    </div>
+    <PlayerPage title={lobby?.title} tools={playing && lobby.state === 'LOBBY' ? <LeaveGame onLeft={showLeft} /> : null} notices={notices}>
+      {status === 'removed' ? (
+        <CenteredMessage>
+          <h1 className="text-2xl font-semibold text-balance">The host removed you from this game</h1>
+          <Button asChild className="h-12 px-6 text-base"><Link to="/join">Join a game</Link></Button>
+        </CenteredMessage>
+      ) : status === 'joinedAnother' ? (
+        <CenteredMessage>
+          <h1 className="text-2xl font-semibold text-balance">You joined another game</h1>
+          <Button className="h-12 px-6 text-base" onClick={openOtherGame}>Go to your game</Button>
+        </CenteredMessage>
+      ) : lobby ? (
+        <Stage lobby={lobby} />
+      ) : lobbyQuery.isError ? (
+        <CenteredMessage>
+          <p role="alert" className="text-base font-medium text-destructive">This game couldn&apos;t be loaded.</p>
+          <Button variant="outline" className="h-11 px-4" disabled={lobbyQuery.isFetching} onClick={() => void lobbyQuery.refetch()}>
+            <RotateCw aria-hidden />
+            Try again
+          </Button>
+        </CenteredMessage>
+      ) : (
+        <CenteredMessage>
+          <p role="status" className="text-muted-foreground">Finding your game<WaitingDots /></p>
+        </CenteredMessage>
+      )}
+    </PlayerPage>
   )
 }
 
-function Stage({ lobby, clockOffsetMs }: { lobby: PlayerLobbyResponse; clockOffsetMs: number }) {
-  const running = lobby.rounds.find(round => round.state === 'COUNTDOWN' || round.state === 'ACTIVE')
+/** Everything but a round that is on. */
+function Stage({ lobby }: { lobby: PlayerLobbyResponse }) {
   if (lobby.state === 'LOBBY') return <WaitingRoom lobby={lobby} />
-  if (lobby.state === 'IN_ROUND' && running) return <RoundView round={running} me={lobby.me} clockOffsetMs={clockOffsetMs} />
   if (lobby.state === 'FINISHED') {
     return (
       <CenteredMessage>
@@ -116,13 +114,11 @@ function whyItEnded({ endReason, me }: PlayerLobbyResponse): string {
 function HostAwayNotice({ until, inRound }: { until: string; inRound: boolean }) {
   const time = new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   return (
-    <p role="status" className="flex items-center justify-center gap-2 border-b bg-(--warning-surface) px-4 py-2.5 text-center text-sm font-medium text-(--warning)">
-      <Hourglass aria-hidden className="size-4 shrink-0" />
-      <span>
-        {inRound
-          ? 'Waiting for the host… Keep playing, your round goes on.'
-          : `Waiting for the host… The game ends at ${time} if they don't come back.`}
-      </span>
+    <p role="status" className="border-b bg-(--warning-surface) px-4 py-2.5 text-center text-sm font-medium text-balance text-(--warning)">
+      <Hourglass aria-hidden className="mr-2 inline size-4 align-text-bottom" />
+      {inRound
+        ? 'Waiting for the host… Keep\u00a0playing, your round goes on.'
+        : `Waiting for the host… The game ends at ${time} if they don't come back.`}
     </p>
   )
 }

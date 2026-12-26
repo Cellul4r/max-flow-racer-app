@@ -12,17 +12,24 @@ import { nodeName } from './residual'
 import type { ResidualEdge } from './residual'
 import { focusField, shake } from './shake'
 import { pathPairs } from './useMove'
-import type { MoveEntry, MoveStep } from './useMove'
+import type { MoveEntry, MoveMessage, MoveStep } from './useMove'
 
 const STEPS: MoveStep[] = ['path', 'bottleneck', 'residuals']
 const STEP_NAMES = ['Path', 'Bottleneck', 'Residuals']
+const SAVING: MoveMessage = { kind: 'hint', text: 'Saving…' }
 
 /**
  * Enters a move in three steps. The first one is only two lines high, because on a phone the network
  * above it is the input then. `whenIdle` takes the place of the buttons until a path is started.
  */
-export function MoveEditor({ move, whenIdle }: { move: MoveEntry; whenIdle?: ReactNode }) {
-  const { path, step, message, form, saving, reachesSink } = move
+export function MoveEditor({ move, saving = false, whenIdle }: {
+  move: MoveEntry
+  /** An answer takes long. Undo and the other actions of the list have no button here, so the message says it. */
+  saving?: boolean
+  whenIdle?: ReactNode
+}) {
+  const { path, step, form, reachesSink } = move
+  const message = saving && step !== 'residuals' ? SAVING : move.message
   const messageId = useId()
   const wrong = message?.kind === 'problem' ? message.field : undefined
   const section = useRef<HTMLElement>(null)
@@ -108,7 +115,7 @@ export function MoveEditor({ move, whenIdle }: { move: MoveEntry; whenIdle?: Rea
               ))}
             </div>
             <div className="px-3 pb-3 md:px-5 md:pb-5">
-              <Buttons onBack={move.back} disabled={saving}>{move.mode === 'GUIDED' ? 'Check move' : 'Save move'}</Buttons>
+              <Buttons onBack={move.back} disabled={move.saving}>{saving ? 'Saving…' : move.mode === 'GUIDED' ? 'Check move' : 'Save move'}</Buttons>
             </div>
           </>
         )}

@@ -1,30 +1,22 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { House, RotateCcw, TimerReset, Users, Waypoints } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
-import type { Graph, MoveRequest } from '@/api/generated/models'
+import type { Graph } from '@/api/generated/models'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { moveToStep, redo, snapshotAt, startAttempt, submitFinalAnswer, submitMove, undo, visibleHistory } from '@/features/gameplay/attempt'
-import type { Attempt, AttemptResult } from '@/features/gameplay/attempt'
-import { BoardFrame } from '@/features/gameplay/BoardFrame'
-import { EdgeLegend } from '@/features/gameplay/EdgeLegend'
+import { moveToStep, redo, startAttempt, submitFinalAnswer, submitMove, undo } from '@/features/gameplay/attempt'
+import type { AttemptResult } from '@/features/gameplay/attempt'
 import type { FinalAnswer } from '@/features/gameplay/finalAnswer'
-import { FinalAnswerEditor } from '@/features/gameplay/FinalAnswerEditor'
-import { MoveEditor } from '@/features/gameplay/MoveEditor'
-import { MoveCount, MoveList } from '@/features/gameplay/MoveList'
-import { EditorPlace, MovePreview } from '@/features/gameplay/MovePreview'
+import { GameBoard } from '@/features/gameplay/GameBoard'
+import { MODES } from '@/features/gameplay/moves'
 import type { Mode } from '@/features/gameplay/moves'
-import { movePath } from '@/features/gameplay/path'
 import { Question } from '@/features/gameplay/Question'
-import { useFinalAnswer } from '@/features/gameplay/useFinalAnswer'
-import { useMove } from '@/features/gameplay/useMove'
+import { useBoard } from '@/features/gameplay/useBoard'
 import { cn } from '@/lib/utils'
 import { network } from './network'
 import { NewNetwork } from './NewNetwork'
-import { phoneSheet } from './phoneSheet'
 import { PracticeResult } from './PracticeResult'
 import { savedPractice, savePractice } from './savedPractice'
 import type { Practice } from './savedPractice'
@@ -32,9 +24,6 @@ import { isUsed, stopped, unused } from './stopwatch'
 import type { Stopwatch } from './stopwatch'
 import { StopwatchButton } from './StopwatchButton'
 
-const FlowCanvas = lazy(() => import('@/features/gameplay/FlowCanvas').then(module => ({ default: module.FlowCanvas })))
-
-const MODES: Record<Mode, string> = { GUIDED: 'Guided', CHALLENGE: 'Challenge' }
 const KEPT = 'Your practice stays in this tab until you close it.'
 
 const newPractice = (graph: Graph, mode: Mode): Practice => ({ attempt: startAttempt(graph, mode), answer: null, stopwatch: unused })
@@ -86,20 +75,16 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
 }) {
   const { attempt, answer: solution, stopwatch } = practice
   const { graph, mode } = attempt
-  const move = useMove(attempt, saveMove)
-  const answer = useFinalAnswer(attempt, checkAnswer)
-  const [showZero, setShowZero] = useState(false)
-  const [movesOpen, setMovesOpen] = useState(false)
-  // The move the player is looking at; its step is null for the start.
-  const [viewed, setViewed] = useState<{ step: number | null } | null>(null)
-  const preview = useRef<HTMLElement>(null)
+  const finished = attempt.status !== 'SOLVING'
   // The mode to start over in, while the player is asked about it.
   const [restart, setRestart] = useState<Mode | null>(null)
-  const finished = attempt.status !== 'SOLVING'
-  const viewedMove = visibleHistory(attempt).find(entry => entry.step === viewed?.step)
-  // Looking back shows that move's network and path, in place of whatever the player was doing.
-  const shows = viewed ? 'augment' : finished ? 'solved' : answer.stage ?? 'augment'
-  const viewedPath = viewedMove ? movePath(graph, viewedMove.move) : null
+  const board = useBoard(attempt, {
+    saveMove: move => take(submitMove(attempt, move)),
+    undo: () => take(undo(attempt)),
+    redo: () => take(redo(attempt)),
+    continueFrom: step => take(moveToStep(attempt, step)),
+    submitAnswer,
+  })
 
   /** Keeps what an action leads to, or returns why it was refused. */
   function take(result: AttemptResult, more?: (before: Practice) => Partial<Practice>) {
@@ -108,41 +93,19 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
     return null
   }
 
-  function saveMove(request: MoveRequest) {
-    return take(submitMove(attempt, request))
-  }
-
-  function checkAnswer(sent: FinalAnswer) {
+  function submitAnswer(answer: FinalAnswer) {
     const now = Date.now()
-    return take(submitFinalAnswer(attempt, sent), before => ({ answer: sent, stopwatch: stopped(before.stopwatch, now) }))
-  }
-
-  /** Undo, Redo, and "Continue from here": the player goes on from another move in their list. */
-  function goTo(action: (attempt: Attempt) => AttemptResult, said: string) {
-    setMovesOpen(false)
-    move.dropNumbers(() => {
-      if (take(action(attempt))) return
-      answer.close()
-      setViewed(null)
-      move.clear(said)
-    })
-  }
-
-  function lookAt(step: number | null) {
-    setMovesOpen(false)
-    setViewed({ step })
+    return take(submitFinalAnswer(attempt, answer), before => ({ answer, stopwatch: stopped(before.stopwatch, now) }))
   }
 
   function startOver(next: Mode) {
-    answer.reset()
-    setViewed(null)
     onChange(newPractice(graph, next))
-    move.clear()
+    board.clear()
     setRestart(null)
   }
 
   // A solved network is over, and a time alone is not worth a question.
-  const somethingToLose = !finished && (attempt.steps.length > 0 || move.path !== null || answer.started)
+  const somethingToLose = !finished && (attempt.steps.length > 0 || board.move.path !== null || board.answer.started)
 
   /** Asks first when there is something to lose. */
   function askToStartOver(next: Mode) {
@@ -157,20 +120,13 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
   const modeSwitch = (after?: () => void) => (
     <ModeSwitch mode={mode} onChange={next => { after?.(); if (next !== mode) askToStartOver(next) }} />
   )
-  const submitButton = (className: string) => (
-    <Button type="button" variant="outline" className={className} disabled={move.path !== null || viewed !== null} onClick={answer.open}>Submit solution</Button>
-  )
-
-  const moveList = (
-    <MoveList attempt={attempt} viewed={viewed} onOpen={lookAt} onUndo={() => goTo(undo, 'Move undone.')} onRedo={() => goTo(redo, 'Move redone.')} />
-  )
 
   return (
     <>
-      <BoardFrame
+      <GameBoard
+        board={board}
         title="Playground"
         mode={MODES[mode]}
-        tall={shows === 'solved'}
         timer={<StopwatchButton stopwatch={stopwatch} over={finished} onChange={setStopwatch} />}
         menu={close => (
           <>
@@ -193,78 +149,9 @@ function PracticeBoard({ practice, onChange, onNewNetwork }: {
             <ThemeToggle />
           </>
         )}
-        moves={(
-          <Dialog open={movesOpen} onOpenChange={setMovesOpen}>
-            <DialogTrigger asChild>
-              <Button type="button" variant="ghost" className="h-11 gap-1.5 px-2">Moves <MoveCount attempt={attempt} /></Button>
-            </DialogTrigger>
-            <DialogContent
-              // At the current move, which may be far down a long list.
-              onOpenAutoFocus={event => {
-                event.preventDefault()
-                ;(event.target as HTMLElement).querySelector<HTMLElement>('[aria-current]')?.focus()
-              }}
-              onCloseAutoFocus={event => {
-                if (!preview.current) return
-                event.preventDefault()
-                preview.current.focus()
-              }}
-              className={phoneSheet}
-            >
-              <DialogHeader>
-                <DialogTitle className="text-lg font-semibold">Your moves</DialogTitle>
-                <DialogDescription className="sr-only">The moves you saved, the first one on top. Open one to see its network.</DialogDescription>
-              </DialogHeader>
-              {moveList}
-            </DialogContent>
-          </Dialog>
-        )}
-        board={(
-          <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-muted-foreground">Opening your network…</div>}>
-            <FlowCanvas
-              graph={graph} snapshot={snapshotAt(attempt, viewed ? viewed.step : attempt.head)} showZero={showZero} mode={shows}
-              path={viewed ? viewedPath : move.path}
-              locked={finished || viewed !== null} selectedNodes={solution?.sourceSide ?? answer.nodes} selectedEdges={solution?.cutEdges ?? answer.edges}
-              onNode={shows === 'augment' ? move.tapNode : answer.tapNode}
-              onEdge={shows === 'augment' ? move.tapEdge : id => answer.tapEdge(Number(id))}
-            />
-            {viewed ? <div aria-hidden className="pointer-events-none absolute inset-0 border-2 border-primary" /> : null}
-          </Suspense>
-        )}
-        legend={<EdgeLegend network={shows === 'solved' ? 'solved' : shows === 'cut' ? 'original' : 'residual'} showZero={showZero} onShowZero={setShowZero} />}
-        editor={(
-          <EditorPlace
-            inUse={move.path !== null || answer.stage !== null || finished}
-            preview={viewed ? (
-              <MovePreview
-                ref={preview}
-                attempt={attempt}
-                step={viewed.step}
-                onBack={() => setViewed(null)}
-                onContinue={() => goTo(from => moveToStep(from, viewed.step), viewedMove ? `You're now at move ${viewedMove.number}.` : "You're now at the start.")}
-              />
-            ) : null}
-          >
-            {finished ? <PracticeResult attempt={attempt} stopwatch={stopwatch} onAgain={() => startOver(mode)} onNew={() => onNewNetwork(false)} />
-              : answer.stage ? <FinalAnswerEditor answer={answer} />
-                : <MoveEditor move={move} whenIdle={submitButton('h-11 px-3 md:hidden')} />}
-          </EditorPlace>
-        )}
-        more={(
-          <>
-            {finished || answer.stage ? null : (
-              <div className="px-5 pb-5">
-                {submitButton('h-11 w-full')}
-                {move.path ? <p className="mt-2 text-sm text-muted-foreground">Save or clear your move first.</p> : null}
-              </div>
-            )}
-            <section aria-labelledby="your-moves" className="grid gap-3 border-t p-5">
-              <h2 id="your-moves" className="flex items-center gap-2 font-semibold">Your moves <MoveCount attempt={attempt} /></h2>
-              {moveList}
-              <p className="text-[13px] text-muted-foreground">{KEPT}</p>
-            </section>
-          </>
-        )}
+        solution={solution}
+        result={<PracticeResult attempt={attempt} stopwatch={stopwatch} onAgain={() => startOver(mode)} onNew={() => onNewNetwork(false)} />}
+        listNote={<p className="text-[13px] text-muted-foreground">{KEPT}</p>}
       />
       <Question
         ask={restart ? {

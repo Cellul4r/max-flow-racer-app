@@ -6,6 +6,8 @@ import type { ResidualEdgeId, Snapshot } from './residual'
 // in both places and in rule-examples.json, which the tests of both read.
 
 export type Mode = PlayerAttemptResponseMode
+/** The names players see. */
+export const MODES: Record<Mode, string> = { GUIDED: 'Guided', CHALLENGE: 'Challenge' }
 
 /** Why a move is refused, and the step (and edge) to fix. */
 export type MoveProblem = { step: 'PATH' | 'BOTTLENECK' | 'RESIDUALS'; edge?: ResidualEdgeId; message: string }

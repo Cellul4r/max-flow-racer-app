@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import { startAttempt } from '../src/features/gameplay/attempt'
 import { network } from '../src/features/playground/network'
 import { easyGraph, hardGraph, mediumGraph } from '../src/test/networks'
-import { leavePractice, nodesOf, openBoard, original, residual } from './board'
+import { barFits, leavePractice, nodesOf, openBoard, original, residual } from './board'
 import { enterFinalAnswer, result, sendFinalAnswer } from './final-answer'
 import { answer, chooseMode, enterMove, expectMoves, lookAt, openMoves, pick, rows, save, saveMoves, startAgain, submitSolution, undoMove } from './play'
 
@@ -44,24 +44,6 @@ async function solve(page: Page) {
   await enterFinalAnswer(page, '11', ['A', 'B'], ['A->C', 'B->D'])
   await sendFinalAnswer(page)
   await expect(result(page)).toBeVisible()
-}
-
-/** The bar's parts from left to right: none is cut off, and none lies over the next one. */
-async function barFits(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  const problems = await bar(page).evaluate(header => {
-    const parts = [...header.querySelectorAll('a, button, h1, [role=timer], [data-testid=saved-moves]')]
-      .filter(part => part.getClientRects().length > 0 && part.getBoundingClientRect().width > 1)
-      .map(part => ({ part, box: part.getBoundingClientRect(), name: part.getAttribute('aria-label') ?? part.textContent }))
-    const inside = parts.filter(({ box }) => box.left < 0 || box.right > innerWidth + 0.5).map(({ name }) => `${name} is cut off`)
-    const small = parts.filter(({ part, box }) => part.matches('button') && (box.height < 40 || (box.width < 40))).map(({ name }) => `${name} is small`)
-    const over = parts.flatMap(({ part, box, name }, index) => parts.slice(index + 1)
-      .filter(other => !part.contains(other.part) && !(part.parentElement === other.part.parentElement && other.part.matches('[role=timer]')))
-      .filter(other => box.right > other.box.left + 0.5 && other.box.right > box.left + 0.5)
-      .map(other => `${name} lies over ${other.name}`))
-    return [...inside, ...small, ...over]
-  })
-  expect(problems).toEqual([])
 }
 
 test('the playground opens with the network of the start page, without asking the server', async ({ page }) => {

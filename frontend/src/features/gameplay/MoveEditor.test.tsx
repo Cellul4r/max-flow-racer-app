@@ -11,7 +11,7 @@ import type { Mode } from './moves'
 import { useMove } from './useMove'
 
 /** The editor with a button per node in place of the board, checked in the browser like the playground. */
-function Practice({ mode }: { mode: Mode }) {
+function Practice({ mode, saving }: { mode: Mode; saving?: boolean }) {
   const [attempt, setAttempt] = useState(() => startAttempt(easyGraph, mode))
   const move = useMove(attempt, (request: MoveRequest) => {
     const result = submitMove(attempt, request)
@@ -22,7 +22,7 @@ function Practice({ mode }: { mode: Mode }) {
   return (
     <>
       {easyGraph.nodes.map(({ id, label }) => <button key={id} onClick={() => move.tapNode(id)}>node {label}</button>)}
-      <MoveEditor move={move} whenIdle={<Button>Submit solution</Button>} />
+      <MoveEditor move={move} saving={saving} whenIdle={<Button>Submit solution</Button>} />
     </>
   )
 }
@@ -187,5 +187,24 @@ describe('the shake after a mistake', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Every path starts at S.')
     expect(shaken).toEqual([])
+  })
+})
+
+describe('while an answer takes long', () => {
+  it('says so on the button that was pressed', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<Practice mode="GUIDED" />)
+    for (const label of ['S', '2', '4', 'T']) await user.click(screen.getByRole('button', { name: `node ${label}` }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.type(bottleneck(), '7{Enter}')
+
+    rerender(<Practice mode="GUIDED" saving />)
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Check move' })).not.toBeInTheDocument()
+  })
+
+  it('says so above the first step for Undo, which has no button here', () => {
+    render(<Practice mode="GUIDED" saving />)
+    expect(screen.getByRole('status')).toHaveTextContent('Saving…')
   })
 })

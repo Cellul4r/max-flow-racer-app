@@ -40,10 +40,12 @@ export function EditorPlace({ preview, inUse, children }: {
 }
 
 /** Whose numbers show while the player looks at an earlier network, and the ways on from there. */
-export function MovePreview({ attempt, step, onBack, onContinue, ref }: {
+export function MovePreview({ attempt, step, saving = false, onBack, onContinue, ref }: {
   attempt: Attempt
   /** The move whose numbers show, null for the start. */
   step: number | null
+  /** An answer takes long. */
+  saving?: boolean
   onBack: () => void
   /** Makes that move the current one. */
   onContinue: () => void
@@ -64,7 +66,7 @@ export function MovePreview({ attempt, step, onBack, onContinue, ref }: {
       </p>
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="h-11 flex-1 px-2.5" onClick={onBack}>{canContinue ? 'Back to current' : 'Back'}</Button>
-        {canContinue ? <Button type="button" className="h-11 flex-1 px-2.5" onClick={onContinue}>Continue from here</Button> : null}
+        {canContinue ? <Button type="button" className="h-11 flex-1 px-2.5" onClick={onContinue}>{saving ? 'Saving…' : 'Continue from here'}</Button> : null}
       </div>
     </section>
   )

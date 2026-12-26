@@ -2356,17 +2356,20 @@
             {
               "id": "WEB-7h",
               "title": "Play a real round",
-              "status": "todo",
-              "description": "The board replaces 'Playing the round on this page is coming soon.' in player-lobby/RoundView.tsx, on the generated gameplay hooks. Skill: tanstack-query-best-practices. Starts once the current player-lobby changes (WEB-9) are committed.",
+              "status": "done",
+              "description": "The board replaces 'Playing the round on this page is coming soon.' on /lobby. useBoard and GameBoard (src/features/gameplay/) are the playground's board, taken out so that both pages use it; the page gives it the actions and it doesn't know who checks them. src/features/player-round/ has the round: useRoundAttempt reads the attempt and sends each action through the generated gameplay functions, roundAttempt turns the server's answers into the board's attempt, and PlayerRound shows the board, 'You finished!' or \"Time's up!\". The board's code loads while players wait in the lobby. No backend change.",
               "acceptanceCriteria": [
-                "When the countdown ends the round's network appears, with the round's time left on the server's clock and no way to pause it.",
-                "Every action is saved by the server, and a reload or a lost connection brings back the exact position (FR-055, FR-103).",
-                "Each action has its own clientActionId, and only a retry after a lost reply sends the same one again.",
-                "A 409 reads the attempt again and shows the server's sentence. A wrong Guided move opens the step named by errors[].field.",
-                "Challenge Mode shows the number of incorrect final submissions, and the points lost only when penalties are on.",
+                "When the countdown ends the round's network appears, with the round's time left on the server's clock and no way to pause it. The time turns amber for the last minute, as on the big screen, and red for the last 10 seconds.",
+                "Every action is saved by the server, and a reload or a lost connection brings back the exact position, wrong Challenge numbers included (FR-055, FR-103, FR-110).",
+                "Each action has its own clientActionId. An action whose answer is lost, fails with 5xx or takes more than 8 seconds is sent again with the same ID after 1, 2, 4 and then every 5 seconds, until the round is over; its button says 'Saving…' after a second (owner, 2026-12-26). Only one action is sent at a time.",
+                "A wrong Guided move opens the step named by errors[].field. The browser's copy of the rules finds the field, only in Guided Mode and only when its sentence is the server's (FR-075).",
+                "After a 409 the page reads the attempt and the lobby again and shows the newest position. When the player went on in another tab it says 'You played on in another tab. This is your latest position.', because the server's 'Reload to continue.' is already done by then (owner, 2026-12-26). Any other refusal shows the server's sentence.",
+                "Challenge Mode shows 'Incorrect final submissions: 1', with '(−50 pts)' only when penalties are on, after a wrong answer and in the list of moves. With penalties the question before an answer also says 'A wrong answer costs 50 points.', until 250 points are lost (owner, 2026-12-26; FR-078, FR-083).",
                 "In Challenge Mode the list of moves has 'Restart', which clears it after a question. The round's time and the number of incorrect final submissions stay (FR-069, FR-074).",
-                "After a right final answer the player sees 'You finished!', their time and the round's time left. When the round ends, the board closes, also in the middle of a move.",
-                "Checked against a real backend, with a phone-sized player page."
+                "After a right final answer the network is gone, and the player sees 'You finished!', their time and the round's time left, also after a reload. At 0:00 or when the host ends the round, the board closes, also in the middle of a move.",
+                "The phone's screen stays on from the countdown until the player finishes or the round is over, where the browser can do it (owner, 2026-12-26).",
+                "'Connection lost' and 'Waiting for the host…' show under the bar. The network makes room, and the fields stay above a phone's keyboard.",
+                "Checked against a real backend, with phone-sized player pages."
               ]
             },
             {

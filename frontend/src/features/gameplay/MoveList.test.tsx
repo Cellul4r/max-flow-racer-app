@@ -93,4 +93,18 @@ describe('MoveList', () => {
     await user.click(rows()[1])
     expect(onOpen).toHaveBeenCalledWith(1)
   })
+
+  it('has Restart only where the page offers it, and only with moves to clear', async () => {
+    show(played('CHALLENGE', 'S-2-T'))
+    expect(screen.queryByRole('button', { name: 'Restart' })).not.toBeInTheDocument()
+
+    const onRestart = vi.fn()
+    const list = (attempt: Attempt) => <MoveList attempt={attempt} viewed={null} onOpen={vi.fn()} onUndo={vi.fn()} onRedo={vi.fn()} onRestart={onRestart} />
+    const { rerender } = render(list(startAttempt(graph, 'CHALLENGE')))
+    expect(button('Restart')).toBeDisabled()
+    // Undone moves are still in the list, so there is something to clear.
+    rerender(list(accepted(undo(played('CHALLENGE', 'S-2-T')))))
+    await userEvent.click(button('Restart'))
+    expect(onRestart).toHaveBeenCalledTimes(1)
+  })
 })

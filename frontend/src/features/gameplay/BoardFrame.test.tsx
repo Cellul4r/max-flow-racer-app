@@ -38,3 +38,21 @@ it('is back on the menu button before an item opens a question, so the question 
   await userEvent.click(screen.getByRole('button', { name: 'Start again' }))
   expect(focused).toBe(screen.getByRole('button', { name: 'Menu' }))
 })
+
+it('has no way out of a real round by accident: no menu, and a logo that is not a link', () => {
+  render(
+    <MemoryRouter>
+      <BoardFrame
+        title="Round 2" longTitle="Round 2 of 3" mode="Guided" tools={null} moves={null} notice={<p>Connection lost</p>}
+        board={null} legend={null} editor={null} more={null}
+      />
+    </MemoryRouter>,
+  )
+
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Menu' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Round 2 of 3')
+  expect(screen.getByText('Connection lost')).toBeInTheDocument()
+  expect(document.title).toBe('Round 2 · MaxFlow Racer')
+})

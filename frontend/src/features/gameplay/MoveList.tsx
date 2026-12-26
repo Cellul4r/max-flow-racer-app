@@ -11,13 +11,15 @@ import { nodeName } from './residual'
  * The player's moves as stops on one line, from the start to the last one listed, with Undo and Redo.
  * The line is dashed after the current move. Nothing here says whether a move was right (FR-075).
  */
-export function MoveList({ attempt, viewed, onOpen, onUndo, onRedo }: {
+export function MoveList({ attempt, viewed, onOpen, onUndo, onRedo, onRestart }: {
   attempt: Attempt
   /** The move the player is looking at; its step is null for the start. */
   viewed: { step: number | null } | null
   onOpen: (step: number | null) => void
   onUndo: () => void
   onRedo: () => void
+  /** Clears the list. Without it there is no "Restart". */
+  onRestart?: () => void
 }) {
   const { graph, head } = attempt
   const moves = visibleHistory(attempt)
@@ -28,6 +30,7 @@ export function MoveList({ attempt, viewed, onOpen, onUndo, onRedo }: {
       <div className="flex shrink-0 gap-2">
         <Button type="button" variant="outline" className="h-11 flex-1" disabled={!solving || head === null} onClick={onUndo}><Undo2 aria-hidden /> Undo</Button>
         <Button type="button" variant="outline" className="h-11 flex-1" disabled={!solving || !someUndone} onClick={onRedo}><Redo2 aria-hidden /> Redo</Button>
+        {onRestart ? <Button type="button" variant="outline" className="h-11 flex-1" disabled={!solving || moves.length === 0} onClick={onRestart}>Restart</Button> : null}
       </div>
       {/* The padding leaves room for the rows' focus rings, which this would cut off when it scrolls. */}
       <ol aria-label="Move history" className="-mx-1 min-h-0 overscroll-contain px-1 py-1 max-md:overflow-y-auto">

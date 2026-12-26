@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
+import { network } from '../src/features/playground/network'
+import { roundServer } from '../src/test/roundServer'
+import { board } from './board'
 import { serveLive } from './live-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
@@ -151,10 +154,11 @@ for (const width of [320, 390, 1440]) {
   })
 }
 
-test('the host starting a round closes the picker, counts down, and shows the running round', async ({ page, browserName }, testInfo) => {
+test('the host starting a round closes the picker, counts down, and opens the network', async ({ page, browserName }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const state = await serveLobby(page)
   const live = await serveLive(page)
+  await page.route('**/api/seats/me/rounds/1/attempt', route => route.fulfill({ json: roundServer({ graph: network }).view() }))
   await page.goto('/lobby')
   await expect.poll(live.topics).toEqual([topic])
   await page.getByRole('button', { name: 'Change avatar' }).click()
@@ -169,7 +173,7 @@ test('the host starting a round closes the picker, counts down, and shows the ru
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByTestId('round-countdown')).toHaveText(/^[123]$/)
   if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath('player-countdown.png') })
-  await expect(page.getByRole('heading', { name: 'Round 1 is running' })).toBeVisible()
+  await expect(board(page)).toBeVisible()
 })
 
 test('a removed player is told, stops reconnecting, and is not offered the game again', async ({ page }) => {

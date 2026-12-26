@@ -7,7 +7,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { getGetMyLobbyQueryKey } from '@/api/generated/live-sessions/live-sessions'
 import type { PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
 import type { CreatePlayerLiveClientOptions, GameLiveEvent, LiveConnection } from '@/api/live'
+import { ruleExamples } from '@/features/gameplay/ruleExamples'
 import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
+import { roundServer } from '@/test/roundServer'
 import { server } from '@/test/server'
 import PlayerLobbyPage from './PlayerLobbyPage'
 
@@ -63,13 +65,21 @@ function Join() {
   return <h1>Join page: {(useLocation().state as { notice?: string } | null)?.notice}</h1>
 }
 
+/** The player's attempt in round 1. */
+function startRound() {
+  const attempt = roundServer({ graph: ruleExamples.graph })
+  server.use(http.get(`${testOrigin}/api/seats/me/rounds/1/attempt`, () => HttpResponse.json(attempt.view())))
+}
+
 const serve = (get: () => Response) => server.use(http.get(`${testOrigin}/api/seats/me`, get))
 
 async function open(view: PlayerLobbyResponse = lobby()) {
   const live = mockLive()
   serve(() => HttpResponse.json(view))
   renderPage(live)
-  await screen.findByText('Graph basics')
+  // A running round shows its network, with a bar that has no room for the game's title.
+  if (view.state === 'IN_ROUND') await waitFor(() => expect(live.games).toHaveLength(1))
+  else await screen.findByText('Graph basics')
   return live
 }
 
@@ -132,11 +142,13 @@ describe('PlayerLobbyPage', () => {
     expect(screen.queryByText(/Connection lost/)).not.toBeInTheDocument()
   })
 
-  it('keeps showing the running round while the connection is lost', async () => {
+  it('keeps showing the network while the connection is lost', async () => {
+    startRound()
     const live = await open(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE')] }))
     live.connection(dropped())
     expect(screen.getByText(/reconnecting in/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Round 1 is running' })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Move history' })).toBeInTheDocument()
+    expect(screen.getByText(/reconnecting in/)).toBeInTheDocument()
   })
 
   it('does not mention the connection once the game has ended', async () => {
@@ -279,18 +291,44 @@ describe('PlayerLobbyPage', () => {
     await waitFor(() => expect(within(picker).getByRole('radio', { name: 'Min-Cut Goblin' })).toBeChecked())
   })
 
-  it('counts down when the host starts, then shows the running round', async () => {
+  it('counts down when the host starts, then opens the network', async () => {
     const live = await open()
+    startRound()
     serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(900), lobby().rounds[1]] })))
     live.event('COUNTDOWN_STARTED', round(900))
     expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change avatar' })).not.toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Round 1 is running' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Move history' }, { timeout: 3000 })).toBeInTheDocument()
     expect(screen.getByRole('timer')).toHaveTextContent(/^[78]:\d\d$/)
+    // The board has a bar of its own.
+    expect(screen.getAllByRole('banner')).toHaveLength(1)
+    expect(screen.queryByText('Graph basics')).not.toBeInTheDocument()
+  })
+
+  it('goes from the network to the end of the round, or out of the game, at once', async () => {
+    startRound()
+    const running = lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE'), lobby().rounds[1]] })
+    const live = await open(running)
+    await screen.findByRole('list', { name: 'Move history' })
+    serve(() => HttpResponse.json({ ...running, state: 'BETWEEN_ROUNDS', rounds: [round(-60_000, 'ENDED'), lobby().rounds[1]] }))
+    live.event('ROUND_ENDED', { roundNumber: 1 })
+    expect(await screen.findByRole('heading', { name: 'Round 1 finished' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Move history' })).not.toBeInTheDocument()
+  })
+
+  it('tells a player who is removed in the middle of a round', async () => {
+    startRound()
+    const live = await open(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE')] }))
+    await screen.findByRole('list', { name: 'Move history' })
+    serve(() => HttpResponse.json({ message: 'no' }, { status: 401 }))
+    live.event('PLAYER_REMOVED', { playerId: 1 })
+    expect(await screen.findByRole('heading', { name: 'The host removed you from this game' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Move history' })).not.toBeInTheDocument()
   })
 
   it('stops counting down as soon as the host starts the round without waiting', async () => {
     const live = await open()
+    startRound()
     serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(5_000), lobby().rounds[1]] })))
     live.event('COUNTDOWN_STARTED', round(5_000))
     expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
@@ -298,7 +336,7 @@ describe('PlayerLobbyPage', () => {
     // The event alone is enough: reading the seat again takes longer than the rest of the countdown.
     server.use(http.get(`${testOrigin}/api/seats/me`, () => new Promise(() => {})))
     live.event('COUNTDOWN_SKIPPED', round(0, 'ACTIVE'))
-    expect(await screen.findByRole('heading', { name: 'Round 1 is running' }, { timeout: 500 })).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Move history' }, { timeout: 900 })).toBeInTheDocument()
   })
 
   it('waits between rounds', async () => {
@@ -427,12 +465,13 @@ describe('PlayerLobbyPage', () => {
     })
 
     it('shows the round when it started just before leaving, even if the live event is missing', async () => {
+      startRound()
       serveLeave(() => HttpResponse.json({ message: 'You can only leave before the first round starts.' }, { status: 409 }))
       await open()
       const question = await askToLeave()
       serve(() => HttpResponse.json(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE'), lobby().rounds[1]] })))
       await confirm(question)
-      expect(await screen.findByRole('heading', { name: 'Round 1 is running' })).toBeInTheDocument()
+      expect(await screen.findByRole('list', { name: 'Move history' })).toBeInTheDocument()
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     })
 
@@ -451,6 +490,7 @@ describe('PlayerLobbyPage', () => {
       ['between rounds', { state: 'BETWEEN_ROUNDS', rounds: [round(-480_000, 'ENDED'), lobby().rounds[1]] }],
       ['after the game', { state: 'FINISHED', endReason: 'COMPLETED' }],
     ] as const)('is not offered %s', async (_, changes) => {
+      startRound()
       await open(lobby(changes as Partial<PlayerLobbyResponse>))
       expect(leaveButton()).not.toBeInTheDocument()
     })
@@ -483,8 +523,10 @@ describe('PlayerLobbyPage', () => {
   })
 
   it('tells players to keep playing when the host leaves during a round', async () => {
+    startRound()
     const closesAt = new Date(Date.now() + 300_000)
     await open(lobby({ state: 'IN_ROUND', rounds: [round(-60_000, 'ACTIVE')], ...awayFor(closesAt) }))
+    await screen.findByRole('list', { name: 'Move history' })
     expect(screen.getByText('Waiting for the host… Keep playing, your round goes on.')).toBeInTheDocument()
     expect(screen.queryByText(/The game ends/)).not.toBeInTheDocument()
   })

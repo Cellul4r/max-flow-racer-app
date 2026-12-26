@@ -23,19 +23,24 @@ export type MoveEntry = ReturnType<typeof useMove>
  * The move a player is entering: the path, then the bottleneck, then the new capacities (FR-051 to
  * FR-053). `submit` checks and records it, and returns the problem or null; this doesn't know who does that.
  */
-export function useMove(attempt: Attempt, submit: (move: MoveRequest) => Problem | null | Promise<Problem | null>) {
+export function useMove(attempt: Attempt, submit: (move: MoveRequest) => Problem | null | Promise<Problem | null>, { blocked = false, said }: {
+  /** Something else is being saved, so taps don't count. */
+  blocked?: boolean
+  /** Something to tell the player at the start. */
+  said?: string
+} = {}) {
   const { graph, mode } = attempt
   const snapshot = currentSnapshot(attempt)
   // null until the player taps S, then empty with only S on the path.
   const [path, setPath] = useState<ResidualEdge[] | null>(null)
   const [step, setStep] = useState<MoveStep>('path')
-  const [message, setMessage] = useState<MoveMessage | null>(null)
+  const [message, setMessage] = useState<MoveMessage | null>(said ? { kind: 'hint', text: said } : null)
   // What to do once the player agrees to lose the typed numbers.
   const [waiting, setWaiting] = useState<(() => void) | null>(null)
   const form = useForm<MoveNumbers>({ resolver: zodResolver(numbersSchema(graph)), defaultValues: numbersFor(graph, [], snapshot) })
   const { isDirty: typed, isSubmitting: saving } = form.formState
 
-  const locked = attempt.status !== 'SOLVING' || saving
+  const locked = attempt.status !== 'SOLVING' || saving || blocked
   const reachesSink = path !== null && reachedSink(graph, path)
   const onward = path === null || reachesSink ? [] : nextEdges(graph, snapshot, path)
   const last = nodeName(graph, path === null ? graph.source : pathNodes(graph, path).at(-1)!)
@@ -122,7 +127,7 @@ export function useMove(attempt: Attempt, submit: (move: MoveRequest) => Problem
   return {
     graph, mode, snapshot, path, step, form, saving, locked, reachesSink,
     message: message ?? (stuck ? { kind: 'hint', text: `You can't go on from ${last}. Tap ${last} to take it back.` } as MoveMessage : null),
-    tapNode, tapEdge, next, back, save, dropNumbers,
+    tapNode, tapEdge, next, back, save, dropNumbers, refuse,
     /** Starts over without a path, for example after Undo. */
     clear: (said?: string) => startWith(null, said ? { kind: 'done', text: said } : null),
     /** The player is asked whether the typed numbers may go. */

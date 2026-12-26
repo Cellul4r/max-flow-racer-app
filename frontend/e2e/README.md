@@ -52,6 +52,14 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 - A refresh in the middle, with undone moves, with wrong Challenge numbers, and on the result; another tab, a damaged practice, and the way over the start page.
 - Room in the bar at eleven widths from 320px to 1440px, before and after the timer's first start, and everything with the keyboard alone.
 
+`round.spec.ts` covers a real round on `/lobby`. The server is simulated: `src/test/roundServer.ts` answers the attempt's endpoints with the browser's copy of the rules, and `live-helpers.ts` plays the live connection:
+
+- The bar with the longest time a round can have, the network, and the messages under the bar at 320px, 390px, 768px, and 1440px in both themes.
+- A Guided round with a wrong move, undone moves and a refresh in the middle, up to "You finished!", and a Challenge round with wrong numbers, a wrong answer and what it costs, and "Restart", on a phone and a computer.
+- An answer that gets lost: the same action goes out again with the same ID and is saved once.
+- The colors of the last minute and the last 10 seconds, and 0:00 in the middle of a move.
+- The fields above a phone's keyboard under a message, a move with the keyboard alone, and one by touch.
+
 `openBoard(page, graph)` in `board.ts` opens another network by leaving it in the tab's saved practice, as a player would.
 
 `theme.spec.ts` checks both palettes at 320px, 390px, 768px, and 1440px: the contrast of every text in all three steps of a move, a mistake, every step of the final answer, its summary, a wrong and a right one, the timer and the window for a new network, and a phone's menu, moves and legend, arrowhead fills, primary hover/pressed states, the borders of focused and wrong fields, questions, restrained hover feedback, and live theme changes without losing Challenge entries or final answers. Chromium captures representative light/dark phone and desktop screenshots in its test output directories.

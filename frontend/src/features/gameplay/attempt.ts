@@ -18,6 +18,7 @@ export type Attempt = {
   graph: Graph
   mode: Mode
   status: PlayerAttemptResponseStatus
+  /** In a real round, after a reload, only the listed ones: the server keeps the others to itself. */
   steps: Step[]
   head: number | null
   tail: number | null
@@ -117,7 +118,7 @@ function refused(message: string): AttemptResult {
 }
 
 function stepOf(attempt: Attempt, number: number): Step {
-  return attempt.steps[number - 1]
+  return attempt.steps.find(step => step.number === number)!
 }
 
 /** From the start to the tail, following each step back to the one before it. */

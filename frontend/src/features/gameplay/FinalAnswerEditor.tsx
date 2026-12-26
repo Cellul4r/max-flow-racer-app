@@ -2,10 +2,13 @@ import { useId, useLayoutEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { Buttons, EditorSheet, Message, NumberQuestion, StepNumber, Steps } from './EditorParts'
 import { typedNumber } from './moves'
+import { costOfAnother } from './penalty'
+import type { WrongAnswerCount } from './penalty'
 import { Question } from './Question'
 import { nodeName } from './residual'
 import { focusField, shake } from './shake'
 import type { FinalAnswerEntry, FinalStage } from './useFinalAnswer'
+import { WrongAnswers } from './WrongAnswers'
 
 const STEPS: FinalStage[] = ['flow', 'reachable', 'cut']
 const STEP_NAMES = ['Flow', 'Nodes', 'Cut']
@@ -15,7 +18,13 @@ const STEP_NAMES = ['Flow', 'Nodes', 'Cut']
  * the network, so on a phone those steps are only two lines high. So is the reply to a wrong answer,
  * which names the first part that is wrong and never which node or edge (FR-075).
  */
-export function FinalAnswerEditor({ answer }: { answer: FinalAnswerEntry }) {
+export function FinalAnswerEditor({ answer, saving = false, wrongAnswers }: {
+  answer: FinalAnswerEntry
+  /** An answer takes long. */
+  saving?: boolean
+  /** Given where wrong answers are counted. */
+  wrongAnswers?: WrongAnswerCount
+}) {
   const { stage, problem, form, checking } = answer
   const messageId = useId()
   const sheet = useRef<HTMLElement>(null)
@@ -41,7 +50,9 @@ export function FinalAnswerEditor({ answer }: { answer: FinalAnswerEntry }) {
         label="Steps of the final answer" names={STEP_NAMES} current={STEPS.indexOf(stage!)}
         className={cn((stage !== 'flow' || problem) && 'max-md:hidden')}
       />
-      {problem ? <Message id={messageId} words={words} kind="problem">{problem.message}</Message> : null}
+      {problem ? <Message id={messageId} words={words} kind="problem">
+        {problem.part && wrongAnswers ? <span>{problem.message}<WrongAnswers {...wrongAnswers} /></span> : problem.message}
+      </Message> : null}
       {stage === 'flow' ? (
         <form
           ref={fields}
@@ -57,7 +68,7 @@ export function FinalAnswerEditor({ answer }: { answer: FinalAnswerEntry }) {
             {...(problem ? { 'aria-invalid': true, 'aria-describedby': messageId } : {})}
             {...form.register('flow')}
           />
-          <Buttons back="Back to moves" onBack={answer.close}>Next</Buttons>
+          <Buttons back="Back to moves" onBack={answer.close}>{saving ? 'Saving…' : 'Next'}</Buttons>
         </form>
       ) : (
         <div className="flex flex-1 flex-col justify-end gap-2 px-3 pb-2 md:gap-4 md:px-5 md:pb-5">
@@ -68,14 +79,14 @@ export function FinalAnswerEditor({ answer }: { answer: FinalAnswerEntry }) {
                 <StepNumber className="bg-primary text-primary-foreground md:hidden">{STEPS.indexOf(stage!) + 1}</StepNumber>
                 {stage === 'reachable' ? 'Tap every node S can still reach.' : 'Tap the edges of the minimum cut.'}
               </p>
-              <Buttons small onBack={answer.back} onNext={answer.next} disabled={checking}>{stage === 'cut' ? 'Submit final answer' : 'Next'}</Buttons>
+              <Buttons small onBack={answer.back} onNext={answer.next} disabled={checking}>{saving ? 'Saving…' : stage === 'cut' ? 'Submit final answer' : 'Next'}</Buttons>
             </>
           )}
         </div>
       )}
       <Question
         ask={answer.asking ? {
-          title: 'Submit this answer?', text: 'Your moves are checked too.', details: <Summary answer={answer} />,
+          title: 'Submit this answer?', text: `Your moves are checked too.${wrongAnswers ? costOfAnother(wrongAnswers) : ''}`, details: <Summary answer={answer} />,
           stay: 'Cancel', go: 'Submit', onGo: () => void answer.submit(),
         } : null}
         onStay={answer.keepEditing}

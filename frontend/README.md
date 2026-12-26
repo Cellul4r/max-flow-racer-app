@@ -23,10 +23,30 @@ Vite prints the development URL, normally `http://localhost:5173`.
 | --- | --- |
 | `/` | Introduction to MaxFlow Racer |
 | `/join` | Join a game with its PIN and a nickname. `/join?pin=042719` fills in the PIN; the QR code in the host lobby opens this link |
-| `/lobby` | The player's lobby with its Leave button, countdown and round status, found from the seat cookie. Rounds can't be played here yet (WEB-7) |
+| `/lobby` | The player's lobby with its Leave button, the countdown, and the round to play, found from the seat cookie |
 | `/playground` | Fixture-backed practice playground |
 | `/host/games` | My games, with the game editor under `new` and `:gameId/edit` |
 | `/host/sessions/:sessionId` | The projector lobby, then each round's network, countdown, live ranking, and the fastest player and changes in the top 5, after which the next round starts by itself, with End game and Exit in the top bar |
+
+## Playing a round
+
+A round on `/lobby` uses the playground's board (`GameBoard.tsx` and `useBoard.ts` in `src/features/gameplay/`). What only a real round has is in `src/features/player-round/`:
+
+- The server checks and saves every action. `useRoundAttempt.ts` gives each action its own ID and sends one at a time. If no answer comes, it sends the same action with the same ID again, after 1, 2, 4 and then every 5 seconds, and the server counts it once. After a second the button says "Saving…".
+- The attempt is read again after a refresh, when the player comes back to the tab, and after a lost connection. `roundAttempt.ts` builds every network from the player's own saved entries, wrong ones too.
+- A wrong Guided move opens the step the server names. The browser's copy of the rules only finds the field to mark, and never in Challenge Mode.
+- The time follows the server's clock. At 0:00 the board closes, also in the middle of a move, and the server ends the round about a second later.
+- After the right answer the network is gone and the player sees their time. The phone's screen stays on until then, if the browser can do it (it needs HTTPS, as in `dev:phone`).
+
+To try it alone, start the database, the backend and the site, the last two each in a terminal of its own:
+
+```bash
+docker compose --env-file .env.dev up -d
+scripts/dev-backend.sh
+npm --prefix frontend run dev
+```
+
+Open `http://localhost:5173/host/games`, create a game, press "Host live" and "Start lobby". Then join with the PIN at `http://localhost:5173/join` in another tab, and start the round on the host's page. A second player needs a private window, because a browser has one seat.
 
 ## Joining from a phone
 
@@ -50,10 +70,10 @@ It serves the site to your local network over HTTPS. Open the host page on your 
 npm --prefix frontend run dev
 ```
 
-- The page fills the window (`src/features/gameplay/BoardFrame.tsx`). On a phone it is a slim bar with the page's name, the network, and a sheet at the bottom with the move editor. The sheet is two lines high while the player picks a path, and grows over the network for the numbers; the network never moves. From 768px on, the editor is a column on the right. The bar has a place for a timer: the playground's stopwatch, and later a round's countdown (WEB-7h). On a phone narrower than 430px the time takes the place of the page's name, and so does a time with a button beside it from 768 to 819px.
+- The page fills the window (`src/features/gameplay/BoardFrame.tsx`). On a phone it is a slim bar with the page's name, the network, and a sheet at the bottom with the move editor. The sheet is two lines high while the player picks a path, and grows over the network for the numbers; the network never moves. From 768px on, the editor is a column on the right. The bar has a place for a timer: the playground's stopwatch, or the time left in a real round. On a phone narrower than 430px the time takes the place of the page's name, and so does a time with a button beside it from 768 to 819px.
 - A move has three steps: Path, Bottleneck, and Residuals. Tap S, then connected nodes up to T. A capacity on the board selects exactly that edge. Tapping a node on the path, on the board or in the strip that draws the path, takes it and everything after it off. The edges that can come next are dotted, from the player's displayed capacities only.
 - The Bottleneck step shows the path with its capacities, because the phone's keyboard covers the network. In the Residuals step each field starts at its current value; nothing is calculated or corrected for the player. Enter goes to the next field, and in the last one it checks the move. Back and Next keep what was typed, and a new path asks before it clears it.
-- `useMove` (`src/features/gameplay/useMove.ts`) holds the move being entered and doesn't know who checks it: the playground checks it in the browser, and a real round will ask the server (WEB-7h). `useKeyboardSpace` keeps the sheet above a phone's keyboard, and the bar on the screen.
+- `useMove` (`src/features/gameplay/useMove.ts`) holds the move being entered and doesn't know who checks it: the playground checks it in the browser, and a real round asks the server. `useKeyboardSpace` keeps the sheet above a phone's keyboard, and the bar on the screen.
 - Guided Mode checks a move before it saves it. A wrong one opens the step to fix, with the reason on top and the cursor in the field; both shake once, also for the same mistake again, unless the player asked for less motion. Challenge Mode saves the exact numbers, right or wrong, and looks and reads the same for both: only a number that is not allowed shakes.
 - Forward edges follow the original direction. Backward edges point the other way and let flow that was already sent be taken back; they are amber with long dashes. Edges with capacity 0 are hidden by default and can be shown, as thin lines with an empty arrowhead and a gray 0. On a phone the legend and this choice are behind "Edges".
 - "Submit solution" opens three more steps in place of the move editor (`FinalAnswerEditor.tsx`): type the maximum flow, tap the nodes S can still reach, then tap the original edges of a minimum cut. Nothing is suggested or added up. S is always chosen, while T can be chosen too. The current move must be saved or cleared first, and the answers survive further moves, Undo, and looking back.

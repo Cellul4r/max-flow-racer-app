@@ -17,9 +17,9 @@ const schema = z.object({ flow: z.string().refine(text => typedNumber(text) <= M
  * The final answer a player is entering: the maximum flow, the nodes S still reaches, then the edges of
  * the minimum cut (FR-060). Nothing is suggested. `submit` checks it, and returns the problem or null;
  * this doesn't know who does that. What was entered stays until `reset`, also while the player goes
- * back to their moves.
+ * back to their moves. Nothing can be tapped or sent while something else is being saved (`blocked`).
  */
-export function useFinalAnswer(attempt: Attempt, submit: (answer: FinalAnswer) => Problem | null | Promise<Problem | null>) {
+export function useFinalAnswer(attempt: Attempt, submit: (answer: FinalAnswer) => Problem | null | Promise<Problem | null>, blocked = false) {
   const { graph } = attempt
   const [stage, setStage] = useState<FinalStage | null>(null)
   const [nodes, setNodes] = useState([graph.source])
@@ -29,7 +29,7 @@ export function useFinalAnswer(attempt: Attempt, submit: (answer: FinalAnswer) =
   const [asking, setAsking] = useState(false)
   const form = useForm<z.infer<typeof schema>>({ resolver: zodResolver(schema), defaultValues: { flow: '' } })
   const { isDirty: typed, isSubmitting: checking } = form.formState
-  const locked = attempt.status !== 'SOLVING' || checking
+  const locked = attempt.status !== 'SOLVING' || checking || blocked
 
   function goTo(next: FinalStage | null) {
     setStage(next)
@@ -74,6 +74,7 @@ export function useFinalAnswer(attempt: Attempt, submit: (answer: FinalAnswer) =
     keepEditing: () => setAsking(false),
     submit: () => {
       setAsking(false)
+      if (locked) return
       return send()
     },
     reset: () => {
