@@ -371,6 +371,32 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath(schemas + ".AccountResponse.properties.length()").value(1));
     }
 
+    @Test
+    void documentsChangingThePassword() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String change = "$.paths['/api/accounts/me/password'].post";
+        String json = ".content['application/json'].schema['$ref']";
+        String schemas = "#/components/schemas/";
+        String request = "$.components.schemas.ChangePasswordRequest";
+
+        assertEquals("changePassword", JsonPath.read(docs, change + ".operationId"));
+        assertEquals(List.of("accounts"), JsonPath.read(docs, change + ".tags"));
+        assertEquals(false, JsonPath.<Map<String, Object>>read(docs, change).containsKey("parameters"));
+        assertEquals(Set.of("200", "400", "401", "500", "503"),
+                JsonPath.<Map<String, Object>>read(docs, change + ".responses").keySet());
+        assertEquals(schemas + "LoginResponse", JsonPath.read(docs, change + ".responses['200']" + json));
+        for (String status : new String[] {"400", "401", "500", "503"}) {
+            assertEquals(schemas + "ApiErrorResponse",
+                    JsonPath.read(docs, change + ".responses['" + status + "']" + json));
+        }
+        assertEquals(schemas + "ChangePasswordRequest", JsonPath.read(docs, change + ".requestBody" + json));
+        assertEquals(Set.of("currentPassword", "newPassword"),
+                Set.copyOf(JsonPath.<List<String>>read(docs, request + ".required")));
+        assertEquals(8, JsonPath.<Integer>read(docs, request + ".properties.newPassword.minLength"));
+        assertEquals(128, JsonPath.<Integer>read(docs, request + ".properties.newPassword.maxLength"));
+    }
+
     /** The browser sends the login cookie by itself, so no operation documents it as a parameter. */
     @Test
     void documentsTheLoginWithoutExposingItsCookie() throws Exception {

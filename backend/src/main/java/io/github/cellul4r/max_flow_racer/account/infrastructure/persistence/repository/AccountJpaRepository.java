@@ -25,4 +25,14 @@ public interface AccountJpaRepository extends JpaRepository<AccountEntity, Long>
             ON CONFLICT (email) DO NOTHING
             """)
     int insertIfEmailFree(String email, Instant createdAt);
+
+    /**
+     * Ends every login of an account by deleting Spring Session's rows, which
+     * are saved under the account's ID (V9). Spring Session's own delete always
+     * runs in a transaction of its own, so it can't be undone together with the
+     * caller's work.
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = "DELETE FROM spring_session WHERE principal_name = :accountId")
+    void endLogins(String accountId);
 }

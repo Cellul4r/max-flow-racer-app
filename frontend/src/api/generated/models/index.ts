@@ -11,6 +11,7 @@ export * from './apiErrorResponse';
 export * from './attemptReplyResponse';
 export * from './changeAvatarRequest';
 export * from './changeAvatarRequestAvatar';
+export * from './changePasswordRequest';
 export * from './edge';
 export * from './existingProblemRequest';
 export * from './existingProblemRequestType';

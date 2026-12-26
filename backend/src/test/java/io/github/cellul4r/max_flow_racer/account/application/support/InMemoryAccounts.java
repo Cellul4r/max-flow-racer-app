@@ -1,6 +1,8 @@
 package io.github.cellul4r.max_flow_racer.account.application.support;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -9,6 +11,7 @@ import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepo
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
+import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
 
 /**
@@ -17,6 +20,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
  */
 public final class InMemoryAccounts implements AccountRepository {
     private final Map<Email, PasswordLogin> logins = new LinkedHashMap<>();
+    private final List<Long> loginsEnded = new ArrayList<>();
 
     @Override
     public Optional<Account> createIfEmailFree(NewAccount account) {
@@ -36,6 +40,27 @@ public final class InMemoryAccounts implements AccountRepository {
     @Override
     public Optional<PasswordLogin> findByEmail(Email email) {
         return Optional.ofNullable(logins.get(email));
+    }
+
+    @Override
+    public Optional<PasswordLogin> findByAccountId(long accountId) {
+        return findById(accountId).map(account -> logins.get(account.email()));
+    }
+
+    @Override
+    public boolean changeAndEndLogins(long accountId, PasswordHash current, PasswordHash next) {
+        Optional<PasswordLogin> saved = findByAccountId(accountId)
+                .filter(login -> login.passwordHash().equals(current));
+        saved.ifPresent(login -> {
+            logins.put(login.account().email(), new PasswordLogin(login.account(), next));
+            loginsEnded.add(accountId);
+        });
+        return saved.isPresent();
+    }
+
+    /** The accounts whose logins were ended, in order. */
+    public List<Long> loginsEnded() {
+        return List.copyOf(loginsEnded);
     }
 
     /** Every saved password hash, by email. */

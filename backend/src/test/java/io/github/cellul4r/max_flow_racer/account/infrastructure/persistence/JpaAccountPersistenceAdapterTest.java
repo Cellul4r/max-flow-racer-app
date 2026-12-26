@@ -1,6 +1,7 @@
 package io.github.cellul4r.max_flow_racer.account.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -84,7 +85,7 @@ class JpaAccountPersistenceAdapterTest {
 
     @AfterEach
     void deleteAllRows() {
-        jdbc.execute("TRUNCATE app_users RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE app_users, spring_session RESTART IDENTITY CASCADE");
     }
 
     @Test
@@ -184,9 +185,76 @@ class JpaAccountPersistenceAdapterTest {
     }
 
     @Test
+    void findsThePasswordHashOfAnAccount() {
+        jdbc.update("INSERT INTO app_users (email, created_at) VALUES ('ben@school.com', now())");
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+
+        assertEquals(Optional.of(new PasswordLogin(ann, HASH)), adapter.findByAccountId(ann.id()));
+        assertEquals(Optional.empty(), adapter.findByAccountId(ann.id() - 1), "Ben has no password");
+        assertEquals(Optional.empty(), adapter.findByAccountId(ann.id() + 1), "nobody has this ID");
+    }
+
+    @Test
+    void changingAPasswordEndsEveryLoginOfThisAccountOnly() {
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+        Account ben = adapter.createIfEmailFree(new NewAccount(BEN, HASH, NOW)).orElseThrow();
+        saveLogin("ann's laptop", ann);
+        saveLogin("ann's phone", ann);
+        saveLogin("ben's laptop", ben);
+
+        assertTrue(adapter.changeAndEndLogins(ann.id(), HASH, OTHER_HASH));
+
+        assertEquals(OTHER_HASH, adapter.findByEmail(ANN).orElseThrow().passwordHash());
+        assertEquals(HASH, adapter.findByEmail(BEN).orElseThrow().passwordHash());
+        assertEquals(List.of("ben's laptop"), savedLogins());
+    }
+
+    @Test
+    void aPasswordThatWasChangedInTheMeantimeStaysAndSoDoTheLogins() {
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, OTHER_HASH, NOW)).orElseThrow();
+        saveLogin("ann's laptop", ann);
+
+        assertFalse(adapter.changeAndEndLogins(ann.id(), HASH, new PasswordHash("$argon2id$v=19$c2FsdA$dGhpcmQ")));
+
+        assertEquals(OTHER_HASH, adapter.findByEmail(ANN).orElseThrow().passwordHash());
+        assertEquals(List.of("ann's laptop"), savedLogins());
+    }
+
+    /** Otherwise the old logins would go on after a change. The database keeps this one, as a failure would. */
+    @Test
+    void whenTheLoginsCannotBeEndedThePasswordStaysToo() {
+        Account ann = adapter.createIfEmailFree(new NewAccount(ANN, HASH, NOW)).orElseThrow();
+        saveLogin("ann's laptop", ann);
+        jdbc.execute("CREATE TABLE keeps_logins AS SELECT primary_id FROM spring_session");
+        jdbc.execute("ALTER TABLE keeps_logins ADD FOREIGN KEY (primary_id) REFERENCES spring_session");
+        try {
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> adapter.changeAndEndLogins(ann.id(), HASH, OTHER_HASH));
+        } finally {
+            jdbc.execute("DROP TABLE keeps_logins");
+        }
+
+        assertEquals(HASH, adapter.findByEmail(ANN).orElseThrow().passwordHash());
+        assertEquals(List.of("ann's laptop"), savedLogins());
+    }
+
+    @Test
     void needsBothRepositories() {
         assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(null, passwords));
         assertThrows(IllegalArgumentException.class, () -> new JpaAccountPersistenceAdapter(accounts, null));
+    }
+
+    /** A login as Spring Session saves it: under the account's ID. */
+    private void saveLogin(String name, Account account) {
+        jdbc.update("""
+                INSERT INTO spring_session (primary_id, session_id, creation_time, last_access_time,
+                    max_inactive_interval, expiry_time, principal_name)
+                VALUES (?, ?, 0, 0, 1800, 1800000, ?)
+                """, name, name, Long.toString(account.id()));
+    }
+
+    private List<String> savedLogins() {
+        return jdbc.queryForList("SELECT trim(session_id) FROM spring_session", String.class);
     }
 
     private static void awaitQuietly(CountDownLatch latch) {

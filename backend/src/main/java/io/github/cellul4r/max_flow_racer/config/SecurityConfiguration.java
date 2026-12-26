@@ -11,9 +11,9 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * The guard in front of every controller (HOST-AUTH). Only the URLs about
- * one's own login need a login. Until HA-3 every other request goes through,
- * with or without one, so the controllers still decide themselves who may do
- * what.
+ * one's own account and login need a login. Until HA-3 every other request
+ * goes through, with or without one, so the controllers still decide
+ * themselves who may do what.
  */
 @Configuration
 public class SecurityConfiguration {
@@ -28,7 +28,7 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationEntryPoint notLoggedIn) {
         return http
                 .authorizeHttpRequests(urls -> urls
-                        .requestMatchers("/api/accounts/me", "/api/login/extend").authenticated()
+                        .requestMatchers("/api/accounts/me/**", "/api/login/extend").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(refusals -> refusals.authenticationEntryPoint(notLoggedIn))
                 .requestCache(RequestCacheConfigurer::disable)

@@ -9,10 +9,12 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.session.web.http.SessionRepositoryFilter;
 
+import io.github.cellul4r.max_flow_racer.account.application.ChangePasswordUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepository;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.ChangePasswordGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindPasswordLoginGateway;
@@ -77,5 +79,10 @@ public class AccountConfiguration {
     @Bean
     public LogInUseCase logInUseCase(PasswordHasher hasher, FindPasswordLoginGateway logins) {
         return new LogInUseCase(hasher, logins);
+    }
+
+    @Bean
+    public ChangePasswordUseCase changePasswordUseCase(PasswordHasher hasher, ChangePasswordGateway passwords) {
+        return new ChangePasswordUseCase(hasher, passwords);
     }
 }

@@ -2599,6 +2599,12 @@
               "title": "Still here, and the warning before the end",
               "status": "todo",
               "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice."
+            },
+            {
+              "id": "WEB-12d",
+              "title": "Change the password",
+              "status": "todo",
+              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out."
             }
           ]
         }
@@ -2632,7 +2638,7 @@
         "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
         "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
         "Accounts have an email and no display name (owner, 2026-12-24). The password hash is kept apart from app_user, so an account can have a password, a Google login, or both.",
-        "Passwords (owner, 2026-12-24): at least 8 characters, with a number and a special character. The owner chose this over NIST SP 800-63B-4, which asks for 15 characters, no character rules, and a list of refused common passwords when there is no second factor. So Password1! is accepted. Hashed with Argon2id. Changing it asks for the current password and ends all other sessions.",
+        "Passwords (owner, 2026-12-24): at least 8 characters, with a number and a special character. The owner chose this over NIST SP 800-63B-4, which asks for 15 characters, no character rules, and a list of refused common passwords when there is no second factor. So Password1! is accepted. Hashed with Argon2id. Changing it asks for the current password and ends all other sessions; this browser gets a new login with a new cookie and 8 new hours (2026-12-26). Known gap: someone who logs in with the old password at the very moment of the change can stay logged in, until that login ends or the password is changed again. Closing it would need a database check on every request.",
         "Wrong passwords are not limited (owner, 2026-12-25): nobody is locked out, however often they try. The accepted risk: someone can keep guessing, and a common password such as Password1! is found in the end. Only LimitedPasswordHasher slows it down, to about 60 guesses per second for the whole site on the development computer (one check takes about 65 ms, 4 run at once), and such a flood also makes real hosts wait or get 'We're busy right now'. A limit can be added in SEC-4 without changing the login.",
         "Registering does not log the person in: they log in afterwards (owner, 2026-12-25).",
         "One email, two logins (owner, 2026-12-24): when Google proves an email that has a password account whose email was never verified, that password is deleted and its sessions end before the Google login is added. Otherwise someone could register another person's email first and keep their way in (account pre-hijacking).",
@@ -2743,12 +2749,12 @@
         {
           "id": "HA-2",
           "title": "Password login, logout, and sessions",
-          "status": "in_progress",
+          "status": "done",
           "description": "Spring Security and Spring Session JDBC, with the session tables in a Flyway migration. Login, logout, and who is logged in. Every other endpoint still works as before.",
           "acceptanceCriteria": [
             "Logging in gives a new session ID in an HttpOnly, Secure, SameSite=Lax cookie; an ID from before the login does not work as a login.",
             "A wrong password and an unknown email get the same answer, after the same time. Wrong tries are not limited (owner, 2026-12-25).",
-            "A session stops working after 30 minutes without activity and 8 hours after the login, also when it is active, and it survives a server restart.",
+            "A session stops working after 30 minutes without activity and 8 hours after the login (10 when it was extended), also when it is active, and it survives a server restart.",
             "After logging out, the old cookie is refused at once.",
             "Changing the password asks for the current one and ends all other sessions.",
             "Players still join and play without an account."
@@ -2844,8 +2850,26 @@
             {
               "id": "HA-2e",
               "title": "Changing the password",
-              "status": "todo",
-              "description": "It asks for the current password and ends all other sessions."
+              "status": "done",
+              "description": "POST /api/accounts/me/password asks for the current password and ends every login of the account; this browser gets a new one. No page uses it yet: that is WEB-12d.",
+              "acceptanceCriteria": [
+                "Other devices are logged out at once, and this browser stays logged in with a new cookie and 8 new hours. Its old cookie is refused.",
+                "Afterwards the old password is refused and the new one works. Other hosts stay logged in.",
+                "A wrong current password, a new one that breaks a rule, and the same password again answer 400 with a sentence under the input, and change nothing.",
+                "The new password is saved and the logins end in one transaction: both or neither.",
+                "Of two changes at the same moment, only the first counts.",
+                "Without a login it answers 401.",
+                "backend/README.md has the commands to try it with two devices."
+              ],
+              "files": [
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/application/ChangePasswordUseCase.java, gateway/ChangePasswordGateway.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/infrastructure/persistence/JpaAccountPersistenceAdapter.java",
+                "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/presentation/PasswordController.java, dto/ChangePasswordRequest.java",
+                "frontend/openapi.json, frontend/src/api/generated/accounts/"
+              ],
+              "tests": [
+                "PasswordApiIntegrationTest, ChangePasswordUseCaseTest, JpaAccountPersistenceAdapterTest, PasswordControllerTest, ChangePasswordRequestTest, OpenApiContractTest"
+              ]
             }
           ]
         },
@@ -2871,7 +2895,7 @@
             "A browser that is logged in as a host and also has a seat is a player on the player's page and the host on the host's page.",
             "Saying 'host' without a login is refused, and a host can't listen to another host's game.",
             "While a host page is connected to a game that has not finished, the 30 minutes start again; without one they run out. The end after 8 hours, or 10 when extended, always holds.",
-            "Logging out closes the session's live connections, and the host-away rules begin.",
+            "Logging out closes the session's live connections, and the host-away rules begin. So does every other end of a login: its time is over, or the password was changed on another device.",
             "The development host still works on the live connection in the dev profile, and only there."
           ]
         },
@@ -2896,6 +2920,7 @@
             "Asking for a new password gives the same answer, as fast, whether or not the email has an account.",
             "A link works once and only until it expires, and a newer one replaces it.",
             "A new password ends all of the account's sessions.",
+            "After every change of the password the account gets an email that says so, so the owner notices when it wasn't them (HA-2e).",
             "When the email service is slow or fails, the page can ask again, and no other request waits for it."
           ]
         }

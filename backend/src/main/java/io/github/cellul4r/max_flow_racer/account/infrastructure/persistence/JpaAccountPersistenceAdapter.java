@@ -8,7 +8,9 @@ import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountRepo
 import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.domain.NewAccount;
+import io.github.cellul4r.max_flow_racer.account.domain.PasswordHash;
 import io.github.cellul4r.max_flow_racer.account.domain.PasswordLogin;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.AccountEntity;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.entity.PasswordCredentialEntity;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
@@ -17,7 +19,8 @@ import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repo
  * JPA implementation of the account gateways. The account and its password hash
  * are saved in one transaction, so there is never one without the other. The
  * database decides whether an email is free, in the same statement that saves
- * it, so two registrations at the same moment can't both succeed.
+ * it, so two registrations at the same moment can't both succeed. In the same
+ * way a changed password and the end of the account's logins are saved together.
  *
  * <p>Not component-scanned: like every adapter in this project, it is
  * registered as a bean in its module's configuration.
@@ -56,7 +59,28 @@ public class JpaAccountPersistenceAdapter implements AccountRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<PasswordLogin> findByEmail(Email email) {
-        return accounts.findByEmail(email.value()).flatMap(account -> passwords.findById(account.getId())
-                .map(password -> AccountEntityMapper.toPasswordLogin(account, password)));
+        return accounts.findByEmail(email.value()).flatMap(this::withPassword);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<PasswordLogin> findByAccountId(long accountId) {
+        return accounts.findById(accountId).flatMap(this::withPassword);
+    }
+
+    @Override
+    @Transactional
+    public boolean changeAndEndLogins(long accountId, PasswordHash current, PasswordHash next) {
+        if (passwords.replaceHash(accountId, current.value(), next.value()) == 0) {
+            return false;
+        }
+        accounts.endLogins(Long.toString(accountId));
+        return true;
+    }
+
+    /** Empty when the account has no password. */
+    private Optional<PasswordLogin> withPassword(AccountEntity account) {
+        return passwords.findById(account.getId())
+                .map(password -> AccountEntityMapper.toPasswordLogin(account, password));
     }
 }

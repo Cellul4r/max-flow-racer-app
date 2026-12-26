@@ -158,6 +158,44 @@ Then ask who is logged in. The extended login still answers 200. After running t
 curl -i -b cookies.txt $API/accounts/me
 ```
 
+## Changing the password
+
+`POST /api/accounts/me/password` changes the password of whoever is logged in (HOST-AUTH HA-2e):
+
+```json
+{ "currentPassword": "blue-river7", "newPassword": "green-lake8" }
+```
+
+| Answer | When |
+| --- | --- |
+| 200, the same as logging in | Changed. Every login of the account has ended, on every device, and this browser gets a new one with a new cookie. |
+| 400 with a sentence under `currentPassword` | The current password is wrong |
+| 400 with a sentence under `newPassword` | The new password breaks a rule, or it is the current one |
+| 401 | Nobody is logged in |
+| 503 | As when logging in |
+
+The new hash is saved and the logins are deleted in one transaction, so the old logins never go on after a change. That is why `AccountJpaRepository.endLogins` deletes Spring Session's rows itself: Spring Session's own delete always runs in a separate transaction. One small gap is left: someone who logs in with the old password at the very moment of the change can stay logged in, until that login ends or the password is changed again.
+
+Try it in the terminal where you ran the commands of [Logging in](#try-it). `laptop.txt` and `phone.txt` play two devices:
+
+```bash
+curl -i -H "$JSON" -d "$ME" -c laptop.txt $API/login           # 200
+curl -i -H "$JSON" -d "$ME" -c phone.txt $API/login            # 200
+curl -i -H "$JSON" -d '{"currentPassword": "blue-river7", "newPassword": "green-lake8"}' \
+  -b laptop.txt -c laptop.txt $API/accounts/me/password        # 200, look at Set-Cookie
+curl -i -b phone.txt $API/accounts/me                          # 401, the phone is logged out
+curl -i -b laptop.txt $API/accounts/me                         # 200, the laptop is not
+curl -i -H "$JSON" -d "$ME" $API/login                         # 401, the old password
+```
+
+Change it back, so you can run everything again:
+
+```bash
+curl -i -H "$JSON" -d '{"currentPassword": "green-lake8", "newPassword": "blue-river7"}' \
+  -b laptop.txt $API/accounts/me/password                      # 200
+rm laptop.txt phone.txt
+```
+
 ## Game configuration API
 
 Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). Every request needs an `X-Owner-Id` header with a positive owner ID.

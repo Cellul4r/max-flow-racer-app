@@ -60,7 +60,7 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - The adapter saves the account and its hash in one transaction with `INSERT ... ON CONFLICT (email) DO NOTHING`, so of two registrations of one email at the same moment only the first is saved.
 - The foreign keys from the owner and host columns come with HA-3, because until then `X-Owner-Id` may carry any number. When an email was verified comes with HA-6.
 
-[V9](../../backend/src/main/resources/db/migration/V9__create_login_session_tables.sql) (HOST-AUTH HA-2b) creates `spring_session` and `spring_session_attributes`, where Spring Session keeps who is logged in, so a login survives a restart of the backend. Settled here:
+[V9](../../backend/src/main/resources/db/migration/V9__create_login_session_tables.sql) (HOST-AUTH HA-2b) creates `spring_session` and `spring_session_attributes`, where Spring Session keeps who is logged in, so a login survives a restart of the backend. The backend deletes rows itself in one case: changing the password deletes the account's logins in the same transaction (HA-2e). Settled here:
 
 - The columns are the ones of Spring Session's own file for PostgreSQL, because its code writes and deletes the rows. Its row IDs are UUIDs, the one exception to the rule that every table counts its own IDs. Compare them with its file again before a new major version. Spring's automatic table creation is off, so only Flyway changes the database.
 - `session_id` is readable, but it is worthless alone: the login cookie also needs a signature that only the backend can make (HA-2c).
