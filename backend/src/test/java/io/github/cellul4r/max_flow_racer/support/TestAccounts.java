@@ -16,6 +16,11 @@ public final class TestAccounts {
                 """, Long.class, "host-" + UUID.randomUUID() + "@school.com");
     }
 
+    /** The account of someone who registered with this email. */
+    public static long withEmail(JdbcOperations jdbc, String email) {
+        return jdbc.queryForObject("SELECT id FROM app_users WHERE email = ?", Long.class, email);
+    }
+
     /** Accounts with exactly these numbers, for tests that name their owners themselves. */
     public static void withIds(JdbcOperations jdbc, long... accountIds) {
         for (long id : accountIds) {

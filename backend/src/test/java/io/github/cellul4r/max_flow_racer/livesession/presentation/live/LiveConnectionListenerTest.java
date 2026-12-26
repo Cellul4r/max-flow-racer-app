@@ -13,6 +13,8 @@ import java.security.Principal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -27,12 +29,14 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostConnection;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.HostPresenceLocks;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryHostConnections;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryHostWatchers;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 
@@ -46,6 +50,8 @@ import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemor
 class LiveConnectionListenerTest {
     private static final LivePrincipal ALEX = new LivePrincipal(new LiveViewer.Player(7, 3));
     private static final LivePrincipal HOST = new LivePrincipal(new LiveViewer.Host(12));
+    private static final LivePrincipal LOGGED_IN_HOST =
+            new LivePrincipal(new LiveViewer.Host(12), Optional.of("login-1"));
 
     private static final Instant NOW = Instant.parse("2026-12-22T10:00:00Z");
 
@@ -54,8 +60,9 @@ class LiveConnectionListenerTest {
     private final HostPresenceGateway presence = mock(HostPresenceGateway.class);
     private final TrackHostPresenceUseCase trackHosts = new TrackHostPresenceUseCase(new InMemoryHostWatchers(),
             presence, new HostPresenceLocks(), live, Clock.fixed(NOW, ZoneOffset.UTC));
-    private final LiveConnectionListener listener =
-            new LiveConnectionListener(new TrackPlayerConnectionUseCase(connections, live), trackHosts);
+    private final InMemoryHostConnections hostPages = new InMemoryHostConnections();
+    private final LiveConnectionListener listener = new LiveConnectionListener(
+            new TrackPlayerConnectionUseCase(connections, live), trackHosts, hostPages);
 
     @Test
     void remembersEachConnectionOfAPlayer() {
@@ -95,6 +102,25 @@ class LiveConnectionListenerTest {
 
         assertEquals(Set.of(), connections.connectionsOf(12));
         verifyNoInteractions(live);
+    }
+
+    /** HOST-AUTH HA-4: so it can be closed when the login ends. */
+    @Test
+    void remembersAHostPageWithItsLoginUntilItCloses() {
+        connected("host-tab", LOGGED_IN_HOST);
+        assertEquals(List.of(new HostConnection("host-tab", "login-1")), hostPages.open());
+
+        disconnected("host-tab", LOGGED_IN_HOST);
+        assertEquals(List.of(), hostPages.open());
+    }
+
+    /** Neither has a login that could end. */
+    @Test
+    void playersAndTheDevelopmentHostHaveNoLoginToRemember() {
+        connected("alex-tab", ALEX);
+        connected("host-tab", HOST);
+
+        assertEquals(List.of(), hostPages.open());
     }
 
     @Test
@@ -140,8 +166,9 @@ class LiveConnectionListenerTest {
     void needsTheTracking() {
         TrackPlayerConnectionUseCase trackPlayers = new TrackPlayerConnectionUseCase(connections, live);
 
-        assertThrows(IllegalArgumentException.class, () -> new LiveConnectionListener(null, trackHosts));
-        assertThrows(IllegalArgumentException.class, () -> new LiveConnectionListener(trackPlayers, null));
+        assertThrows(IllegalArgumentException.class, () -> new LiveConnectionListener(null, trackHosts, hostPages));
+        assertThrows(IllegalArgumentException.class, () -> new LiveConnectionListener(trackPlayers, null, hostPages));
+        assertThrows(IllegalArgumentException.class, () -> new LiveConnectionListener(trackPlayers, trackHosts, null));
     }
 
     private void subscribed(String sessionId, String subscriptionId, String destination, Principal user) {

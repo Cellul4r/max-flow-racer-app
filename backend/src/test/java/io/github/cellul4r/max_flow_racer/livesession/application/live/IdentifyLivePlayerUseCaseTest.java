@@ -9,11 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Optional;
-import java.util.OptionalLong;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.player.JoinSessionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.RemovePlayerUseCase;
@@ -26,67 +23,50 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.GameSession;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Participant;
 
 /** LS-6a: who is opening a live connection, checked once on STOMP's CONNECT. */
-class IdentifyLiveViewerUseCaseTest {
+class IdentifyLivePlayerUseCaseTest {
     private final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
     private final InMemoryParticipantRepository participants = new InMemoryParticipantRepository(sessions);
     private final JoinSessionUseCase join = new JoinSessionUseCase(participants, participants,
             new ScriptedSeatTokenGenerator(), new ScriptedAvatarPicker(), clock(), new RecordingLiveUpdates());
-    private final IdentifyLiveViewerUseCase useCase = new IdentifyLiveViewerUseCase(participants);
+    private final IdentifyLivePlayerUseCase useCase = new IdentifyLivePlayerUseCase(participants);
     private final GameSession game = launch(sessions, PIN);
     private final Participant alex = join.execute(PIN, "Alex", Optional.empty()).participant();
 
     @Test
     void aSeatCookieIdentifiesThePlayerOfTheirGame() {
         assertEquals(Optional.of(new LiveViewer.Player(alex.id(), game.id())),
-                useCase.execute(cookie(1), OptionalLong.empty()));
+                useCase.execute(cookie(1)));
     }
 
     @Test
-    void theOwnerHeaderIdentifiesTheHost() {
-        assertEquals(Optional.of(new LiveViewer.Host(HOST)), useCase.execute(Optional.empty(), OptionalLong.of(HOST)));
-    }
-
-    @Test
-    void theHostComesFirstWhenBothAreSent() {
-        assertEquals(Optional.of(new LiveViewer.Host(HOST)), useCase.execute(cookie(1), OptionalLong.of(HOST)));
-    }
-
-    @Test
-    void nobodyIsIdentifiedWithoutACookieOrAHeader() {
-        assertEquals(Optional.empty(), useCase.execute(Optional.empty(), OptionalLong.empty()));
+    void nobodyIsIdentifiedWithoutACookie() {
+        assertEquals(Optional.empty(), useCase.execute(Optional.empty()));
     }
 
     @Test
     void aCookieOfNoSeatIsNotAPlayer() {
-        assertEquals(Optional.empty(), useCase.execute(cookie(9), OptionalLong.empty()));
+        assertEquals(Optional.empty(), useCase.execute(cookie(9)));
     }
 
     @Test
     void aMalformedCookieIsNotAPlayer() {
-        assertEquals(Optional.empty(), useCase.execute(Optional.of("not a token"), OptionalLong.empty()));
+        assertEquals(Optional.empty(), useCase.execute(Optional.of("not a token")));
     }
 
     @Test
     void aRemovedPlayerIsNoLongerIdentified() {
         new RemovePlayerUseCase(participants, clock(), new RecordingLiveUpdates()).execute(HOST, game.id(), alex.id());
 
-        assertEquals(Optional.empty(), useCase.execute(cookie(1), OptionalLong.empty()));
-    }
-
-    @ParameterizedTest
-    @ValueSource(longs = {0, -3})
-    void aHostIdThatIsNotPositiveIsRefused(long hostId) {
-        assertEquals(Optional.empty(), useCase.execute(cookie(1), OptionalLong.of(hostId)));
+        assertEquals(Optional.empty(), useCase.execute(cookie(1)));
     }
 
     @Test
     void needsTheSeats() {
-        assertThrows(IllegalArgumentException.class, () -> new IdentifyLiveViewerUseCase(null));
+        assertThrows(IllegalArgumentException.class, () -> new IdentifyLivePlayerUseCase(null));
     }
 
     @Test
-    void refusesMissingArguments() {
-        assertThrows(IllegalArgumentException.class, () -> useCase.execute(null, OptionalLong.empty()));
-        assertThrows(IllegalArgumentException.class, () -> useCase.execute(Optional.empty(), null));
+    void refusesAMissingArgument() {
+        assertThrows(IllegalArgumentException.class, () -> useCase.execute(null));
     }
 }

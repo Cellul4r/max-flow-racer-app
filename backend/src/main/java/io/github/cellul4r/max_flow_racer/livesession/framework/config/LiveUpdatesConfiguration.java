@@ -17,11 +17,11 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
-import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveAccessInterceptor;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnectionListener;
@@ -47,16 +47,16 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
     static final String ENDPOINT = "/api/live";
     private static final long HEARTBEAT_MILLIS = 10_000;
 
-    private final IdentifyLiveViewerUseCase identify;
+    private final IdentifyLivePlayerUseCase identifyPlayer;
     private final AllowLiveSubscriptionUseCase allow;
     private final DevelopmentHost developmentHost;
     private final TaskScheduler heartbeats;
 
     /** The broker's own scheduler is made by the same Spring setup, so it is reached lazily. */
-    public LiveUpdatesConfiguration(IdentifyLiveViewerUseCase identify, AllowLiveSubscriptionUseCase allow,
+    public LiveUpdatesConfiguration(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow,
             DevelopmentHost developmentHost,
             @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler heartbeats) {
-        this.identify = identify;
+        this.identifyPlayer = identifyPlayer;
         this.allow = allow;
         this.developmentHost = developmentHost;
         this.heartbeats = heartbeats;
@@ -83,7 +83,7 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new LiveAccessInterceptor(identify, allow, developmentHost));
+        registration.interceptors(new LiveAccessInterceptor(identifyPlayer, allow, developmentHost));
     }
 
     /**
@@ -92,17 +92,17 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
      */
     @Bean
     LiveConnectionListener liveConnectionListener(TrackPlayerConnectionUseCase trackPlayers,
-            TrackHostPresenceUseCase trackHosts) {
-        return new LiveConnectionListener(trackPlayers, trackHosts);
+            TrackHostPresenceUseCase trackHosts, HostConnectionsGateway hostConnections) {
+        return new LiveConnectionListener(trackPlayers, trackHosts, hostConnections);
     }
 
     /**
-     * The use cases' announcements go out on the broker; a removed player is
-     * told on their own connections through Spring's WebSocket handler, which
-     * writes a frame at once.
+     * The use cases' announcements go out on the broker; a removed player and
+     * a host whose login ended are told on their own connections through
+     * Spring's WebSocket handler, which writes a frame at once.
      */
     @Bean
-    LiveUpdatesGateway liveUpdatesGateway(SimpMessageSendingOperations brokerMessagingTemplate,
+    StompLiveUpdatesPublisher liveUpdatesPublisher(SimpMessageSendingOperations brokerMessagingTemplate,
             @Qualifier("subProtocolWebSocketHandler") WebSocketHandler webSocketHandler, PlayerConnectionsGateway connections,
             Clock clock) {
         if (!(WebSocketHandlerDecorator.unwrap(webSocketHandler) instanceof MessageHandler toBrowsers)) {

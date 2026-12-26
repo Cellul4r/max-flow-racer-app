@@ -45,16 +45,20 @@ public final class LiveGameSteps {
 
     /** A Guided game of {@code rounds} 5-minute rounds, launched by a new host. */
     public Game launch(int rounds) throws Exception {
-        return launch(rounds, "GUIDED");
+        return launchBy(TestAccounts.newHost(jdbc), rounds);
+    }
+
+    /** The same game, launched by a host the test knows. */
+    public Game launchBy(long host, int rounds) throws Exception {
+        return launch(host, rounds, "GUIDED");
     }
 
     /** A Challenge game, which saves a move's numbers even when they are wrong. */
     public Game launchChallenge(int rounds) throws Exception {
-        return launch(rounds, "CHALLENGE");
+        return launch(TestAccounts.newHost(jdbc), rounds, "CHALLENGE");
     }
 
-    private Game launch(int rounds, String mode) throws Exception {
-        long host = TestAccounts.newHost(jdbc);
+    private Game launch(long host, int rounds, String mode) throws Exception {
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
                         { "roundNumber": %d, "timeLimitMinutes": 5, "problem":

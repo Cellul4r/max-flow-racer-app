@@ -3,8 +3,11 @@ package io.github.cellul4r.max_flow_racer.account.framework.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import java.util.HashMap;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.session.MapSessionRepository;
 
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
@@ -16,8 +19,8 @@ import io.github.cellul4r.max_flow_racer.config.ClockConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Wiring only: the Spring Data repositories are stand-ins because no database
- * runs here. Real persistence is covered by {@code JpaAccountPersistenceAdapterTest}.
+ * Wiring only: the Spring Data repositories and the saved logins are stand-ins
+ * because no database runs here. Real persistence is covered by {@code JpaAccountPersistenceAdapterTest}.
  */
 class AccountConfigurationTest {
 
@@ -25,7 +28,8 @@ class AccountConfigurationTest {
             .withUserConfiguration(ClockConfiguration.class, AccountConfiguration.class)
             .withBean(JsonMapper.class, JsonMapper::new)
             .withBean(AccountJpaRepository.class, () -> mock(AccountJpaRepository.class))
-            .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class));
+            .withBean(PasswordCredentialJpaRepository.class, () -> mock(PasswordCredentialJpaRepository.class))
+            .withBean(MapSessionRepository.class, () -> new MapSessionRepository(new HashMap<>()));
 
     @Test
     void registersTheRegisterAccountUseCase() {

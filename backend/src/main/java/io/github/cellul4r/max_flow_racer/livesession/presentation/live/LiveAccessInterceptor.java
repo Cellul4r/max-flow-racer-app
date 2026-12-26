@@ -1,8 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
 
-import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalLong;
 
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
@@ -11,27 +9,35 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
 import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 
 /**
  * The guard on every frame a browser sends (LS-6a). It only translates STOMP
- * into the two use cases: CONNECT asks who this is and keeps the answer as
- * the connection's user; SUBSCRIBE asks whether they may hear that channel;
+ * into the two use cases: CONNECT works out who this is and keeps the answer
+ * as the connection's user; SUBSCRIBE asks whether they may hear that channel;
  * SEND is refused, since only the server speaks in LS-6. A refusal throws, and
  * Spring answers with an ERROR frame and closes the connection.
+ *
+ * <p>A browser can be a host's and a player's at once, and it sends both
+ * cookies with every page. So a host page says so on CONNECT (HOST-AUTH HA-4)
+ * and is identified by the login; every other page by its seat.
  */
 public final class LiveAccessInterceptor implements ChannelInterceptor {
-    private final IdentifyLiveViewerUseCase identify;
+    private static final String PAGE_OF = "as";
+    private static final String HOST = "host";
+
+    private final IdentifyLivePlayerUseCase identifyPlayer;
     private final AllowLiveSubscriptionUseCase allow;
     private final DevelopmentHost developmentHost;
 
-    public LiveAccessInterceptor(IdentifyLiveViewerUseCase identify, AllowLiveSubscriptionUseCase allow,
+    public LiveAccessInterceptor(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow,
             DevelopmentHost developmentHost) {
-        if (identify == null || allow == null || developmentHost == null) {
+        if (identifyPlayer == null || allow == null || developmentHost == null) {
             throw new IllegalArgumentException("Live access dependencies must not be null");
         }
-        this.identify = identify;
+        this.identifyPlayer = identifyPlayer;
         this.allow = allow;
         this.developmentHost = developmentHost;
     }
@@ -43,8 +49,7 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
             return message;
         }
         switch (frame.getCommand()) {
-            case CONNECT, STOMP -> frame.setUser(new LivePrincipal(identify.execute(seatToken(frame), hostId(frame))
-                    .orElseThrow(LiveAccessRefusedException::notInGame)));
+            case CONNECT, STOMP -> frame.setUser(isHostPage(frame) ? host(frame) : player(frame));
             case SUBSCRIBE -> requireAllowed(frame);
             case SEND -> throw LiveAccessRefusedException.serverOnly();
             default -> {
@@ -63,15 +68,33 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
                 .orElseThrow(LiveAccessRefusedException::notYourChannel);
     }
 
-    private static Optional<String> seatToken(StompHeaderAccessor frame) {
-        Map<String, Object> attributes = frame.getSessionAttributes();
-        return attributes == null
-                ? Optional.empty()
-                : Optional.ofNullable(attributes.get(LiveHandshakeInterceptor.SEAT_TOKEN)).map(String.class::cast);
+    private static boolean isHostPage(StompHeaderAccessor frame) {
+        return HOST.equals(frame.getFirstNativeHeader(PAGE_OF));
     }
 
-    /** A real login on this connection comes with HOST-AUTH HA-4. */
-    private OptionalLong hostId(StompHeaderAccessor frame) {
-        return developmentHost.accountFrom(frame.getFirstNativeHeader(DevelopmentHost.HEADER));
+    /** A real login comes first, as it does for every request. */
+    private LivePrincipal host(StompHeaderAccessor frame) {
+        return kept(frame, LiveHandshakeInterceptor.HOST_LOGIN, HostLogin.class)
+                .map(login -> new LivePrincipal(new LiveViewer.Host(login.accountId()), Optional.of(login.loginId())))
+                .orElseGet(() -> developmentHost(frame));
+    }
+
+    private LivePrincipal developmentHost(StompHeaderAccessor frame) {
+        long account = developmentHost.accountFrom(frame.getFirstNativeHeader(DevelopmentHost.HEADER))
+                .orElseThrow(LiveAccessRefusedException::notLoggedIn);
+        return new LivePrincipal(new LiveViewer.Host(account));
+    }
+
+    private LivePrincipal player(StompHeaderAccessor frame) {
+        return identifyPlayer.execute(kept(frame, LiveHandshakeInterceptor.SEAT_TOKEN, String.class))
+                .map(LivePrincipal::new)
+                .orElseThrow(LiveAccessRefusedException::notInGame);
+    }
+
+    /** What the handshake kept for this connection. */
+    private static <T> Optional<T> kept(StompHeaderAccessor frame, String name, Class<T> type) {
+        return Optional.ofNullable(frame.getSessionAttributes())
+                .map(attributes -> attributes.get(name))
+                .map(type::cast);
     }
 }

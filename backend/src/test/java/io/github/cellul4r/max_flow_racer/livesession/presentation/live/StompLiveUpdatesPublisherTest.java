@@ -103,6 +103,20 @@ class StompLiveUpdatesPublisherTest {
         assertEquals(List.of("tab-1", "tab-2"), closed);
     }
 
+    /** HOST-AUTH HA-4: Spring closes the connection after an ERROR frame. */
+    @Test
+    void aHostWhoseLoginEndedIsAskedToLogInOnThatConnection() {
+        publisher.loginEnded("host-tab");
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Message<?>> frame = ArgumentCaptor.forClass(Message.class);
+        verify(toBrowsers).handleMessage(frame.capture());
+        StompHeaderAccessor headers = StompHeaderAccessor.wrap(frame.getValue());
+        assertEquals(StompCommand.ERROR, headers.getCommand());
+        assertEquals("Please log in first.", headers.getMessage());
+        assertEquals("host-tab", headers.getSessionId());
+    }
+
     /** FR-113: everyone else hears a removal, but the player's own tabs hear that they left. */
     @Test
     void aPlayerWhoLeftIsToldSoOnEveryConnectionBeforeTheOthersHearIt() {

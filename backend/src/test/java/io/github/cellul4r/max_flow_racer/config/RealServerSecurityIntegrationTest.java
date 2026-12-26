@@ -62,7 +62,7 @@ class RealServerSecurityIntegrationTest extends PostgresContainerTest {
         var connection = live.asHost(game.host());
 
         assertFalse(connection.isOpen());
-        assertEquals("You're not in this game. Enter the game PIN to join.", connection.nextError());
+        assertEquals("Please log in first.", connection.nextError());
     }
 
     @Test

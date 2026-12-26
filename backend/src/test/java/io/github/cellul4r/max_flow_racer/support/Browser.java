@@ -54,6 +54,11 @@ public final class Browser {
         return cookie.getValue();
     }
 
+    /** The login cookie as the browser sends it, for requests that don't go through MockMvc. */
+    public String loginCookie() {
+        return LOGIN_COOKIE + "=" + cookie.getValue();
+    }
+
     /** Someone who got hold of this browser's cookie. */
     public Browser thief() {
         var thief = new Browser(mvc);

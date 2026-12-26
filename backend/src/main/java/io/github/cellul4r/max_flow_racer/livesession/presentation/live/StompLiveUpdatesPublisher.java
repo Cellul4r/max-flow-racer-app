@@ -14,6 +14,7 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.CloseHostConnectionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.results.GameResultsView;
@@ -45,9 +46,10 @@ import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.Sc
  * through the broker's threads instead, it could race the broadcast to the
  * same connection and be dropped by the close. The close itself always
  * happens; if the frame were ever lost, the browser's reconnect is refused
- * with "You're not in this game."
+ * with "You're not in this game." A host whose login ended is told the same
+ * way (HOST-AUTH HA-4).
  */
-public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
+public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway, CloseHostConnectionGateway {
     static final String REMOVED = "You were removed from this game.";
     static final String LEFT = "You left this game.";
     private static final Logger LOG = LoggerFactory.getLogger(StompLiveUpdatesPublisher.class);
@@ -146,6 +148,11 @@ public final class StompLiveUpdatesPublisher implements LiveUpdatesGateway {
             List<Participant> players) {
         var view = new GameResultsView(game, players, rounds, standings, Optional.empty());
         toGame(game.id(), LiveEventType.GAME_CLOSED, GameResultsResponse.from(view));
+    }
+
+    @Override
+    public void loginEnded(String connectionId) {
+        tellAndClose(connectionId, LiveAccessRefusedException.LOG_IN_FIRST);
     }
 
     private void toGame(long sessionId, LiveEventType type, Object data) {

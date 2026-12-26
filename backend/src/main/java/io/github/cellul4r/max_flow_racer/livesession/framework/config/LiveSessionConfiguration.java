@@ -23,9 +23,13 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.Ga
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.LoadGameSessionGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.EndGameGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.CloseHostConnectionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostConnectionsGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostLoginsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostWatchersGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.IdleGamesGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.UnfinishedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinLobbyGateway;
@@ -40,6 +44,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.R
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.SkipCountdownGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.round.StartRoundGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseAbandonedGamesUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.host.CheckHostLoginsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.CloseIdleGamesUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.EndGameByHostUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.GameClosedAnnouncer;
@@ -47,7 +52,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.host.HostPresen
 import io.github.cellul4r.max_flow_racer.livesession.application.host.MarkHostsAwayAtStartupUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoinCodeUseCase;
@@ -75,6 +80,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.player.RandomAvatarP
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.RandomSeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatTokenGenerator;
 import io.github.cellul4r.max_flow_racer.livesession.framework.startup.HostsAwayAtStartup;
+import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryHostConnections;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryHostWatchers;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.live.InMemoryPlayerConnections;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.JpaGameResultsAdapter;
@@ -123,8 +129,8 @@ public class LiveSessionConfiguration {
     }
 
     @Bean
-    IdentifyLiveViewerUseCase identifyLiveViewerUseCase(PlayerSeatGateway seats) {
-        return new IdentifyLiveViewerUseCase(seats);
+    IdentifyLivePlayerUseCase identifyLivePlayerUseCase(PlayerSeatGateway seats) {
+        return new IdentifyLivePlayerUseCase(seats);
     }
 
     @Bean
@@ -152,6 +158,17 @@ public class LiveSessionConfiguration {
     @Bean
     HostWatchersGateway hostWatchersGateway() {
         return new InMemoryHostWatchers();
+    }
+
+    @Bean
+    HostConnectionsGateway hostConnectionsGateway() {
+        return new InMemoryHostConnections();
+    }
+
+    @Bean
+    CheckHostLoginsUseCase checkHostLoginsUseCase(HostConnectionsGateway connections, HostWatchersGateway watchers,
+            UnfinishedGamesGateway games, HostLoginsGateway logins, CloseHostConnectionGateway close) {
+        return new CheckHostLoginsUseCase(connections, watchers, games, logins, close);
     }
 
     @Bean

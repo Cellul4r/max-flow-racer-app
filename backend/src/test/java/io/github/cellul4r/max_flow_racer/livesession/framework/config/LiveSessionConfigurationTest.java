@@ -25,6 +25,8 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.game.Lo
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AbandonedGamesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostPresenceGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostWatchersGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.CloseHostConnectionGateway;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostLoginsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.LiveUpdatesGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.player.JoinLobbyGateway;
@@ -44,7 +46,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.host.HostPresen
 import io.github.cellul4r.max_flow_racer.livesession.application.host.MarkHostsAwayAtStartupUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
+import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.ChangeAvatarUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.CheckJoinCodeUseCase;
@@ -101,7 +103,9 @@ class LiveSessionConfigurationTest {
             .withBean(LoadProblemGraphGateway.class, () -> mock(LoadProblemGraphGateway.class))
             .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
             .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class))
-            .withBean(LiveUpdatesGateway.class, () -> mock(LiveUpdatesGateway.class));
+            .withBean(LiveUpdatesGateway.class, () -> mock(LiveUpdatesGateway.class))
+            .withBean(HostLoginsGateway.class, () -> mock(HostLoginsGateway.class))
+            .withBean(CloseHostConnectionGateway.class, () -> mock(CloseHostConnectionGateway.class));
 
     @Test
     void wiresOneJpaAdapterForAllThreeSessionGateways() {
@@ -169,7 +173,7 @@ class LiveSessionConfigurationTest {
     @Test
     void registersTheLiveAccessUseCases() {
         runner.run(context -> {
-            assertThat(context).hasSingleBean(IdentifyLiveViewerUseCase.class);
+            assertThat(context).hasSingleBean(IdentifyLivePlayerUseCase.class);
             assertThat(context).hasSingleBean(AllowLiveSubscriptionUseCase.class);
         });
     }
@@ -338,6 +342,8 @@ class LiveSessionConfigurationTest {
                 .withBean(GameConfigurationRepository.class, () -> mock(GameConfigurationRepository.class))
                 .withBean(RoundAttemptsGateway.class, () -> mock(RoundAttemptsGateway.class))
                 .withBean(LiveUpdatesGateway.class, () -> mock(LiveUpdatesGateway.class))
+                .withBean(HostLoginsGateway.class, () -> mock(HostLoginsGateway.class))
+                .withBean(CloseHostConnectionGateway.class, () -> mock(CloseHostConnectionGateway.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(EndsRounds.class).rounds())

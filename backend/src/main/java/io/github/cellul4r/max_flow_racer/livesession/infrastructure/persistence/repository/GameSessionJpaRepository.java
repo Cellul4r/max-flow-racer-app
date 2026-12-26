@@ -2,6 +2,7 @@ package io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence
 
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.AwayHost;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -104,6 +105,9 @@ public interface GameSessionJpaRepository extends JpaRepository<GameSessionEntit
             ORDER BY game.launchedAt, game.id
             """)
     List<Long> findIdleSince(@Param("latest") Instant latest);
+
+    /** Whether at least one of the games is in any state other than {@code state}. */
+    boolean existsByIdInAndStateNot(Collection<Long> ids, SessionState state);
 
     /** Whether the game, in any state other than {@code state}, has its host away since exactly this time. */
     boolean existsByIdAndHostDisconnectedAtAndStateNot(long id, Instant hostDisconnectedAt, SessionState state);

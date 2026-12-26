@@ -2594,7 +2594,7 @@
               "id": "WEB-12b",
               "title": "A login that ended while you worked",
               "status": "todo",
-              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game."
+              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again."
             },
             {
               "id": "WEB-12c",
@@ -2879,7 +2879,7 @@
           "id": "HA-3",
           "title": "Locking the host endpoints, with the development host",
           "status": "done",
-          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews stay open for the playground, and every URL not listed as open is closed. The owner columns have foreign keys to the accounts (V10). No frontend code changed: a development backend still accepts X-Owner-Id. On any other server hosting works only after HA-4 and WEB-12.",
+          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews stay open for the playground, and every URL not listed as open is closed. The owner columns have foreign keys to the accounts (V10). No frontend code changed: a development backend still accepts X-Owner-Id. On any other server hosting also needs HA-4 and WEB-12.",
           "acceptanceCriteria": [
             "Without a login, a host endpoint answers 401 with the usual error body, and its controller never runs; another host's game or configuration still answers 404.",
             "A new endpoint that nobody listed as open answers 401. A test goes through every URL of the backend and compares the open ones with a fixed list.",
@@ -2903,14 +2903,27 @@
         {
           "id": "HA-4",
           "title": "The host's live connection",
-          "status": "todo",
-          "description": "The WebSocket knows the host from the login cookie of the handshake. Because the browser now sends the login cookie and the seat cookie together, each page says on CONNECT whether it connects as host or as player. docs/api/live-events.md is updated.",
+          "status": "done",
+          "description": "The WebSocket knows the host from the login cookie of the handshake. Because the browser now sends the login cookie and the seat cookie together, each page says on CONNECT whether it connects as host or as player (the header `as`). A login ends in several ways and Spring Session with a database tells nobody, so a job looks at every open host page every 10 seconds instead of listening for each way.",
           "acceptanceCriteria": [
             "A browser that is logged in as a host and also has a seat is a player on the player's page and the host on the host's page.",
-            "Saying 'host' without a login is refused, and a host can't listen to another host's game.",
+            "Saying 'host' without a login is refused with 'Please log in first.', and a host can't listen to another host's game.",
             "While a host page is connected to a game that has not finished, the 30 minutes start again; without one they run out. The end after 8 hours, or 10 when extended, always holds.",
-            "Logging out closes the session's live connections, and the host-away rules begin. So does every other end of a login: its time is over, or the password was changed on another device.",
-            "The development host still works on the live connection in the dev profile, and only there."
+            "Logging out closes the login's host pages within 10 seconds, and the host-away rules begin. So does every other end of a login: its time is over, or the password was changed. The browser that changed the password connects again by itself.",
+            "The development host still works on the live connection in the dev profile, and only there.",
+            "When the login of one page cannot be checked, the others are still checked, and that page again next time.",
+            "backend/README.md has the steps to host with a real login before the login pages exist."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/LiveHandshakeInterceptor.java, LiveAccessInterceptor.java, HostLogin.java, LivePrincipal.java, LiveConnectionListener.java, StompLiveUpdatesPublisher.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/application/host/CheckHostLoginsUseCase.java, application/live/IdentifyLivePlayerUseCase.java, framework/scheduling/HostLoginsJob.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/application/CheckLoginUseCase.java, infrastructure/persistence/SpringSessionLoginsAdapter.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/HostLoginsConfiguration.java",
+            "frontend/src/api/live.ts",
+            "docs/api/live-events.md"
+          ],
+          "tests": [
+            "LiveHostLoginIntegrationTest, LiveAccessIntegrationTest, RealServerSecurityIntegrationTest, CheckHostLoginsUseCaseTest, CheckLoginUseCaseTest, CheckLoginIntegrationTest, InMemoryHostConnectionsTest, LiveConnectionListenerTest, HostLoginsJobConfigurationTest, live.test.ts"
           ]
         },
         {

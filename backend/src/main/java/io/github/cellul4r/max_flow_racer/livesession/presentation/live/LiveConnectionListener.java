@@ -11,6 +11,8 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import org.springframework.web.socket.messaging.SessionSubscribeEvent;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
 
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostConnection;
+import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveChannel;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
@@ -30,24 +32,31 @@ import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlaye
  * publishes a subscribe event only for a SUBSCRIBE that
  * {@link LiveAccessInterceptor} let through, so another host's game never
  * counts.</li>
+ * <li>The connections of hosts who logged in are listed with their login, so
+ * they can be closed when it ends (HOST-AUTH HA-4).</li>
  * </ul>
  */
 public final class LiveConnectionListener {
     private final TrackPlayerConnectionUseCase trackPlayers;
     private final TrackHostPresenceUseCase trackHosts;
+    private final HostConnectionsGateway hostConnections;
 
-    public LiveConnectionListener(TrackPlayerConnectionUseCase trackPlayers, TrackHostPresenceUseCase trackHosts) {
-        if (trackPlayers == null || trackHosts == null) {
+    public LiveConnectionListener(TrackPlayerConnectionUseCase trackPlayers, TrackHostPresenceUseCase trackHosts,
+            HostConnectionsGateway hostConnections) {
+        if (trackPlayers == null || trackHosts == null || hostConnections == null) {
             throw new IllegalArgumentException("Connection tracking must not be null");
         }
         this.trackPlayers = trackPlayers;
         this.trackHosts = trackHosts;
+        this.hostConnections = hostConnections;
     }
 
     @EventListener
     public void onConnected(SessionConnectedEvent event) {
         String connectionId = SimpMessageHeaderAccessor.getSessionId(event.getMessage().getHeaders());
         playerOf(event.getUser()).ifPresent(player -> trackPlayers.connected(player, connectionId));
+        loginOf(event.getUser())
+                .ifPresent(login -> hostConnections.opened(new HostConnection(connectionId, login)));
     }
 
     @EventListener
@@ -71,6 +80,7 @@ public final class LiveConnectionListener {
     public void onDisconnected(SessionDisconnectEvent event) {
         playerOf(event.getUser()).ifPresent(player -> trackPlayers.disconnected(player, event.getSessionId()));
         hostOf(event.getUser()).ifPresent(host -> trackHosts.disconnected(host, event.getSessionId()));
+        hostConnections.closed(event.getSessionId());
     }
 
     private static String connectionOf(Message<byte[]> frame) {
@@ -82,10 +92,18 @@ public final class LiveConnectionListener {
     }
 
     private static Optional<LiveViewer.Player> playerOf(Principal user) {
-        return user instanceof LivePrincipal(LiveViewer.Player player) ? Optional.of(player) : Optional.empty();
+        return user instanceof LivePrincipal live && live.viewer() instanceof LiveViewer.Player player
+                ? Optional.of(player)
+                : Optional.empty();
+    }
+
+    private static Optional<String> loginOf(Principal user) {
+        return user instanceof LivePrincipal live ? live.loginId() : Optional.empty();
     }
 
     private static Optional<LiveViewer.Host> hostOf(Principal user) {
-        return user instanceof LivePrincipal(LiveViewer.Host host) ? Optional.of(host) : Optional.empty();
+        return user instanceof LivePrincipal live && live.viewer() instanceof LiveViewer.Host host
+                ? Optional.of(host)
+                : Optional.empty();
     }
 }

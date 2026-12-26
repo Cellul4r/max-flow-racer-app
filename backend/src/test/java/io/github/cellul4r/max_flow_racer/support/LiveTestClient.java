@@ -45,18 +45,45 @@ public final class LiveTestClient {
         this.broker = broker;
     }
 
-    /** Opens a connection as a player with this seat cookie. */
+    /** Opens a player page in a browser with this seat cookie. */
     public Connection asPlayer(String seatCookie) {
-        WebSocketHttpHeaders handshake = new WebSocketHttpHeaders();
-        handshake.add("Cookie", SEAT_COOKIE + "=" + seatCookie);
-        return connect(handshake, new StompHeaders());
+        return playerPage(seatCookie(seatCookie));
     }
 
-    /** Opens a connection as a host, with the header that only a development host may send on CONNECT. */
+    /** Opens a host page without a login, with the header that only a development host may send on CONNECT. */
     public Connection asHost(Object ownerId) {
-        StompHeaders connect = new StompHeaders();
+        StompHeaders connect = saying("host");
         connect.add(OWNER_HEADER, String.valueOf(ownerId));
         return connect(new WebSocketHttpHeaders(), connect);
+    }
+
+    /** Opens a host page in a browser with these cookies, each written as {@code name=value}. */
+    public Connection hostPage(String... cookies) {
+        return connect(withCookies(cookies), saying("host"));
+    }
+
+    /** Opens a player page in a browser with these cookies, each written as {@code name=value}. */
+    public Connection playerPage(String... cookies) {
+        return connect(withCookies(cookies), saying("player"));
+    }
+
+    public static String seatCookie(String value) {
+        return SEAT_COOKIE + "=" + value;
+    }
+
+    public static WebSocketHttpHeaders withCookies(String... cookies) {
+        WebSocketHttpHeaders handshake = new WebSocketHttpHeaders();
+        if (cookies.length > 0) {
+            handshake.add("Cookie", String.join("; ", cookies));
+        }
+        return handshake;
+    }
+
+    /** What a page sends on CONNECT to say whose page it is. */
+    public static StompHeaders saying(String as) {
+        StompHeaders connect = new StompHeaders();
+        connect.add("as", as);
+        return connect;
     }
 
     /** Opens a connection with exactly these handshake and CONNECT headers. */

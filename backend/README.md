@@ -94,7 +94,7 @@ The cookie `__Host-mfr_login` holds the login's ID and a signature. Spring Sessi
 
 ### How long a login lasts
 
-- **30 minutes without a request.** Every request of the browser starts them again, also one to a URL that needs no login.
+- **30 minutes without a request.** Every request of the browser starts them again, also one to a URL that needs no login. So does an open host page while its game goes on: see [A host's live connection](#a-hosts-live-connection).
 - **8 hours after the login**, however active the person is. They can extend this once, to 10 hours. Afterwards they log in again.
 
 The rules are in `LoginLifetime`, and `LoginTimeLimitFilter` checks them in front of every controller. The answer has what a page needs to warn in time; `canExtend` is `false` once the login was extended:
@@ -249,6 +249,38 @@ Then the header does nothing:
 ```bash
 curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 401
 ```
+
+## A host's live connection
+
+A request shows its login each time. The live connection of a host page (`/api/live`) shows it only once, when it opens, and then stays open for hours. So `HostLoginsJob` looks at every open host page every 10 seconds (HOST-AUTH HA-4):
+
+- **The login has ended:** the page gets the message `Please log in first.` and its connection closes. It doesn't matter how the login ended: by logging out, by changing the password, or because its time was over. The game goes on under the rules for an absent host, so a host who logs in again in time continues it.
+- **The page watches a game that hasn't finished:** this counts as activity, so a host who explains at the board for more than 30 minutes stays logged in. The login still ends after its 8 or 10 hours.
+
+`max-flow-racer.host-logins.check-interval` sets how often it looks (`10s`). Keep it far below 30 minutes. `max-flow-racer.round-timer.enabled=false` switches it off together with the [round deadline job](#round-deadline-job).
+
+A browser can be a host's and a player's at the same time, and it sends both cookies with every page. That is why each page says on CONNECT whose it is: see [live events](../docs/api/live-events.md#connecting).
+
+### Try hosting with a real login
+
+Start the backend with `scripts/dev-backend.sh` and the frontend with `npm --prefix frontend run dev`. Open `http://localhost:5173/host/games`, and paste this into the browser's console:
+
+```js
+const send = (path, body) => fetch('/api' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(answer => answer.status)
+const ann = { email: 'ann@school.com', password: 'blue-river7' }
+await send('/accounts', ann)   // 201, or 409 when ann is registered already
+await send('/login', ann)      // 200
+```
+
+1. Reload the page. My games now shows ann's games and not host 1's.
+2. Make a game and host it. Join it in another browser: the player appears at once.
+3. In the host page's console, log out. The reload removed `send`, so this line is complete:
+
+   ```js
+   await fetch('/api/logout', { method: 'POST' }).then(answer => answer.status)   // 204
+   ```
+
+Within 10 seconds the host page loses its live connection. Without ann's login the page is host 1 again, who doesn't know ann's game, so it says that the game wasn't found. On a real server nobody would be logged in there. Asking for the password in that moment comes with the login pages (WEB-12b).
 
 ## Game configuration API
 

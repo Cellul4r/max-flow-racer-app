@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,12 +21,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 
+import io.github.cellul4r.max_flow_racer.support.Browser;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient.Connection;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * LS-6a against the real server: who may open a live connection at
@@ -37,6 +41,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 @ActiveProfiles("test")
 class LiveAccessIntegrationTest extends PostgresContainerTest {
     private static final String NOT_IN_GAME = "You're not in this game. Enter the game PIN to join.";
+    private static final String LOG_IN_FIRST = "Please log in first.";
     private static final String NOT_YOUR_CHANNEL = "You can't listen to that game.";
 
     @LocalServerPort
@@ -122,7 +127,24 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
 
     @Test
     void anOwnerHeaderThatIsNotANumberIsRefused() throws Exception {
-        assertRefused(live.asHost("abc"), NOT_IN_GAME);
+        assertRefused(live.asHost("abc"), LOG_IN_FIRST);
+    }
+
+    /** The frontend sends its number until the login pages exist, also for someone who logged in. */
+    @Test
+    void aRealLoginComesBeforeTheDevelopmentHost() throws Exception {
+        String email = "real-" + UUID.randomUUID() + "@school.com";
+        var browser = new Browser(mvc);
+        browser.register(email, "blue-river7");
+        browser.logIn(email, "blue-river7");
+        Game game = steps.launchBy(TestAccounts.withEmail(jdbc, email), 1);
+        StompHeaders connect = LiveTestClient.saying("host");
+        connect.add("X-Owner-Id", String.valueOf(TestAccounts.newHost(jdbc)));
+
+        Connection connection = live.connect(LiveTestClient.withCookies(browser.loginCookie()), connect);
+
+        connection.listen(LiveTopics.host(game.id()));
+        connection.disconnect();
     }
 
     @Test
@@ -187,7 +209,7 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
         Game game = steps.launch(1);
         WebSocketHttpHeaders handshake = new WebSocketHttpHeaders();
         handshake.setOrigin("https://evil.example");
-        StompHeaders connect = new StompHeaders();
+        StompHeaders connect = LiveTestClient.saying("host");
         connect.add("X-Owner-Id", String.valueOf(game.host()));
 
         assertFalse(live.connect(handshake, connect).isOpen());

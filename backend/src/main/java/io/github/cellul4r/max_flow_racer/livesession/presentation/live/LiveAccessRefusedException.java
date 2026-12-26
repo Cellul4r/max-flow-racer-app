@@ -6,12 +6,19 @@ package io.github.cellul4r.max_flow_racer.livesession.presentation.live;
  * the connection.
  */
 public final class LiveAccessRefusedException extends RuntimeException {
+    /** Also for a page that is already connected when its login ends. */
+    static final String LOG_IN_FIRST = "Please log in first.";
 
     private LiveAccessRefusedException(String message) {
         super(message);
     }
 
-    /** Neither an active seat cookie nor a valid owner header came with CONNECT. */
+    /** A host page connected from a browser without a login (HOST-AUTH HA-4). */
+    public static LiveAccessRefusedException notLoggedIn() {
+        return new LiveAccessRefusedException(LOG_IN_FIRST);
+    }
+
+    /** No active seat cookie came with a player page's CONNECT. */
     public static LiveAccessRefusedException notInGame() {
         return new LiveAccessRefusedException("You're not in this game. Enter the game PIN to join.");
     }

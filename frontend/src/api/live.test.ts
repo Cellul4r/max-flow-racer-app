@@ -104,7 +104,7 @@ describe('createHostLiveClient', () => {
     })
 
     expect(fake.activate).toHaveBeenCalledTimes(1)
-    expect(fake.getConfig().connectHeaders).toEqual({ 'X-Owner-Id': '7' })
+    expect(fake.getConfig().connectHeaders).toEqual({ as: 'host', 'X-Owner-Id': '7' })
     expect(fake.getConfig().heartbeatIncoming).toBe(10_000)
     expect(fake.getConfig().heartbeatOutgoing).toBe(10_000)
     // Chrome slows a hidden tab's own timers to one tick a minute, too rare for the server.
@@ -151,8 +151,8 @@ describe('createPlayerLiveClient', () => {
     const { fake, onConnected } = connect()
     fake.triggerConnect()
     expect(fake.topics()).toEqual(['/topic/games/10'])
-    // The server treats any connection with X-Owner-Id as a host.
-    expect(fake.getConfig().connectHeaders).toEqual({})
+    // A host who also plays sends both cookies, so the page says which one counts.
+    expect(fake.getConfig().connectHeaders).toEqual({ as: 'player' })
     expect(onConnected).toHaveBeenCalledTimes(1)
   })
 

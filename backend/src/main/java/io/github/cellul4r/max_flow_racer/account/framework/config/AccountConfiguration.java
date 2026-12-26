@@ -7,9 +7,12 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.session.Session;
+import org.springframework.session.SessionRepository;
 import org.springframework.session.web.http.SessionRepositoryFilter;
 
 import io.github.cellul4r.max_flow_racer.account.application.ChangePasswordUseCase;
+import io.github.cellul4r.max_flow_racer.account.application.CheckLoginUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
@@ -20,9 +23,11 @@ import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateAccou
 import io.github.cellul4r.max_flow_racer.account.application.gateway.DevelopmentAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindPasswordLoginGateway;
+import io.github.cellul4r.max_flow_racer.account.application.gateway.LoginsGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaAccountPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaDevelopmentAccountAdapter;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.SpringSessionLoginsAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.AccountJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.repository.PasswordCredentialJpaRepository;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.security.Argon2PasswordHasher;
@@ -87,6 +92,16 @@ public class AccountConfiguration {
     @Bean
     public ChangePasswordUseCase changePasswordUseCase(PasswordHasher hasher, ChangePasswordGateway passwords) {
         return new ChangePasswordUseCase(hasher, passwords);
+    }
+
+    @Bean
+    public LoginsGateway loginsGateway(SessionRepository<? extends Session> sessions) {
+        return new SpringSessionLoginsAdapter<>(sessions);
+    }
+
+    @Bean
+    public CheckLoginUseCase checkLoginUseCase(LoginsGateway logins, Clock clock) {
+        return new CheckLoginUseCase(logins, clock);
     }
 
     /** Used only while the shortcut of a development backend is on. */

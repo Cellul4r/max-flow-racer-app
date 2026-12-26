@@ -225,4 +225,9 @@ public final class InMemoryGameSessionRepository implements GameSessionRepositor
         return heldCodes.contains(code) || sessions.values().stream()
                 .anyMatch(session -> session.state() != SessionState.FINISHED && session.joinCode().equals(code));
     }
+
+    @Override
+    public boolean anyUnfinished(Set<Long> sessionIds) {
+        return sessionIds.stream().map(sessions::get).anyMatch(game -> game.state() != SessionState.FINISHED);
+    }
 }

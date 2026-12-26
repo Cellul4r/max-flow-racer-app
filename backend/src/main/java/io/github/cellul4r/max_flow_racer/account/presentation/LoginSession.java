@@ -9,6 +9,7 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 
+import io.github.cellul4r.max_flow_racer.account.application.gateway.LoginsGateway;
 import io.github.cellul4r.max_flow_racer.account.domain.LoginLifetime;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,9 +22,6 @@ import jakarta.servlet.http.HttpSession;
  * its cookie.
  */
 public final class LoginSession {
-    /** Set on a login that was extended; its start is kept by Spring Session. */
-    private static final String EXTENDED = "extended";
-
     private final SecurityContextRepository logins = new HttpSessionSecurityContextRepository();
     private final Clock clock;
 
@@ -56,7 +54,7 @@ public final class LoginSession {
     /** Extends this browser's login, once. Only for someone who is logged in. */
     public LoginLifetime extend(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
-        session.setAttribute(EXTENDED, true);
+        session.setAttribute(LoginsGateway.EXTENDED, true);
         return lifetimeOf(session);
     }
 
@@ -78,6 +76,6 @@ public final class LoginSession {
 
     private static LoginLifetime lifetimeOf(HttpSession session) {
         return new LoginLifetime(Instant.ofEpochMilli(session.getCreationTime()),
-                session.getAttribute(EXTENDED) != null);
+                session.getAttribute(LoginsGateway.EXTENDED) != null);
     }
 }

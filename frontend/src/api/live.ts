@@ -148,19 +148,17 @@ export function parseLiveEvent(body: string): HostLiveEvent | null {
 
 /**
  * Opens a host page's live connection (`docs/api/live-events.md`): the game's topic and the
- * host-only one.
+ * host-only one. A host can also be a player in the same browser, and then both cookies are sent,
+ * so each page says whose it is.
  */
 export function createHostLiveClient({ ownerId = getDevOwnerId(), ...options }: CreateHostLiveClientOptions): LiveClientHandle {
   const game = `/topic/games/${options.sessionId}`
-  return openLiveClient(options, [game, `${game}/host`], { 'X-Owner-Id': ownerId })
+  return openLiveClient(options, [game, `${game}/host`], { as: 'host', 'X-Owner-Id': ownerId })
 }
 
-/**
- * Opens a player page's live connection. The seat cookie identifies the player; X-Owner-Id must
- * stay out, because the server treats any connection that has it as a host.
- */
+/** Opens a player page's live connection. The seat cookie identifies the player. */
 export function createPlayerLiveClient({ onRefused, ...options }: CreatePlayerLiveClientOptions): LiveClientHandle {
-  return openLiveClient(options, [`/topic/games/${options.sessionId}`], {}, onRefused)
+  return openLiveClient(options, [`/topic/games/${options.sessionId}`], { as: 'player' }, onRefused)
 }
 
 /**

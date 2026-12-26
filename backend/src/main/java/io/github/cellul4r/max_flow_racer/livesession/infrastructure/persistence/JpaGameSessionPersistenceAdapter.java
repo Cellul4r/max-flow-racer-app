@@ -4,6 +4,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.Aw
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.transaction.annotation.Transactional;
 
@@ -128,6 +129,12 @@ public class JpaGameSessionPersistenceAdapter implements GameSessionRepository {
             throw new IllegalArgumentException("Time must not be null");
         }
         return sessions.markHostsAwayAt(now);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean anyUnfinished(Set<Long> sessionIds) {
+        return !sessionIds.isEmpty() && sessions.existsByIdInAndStateNot(sessionIds, SessionState.FINISHED);
     }
 
     @Override

@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.OptionalLong;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -244,6 +245,20 @@ class JpaGameSessionPersistenceAdapterTest {
         assertEquals(List.of("HOST", "TIME_UP"), jdbc.queryForList(
                 "SELECT end_reason FROM session_rounds WHERE session_id = ? ORDER BY round_number", String.class,
                 created.id()));
+    }
+
+    /** HOST-AUTH HA-4: only a page of a game that goes on keeps its host logged in. */
+    @Test
+    void tellsUnfinishedGamesFromFinishedOnes() {
+        long finished = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482915", 1)).orElseThrow().id();
+        change(finished, game -> game.startRound(1, 3, WHISTLE));
+        change(finished, game -> game.endRound(1, RoundEndReason.HOST, WHISTLE.plusSeconds(65)));
+        long inTheLobby = adapter.createIfJoinCodeFree(launched(CONFIGURATION, "482916", 1)).orElseThrow().id();
+
+        assertTrue(adapter.anyUnfinished(Set.of(inTheLobby)));
+        assertTrue(adapter.anyUnfinished(Set.of(finished, inTheLobby)));
+        assertFalse(adapter.anyUnfinished(Set.of(finished)));
+        assertFalse(adapter.anyUnfinished(Set.of()));
     }
 
     @Test
