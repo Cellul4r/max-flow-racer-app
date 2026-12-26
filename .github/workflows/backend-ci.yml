@@ -2,8 +2,8 @@
 # fails when line or branch coverage is below 80% (jacoco:check in backend/pom.xml).
 # To block merging on failure, require the "Backend tests and coverage" check in
 # the branch protection rules for main and dev (GitHub Settings -> Branches).
-# On pull requests from this repository, madrapps/jacoco-report also comments the
-# coverage (overall and of the changed files) on the PR, updating one comment per push.
+# On pull requests from this repository, the same short coverage report is also a comment
+# on the PR, updated on each push. It names only the changed files below 80%.
 name: Backend CI
 
 on:
@@ -42,22 +42,32 @@ jobs:
       - name: Run tests and check coverage
         run: ./mvnw -B -ntp verify
 
-      - name: Comment coverage on the pull request
-        # Fork PRs get a read-only token on a public repository, so they are skipped instead of failing.
-        # The build is still gated by jacoco:check (line and branch); this comment counts instructions.
-        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: madrapps/jacoco-report@e51ce1f46f7f8b5331593f935e59cbaf44b84920 # v1.8.0
-        with:
-          paths: ${{ github.workspace }}/backend/target/site/jacoco/jacoco.xml
-          token: ${{ secrets.GITHUB_TOKEN }}
-          min-coverage-overall: 80
-          min-coverage-changed-files: 80
-          title: Backend coverage
-          update-comment: true
-
-      - name: Write the coverage summary
+      - name: Write the coverage report
+        # The report is for information only, so a problem with it or with GitHub's API never fails the check.
+        continue-on-error: true
         if: always()
-        run: python3 ../.github/scripts/backend-coverage-summary.py target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }} # empty when started by hand
+        run: |
+          touch "$RUNNER_TEMP/changed-files.txt"
+          if [ -n "$PR_NUMBER" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename' > "$RUNNER_TEMP/changed-files.txt"
+          fi
+          python3 ../.github/scripts/backend-coverage-summary.py target/site/jacoco/jacoco.xml "$RUNNER_TEMP/changed-files.txt" > "$RUNNER_TEMP/coverage.md"
+          printf '\nEvery file, line by line: download `backend-coverage-report` at the bottom of [this run](%s).\n' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$RUNNER_TEMP/coverage.md"
+          cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment the coverage on the pull request
+        continue-on-error: true
+        # Fork PRs get a read-only token on a public repository, so they are skipped instead of failing.
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        # Edits this workflow's own comment from the last push. A second workflow that comments would need a different way to find it.
+        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body-file "$RUNNER_TEMP/coverage.md"
 
       - name: Upload the coverage report
         if: always()
