@@ -38,13 +38,20 @@ export function RoundCountdown({ sessionId, round, secondsLeft, onEndRound }: {
             Find the maximum flow. You have {timeLimitMinutes} {timeLimitMinutes === 1 ? 'minute' : 'minutes'}.
           </p>
         </div>
-        <p
-          key={secondsLeft}
-          data-testid="round-countdown"
-          className="text-[clamp(5rem,min(3rem+7.5vw,17dvh),12rem)] leading-[0.85] font-bold text-stage-gold tabular-nums lg:self-start motion-safe:animate-tile-pop"
-        >
-          {secondsLeft}
-        </p>
+        <div className="relative flex items-center justify-center lg:self-start">
+          <span
+            aria-hidden
+            key={`ring-${secondsLeft}`}
+            className="pointer-events-none absolute size-24 rounded-full border-4 border-stage-gold/60 motion-safe:animate-countdown-ring lg:size-36"
+          />
+          <p
+            key={secondsLeft}
+            data-testid="round-countdown"
+            className="relative font-mono text-[clamp(5rem,min(3rem+7.5vw,17dvh),12rem)] leading-[0.85] font-bold text-stage-gold tabular-nums motion-safe:animate-countdown-punch"
+          >
+            {secondsLeft}
+          </p>
+        </div>
         <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-end lg:justify-self-end">
           <StageButton onClick={onEndRound}>
             <Square aria-hidden />

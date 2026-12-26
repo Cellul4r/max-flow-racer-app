@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState, type RefObject } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play, Zap } from 'lucide-react'
 import { useGetGameResults, useGetRoundResults } from '@/api/generated/live-sessions/live-sessions'
 import type { GameSessionResponse, RoundResultRowResponse, SessionRoundResponse, StandingResponse } from '@/api/generated/models'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
@@ -47,13 +47,20 @@ export function RoundSummary({ session, endedRound, nextRound, mayMoveOn, headin
   const secondsLeft = useAutoStart(autoStarts && mayMoveOn && pageVisible && !paused, start)
 
   return (
-    <Stage className="justify-center gap-4 py-3 2xl:gap-8">
-      <div className="flex flex-col items-center gap-4 lg:min-h-24 lg:flex-row lg:justify-between lg:gap-8 2xl:min-h-32">
+    <Stage className="justify-center gap-3 py-2.5 lg:gap-3.5 lg:py-3 2xl:gap-8">
+      <div className="flex flex-col items-center gap-3 lg:min-h-22 lg:flex-row lg:justify-between lg:gap-8 2xl:min-h-32">
         <div className="grid gap-1 text-center lg:gap-2 lg:text-left">
           <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none lg:text-5xl 2xl:text-7xl">
             Round {endedRound} finished
           </h1>
-          {round.data ? <p className="text-lg text-stage-muted lg:text-2xl 2xl:text-3xl">{howManySolved(round.data.rows)}</p> : null}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+            {round.data ? <p className="text-lg text-stage-muted lg:text-2xl 2xl:text-3xl">{howManySolved(round.data.rows)}</p> : null}
+            {standings && moves.size > 0 ? (
+              <span className="rounded-full border border-stage-line/45 bg-stage-surface px-3 py-0.5 text-xs font-semibold tracking-wider text-stage-muted uppercase lg:text-sm">
+                {changed ? `Standings after round ${endedRound}` : `Before round ${endedRound}`}
+              </span>
+            ) : null}
+          </div>
         </div>
         {round.data ? <Fastest rows={round.data.rows} /> : null}
       </div>
@@ -76,9 +83,17 @@ export function RoundSummary({ session, endedRound, nextRound, mayMoveOn, headin
           ) : null}
           {autoStarts && secondsLeft > 0 ? (
             <>
-              <p role="timer" className="text-xl font-medium tabular-nums lg:text-2xl 2xl:text-3xl">
-                {paused ? 'Paused' : <>Next round in <span className="inline-block min-w-[2ch] font-bold text-stage-gold">{secondsLeft}</span></>}
-              </p>
+              <div className="grid justify-items-center gap-1.5 lg:justify-items-end">
+                <p role="timer" className="text-xl font-medium tabular-nums lg:text-2xl 2xl:text-3xl">
+                  {paused ? 'Paused' : <>Next round in <span className="inline-block min-w-[2ch] font-mono font-bold text-stage-gold">{secondsLeft}</span></>}
+                </p>
+                <div aria-hidden className="h-1 w-36 overflow-hidden rounded-full bg-stage-line/40 lg:w-44">
+                  <div
+                    className="h-full origin-left bg-stage-gold transition-transform duration-300 ease-out motion-reduce:transition-none"
+                    style={{ transform: `scaleX(${secondsLeft / 10})` }}
+                  />
+                </div>
+              </div>
               <StageButton onClick={() => setPaused(!paused)}>
                 {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
                 {paused ? 'Continue' : 'Pause'}
@@ -112,13 +127,17 @@ function Fastest({ rows }: { rows: RoundResultRowResponse[] }) {
   if (!fastest) return null
   const { nickname, avatar, timeTakenMillis } = fastest
   return (
-    <div className="flex max-w-full min-w-0 items-center gap-4 motion-safe:animate-tile-pop 2xl:gap-6">
-      <PlayerAvatar avatar={avatar} className="size-20 rounded-2xl lg:size-24 2xl:size-32" />
-      <div className="grid min-w-0 gap-1">
-        <p className="text-xl font-bold wrap-anywhere lg:text-3xl 2xl:text-4xl">
+    <div className="flex max-w-full min-w-0 items-center gap-3.5 rounded-2xl border border-stage-line/45 bg-stage-surface px-4 py-2 shadow-[0_12px_28px_-10px_rgba(11,17,32,0.35)] motion-safe:animate-tile-pop 2xl:gap-6 2xl:px-6 2xl:py-3.5">
+      <PlayerAvatar avatar={avatar} className="size-16 rounded-full ring-2 ring-stage-gold/60 lg:size-18 2xl:size-28" />
+      <div className="grid min-w-0 gap-0.5">
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-stage-muted uppercase 2xl:text-sm">
+          <Zap aria-hidden className="size-3.5 text-stage-gold" />
+          Fastest solver
+        </p>
+        <p className="text-lg font-bold wrap-anywhere lg:text-2xl 2xl:text-3xl">
           {others.length > 0 ? `${nickname} was the fastest!` : `Only ${nickname} solved it!`}
         </p>
-        <p className="text-5xl leading-none font-bold text-stage-gold tabular-nums lg:text-6xl 2xl:text-7xl">{formatTimeTaken(timeTakenMillis)}</p>
+        <p className="font-mono text-3xl leading-none font-bold text-stage-gold tabular-nums lg:text-4xl 2xl:text-6xl">{formatTimeTaken(timeTakenMillis)}</p>
       </div>
     </div>
   )

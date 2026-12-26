@@ -20,6 +20,7 @@ export function ProjectorHeader({
   title,
   meta,
   music,
+  onStage = false,
   onEndGame,
   onExit,
 }: {
@@ -27,6 +28,8 @@ export function ProjectorHeader({
   meta?: string
   /** The lobby music's controls; left out once there is no lobby. */
   music?: LobbyMusic
+  /** Uses deep stage chrome once a round starts so the header belongs to the broadcast stage. */
+  onStage?: boolean
   /** Asks before ending the game for everyone; left out once it has ended. Gets the button to return focus to. */
   onEndGame?: (trigger: HTMLElement | null) => void
   /** Asks before leaving, like `onEndGame`. Without it, Exit leaves at once. */
@@ -40,6 +43,12 @@ export function ProjectorHeader({
   const musicTone = musicOn
     ? 'bg-accent font-semibold text-accent-foreground hover:bg-accent hover:text-accent-foreground'
     : 'text-muted-foreground hover:text-foreground'
+  const stageActionTone = onStage
+    ? 'text-stage-muted hover:bg-stage-foreground/15 hover:text-stage-foreground dark:hover:bg-stage-foreground/15 focus-visible:ring-stage-foreground/60'
+    : 'text-muted-foreground hover:text-foreground'
+  const stageEndGameTone = onStage
+    ? 'text-[#FECACA] hover:bg-stage-flash-wrong hover:text-stage-flash-foreground dark:hover:bg-stage-flash-wrong focus-visible:ring-stage-foreground/60'
+    : END_GAME_TONE
   /** The menu's buttons go away with it, so focus comes back to the button that opens it. */
   const askFromMenu = (ask: (trigger: HTMLElement | null) => void) => {
     close()
@@ -47,17 +56,23 @@ export function ProjectorHeader({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b bg-card [view-transition-name:projector-header]">
-      <div className="relative z-10 flex h-14 w-full bg-card items-center justify-between gap-3 px-3 sm:h-16 sm:px-6">
+    <header className={cn(
+      'sticky top-0 z-20 border-b [view-transition-name:projector-header]',
+      onStage ? 'border-stage-line/35 bg-stage-chrome text-stage-foreground' : 'bg-card',
+    )}>
+      <div className={cn(
+        'relative z-10 flex h-14 w-full items-center justify-between gap-3 px-3 sm:h-16 sm:px-6',
+        onStage ? 'bg-stage-chrome' : 'bg-card',
+      )}>
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark className="h-6 shrink-0 sm:h-8" />
           {title ? (
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold leading-tight text-foreground sm:text-base">{title}</p>
-              {meta ? <p className="truncate text-xs text-muted-foreground">{meta}</p> : null}
+              <p className={cn('truncate text-sm font-semibold leading-tight sm:text-base', onStage ? 'text-stage-foreground' : 'text-foreground')}>{title}</p>
+              {meta ? <p className={cn('truncate text-xs', onStage ? 'text-stage-muted' : 'text-muted-foreground')}>{meta}</p> : null}
             </div>
           ) : (
-            <span className="truncate text-sm font-semibold text-foreground sm:text-base">MaxFlow Racer</span>
+            <span className={cn('truncate text-sm font-semibold sm:text-base', onStage ? 'text-stage-foreground' : 'text-foreground')}>MaxFlow Racer</span>
           )}
         </div>
 
@@ -83,22 +98,22 @@ export function ProjectorHeader({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11"
+              className={cn('size-11', onStage && stageActionTone)}
               aria-label={isFullscreen ? 'Leave fullscreen' : 'Enter fullscreen'}
               onClick={() => void toggleFullscreen()}
             >
               <FullscreenIcon aria-hidden className="size-5" />
             </Button>
           ) : null}
-          <ThemeToggle />
+          <ThemeToggle className={onStage ? stageActionTone : undefined} />
           {onEndGame ? (
-            <Button type="button" variant="ghost" className={cn('h-11 px-3', END_GAME_TONE)} onClick={event => onEndGame(event.currentTarget)}>
+            <Button type="button" variant="ghost" className={cn('h-11 px-3', stageEndGameTone)} onClick={event => onEndGame(event.currentTarget)}>
               <CircleStop aria-hidden />
               End game
             </Button>
           ) : null}
           <ExitButton
-            className="h-11 px-3 text-muted-foreground hover:text-foreground"
+            className={cn('h-11 px-3', stageActionTone)}
             onClick={onExit && (event => onExit(event.currentTarget))}
           />
         </div>
@@ -108,7 +123,7 @@ export function ProjectorHeader({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 shrink-0 md:hidden"
+          className={cn('size-11 shrink-0 md:hidden', onStage && stageActionTone)}
           aria-expanded={menuOpen}
           aria-controls={menuId}
           aria-label={menuOpen ? 'Close game menu' : 'Open game menu'}

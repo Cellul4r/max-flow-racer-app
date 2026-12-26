@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 /** The big screen's full-width stage, cobalt from the moment a round begins until the game ends. */
 export function Stage({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <main className="flex flex-1 flex-col bg-stage text-stage-foreground">
+    <main className="stage-arena flex flex-1 flex-col bg-stage text-stage-foreground">
       <div className={cn('mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-4 py-6 sm:px-8', className)}>
         {children}
       </div>
@@ -21,9 +21,9 @@ export function StageButton({ main = false, className, ...props }: Omit<Componen
       type="button"
       variant="ghost"
       className={cn(
-        'focus-visible:border-stage-foreground focus-visible:ring-stage-foreground/60',
+        'transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] focus-visible:border-stage-foreground focus-visible:ring-stage-foreground/60',
         main
-          ? 'h-14 bg-stage-foreground px-8 text-lg font-semibold text-stage hover:bg-stage-muted hover:text-stage dark:hover:bg-stage-muted'
+          ? 'h-14 bg-stage-foreground px-8 text-lg font-semibold text-stage shadow-[0_6px_20px_-6px_rgba(11,17,32,0.4)] hover:bg-stage-muted hover:text-stage dark:hover:bg-stage-muted'
           : 'h-11 border-stage-line px-5 text-base text-stage-foreground hover:bg-stage-foreground hover:text-stage dark:hover:bg-stage-foreground aria-expanded:bg-transparent aria-expanded:text-stage-foreground',
         className,
       )}

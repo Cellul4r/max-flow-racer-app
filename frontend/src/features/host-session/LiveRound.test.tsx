@@ -277,7 +277,9 @@ describe('the host page while a round runs', () => {
     serveRound()
     openRound()
     // 280 of the round's 600 seconds are over.
-    expect(parseFloat((await screen.findByTestId('time-flow')).style.width)).toBeCloseTo(46.7, 0)
+    const flow = await screen.findByTestId('time-flow')
+    expect(Number(flow.dataset.share)).toBeCloseTo(0.467, 2)
+    expect(flow.style.transform).toMatch(/^scaleX\(/)
   })
 
   it("keeps the timer and offers another try when the ranking can't be loaded", async () => {

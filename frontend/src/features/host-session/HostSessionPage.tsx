@@ -47,6 +47,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
   const music = useLobbyMusic(inLobby)
 
   const unfinished = session !== undefined && session.state !== 'FINISHED'
+  const onStage = session !== undefined && session.state !== 'LOBBY' && session.state !== 'FINISHED'
   const ask = (next: 'exit' | 'endGame', trigger: HTMLElement | null) => {
     questionTriggerRef.current = trigger
     setQuestion(next)
@@ -65,6 +66,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         title={session?.title}
         meta={session ? sessionMetaSummary(session) : undefined}
         music={inLobby ? music : undefined}
+        onStage={onStage}
         onEndGame={unfinished ? trigger => ask('endGame', trigger) : undefined}
         onExit={unfinished ? trigger => ask('exit', trigger) : undefined}
       />

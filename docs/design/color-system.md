@@ -41,11 +41,22 @@ All application colors originate in `frontend/src/index.css`; handwritten compon
 | Error surface / `--destructive-surface` | `#FEF2F2` | `#351820` |
 | Error boundary / `--destructive-border` | `#DC2626` | `#F87171` |
 | Big screen during a round / `--stage` | `#1E40AF` | `#14264F` |
+| Stage bar and HUD / `--stage-chrome` | `#16308A` | `#0D1B3B` |
+| Stage elevated cards / `--stage-surface` | `#1B399E` | `#192E5F` |
 | Text on the stage / `--stage-foreground` | `#FFFFFF` | `#E8EEF9` |
 | Supporting text on the stage / `--stage-muted` | `#DBEAFE` | `#BFDBFE` |
 | Lines and button borders on the stage / `--stage-line` | `#7C9CF0` | `#5A78B8` |
 | Time and 1st place on the stage / `--stage-gold` | `#FACC15` | `#FACC15` |
 | On stage gold / `--stage-gold-foreground` | `#0F172A` | `#0F172A` |
+| Right answer row / `--stage-flash-right` | `#15803D` | `#166534` |
+| Wrong answer row / `--stage-flash-wrong` | `#B91C1C` | `#991B1B` |
+| On answer flash row / `--stage-flash-foreground` | `#FFFFFF` | `#FFFFFF` |
+| 2nd place accent / `--rank-silver` | `#64748B` | `#94A3B8` |
+| 2nd place badge surface / `--rank-silver-surface` | `#E2E8F0` | `#334155` |
+| 2nd place badge text / `--rank-silver-foreground` | `#0F172A` | `#F8FAFC` |
+| 3rd place accent / `--rank-bronze` | `#B45309` | `#F59E0B` |
+| 3rd place badge surface / `--rank-bronze-surface` | `#FEF3C7` | `#451A03` |
+| 3rd place badge text / `--rank-bronze-foreground` | `#92400E` | `#FCD34D` |
 
 Existing shadcn card, popover, secondary, sidebar, and chart roles alias these colors. `--graph-canvas`, `--graph-selected`, and `--graph-grid` alias card, primary, and border respectively. Node halos and the decorative borders of backward edges and success messages mix their semantic color with the card surface. Shadows and modal scrims have separate light/dark tokens; transparency is confined to decorative effects and overlays rather than graph data or text.
 
@@ -60,8 +71,8 @@ Existing shadcn card, popover, secondary, sidebar, and chart roles alias these c
 - Errors retain linked summaries and inline feedback. Success, warning, and error colors accompany text or icons. In Challenge Mode, feedback restrictions still apply; the palette does not establish mathematical correctness.
 - Hover uses restrained background shifts for controls, link underlines, and pointer cursors. It adds no inset boxes, new outlines, or changes to geometry. Hover rules apply only to hover-capable devices and enabled controls. `--interactive-hover` is `#E8EEF7` / `#21324A`; `--interactive-pressed` is `#DCE5F2` / `#2A3E59`; backward-label hover uses `--warning-hover` (`#FFF6DE` / `#3C2D12`). Primary button hover/pressed values retain their documented pairs.
 - Keyboard outlines use the focus token with spacing from the control. Disabled controls use muted surfaces and supporting text and retain native disabled semantics.
-- The stage is the one full-width cobalt surface (owner, 2026-12-23, WEB-11a). Only the host's big screen uses it, from a round's network until the game ends, so the room changes colour when a round begins; the lobby and every other page keep neutral surfaces. The ranking's rows are solid card-coloured bars on it. A row turns solid `--success` or `--destructive` with card-coloured text for a few seconds after a right or wrong answer, always with a check or a cross and a sentence.
-- Stage gold marks the countdown to a round, the fastest player's time, the time that is over, the timer's last minute, and the circle around 1st place. It always accompanies text.
+- The stage is the one full-width cobalt surface (owner, 2026-12-23, WEB-11a). Only the host's big screen uses it, from a round's network until the game ends, so the room changes colour when a round begins; the lobby and every other page keep neutral surfaces. While on the stage, the projector header and scrolled timer HUD use `--stage-chrome`, spotlight panels use `--stage-surface`, and the ranking's rows are solid card-coloured bars on `--stage`. A row turns solid `--stage-flash-right` or `--stage-flash-wrong` with `--stage-flash-foreground` text for a few seconds after a right or wrong answer, always with a check or a cross and a sentence.
+- Stage gold marks the countdown to a round, the fastest player's time, the time that is over, the timer's last minute, and the circle around 1st place. `--rank-silver*` and `--rank-bronze*` distinguish 2nd and 3rd place beside their place numbers and left rail accents. All rank accents always accompany text or numbers.
 - Award accents belong on card surfaces and must accompany an icon or label. Important award text on other backgrounds uses the warning text role after contrast verification.
 
 ## Verification
