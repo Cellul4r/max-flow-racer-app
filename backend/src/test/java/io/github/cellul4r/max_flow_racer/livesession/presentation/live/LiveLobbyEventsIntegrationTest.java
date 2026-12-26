@@ -36,7 +36,8 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * avatar, get removed, and leave (FR-033, FR-034, FR-094, FR-113), and the
  * connections of a player who is out are told and then closed.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {

@@ -34,7 +34,8 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * open and their last one close, and the host's player list says who is
  * connected (FR-095, FR-097). Players never hear it (owner, 2026-12-21).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveConnectionStatusIntegrationTest extends PostgresContainerTest {

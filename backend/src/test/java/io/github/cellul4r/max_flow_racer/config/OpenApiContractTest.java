@@ -64,19 +64,12 @@ class OpenApiContractTest extends PostgresContainerTest {
         result.andExpect(jsonPath(list + ".operationId").value("listGameConfigurations"))
                 .andExpect(jsonPath(list + ".responses['200']" + json + ".type").value("array"))
                 .andExpect(jsonPath(list + ".responses['200']" + json + ".items['$ref']").value(response))
-                .andExpect(jsonPath(list + ".responses['400']" + json + "['$ref']").value(error))
                 .andExpect(jsonPath(list + ".responses['500']" + json + "['$ref']").value(error));
         result.andExpect(jsonPath(get + ".operationId").value("getGameConfiguration"))
                 .andExpect(jsonPath(get + ".responses['200']" + json + "['$ref']").value(response))
                 .andExpect(jsonPath(get + ".responses['400']" + json + "['$ref']").value(error))
                 .andExpect(jsonPath(get + ".responses['404']" + json + "['$ref']").value(error))
                 .andExpect(jsonPath(get + ".responses['500']" + json + "['$ref']").value(error));
-        for (String operation : new String[] {list, get}) {
-            result.andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].in")
-                            .value(hasItem("header")))
-                    .andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].required")
-                            .value(hasItem(true)));
-        }
         result.andExpect(jsonPath("$.components.schemas.GameConfigurationResponse.required").value(hasItems(
                         "id", "revision", "title", "difficulty", "mode", "penaltiesEnabled", "spectatingEnabled",
                         "createdAt", "updatedAt", "rounds")))
@@ -103,8 +96,6 @@ class OpenApiContractTest extends PostgresContainerTest {
                         .value("#/components/schemas/ApiErrorResponse"))
                 .andExpect(jsonPath(create + ".responses['500']" + json)
                         .value("#/components/schemas/ApiErrorResponse"))
-                .andExpect(jsonPath(create + ".parameters[?(@.name == 'X-Owner-Id')].required")
-                        .value(hasItem(true)))
                 .andExpect(jsonPath(schemas + ".GameConfigurationRequest.required").value(hasItems(
                         "title", "difficulty", "mode", "penaltiesEnabled", "spectatingEnabled", "rounds")))
                 .andExpect(jsonPath(schemas + ".GameConfigurationRequest.required")
@@ -141,9 +132,6 @@ class OpenApiContractTest extends PostgresContainerTest {
                         .value("#/components/schemas/UpdateGameConfigurationRequest"))
                 .andExpect(jsonPath(update + ".responses['200']" + json)
                         .value("#/components/schemas/GameConfigurationResponse"))
-                .andExpect(jsonPath(update + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
-                .andExpect(jsonPath(update + ".parameters[?(@.name == 'X-Owner-Id')].required")
-                        .value(hasItem(true)))
                 .andExpect(jsonPath(schemas + ".UpdateGameConfigurationRequest.required")
                         .value(hasItems("expectedRevision", "configuration")))
                 .andExpect(jsonPath(schemas + ".UpdateGameConfigurationRequest.properties.configuration['$ref']")
@@ -164,17 +152,14 @@ class OpenApiContractTest extends PostgresContainerTest {
                 .andExpect(jsonPath(delete + ".requestBody").doesNotExist())
                 .andExpect(jsonPath(delete + ".responses['204']").exists())
                 .andExpect(jsonPath(delete + ".responses['204'].content").doesNotExist())
-                .andExpect(jsonPath(delete + ".responses['200']").doesNotExist())
-                .andExpect(jsonPath(delete + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
-                .andExpect(jsonPath(delete + ".parameters[?(@.name == 'X-Owner-Id')].required")
-                        .value(hasItem(true)));
+                .andExpect(jsonPath(delete + ".responses['200']").doesNotExist());
         for (String status : new String[] {"400", "404", "500"}) {
             result.andExpect(jsonPath(delete + ".responses['" + status + "']" + json).value(error));
         }
     }
 
     @Test
-    void documentsTheProblemReadWithTheOwnerHeaderAndErrorSchemas() throws Exception {
+    void documentsTheProblemReadAndItsErrorSchemas() throws Exception {
         String get = "$.paths['/api/problems/{id}'].get";
         String json = ".content['application/json'].schema['$ref']";
         String error = "#/components/schemas/ApiErrorResponse";
@@ -182,9 +167,7 @@ class OpenApiContractTest extends PostgresContainerTest {
         var result = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
 
         result.andExpect(jsonPath(get + ".operationId").value("getProblem"))
-                .andExpect(jsonPath(get + ".responses['200']" + json).value("#/components/schemas/ProblemResponse"))
-                .andExpect(jsonPath(get + ".parameters[?(@.name == 'X-Owner-Id')].in").value(hasItem("header")))
-                .andExpect(jsonPath(get + ".parameters[?(@.name == 'X-Owner-Id')].required").value(hasItem(true)));
+                .andExpect(jsonPath(get + ".responses['200']" + json).value("#/components/schemas/ProblemResponse"));
         for (String status : new String[] {"400", "404", "500"}) {
             result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error));
         }
@@ -200,7 +183,7 @@ class OpenApiContractTest extends PostgresContainerTest {
     }
 
     @Test
-    void documentsSessionLaunchAndReadWithTheOwnerHeaderAndATextJoinCode() throws Exception {
+    void documentsSessionLaunchAndReadWithATextJoinCode() throws Exception {
         String launch = "$.paths['/api/sessions'].post";
         String get = "$.paths['/api/sessions/{id}'].get";
         String end = "$.paths['/api/sessions/{id}/end'].post";
@@ -226,12 +209,6 @@ class OpenApiContractTest extends PostgresContainerTest {
         for (String status : new String[] {"400", "404", "500"}) {
             result.andExpect(jsonPath(get + ".responses['" + status + "']" + json).value(error))
                     .andExpect(jsonPath(end + ".responses['" + status + "']" + json).value(error));
-        }
-        for (String operation : new String[] {launch, get, end}) {
-            result.andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].in")
-                            .value(hasItem("header")))
-                    .andExpect(jsonPath(operation + ".parameters[?(@.name == 'X-Owner-Id')].required")
-                            .value(hasItem(true)));
         }
         result.andExpect(jsonPath(schemas + ".LaunchSessionRequest.required").value(hasItem("configurationId")))
                 .andExpect(jsonPath(schemas + ".GameSessionResponse.properties.joinCode.type").value("string"))
@@ -323,9 +300,6 @@ class OpenApiContractTest extends PostgresContainerTest {
                 operation + " " + code)));
 
         assertEquals(List.of(), JsonPath.read(docs, "$.paths..parameters[?(@.in == 'cookie')]"));
-        for (String host : new String[] {list, remove}) {
-            assertEquals(List.of(true), JsonPath.read(docs, host + ".parameters[?(@.name == 'X-Owner-Id')].required"));
-        }
         assertEquals(List.of("^[0-9]{6}$"),
                 JsonPath.read(docs, check + ".parameters[?(@.name == 'joinCode')].schema.pattern"));
 
@@ -395,6 +369,29 @@ class OpenApiContractTest extends PostgresContainerTest {
                 Set.copyOf(JsonPath.<List<String>>read(docs, request + ".required")));
         assertEquals(8, JsonPath.<Integer>read(docs, request + ".properties.newPassword.minLength"));
         assertEquals(128, JsonPath.<Integer>read(docs, request + ".properties.newPassword.maxLength"));
+    }
+
+    /** The host comes from the login, so no operation asks who it is, and each one says what happens without a login. */
+    @Test
+    void documentsEveryHostOperationAsOneThatNeedsALogin() throws Exception {
+        String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        Map<String, Map<String, Object>> paths = JsonPath.read(docs, "$.paths");
+        int hostOperations = 0;
+        for (var path : paths.entrySet()) {
+            if (!path.getKey().matches("/api/(game-configurations|problems|sessions)(/.*)?")) {
+                continue;
+            }
+            for (String method : path.getValue().keySet()) {
+                String unauthorized = "$.paths['%s'].%s.responses['401']".formatted(path.getKey(), method);
+                assertEquals("#/components/schemas/ApiErrorResponse",
+                        JsonPath.read(docs, unauthorized + ".content['application/json'].schema['$ref']"), unauthorized);
+                hostOperations++;
+            }
+        }
+        assertEquals(17, hostOperations);
+        assertEquals(List.of(), JsonPath.read(docs, "$.paths..parameters[?(@.in == 'header')]"));
+        assertEquals(List.of(), JsonPath.read(docs, "$.paths..parameters[?(@.name =~ /(owner|host|account)Id/)]"));
     }
 
     /** The browser sends the login cookie by itself, so no operation documents it as a parameter. */

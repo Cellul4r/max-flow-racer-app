@@ -27,6 +27,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
+
 /**
  * Integration test against PostgreSQL: gameplay asks whether a round is open
  * at the server time, and the answer comes from the round's saved times, not
@@ -63,6 +65,7 @@ class JpaActiveRoundAdapterTest {
 
     @BeforeEach
     void insertAGame() {
+        TestAccounts.withIds(jdbc, 42);
         problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

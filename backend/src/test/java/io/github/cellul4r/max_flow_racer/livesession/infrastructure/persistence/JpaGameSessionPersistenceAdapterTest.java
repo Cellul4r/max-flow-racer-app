@@ -51,6 +51,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRe
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEndReason;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.entity.GameSessionEntity;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so every
@@ -97,6 +98,7 @@ class JpaGameSessionPersistenceAdapterTest {
 
     @BeforeEach
     void insertThreeProblemsAndAConfiguration() {
+        TestAccounts.withIds(jdbc, HOST);
         jdbc.execute("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version, reference_max_flow)
                 VALUES (42, 'MEDIUM', 1, 'v1', 5), (42, 'MEDIUM', 2, 'v1', 6), (42, 'MEDIUM', 3, 'v1', 7)

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import java.util.Optional;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -31,6 +32,7 @@ import io.github.cellul4r.max_flow_racer.problem.domain.graph.FlowNetwork;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.GraphProblemEntityMapper;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.JpaProblemPersistenceAdapter;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL: a round gives the graph its players
@@ -73,6 +75,11 @@ class JpaRoundProblemAdapterTest {
                 TRUNCATE session_rounds, game_sessions, graph_edges, graph_nodes, graph_problems
                 RESTART IDENTITY CASCADE
                 """);
+    }
+
+    @BeforeEach
+    void theOwnersHaveAccounts() {
+        TestAccounts.withIds(jdbc, HOST, PROBLEM_OWNER);
     }
 
     @ParameterizedTest

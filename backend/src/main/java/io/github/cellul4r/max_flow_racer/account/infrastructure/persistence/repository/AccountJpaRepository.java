@@ -27,6 +27,25 @@ public interface AccountJpaRepository extends JpaRepository<AccountEntity, Long>
     int insertIfEmailFree(String email, Instant createdAt);
 
     /**
+     * Saves an account under an ID that someone else chose, which only a
+     * development backend does. It changes nothing when another request was
+     * faster.
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            INSERT INTO app_users (id, email, created_at) OVERRIDING SYSTEM VALUE
+            VALUES (:id, :email, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING
+            """)
+    void insertPlaceholder(long id, String email);
+
+    /** The next registration gets an ID above this one. The counter never goes back. */
+    @Query(nativeQuery = true, value = """
+            SELECT setval(pg_get_serial_sequence('app_users', 'id'), :id)
+            FROM app_users_id_seq WHERE last_value <= :id
+            """)
+    Optional<Long> continueAfter(long id);
+
+    /**
      * Ends every login of an account by deleting Spring Session's rows, which
      * are saved under the account's ID (V9). Spring Session's own delete always
      * runs in a transaction of its own, so it can't be undone together with the

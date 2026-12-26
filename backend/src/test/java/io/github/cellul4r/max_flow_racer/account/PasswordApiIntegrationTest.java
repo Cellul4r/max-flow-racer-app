@@ -8,21 +8,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import java.time.Duration;
 import java.time.Instant;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.cellul4r.max_flow_racer.support.Browser;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
-import jakarta.servlet.http.Cookie;
 
 /** Changing the password for real: HTTP, the login cookie, Spring Security, Spring Session and Postgres. */
 @SpringBootTest
@@ -38,8 +36,14 @@ class PasswordApiIntegrationTest extends PostgresContainerTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-    private final Browser laptop = new Browser();
-    private final Browser phone = new Browser();
+    private Browser laptop;
+    private Browser phone;
+
+    @BeforeEach
+    void openTwoBrowsers() {
+        laptop = new Browser(mvc);
+        phone = new Browser(mvc);
+    }
 
     @Test
     void changingThePasswordLogsOutEveryOtherDevice() throws Exception {
@@ -58,12 +62,11 @@ class PasswordApiIntegrationTest extends PostgresContainerTest {
     void theOldCookieOfThisBrowserIsWorthless() throws Exception {
         register("cookie@school.com");
         laptop.logIn("cookie@school.com", OLD);
-        var thief = new Browser();
-        thief.cookie = laptop.cookie;
+        Browser thief = laptop.thief();
 
         laptop.changePassword(OLD, NEW);
 
-        assertNotEquals(thief.cookie.getValue(), laptop.cookie.getValue());
+        assertNotEquals(thief.cookieValue(), laptop.cookieValue());
         assertEquals(401, thief.whoIsLoggedIn());
     }
 
@@ -129,40 +132,6 @@ class PasswordApiIntegrationTest extends PostgresContainerTest {
     }
 
     private void register(String email) throws Exception {
-        assertEquals(201, new Browser().send(json(post("/api/accounts"), "email", email, "password", OLD)).getStatus());
-    }
-
-    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String firstName,
-            String first, String secondName, String second) {
-        return request.contentType(MediaType.APPLICATION_JSON)
-                .content("{\"%s\": \"%s\", \"%s\": \"%s\"}".formatted(firstName, first, secondName, second));
-    }
-
-    /** Keeps the login cookie it gets and sends it back, like a real browser. */
-    private final class Browser {
-        private Cookie cookie;
-
-        int logIn(String email, String password) throws Exception {
-            return send(json(post("/api/login"), "email", email, "password", password)).getStatus();
-        }
-
-        int changePassword(String current, String next) throws Exception {
-            return send(json(post("/api/accounts/me/password"), "currentPassword", current, "newPassword", next))
-                    .getStatus();
-        }
-
-        int whoIsLoggedIn() throws Exception {
-            return send(get("/api/accounts/me")).getStatus();
-        }
-
-        MockHttpServletResponse send(MockHttpServletRequestBuilder request) throws Exception {
-            MockHttpServletResponse answer = mvc.perform(cookie == null ? request : request.cookie(cookie))
-                    .andReturn().getResponse();
-            Cookie given = answer.getCookie("__Host-mfr_login");
-            if (given != null) {
-                cookie = given;
-            }
-            return answer;
-        }
+        assertEquals(201, new Browser(mvc).register(email, OLD));
     }
 }

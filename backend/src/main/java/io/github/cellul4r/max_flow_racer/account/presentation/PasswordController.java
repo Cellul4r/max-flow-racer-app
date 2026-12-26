@@ -1,6 +1,5 @@
 package io.github.cellul4r.max_flow_racer.account.presentation;
 
-import java.security.Principal;
 import java.time.Clock;
 
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,6 +11,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.LoginLifetime;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.ChangePasswordRequest;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.LoginResponse;
+import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -65,10 +65,9 @@ public class PasswordController {
                             schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @PostMapping(path = "/api/accounts/me/password", consumes = "application/json", produces = "application/json")
-    public LoginResponse changePassword(@RequestBody ChangePasswordRequest typed, Principal login,
+    public LoginResponse changePassword(@RequestBody ChangePasswordRequest typed, @AccountId long accountId,
             HttpServletRequest request, HttpServletResponse response) {
-        Account account = changePasswordUseCase.execute(
-                Long.parseLong(login.getName()), typed.currentPassword(), typed.newPassword());
+        Account account = changePasswordUseCase.execute(accountId, typed.currentPassword(), typed.newPassword());
         LoginLifetime newLogin = loginSession.start(account.id(), request, response);
         return LoginResponse.from(account, newLogin, clock.instant());
     }

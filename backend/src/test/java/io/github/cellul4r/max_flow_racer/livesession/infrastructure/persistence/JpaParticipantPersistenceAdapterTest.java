@@ -63,6 +63,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundEnding;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundTiming;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so every
@@ -117,6 +118,7 @@ class JpaParticipantPersistenceAdapterTest {
 
     @BeforeEach
     void launchTwoSessions() {
+        TestAccounts.withIds(jdbc, HOST);
         session = launch(PIN, "Friday race");
         otherSession = launch(OTHER_PIN, "Monday race");
     }

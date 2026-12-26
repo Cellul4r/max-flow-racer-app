@@ -15,7 +15,7 @@ V1 enforces row checks, unique ordering/directed connections, at most one source
 - Session states `LOBBY`, `IN_ROUND`, `BETWEEN_ROUNDS`, `FINISHED`; round states `PENDING`, `COUNTDOWN`, `ACTIVE`, `ENDED`. A new session is `LOBBY` with every round `PENDING`.
 - The join code is a 6-digit PIN stored as `TEXT` (`^[0-9]{6}$`), so a leading 0 is kept. A partial unique index makes it unique only among sessions that are not `FINISHED`; a finished session's code can be reused (FR-030).
 - Deleting the source configuration sets `source_configuration_id` to NULL and keeps the session and its rounds. Deleting a problem used by a session round, or a session that has rounds, is restricted (FR-108).
-- `host_user_id` holds the temporary `X-Owner-Id` until HOST-AUTH adds its foreign key.
+- `host_user_id` is the account of the host who launched the game. Its foreign key came with V10 (below).
 
 Round timing and the session's `ended_at` came with V5, the host's absence and the game's end reason with V6, and two more end reasons with V7 (below). The JPA adapter checks the join code and inserts the session with its rounds in one transaction; a concurrent launch that draws the same code is rejected by the partial unique index.
 
@@ -58,7 +58,7 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - The password hash is a row of its own, so an account can have a password, a Google login, or both. A check refuses text that does not look like a hash, and deleting an account deletes its password.
 - Every owner ID in use before V8 gets a reserved account, `owner-<id>@dev.invalid`, without a password, and new IDs continue after the highest one. Without this, the first person to register would get ID 1 and with it somebody's games. A database without games gets none.
 - The adapter saves the account and its hash in one transaction with `INSERT ... ON CONFLICT (email) DO NOTHING`, so of two registrations of one email at the same moment only the first is saved.
-- The foreign keys from the owner and host columns come with HA-3, because until then `X-Owner-Id` may carry any number. When an email was verified comes with HA-6.
+- The foreign keys from the owner and host columns came with HA-3 (V10, below). When an email was verified comes with HA-6.
 
 [V9](../../backend/src/main/resources/db/migration/V9__create_login_session_tables.sql) (HOST-AUTH HA-2b) creates `spring_session` and `spring_session_attributes`, where Spring Session keeps who is logged in, so a login survives a restart of the backend. The backend deletes rows itself in one case: changing the password deletes the account's logins in the same transaction (HA-2e). Settled here:
 
@@ -66,6 +66,12 @@ Rows saved before V5 (LOBBY or running games with `PENDING` rounds, unscored att
 - `session_id` is readable, but it is worthless alone: the login cookie also needs a signature that only the backend can make (HA-2c).
 - `principal_name` holds the account's ID as text and not the email, which can be longer than its 100 characters. It has no foreign key to `app_users`.
 - Expired sessions are deleted every minute by Spring Session, and what a session remembers is deleted with it.
+
+[V10](../../backend/src/main/resources/db/migration/V10__add_owner_foreign_keys.sql) (HOST-AUTH HA-3) connects the owner of a problem, a saved game, and a live game to an account in `app_users`. Settled here:
+
+- An owner who still had no account got a placeholder first, as in V8. Every row kept its owner.
+- An account that owns something can't be deleted. What happens to its games is decided when deleting an account becomes a feature.
+- In development, the first request of a host without an account creates the same kind of placeholder, so a fresh database works at once. A server without that shortcut never does this.
 
 ## Relationship overview
 

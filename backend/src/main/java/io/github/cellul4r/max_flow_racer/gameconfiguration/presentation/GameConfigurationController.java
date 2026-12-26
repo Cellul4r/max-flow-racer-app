@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -22,9 +21,9 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.application.UpdateGam
 import io.github.cellul4r.max_flow_racer.gameconfiguration.presentation.dto.GameConfigurationRequest;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.presentation.dto.GameConfigurationResponse;
 import io.github.cellul4r.max_flow_racer.gameconfiguration.presentation.dto.UpdateGameConfigurationRequest;
+import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -36,19 +35,14 @@ import jakarta.validation.Valid;
 /**
  * HTTP adapter for owner-scoped game configurations. It only translates
  * requests into use-case calls and results into responses: each operation
- * delegates to its own use case, and business rules stay there. The owner
- * comes from the temporary {@value #OWNER_HEADER} header until host
- * authentication (FR-006) exists; the header is not authentication. Errors are
- * mapped by {@link GameConfigurationExceptionHandler}.
+ * delegates to its own use case, and business rules stay there. The owner is
+ * whoever is logged in. Errors are mapped by
+ * {@link GameConfigurationExceptionHandler}.
  */
 @Tag(name = "game-configurations", description = "A host's saved game configurations")
 @RestController
 @RequestMapping("/api/game-configurations")
 public class GameConfigurationController {
-
-    static final String OWNER_HEADER = "X-Owner-Id";
-    private static final String OWNER_DESCRIPTION =
-            "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.";
 
     private final ListGameConfigurationsUseCase listUseCase;
     private final GetGameConfigurationUseCase getUseCase;
@@ -75,7 +69,7 @@ public class GameConfigurationController {
             @ApiResponse(responseCode = "200", description = "The owner's game configurations",
                     content = @Content(mediaType = "application/json",
                             array = @ArraySchema(schema = @Schema(implementation = GameConfigurationResponse.class)))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid owner",
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
@@ -84,7 +78,7 @@ public class GameConfigurationController {
     })
     @GetMapping(produces = "application/json")
     public List<GameConfigurationResponse> listGameConfigurations(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId) {
+            @AccountId long ownerId) {
         return listUseCase.execute(ownerId).stream().map(GameConfigurationResponse::from).toList();
     }
 
@@ -93,7 +87,10 @@ public class GameConfigurationController {
             @ApiResponse(responseCode = "200", description = "The game configuration",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = GameConfigurationResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid owner or configuration ID",
+            @ApiResponse(responseCode = "400", description = "Invalid configuration ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Configuration missing or owned by someone else",
@@ -105,7 +102,7 @@ public class GameConfigurationController {
     })
     @GetMapping(path = "/{id}", produces = "application/json")
     public GameConfigurationResponse getGameConfiguration(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId,
+            @AccountId long ownerId,
             @PathVariable long id) {
         return GameConfigurationResponse.from(getUseCase.execute(ownerId, id));
     }
@@ -118,13 +115,16 @@ public class GameConfigurationController {
             @ApiResponse(responseCode = "400", description = "Invalid request or configuration",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @PostMapping(consumes = "application/json", produces = "application/json")
     public ResponseEntity<GameConfigurationResponse> createGameConfiguration(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId,
+            @AccountId long ownerId,
             @Valid @RequestBody GameConfigurationRequest request) {
         var created = GameConfigurationResponse.from(createUseCase.execute(ownerId, request.toCommand()));
         var location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
@@ -140,6 +140,9 @@ public class GameConfigurationController {
             @ApiResponse(responseCode = "400", description = "Invalid request or configuration",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Configuration missing or owned by someone else",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
@@ -152,7 +155,7 @@ public class GameConfigurationController {
     })
     @PutMapping(path = "/{id}", consumes = "application/json", produces = "application/json")
     public GameConfigurationResponse updateGameConfiguration(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId,
+            @AccountId long ownerId,
             @PathVariable long id,
             @Valid @RequestBody UpdateGameConfigurationRequest request) {
         return GameConfigurationResponse.from(updateUseCase.execute(ownerId, id, request.expectedRevision(),
@@ -162,7 +165,10 @@ public class GameConfigurationController {
     @Operation(operationId = "deleteGameConfiguration")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Deleted, with its rounds; its problems are kept"),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid owner or configuration ID",
+            @ApiResponse(responseCode = "400", description = "Invalid configuration ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404",
@@ -175,7 +181,7 @@ public class GameConfigurationController {
     })
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteGameConfiguration(
-            @Parameter(description = OWNER_DESCRIPTION) @RequestHeader(OWNER_HEADER) long ownerId,
+            @AccountId long ownerId,
             @PathVariable long id) {
         deleteUseCase.execute(ownerId, id);
         return ResponseEntity.noContent().build();

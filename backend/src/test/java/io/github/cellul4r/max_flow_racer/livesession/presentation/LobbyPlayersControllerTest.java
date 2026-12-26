@@ -1,10 +1,10 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,7 +39,6 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 @Import({ApiExceptionHandler.class, LiveSessionExceptionHandler.class})
 class LobbyPlayersControllerTest {
 
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final long HOST = 42;
     private static final Instant JOINED = Instant.parse("2026-12-03T10:15:30Z");
 
@@ -58,7 +57,7 @@ class LobbyPlayersControllerTest {
                 new HostLobbyPlayer(new Participant(3, 9, new Nickname("Alex"), Avatar.STAR, JOINED), true),
                 new HostLobbyPlayer(new Participant(4, 9, new Nickname("Bo"), Avatar.CROSS, JOINED), false)));
 
-        mvc.perform(get("/api/sessions/9/players").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/players").with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [{"playerId": 3, "nickname": "Alex", "avatar": "STAR", "connected": true},
@@ -70,14 +69,14 @@ class LobbyPlayersControllerTest {
     void anotherHostsOrAMissingGameAnswers404() throws Exception {
         when(list.execute(HOST, 9)).thenThrow(new GameSessionNotFoundException());
 
-        mvc.perform(get("/api/sessions/9/players").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/players").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
     }
 
     @Test
     void removingAPlayerAnswers204() throws Exception {
-        mvc.perform(delete("/api/sessions/9/players/3").header(OWNER_HEADER, HOST))
+        mvc.perform(delete("/api/sessions/9/players/3").with(loggedInAs(HOST)))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
         verify(remove).execute(HOST, 9, 3);
@@ -87,7 +86,7 @@ class LobbyPlayersControllerTest {
     void removingAPlayerWhoIsAlreadyGoneAnswers404() throws Exception {
         doThrow(new ParticipantNotFoundException()).when(remove).execute(HOST, 9, 3);
 
-        mvc.perform(delete("/api/sessions/9/players/3").header(OWNER_HEADER, HOST))
+        mvc.perform(delete("/api/sessions/9/players/3").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("That player has already left or was removed."));
     }
@@ -96,18 +95,9 @@ class LobbyPlayersControllerTest {
     void removingAPlayerAfterTheGameStartedAnswers409() throws Exception {
         doThrow(NotInLobbyException.forRemoval()).when(remove).execute(HOST, 9, 3);
 
-        mvc.perform(delete("/api/sessions/9/players/3").header(OWNER_HEADER, HOST))
+        mvc.perform(delete("/api/sessions/9/players/3").with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("You can only remove players before the first round starts."));
-    }
-
-    @Test
-    void bothEndpointsRequireANumericOwnerHeader() throws Exception {
-        mvc.perform(get("/api/sessions/9/players")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/sessions/9/players").header(OWNER_HEADER, "abc")).andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/sessions/9/players/3")).andExpect(status().isBadRequest());
-
-        verifyNoInteractions(list, remove);
     }
 
     @Test

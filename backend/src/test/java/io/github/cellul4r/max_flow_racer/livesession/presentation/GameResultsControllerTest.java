@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.HOST;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.WHISTLE;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.session;
@@ -62,7 +63,6 @@ import jakarta.servlet.http.Cookie;
 @WebMvcTest(GameResultsController.class)
 @Import({ ApiExceptionHandler.class, LiveSessionExceptionHandler.class, ServerClock.class })
 class GameResultsControllerTest {
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String SEAT = "abc";
     private static final Instant ROUND1_OPEN = WHISTLE.plusSeconds(5);
     private static final Instant ROUND2_OPEN = ROUND1_OPEN.plusSeconds(602);
@@ -98,7 +98,7 @@ class GameResultsControllerTest {
     void theHostGetsARoundsResultsWithOnlyTheListedFields() throws Exception {
         when(roundResults.forHost(HOST, 9, 1)).thenReturn(roundView(Optional.empty()));
 
-        mvc.perform(get("/api/sessions/9/rounds/1/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/1/results").with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.*", hasSize(7)))
                 .andExpect(jsonPath("$.sessionId").value(9))
@@ -140,7 +140,7 @@ class GameResultsControllerTest {
         when(roundResults.forHost(HOST, 9, 2)).thenReturn(new RoundResultsView(FINISHED, FINISHED.rounds().get(1),
                 ROUND2, PLAYERS, Optional.empty()));
 
-        mvc.perform(get("/api/sessions/9/rounds/2/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/2/results").with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.endReason").value("HOST"))
                 .andExpect(jsonPath("$.rows[0].nickname").value("Bo"))
@@ -153,7 +153,7 @@ class GameResultsControllerTest {
     void theHostGetsTheFinalResultsWithEachRoundsPointsAndTheTotal() throws Exception {
         when(gameResults.forHost(HOST, 9)).thenReturn(gameView(Optional.empty()));
 
-        mvc.perform(get("/api/sessions/9/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/results").with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.*", hasSize(6)))
                 .andExpect(jsonPath("$.sessionId").value(9))
@@ -192,7 +192,7 @@ class GameResultsControllerTest {
         when(gameResults.forHost(HOST, 9)).thenReturn(new GameResultsView(lobby, PLAYERS, List.of(),
                 SessionStandings.of(List.of(3L, 4L), List.of()), Optional.empty()));
 
-        mvc.perform(get("/api/sessions/9/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/results").with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("LOBBY"))
                 .andExpect(jsonPath("$.endedRounds", hasSize(0)))
@@ -206,7 +206,7 @@ class GameResultsControllerTest {
     void theHostGetsTheRunningRoundsBoardWithTheTotals() throws Exception {
         when(scoreboards.forHost(HOST, 9, 1)).thenReturn(liveBoard());
 
-        mvc.perform(get("/api/sessions/9/rounds/1/scoreboard").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/1/scoreboard").with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.*", hasSize(4)))
                 .andExpect(jsonPath("$.sessionId").value(9))
@@ -233,14 +233,12 @@ class GameResultsControllerTest {
         when(scoreboards.forHost(HOST, 9, 0)).thenThrow(
                 new InvalidSessionRequestException("Round number must be positive"));
 
-        mvc.perform(get("/api/sessions/9/rounds/2/scoreboard").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/2/scoreboard").with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This round hasn't started yet."));
-        mvc.perform(get("/api/sessions/8/rounds/1/scoreboard").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/8/rounds/1/scoreboard").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound());
-        mvc.perform(get("/api/sessions/9/rounds/0/scoreboard").header(OWNER_HEADER, HOST))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/sessions/9/rounds/1/scoreboard"))
+        mvc.perform(get("/api/sessions/9/rounds/0/scoreboard").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
     }
 
@@ -248,7 +246,7 @@ class GameResultsControllerTest {
     void aRoundThatHasNotEndedAnswers409() throws Exception {
         when(roundResults.forHost(HOST, 9, 2)).thenThrow(new RoundNotEndedException());
 
-        mvc.perform(get("/api/sessions/9/rounds/2/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/2/results").with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This round's results show once it has ended."));
     }
@@ -258,10 +256,10 @@ class GameResultsControllerTest {
         when(gameResults.forHost(HOST, 9)).thenThrow(new GameSessionNotFoundException());
         when(roundResults.forHost(HOST, 9, 3)).thenThrow(new RoundNotFoundException());
 
-        mvc.perform(get("/api/sessions/9/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/results").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
-        mvc.perform(get("/api/sessions/9/rounds/3/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/3/results").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("This game has no round with that number."));
     }
@@ -283,11 +281,9 @@ class GameResultsControllerTest {
         when(roundResults.forHost(HOST, 9, 0)).thenThrow(
                 new InvalidSessionRequestException("Round number must be positive"));
 
-        mvc.perform(get("/api/sessions/9/rounds/0/results").header(OWNER_HEADER, HOST))
+        mvc.perform(get("/api/sessions/9/rounds/0/results").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/sessions/nine/results").header(OWNER_HEADER, HOST))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/sessions/9/results"))
+        mvc.perform(get("/api/sessions/nine/results").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/seats/me/rounds/one/results"))
                 .andExpect(status().isBadRequest());

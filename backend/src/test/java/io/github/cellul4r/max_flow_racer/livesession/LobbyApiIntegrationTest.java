@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
@@ -19,7 +20,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -40,6 +40,7 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.cellul4r.max_flow_racer.livesession.application.round.CloseDueRoundsUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 import jakarta.servlet.http.Cookie;
 
 /**
@@ -56,9 +57,7 @@ import jakarta.servlet.http.Cookie;
 @ActiveProfiles("test")
 class LobbyApiIntegrationTest extends PostgresContainerTest {
 
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String SEAT_COOKIE = "mfr_seat";
-    private static final AtomicLong HOSTS = new AtomicLong(950_000);
     /** Everything a player reads with their seat cookie. */
     private static final List<String> SEAT_PATHS = List.of("/api/seats/me", "/api/seats/me/results",
             "/api/seats/me/rounds/1/results", "/api/seats/me/rounds/1/attempt");
@@ -134,7 +133,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
         long alexId = longAt(joined, "$.playerId");
 
         mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.sessionId(), alexId))
-                        .header(OWNER_HEADER, game.host()))
+                        .with(loggedInAs(game.host())))
                 .andExpect(status().isNoContent());
 
         mvc.perform(get("/api/seats/me").cookie(alex))
@@ -144,7 +143,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
         assertNotEquals(alexId, longAt(again, "$.playerId"));
         assertNotEquals(alex.getValue(), seatCookie(again).getValue());
         mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.sessionId(), alexId))
-                        .header(OWNER_HEADER, game.host()))
+                        .with(loggedInAs(game.host())))
                 .andExpect(status().isNotFound());
     }
 
@@ -167,12 +166,12 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
     void anotherHostCanNeitherSeeNorRemoveTheGamesPlayers() throws Exception {
         Game game = launchGame();
         long alexId = longAt(join(game.pin(), "Alex").andReturn(), "$.playerId");
-        long stranger = HOSTS.incrementAndGet();
+        long stranger = TestAccounts.newHost(jdbc);
 
-        mvc.perform(get("/api/sessions/%d/players".formatted(game.sessionId())).header(OWNER_HEADER, stranger))
+        mvc.perform(get("/api/sessions/%d/players".formatted(game.sessionId())).with(loggedInAs(stranger)))
                 .andExpect(status().isNotFound());
         mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.sessionId(), alexId))
-                        .header(OWNER_HEADER, stranger))
+                        .with(loggedInAs(stranger)))
                 .andExpect(status().isNotFound());
         assertEquals(1, activePlayers(game));
     }
@@ -201,7 +200,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(jsonPath("$.rounds[0].deadlineAt").value(deadline))
                 .andExpect(jsonPath("$.rounds[0].problemId").doesNotExist())
                 .andExpect(jsonPath("$.serverTime").isString());
-        mvc.perform(get("/api/sessions/" + game.sessionId()).header(OWNER_HEADER, game.host()))
+        mvc.perform(get("/api/sessions/" + game.sessionId()).with(loggedInAs(game.host())))
                 .andExpect(jsonPath("$.rounds[0].countdownStartedAt").value(countdown));
         startRound(game, 1)
                 .andExpect(status().isConflict())
@@ -209,8 +208,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
         startRound(game, 2)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("This game has no round with that number."));
-        mvc.perform(post("/api/sessions/%d/rounds/1/start".formatted(game.sessionId())).header(OWNER_HEADER,
-                        game.host() + 1))
+        mvc.perform(post("/api/sessions/%d/rounds/1/start".formatted(game.sessionId())).with(loggedInAs(game.host() + 1)))
                 .andExpect(status().isNotFound());
     }
 
@@ -238,7 +236,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("That round hasn't started yet."));
         mvc.perform(post("/api/sessions/%d/rounds/1/end".formatted(game.sessionId()))
-                        .header(OWNER_HEADER, game.host() + 1))
+                        .with(loggedInAs(game.host() + 1)))
                 .andExpect(status().isNotFound());
 
         startRound(game, 2).andExpect(status().isOk());
@@ -334,7 +332,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(jsonPath("$.standings[1].rank").value(2));
 
         mvc.perform(get("/api/seats/me/results")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/sessions/%d/results".formatted(game.sessionId())).header(OWNER_HEADER, game.host() + 1))
+        mvc.perform(get("/api/sessions/%d/results".formatted(game.sessionId())).with(loggedInAs(game.host() + 1)))
                 .andExpect(status().isNotFound());
     }
 
@@ -360,7 +358,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("You can only change your avatar before the game starts."));
         mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.sessionId(), longAt(joined, "$.playerId")))
-                        .header(OWNER_HEADER, game.host()))
+                        .with(loggedInAs(game.host())))
                 .andExpect(status().isConflict());
     }
 
@@ -433,14 +431,14 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
 
     /** A game of {@code rounds} 5-minute rounds, launched by a host of its own. */
     private Game launchGame(int rounds) throws Exception {
-        long host = HOSTS.incrementAndGet();
+        long host = TestAccounts.newHost(jdbc);
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
                         { "roundNumber": %d, "timeLimitMinutes": 5, "problem":
                           { "type": "PREVIEW", "requestedSeed": "%d", "generatorVersion": "dag-v1" } }"""
                         .formatted(n, 10 + n))
                 .collect(Collectors.joining(", "));
-        MvcResult configuration = mvc.perform(post("/api/game-configurations").header(OWNER_HEADER, host)
+        MvcResult configuration = mvc.perform(post("/api/game-configurations").with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "title": "Friday race", "description": null, "difficulty": "EASY",
@@ -449,7 +447,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
                                 """.formatted(roundsJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)
+        MvcResult session = mvc.perform(post("/api/sessions").with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"configurationId\": %d }".formatted(longAt(configuration, "$.id"))))
                 .andExpect(status().isCreated())
@@ -469,12 +467,12 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
 
     private ResultActions startRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.sessionId(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     private ResultActions endRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/end".formatted(game.sessionId(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     /** As if the round had started 6 minutes ago, so its 5 minutes are up. Its times move together. */
@@ -501,12 +499,12 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
 
     private ResultActions roundResults(Game game, int roundNumber) throws Exception {
         return mvc.perform(get("/api/sessions/%d/rounds/%d/results".formatted(game.sessionId(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     private ResultActions gameResults(Game game) throws Exception {
         return mvc.perform(get("/api/sessions/%d/results".formatted(game.sessionId()))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     /**
@@ -527,7 +525,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
 
     private ResultActions hostList(Game game) throws Exception {
         return mvc.perform(get("/api/sessions/%d/players".formatted(game.sessionId()))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     /** The seat cookie the response set, as the browser would keep it. */

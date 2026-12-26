@@ -26,6 +26,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * classes move into the past.
  */
 @SpringBootTest(properties = {"max-flow-racer.round-timer.enabled=true",
+        "max-flow-racer.development-host.enabled=true",
         "max-flow-racer.round-timer.interval=200ms"})
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

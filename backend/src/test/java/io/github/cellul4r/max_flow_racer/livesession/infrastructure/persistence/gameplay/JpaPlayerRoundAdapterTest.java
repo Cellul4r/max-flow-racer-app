@@ -28,6 +28,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL: gameplay finds the player behind a seat
@@ -77,6 +78,7 @@ class JpaPlayerRoundAdapterTest {
 
     @BeforeEach
     void insertTwoGames() {
+        TestAccounts.withIds(jdbc, 42);
         long problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

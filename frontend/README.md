@@ -121,7 +121,7 @@ The E2E suite covers the introduction, host, join and player lobby pages with si
 
 Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_BASE_URL` is a public build-time value, never a secret. Empty means the frontend origin. In development, leave it empty: the Vite dev server forwards `/api` to the backend at `http://localhost:8080` (start it first with `scripts/dev-backend.sh`), so the browser sees one origin and cookies such as the player's `mfr_seat` seat cookie are kept and sent without CORS. A separately hosted API requires backend CORS configuration for the frontend origin; this setup does not introduce an authentication or CORS policy.
 
-Until host login exists (HOST-AUTH), `apiFetch` sends every request with the temporary host identity header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). It only chooses whose saved games the host pages show and is not authentication. To act as another host, set a different number in `.env.local` and restart the dev server.
+Until the login pages exist (WEB-12), `apiFetch` sends every request with the header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). Only a development backend (`scripts/dev-backend.sh`) accepts it, and then you are that host without a login. Any other server answers 401 on the host pages. See [Host 1 in development](../backend/README.md#host-1-in-development). To act as another host, set a different number in `.env.local` and restart the dev server.
 
 `VITE_PUBLIC_JOIN_URL` is the site address the host lobby shows to players and puts in the QR code, for example `https://race.example.com`. Empty means the address the host page was opened at.
 

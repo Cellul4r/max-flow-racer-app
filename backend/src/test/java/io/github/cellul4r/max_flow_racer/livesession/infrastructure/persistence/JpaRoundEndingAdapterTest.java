@@ -48,6 +48,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.RoundControlRefusal;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.repository.GameSessionJpaRepository;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so
@@ -109,6 +110,7 @@ class JpaRoundEndingAdapterTest {
     /** A two-round game with Alex, Sam, and Kim, whose round 1 is running. */
     @BeforeEach
     void insertARunningGame() {
+        TestAccounts.withIds(jdbc, HOST);
         problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

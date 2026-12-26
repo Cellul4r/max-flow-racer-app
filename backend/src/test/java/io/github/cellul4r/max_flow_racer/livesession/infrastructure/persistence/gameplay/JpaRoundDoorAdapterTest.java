@@ -22,6 +22,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
+
 /**
  * Integration test against PostgreSQL: the round door lets an attempt save in
  * until the round has ended. Racing saves and endings are covered by
@@ -58,6 +60,7 @@ class JpaRoundDoorAdapterTest {
 
     @BeforeEach
     void insertARunningAndAnEndedRound() {
+        TestAccounts.withIds(jdbc, 42);
         long problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

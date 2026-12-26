@@ -1,6 +1,5 @@
 package io.github.cellul4r.max_flow_racer.account.presentation;
 
-import java.security.Principal;
 import java.time.Clock;
 
 import org.springframework.http.ResponseEntity;
@@ -15,6 +14,7 @@ import io.github.cellul4r.max_flow_racer.account.domain.Account;
 import io.github.cellul4r.max_flow_racer.account.domain.LoginLifetime;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.LogInRequest;
 import io.github.cellul4r.max_flow_racer.account.presentation.dto.LoginResponse;
+import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -75,7 +75,6 @@ public class LoginController {
         return answer(account, loginSession.start(account.id(), request, response));
     }
 
-    /** Spring Security lets only a logged-in person through to here; a login's name is the account's ID. */
     @Operation(operationId = "getMyAccount", description = "Who is logged in in this browser, and until when.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Logged in: the account, and when the login ends",
@@ -89,8 +88,8 @@ public class LoginController {
                             schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @GetMapping(path = "/api/accounts/me", produces = "application/json")
-    public LoginResponse getMyAccount(Principal login, HttpServletRequest request) {
-        return answer(accountOf(login), loginSession.lifetimeOf(request));
+    public LoginResponse getMyAccount(@AccountId long accountId, HttpServletRequest request) {
+        return answer(getAccountUseCase.execute(accountId), loginSession.lifetimeOf(request));
     }
 
     @Operation(operationId = "extendLogin", description = "Makes this browser's login last 10 hours from its start "
@@ -107,8 +106,8 @@ public class LoginController {
                             schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     @PostMapping(path = "/api/login/extend", produces = "application/json")
-    public LoginResponse extendLogin(Principal login, HttpServletRequest request) {
-        return answer(accountOf(login), loginSession.extend(request));
+    public LoginResponse extendLogin(@AccountId long accountId, HttpServletRequest request) {
+        return answer(getAccountUseCase.execute(accountId), loginSession.extend(request));
     }
 
     @Operation(operationId = "logOut", description = "Ends this browser's login. Logins on other devices go on. "
@@ -123,10 +122,6 @@ public class LoginController {
     public ResponseEntity<Void> logOut(HttpServletRequest request) {
         loginSession.end(request);
         return ResponseEntity.noContent().build();
-    }
-
-    private Account accountOf(Principal login) {
-        return getAccountUseCase.execute(Long.parseLong(login.getName()));
     }
 
     private LoginResponse answer(Account account, LoginLifetime login) {

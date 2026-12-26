@@ -40,7 +40,8 @@ import jakarta.servlet.http.Cookie;
  * (FR-033, FR-038, FR-039, FR-044, FR-047, FR-081, FR-095). Players hear
  * the same events in the same order and never the host's own.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveWholeGameIntegrationTest extends PostgresContainerTest {

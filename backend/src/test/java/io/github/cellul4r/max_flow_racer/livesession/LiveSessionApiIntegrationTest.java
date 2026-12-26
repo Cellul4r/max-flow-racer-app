@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.everyItem;
@@ -16,13 +17,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -32,6 +33,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * The whole launch path for real: HTTP, use case, JPA adapter and Postgres.
@@ -44,11 +46,12 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
 
     private static final String SESSIONS = "/api/sessions";
     private static final String CONFIGURATIONS = "/api/game-configurations";
-    private static final String OWNER_HEADER = "X-Owner-Id";
-    private static final AtomicLong HOSTS = new AtomicLong(900_000);
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void launchedSessionWaitsInTheLobbyWithAFrozenCopyAndCanBeReadBack() throws Exception {
@@ -73,7 +76,7 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
         long sessionId = longAt(launched, "$.id");
         assertThat(launched.getResponse().getHeader("Location"), endsWith(SESSIONS + "/" + sessionId));
 
-        mvc.perform(get(SESSIONS + "/" + sessionId).header(OWNER_HEADER, host))
+        mvc.perform(get(SESSIONS + "/" + sessionId).with(loggedInAs(host)))
                 .andExpect(status().isOk())
                 .andExpect(sameGameAs(launched.getResponse().getContentAsString()));
     }
@@ -88,12 +91,12 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
         launch(stranger, configurationId)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("We couldn't find that game configuration."));
-        mvc.perform(get(SESSIONS + "/" + sessionId).header(OWNER_HEADER, stranger))
+        mvc.perform(get(SESSIONS + "/" + sessionId).with(loggedInAs(stranger)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
         launch(host, Long.MAX_VALUE)
                 .andExpect(status().isNotFound());
-        mvc.perform(get(SESSIONS + "/" + Long.MAX_VALUE).header(OWNER_HEADER, host))
+        mvc.perform(get(SESSIONS + "/" + Long.MAX_VALUE).with(loggedInAs(host)))
                 .andExpect(status().isNotFound());
     }
 
@@ -111,17 +114,17 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
         String edit = """
                 { "expectedRevision": 0, "configuration": %s }
                 """.formatted(configurationBody("After", existing(1, keptProblem)));
-        mvc.perform(put(CONFIGURATIONS + "/" + configurationId).header(OWNER_HEADER, host)
+        mvc.perform(put(CONFIGURATIONS + "/" + configurationId).with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON).content(edit))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rounds.length()").value(1));
-        mvc.perform(get(SESSIONS + "/" + sessionId).header(OWNER_HEADER, host))
+        mvc.perform(get(SESSIONS + "/" + sessionId).with(loggedInAs(host)))
                 .andExpect(status().isOk())
                 .andExpect(sameGameAs(asLaunched));
 
-        mvc.perform(delete(CONFIGURATIONS + "/" + configurationId).header(OWNER_HEADER, host))
+        mvc.perform(delete(CONFIGURATIONS + "/" + configurationId).with(loggedInAs(host)))
                 .andExpect(status().isNoContent());
-        mvc.perform(get(SESSIONS + "/" + sessionId).header(OWNER_HEADER, host))
+        mvc.perform(get(SESSIONS + "/" + sessionId).with(loggedInAs(host)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sourceConfigurationId").value(nullValue()))
                 .andExpect(jsonPath("$.title").value("Before"))
@@ -141,18 +144,18 @@ class LiveSessionApiIntegrationTest extends PostgresContainerTest {
         assertEquals(configurationId, longAt(second, "$.sourceConfigurationId"));
     }
 
-    private static long newHost() {
-        return HOSTS.incrementAndGet();
+    private long newHost() {
+        return TestAccounts.newHost(jdbc);
     }
 
     private ResultActions launch(long host, long configurationId) throws Exception {
-        return mvc.perform(post(SESSIONS).header(OWNER_HEADER, host).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post(SESSIONS).with(loggedInAs(host)).contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"configurationId\": %d }".formatted(configurationId)));
     }
 
     /** A two-round Challenge Mode configuration: 5 then 10 minutes. */
     private MvcResult createConfiguration(long host, String title) throws Exception {
-        return mvc.perform(post(CONFIGURATIONS).header(OWNER_HEADER, host).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post(CONFIGURATIONS).with(loggedInAs(host)).contentType(MediaType.APPLICATION_JSON)
                         .content(configurationBody(title, preview(1, 5, "11"), preview(2, 10, "22"))))
                 .andExpect(status().isCreated())
                 .andReturn();

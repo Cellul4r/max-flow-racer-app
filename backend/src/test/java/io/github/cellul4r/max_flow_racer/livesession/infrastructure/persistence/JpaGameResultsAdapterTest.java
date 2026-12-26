@@ -35,6 +35,7 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.results.AttemptSumma
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.PlayerRoundResult;
 import io.github.cellul4r.max_flow_racer.livesession.domain.results.RoundResults;
 import io.github.cellul4r.max_flow_racer.livesession.domain.round.SessionRound;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL: the results pages read a game and the
@@ -81,6 +82,7 @@ class JpaGameResultsAdapterTest {
     /** A two-round Challenge game (5 and 10 minutes, penalties on) with Alex, Sam, and Kim in the lobby. */
     @BeforeEach
     void insertAGame() {
+        TestAccounts.withIds(jdbc, HOST);
         problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

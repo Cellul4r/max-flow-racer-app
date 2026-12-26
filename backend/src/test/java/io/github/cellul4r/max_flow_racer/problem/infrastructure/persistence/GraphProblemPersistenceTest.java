@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -35,6 +36,7 @@ import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualDirecti
 import io.github.cellul4r.max_flow_racer.problem.domain.residual.ResidualEdgeId;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.entity.GraphProblemEntity;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.repository.GraphProblemJpaRepository;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -63,6 +65,11 @@ class GraphProblemPersistenceTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void theOwnersHaveAccounts() {
+        TestAccounts.withIds(jdbc, 42, 7);
+    }
 
     @Test
     void storesOwnerDifficultyRequestedSeedVersionAndReferenceMaxFlow() {

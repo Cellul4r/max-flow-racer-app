@@ -1,12 +1,12 @@
 package io.github.cellul4r.max_flow_racer.support;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -27,9 +27,7 @@ import jakarta.servlet.http.Cookie;
  * own, so test classes never see each other's games.
  */
 public final class LiveGameSteps {
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String SEAT_COOKIE = "mfr_seat";
-    private static final AtomicLong HOSTS = new AtomicLong(970_000);
 
     private final MockMvc mvc;
     private final JdbcTemplate jdbc;
@@ -56,14 +54,14 @@ public final class LiveGameSteps {
     }
 
     private Game launch(int rounds, String mode) throws Exception {
-        long host = HOSTS.incrementAndGet();
+        long host = TestAccounts.newHost(jdbc);
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
                         { "roundNumber": %d, "timeLimitMinutes": 5, "problem":
                           { "type": "PREVIEW", "requestedSeed": "%d", "generatorVersion": "dag-v1" } }"""
                         .formatted(n, 30 + n))
                 .collect(Collectors.joining(", "));
-        MvcResult configuration = mvc.perform(post("/api/game-configurations").header(OWNER_HEADER, host)
+        MvcResult configuration = mvc.perform(post("/api/game-configurations").with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "title": "Live race", "description": null, "difficulty": "EASY",
@@ -72,7 +70,7 @@ public final class LiveGameSteps {
                                 """.formatted(mode, roundsJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)
+        MvcResult session = mvc.perform(post("/api/sessions").with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"configurationId\": %d }".formatted(longAt(configuration, "$.id"))))
                 .andExpect(status().isCreated())
@@ -107,7 +105,7 @@ public final class LiveGameSteps {
 
     public ResultActions remove(Game game, Seat seat) throws Exception {
         return mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.id(), seat.playerId()))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     /** The player leaves the lobby by themselves (LS-9). */
@@ -117,21 +115,21 @@ public final class LiveGameSteps {
 
     public ResultActions startRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.id(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     public ResultActions skipCountdown(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/skip-countdown".formatted(game.id(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     public ResultActions endRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/end".formatted(game.id(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     public ResultActions endGame(Game game) throws Exception {
-        return mvc.perform(post("/api/sessions/%d/end".formatted(game.id())).header(OWNER_HEADER, game.host()));
+        return mvc.perform(post("/api/sessions/%d/end".formatted(game.id())).with(loggedInAs(game.host())));
     }
 
     /** As if the round had started 6 minutes ago, so its 5 minutes are up. */
@@ -158,12 +156,12 @@ public final class LiveGameSteps {
 
     /** The host's player list, with whether each player is connected (LS-6e). */
     public ResultActions players(Game game) throws Exception {
-        return mvc.perform(get("/api/sessions/%d/players".formatted(game.id())).header(OWNER_HEADER, game.host()));
+        return mvc.perform(get("/api/sessions/%d/players".formatted(game.id())).with(loggedInAs(game.host())));
     }
 
     /** The game as its host reads it. */
     public ResultActions hostView(Game game) throws Exception {
-        return mvc.perform(get("/api/sessions/%d".formatted(game.id())).header(OWNER_HEADER, game.host()));
+        return mvc.perform(get("/api/sessions/%d".formatted(game.id())).with(loggedInAs(game.host())));
     }
 
     /** The game as this player reads it. */
@@ -173,12 +171,12 @@ public final class LiveGameSteps {
 
     public ResultActions scoreboard(Game game, int roundNumber) throws Exception {
         return mvc.perform(get("/api/sessions/%d/rounds/%d/scoreboard".formatted(game.id(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     /** The host's view of the game's results: its ended rounds and standings (LS-4g). */
     public ResultActions results(Game game) throws Exception {
-        return mvc.perform(get("/api/sessions/%d/results".formatted(game.id())).header(OWNER_HEADER, game.host()));
+        return mvc.perform(get("/api/sessions/%d/results".formatted(game.id())).with(loggedInAs(game.host())));
     }
 
     /**

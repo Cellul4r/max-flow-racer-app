@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.problem.presentation;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -38,15 +39,13 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 
 /**
  * HTTP behaviour only: the use case is a mock, so ownership and ID rules are
- * covered by GetProblemUseCaseTest. X-Owner-Id is a temporary stand-in for
- * host authentication (FR-006).
+ * covered by GetProblemUseCaseTest.
  */
 @WebMvcTest(ProblemController.class)
 @Import({ApiExceptionHandler.class, ProblemExceptionHandler.class})
 class ProblemControllerTest {
 
     private static final String URL = "/api/problems";
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final long OWNER = 7;
     private static final Instant CREATED = Instant.parse("2026-11-30T09:15:30.123456Z");
 
@@ -60,7 +59,7 @@ class ProblemControllerTest {
     void getReturnsTheOwnedProblemWithExactlyThePublicFields() throws Exception {
         when(useCase.execute(OWNER, 15)).thenReturn(problem(15));
 
-        mvc.perform(get(URL + "/15").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/15").with(loggedInAs(OWNER)))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(6))
@@ -88,7 +87,7 @@ class ProblemControllerTest {
     void reportsMissingAndUnownedProblemsAs404() throws Exception {
         when(useCase.execute(OWNER, 15)).thenThrow(new ProblemNotFoundException());
 
-        mvc.perform(get(URL + "/15").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/15").with(loggedInAs(OWNER)))
                 .andExpect(status().isNotFound())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -100,7 +99,7 @@ class ProblemControllerTest {
     void reportsIdsRejectedByTheUseCaseAs400(String message) throws Exception {
         when(useCase.execute(OWNER, 15)).thenThrow(new InvalidProblemRequestException(message));
 
-        mvc.perform(get(URL + "/15").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/15").with(loggedInAs(OWNER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.length()").value(1))
@@ -108,27 +107,8 @@ class ProblemControllerTest {
     }
 
     @Test
-    void requiresTheOwnerHeader() throws Exception {
-        mvc.perform(get(URL + "/15"))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").value(containsString(OWNER_HEADER)));
-        verifyNoInteractions(useCase);
-    }
-
-    @Test
-    void rejectsANonNumericOwnerHeader() throws Exception {
-        mvc.perform(get(URL + "/15").header(OWNER_HEADER, "abc"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$.message").isNotEmpty());
-        verifyNoInteractions(useCase);
-    }
-
-    @Test
     void rejectsANonNumericProblemId() throws Exception {
-        mvc.perform(get(URL + "/abc").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/abc").with(loggedInAs(OWNER)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").isNotEmpty());
@@ -139,7 +119,7 @@ class ProblemControllerTest {
     void hidesUnexpectedFailuresBehindAGeneric500() throws Exception {
         when(useCase.execute(OWNER, 15)).thenThrow(new IllegalStateException("private internal detail"));
 
-        mvc.perform(get(URL + "/15").header(OWNER_HEADER, OWNER))
+        mvc.perform(get(URL + "/15").with(loggedInAs(OWNER)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").value("An unexpected server error occurred."))

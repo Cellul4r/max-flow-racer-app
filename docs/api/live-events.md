@@ -9,7 +9,7 @@ The backend pushes live updates for a running game over STOMP on a WebSocket (LI
 | Endpoint | `/api/live` (plain WebSocket, no SockJS). It is under `/api` so the `mfr_seat` cookie (`Path=/api`) is sent with the handshake. In production it is `wss://` (NFR-022). |
 | Origin | Spring's same-origin check is on, so a page on another site cannot connect with a player's cookie. In development, Vite forwards `/api` (including WebSockets) to the backend. |
 | Player | Identified on CONNECT by the seat cookie from the handshake. No CONNECT header is needed. The cookie lasts 12 hours from joining, so a player who drops out can connect again, also after closing the browser. The server accepts it while the game is unfinished and for 1 hour after it ends (LS-7e). |
-| Host | Identified on CONNECT by the temporary `X-Owner-Id` CONNECT header, until HOST-AUTH. |
+| Host | Identified on CONNECT by the `X-Owner-Id` CONNECT header, which only a development backend accepts (HOST-AUTH HA-3). Every other server ignores it. The real login comes to the live connection with HA-4. |
 | Heartbeats | Every 10 seconds each way (`heart-beat: 10000,10000`), so idle lobbies stay connected behind Azure's ingress. A browser that stops answering is disconnected after missed heartbeats. Our pages send theirs from a background worker, because Chrome slows a hidden tab's own timers too much for this (WEB-9c). |
 | SEND frames | Refused: only the server speaks. |
 

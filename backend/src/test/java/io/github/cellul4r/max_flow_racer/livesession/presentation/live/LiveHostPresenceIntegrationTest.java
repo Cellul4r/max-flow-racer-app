@@ -32,7 +32,8 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * watcher leaving stores when they left; watching again clears it, and tells
  * players the host is back only after the 2-minute grace (FR-104 to FR-106).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveHostPresenceIntegrationTest extends PostgresContainerTest {

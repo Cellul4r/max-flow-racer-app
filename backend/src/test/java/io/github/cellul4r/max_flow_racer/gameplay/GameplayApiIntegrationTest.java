@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.gameplay;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.answerBody;
 import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.attemptPath;
 import static io.github.cellul4r.max_flow_racer.support.ReferencePlayer.moveJson;
@@ -21,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -46,6 +46,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
 import io.github.cellul4r.max_flow_racer.support.ReferencePlayer;
 import io.github.cellul4r.max_flow_racer.support.ReferencePlayer.Position;
 import io.github.cellul4r.max_flow_racer.support.ReferencePlayer.Solved;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 import jakarta.servlet.http.Cookie;
 
@@ -67,9 +68,7 @@ import jakarta.servlet.http.Cookie;
 @ActiveProfiles("test")
 class GameplayApiIntegrationTest extends PostgresContainerTest {
 
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String SEAT_COOKIE = "mfr_seat";
-    private static final AtomicLong HOSTS = new AtomicLong(960_000);
     private static final String NOT_IN_GAME = "You're not in this game. Enter the game PIN to join.";
 
     @Autowired
@@ -92,7 +91,7 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
         MvcResult cyJoined = join(game.pin(), "Cy").andReturn();
         Cookie cy = seatCookie(cyJoined);
         mvc.perform(delete("/api/sessions/%d/players/%d".formatted(game.sessionId(), longAt(cyJoined, "$.playerId")))
-                        .header(OWNER_HEADER, game.host()))
+                        .with(loggedInAs(game.host())))
                 .andExpect(status().isNoContent());
         startRound(game, 1).andExpect(status().isOk());
         skipTheCountdown(game, 1);
@@ -298,14 +297,14 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
     }
 
     private Game launchGame(int rounds, String mode, boolean penalties) throws Exception {
-        long host = HOSTS.incrementAndGet();
+        long host = TestAccounts.newHost(jdbc);
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
                         { "roundNumber": %d, "timeLimitMinutes": 5, "problem":
                           { "type": "PREVIEW", "requestedSeed": "%d", "generatorVersion": "dag-v1" } }"""
                         .formatted(n, 20 + n))
                 .collect(Collectors.joining(", "));
-        MvcResult configuration = mvc.perform(post("/api/game-configurations").header(OWNER_HEADER, host)
+        MvcResult configuration = mvc.perform(post("/api/game-configurations").with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "title": "Friday race", "description": null, "difficulty": "EASY",
@@ -314,7 +313,7 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
                                 """.formatted(mode, penalties, roundsJson)))
                 .andExpect(status().isCreated())
                 .andReturn();
-        MvcResult session = mvc.perform(post("/api/sessions").header(OWNER_HEADER, host)
+        MvcResult session = mvc.perform(post("/api/sessions").with(loggedInAs(host))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"configurationId\": %d }".formatted(longAt(configuration, "$.id"))))
                 .andExpect(status().isCreated())
@@ -331,7 +330,7 @@ class GameplayApiIntegrationTest extends PostgresContainerTest {
 
     private ResultActions startRound(Game game, int roundNumber) throws Exception {
         return mvc.perform(post("/api/sessions/%d/rounds/%d/start".formatted(game.sessionId(), roundNumber))
-                .header(OWNER_HEADER, game.host()));
+                .with(loggedInAs(game.host())));
     }
 
     /** As if the host had started the round 6 seconds ago: the countdown is over and the round is open. */

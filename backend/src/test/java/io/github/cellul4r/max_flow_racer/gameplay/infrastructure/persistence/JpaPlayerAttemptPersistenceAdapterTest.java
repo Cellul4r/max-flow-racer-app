@@ -77,6 +77,7 @@ import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.command.UndoAug
 import io.github.cellul4r.max_flow_racer.gameplay.domain.finalanswer.FinalAnswer;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.move.AugmentationMove;
 import io.github.cellul4r.max_flow_racer.livesession.infrastructure.persistence.gameplay.JpaRoundDoorAdapter;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional, so
@@ -206,6 +207,7 @@ class JpaPlayerAttemptPersistenceAdapterTest {
     /** A Challenge game with two rounds and players Alex and Sam, and a Guided game with one round and Kim. */
     @BeforeEach
     void insertTwoGames() {
+        TestAccounts.withIds(jdbc, 42);
         clock.set(FIRST_SAVE);
         long problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,

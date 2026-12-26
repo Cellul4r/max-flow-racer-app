@@ -12,7 +12,7 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLiveViewerUseCase;
-import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionApi;
+import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 
 /**
  * The guard on every frame a browser sends (LS-6a). It only translates STOMP
@@ -24,13 +24,16 @@ import io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionApi
 public final class LiveAccessInterceptor implements ChannelInterceptor {
     private final IdentifyLiveViewerUseCase identify;
     private final AllowLiveSubscriptionUseCase allow;
+    private final DevelopmentHost developmentHost;
 
-    public LiveAccessInterceptor(IdentifyLiveViewerUseCase identify, AllowLiveSubscriptionUseCase allow) {
-        if (identify == null || allow == null) {
+    public LiveAccessInterceptor(IdentifyLiveViewerUseCase identify, AllowLiveSubscriptionUseCase allow,
+            DevelopmentHost developmentHost) {
+        if (identify == null || allow == null || developmentHost == null) {
             throw new IllegalArgumentException("Live access dependencies must not be null");
         }
         this.identify = identify;
         this.allow = allow;
+        this.developmentHost = developmentHost;
     }
 
     @Override
@@ -67,15 +70,8 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
                 : Optional.ofNullable(attributes.get(LiveHandshakeInterceptor.SEAT_TOKEN)).map(String.class::cast);
     }
 
-    private static OptionalLong hostId(StompHeaderAccessor frame) {
-        String header = frame.getFirstNativeHeader(LiveSessionApi.OWNER_HEADER);
-        if (header == null) {
-            return OptionalLong.empty();
-        }
-        try {
-            return OptionalLong.of(Long.parseLong(header.strip()));
-        } catch (NumberFormatException notANumber) {
-            throw LiveAccessRefusedException.notInGame();
-        }
+    /** A real login on this connection comes with HOST-AUTH HA-4. */
+    private OptionalLong hostId(StompHeaderAccessor frame) {
+        return developmentHost.accountFrom(frame.getFirstNativeHeader(DevelopmentHost.HEADER));
     }
 }

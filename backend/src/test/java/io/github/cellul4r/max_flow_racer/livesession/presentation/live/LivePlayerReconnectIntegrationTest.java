@@ -44,7 +44,8 @@ import jakarta.servlet.http.Cookie;
  * back with the same cookie to the same seat and the exact position they had
  * saved, and a round that ended meanwhile stays ended.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LivePlayerReconnectIntegrationTest extends PostgresContainerTest {

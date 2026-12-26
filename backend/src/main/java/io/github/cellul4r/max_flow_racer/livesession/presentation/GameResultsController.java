@@ -5,7 +5,6 @@ import java.util.Optional;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -15,6 +14,7 @@ import io.github.cellul4r.max_flow_racer.livesession.application.results.GetScor
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.GameResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.RoundResultsResponse;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.results.ScoreboardResponse;
+import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -64,7 +64,10 @@ public class GameResultsController {
             @ApiResponse(responseCode = "200", description = "The round's live board",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ScoreboardResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+            @ApiResponse(responseCode = "400", description = "Invalid session ID or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404",
@@ -80,8 +83,7 @@ public class GameResultsController {
     })
     @GetMapping(path = "/sessions/{sessionId}/rounds/{roundNumber}/scoreboard", produces = "application/json")
     public ScoreboardResponse getScoreboard(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId, @PathVariable int roundNumber) {
         return ScoreboardResponse.from(scoreboards.forHost(hostId, sessionId, roundNumber));
     }
@@ -91,7 +93,10 @@ public class GameResultsController {
             @ApiResponse(responseCode = "200", description = "The round's results",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = RoundResultsResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID, session ID, or round number",
+            @ApiResponse(responseCode = "400", description = "Invalid session ID or round number",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404",
@@ -107,8 +112,7 @@ public class GameResultsController {
     })
     @GetMapping(path = "/sessions/{sessionId}/rounds/{roundNumber}/results", produces = "application/json")
     public RoundResultsResponse getRoundResults(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId, @PathVariable int roundNumber) {
         return RoundResultsResponse.from(roundResults.forHost(hostId, sessionId, roundNumber));
     }
@@ -118,7 +122,10 @@ public class GameResultsController {
             @ApiResponse(responseCode = "200", description = "The standings, or the final results",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = GameResultsResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host ID or session ID",
+            @ApiResponse(responseCode = "400", description = "Invalid session ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Session missing or hosted by someone else",
@@ -130,8 +137,7 @@ public class GameResultsController {
     })
     @GetMapping(path = "/sessions/{sessionId}/results", produces = "application/json")
     public GameResultsResponse getGameResults(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId) {
         return GameResultsResponse.from(gameResults.forHost(hostId, sessionId));
     }

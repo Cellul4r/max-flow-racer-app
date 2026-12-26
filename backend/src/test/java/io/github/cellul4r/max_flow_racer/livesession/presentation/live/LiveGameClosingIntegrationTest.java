@@ -38,7 +38,8 @@ import jakarta.servlet.http.Cookie;
  * host ends the game during a round (FR-101), and a forgotten game closes by
  * itself. The background job is off in tests, so the test runs its tick.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveGameClosingIntegrationTest extends PostgresContainerTest {

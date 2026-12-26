@@ -81,7 +81,7 @@ Each hash needs 19 MiB of memory, so at most 4 run at the same time and the othe
 
 ## Logging in
 
-Someone with an account logs in, and their browser keeps a login cookie (HOST-AUTH HA-2). The host endpoints still read `X-Owner-Id` until HA-3, so a login does not change them yet.
+Someone with an account logs in, and their browser keeps a login cookie (HOST-AUTH HA-2). Their games belong to that login: [Who may call what](#who-may-call-what) lists what needs one.
 
 | Request | Answer |
 | --- | --- |
@@ -196,15 +196,67 @@ curl -i -H "$JSON" -d '{"currentPassword": "green-lake8", "newPassword": "blue-r
 rm laptop.txt phone.txt
 ```
 
+## Who may call what
+
+Every URL asks for a login unless `SecurityConfiguration` lists it as open (HOST-AUTH HA-3). So a URL that somebody adds and forgets is closed, and one that doesn't exist answers 401 too.
+
+| Open without a login | Why |
+| --- | --- |
+| `POST /api/accounts`, `/api/login`, `/api/logout` | Becoming someone who is logged in |
+| `POST /api/problem-previews` | The playground is for everyone |
+| `/api/join-codes/**`, `/api/seats/**` | Players have a seat cookie and never an account |
+| `/api/live` | CONNECT decides who it is: see [live events](../docs/api/live-events.md) |
+| `/actuator/health`, and the API documentation where a profile switches it on | For whoever runs the server |
+
+Without a login the answer is 401 with `{ "message": "Please log in first." }`, and no controller runs. Another host's game answers 404, as if it didn't exist.
+
+**Adding an endpoint for hosts:** it is closed already. Its controller gets the host with `@AccountId long hostId`, which only the login can fill in. **Adding an open one:** list it in `SecurityConfiguration`, and in `SecurityIntegrationTest`, which goes through every URL of the backend.
+
+### Host 1 in development
+
+While the login pages don't exist (WEB-12), a development backend has a shortcut: a request without a login that carries `X-Owner-Id: 1` acts as host 1. The frontend sends this header with every request, so its host pages work as before. A real login comes before the header, and one's own account and login (`/api/accounts/me`, `/api/login/extend`) don't know the shortcut.
+
+> **Never start a server that others can reach with the `dev` profile.** Anyone could then be any host. The setting is `max-flow-racer.development-host.enabled`. It is `false` in `application.properties`, and only `application-dev.properties`, which `scripts/dev-backend.sh` uses, sets it to `true`.
+
+The first request of a number that has no account creates one without a password, `owner-1@dev.invalid`, because every game belongs to an account.
+
+### Try who you are
+
+With a backend from `scripts/dev-backend.sh`:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+ME='{"email": "ann@school.com", "password": "blue-river7"}'
+
+curl -i $API/game-configurations                               # 401, Please log in first.
+curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 200, the games of host 1
+curl -i -H "$JSON" -d "$ME" $API/accounts                      # 201 (409 when ann is registered already)
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200
+curl -i -b cookies.txt -H 'X-Owner-Id: 1' $API/game-configurations   # 200, ann's games and not host 1's
+curl -i $API/made-up                                           # 401, also a URL that doesn't exist
+rm cookies.txt
+```
+
+To see what a real server does, stop the backend and start it without the shortcut, from the repository root:
+
+```bash
+./scripts/dev-backend.sh -Dspring-boot.run.arguments=--max-flow-racer.development-host.enabled=false
+```
+
+Then the header does nothing:
+
+```bash
+curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 401
+```
+
 ## Game configuration API
 
-Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). Every request needs an `X-Owner-Id` header with a positive owner ID.
-
-> **`X-Owner-Id` is temporary and is not authentication.** Any caller can claim any owner ID. It stands in for the host identity until host authentication (FR-006) exists, and will then be replaced by the authenticated user.
+Hosts' reusable game configurations are served at `/api/game-configurations` (FR-007 to FR-017, FR-024). The owner is whoever is logged in, and without a login every request answers 401 (see [Who may call what](#who-may-call-what)).
 
 | Operation | Request | Success | Errors |
 | --- | --- | --- | --- |
-| List the owner's configurations | `GET /api/game-configurations` | 200, array in creation order (`[]` when none) | 400 |
+| List the owner's configurations | `GET /api/game-configurations` | 200, array in creation order (`[]` when none) | |
 | Get one | `GET /api/game-configurations/{id}` | 200 | 400, 404 |
 | Create | `POST /api/game-configurations` with `GameConfigurationRequest` | 201 with `Location`, revision 0 | 400 |
 | Update | `PUT /api/game-configurations/{id}` with `{ "expectedRevision": n, "configuration": GameConfigurationRequest }` | 200, revision n + 1 | 400, 404, 409 |

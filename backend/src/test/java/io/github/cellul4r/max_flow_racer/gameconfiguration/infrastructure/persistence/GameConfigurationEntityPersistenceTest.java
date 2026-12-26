@@ -29,6 +29,7 @@ import io.github.cellul4r.max_flow_racer.gameconfiguration.infrastructure.persis
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
 import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
 import io.github.cellul4r.max_flow_racer.problem.infrastructure.persistence.GraphProblemEntityMapper;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -62,6 +63,7 @@ class GameConfigurationEntityPersistenceTest {
 
     @BeforeEach
     void persistProblemsForRoundForeignKeys() {
+        TestAccounts.withIds(jdbc, 42);
         problemA = persistProblem(1);
         problemB = persistProblem(2);
         problemC = persistProblem(3);

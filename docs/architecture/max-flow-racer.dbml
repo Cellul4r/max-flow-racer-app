@@ -47,7 +47,7 @@ Table app_user {
     `id > 0`
     `email = lower(btrim(email)) AND char_length(email) BETWEEN 3 AND 254`
   }
-  Note: 'V8 app_users. Registered identity with a positive long ID and no display name. Roles belong to a session. The foreign keys that point here come with HOST-AUTH HA-3.'
+  Note: 'V8 app_users. Registered identity with a positive long ID and no display name. Roles belong to a session. V10 added the foreign keys of the owners and hosts that point here.'
 }
 
 Table password_credential {
@@ -320,8 +320,8 @@ Table augmentation_step {
 
 Ref: password_credential.user_id - app_user.id [delete: cascade]
 Ref: spring_session_attributes.session_primary_id > spring_session.primary_id [delete: cascade]
-Ref: game_configurations.owner_user_id > app_user.id [delete: restrict]
-Ref: graph_problems.owner_user_id > app_user.id [delete: restrict]
+Ref: game_configurations.owner_user_id > app_user.id [delete: no action]
+Ref: graph_problems.owner_user_id > app_user.id [delete: no action]
 Ref: configuration_round.configuration_id > game_configurations.id [delete: cascade]
 Ref: configuration_round.problem_id > graph_problems.id [delete: restrict]
 Ref: graph_nodes.problem_id > graph_problems.id [delete: restrict]
@@ -329,7 +329,7 @@ Ref: graph_edge.(problem_id, from_node_key) > graph_nodes.(problem_id, node_key)
 Ref: graph_edge.(problem_id, to_node_key) > graph_nodes.(problem_id, node_key) [delete: restrict]
 
 Ref: game_session.source_configuration_id > game_configurations.id [delete: set null]
-Ref: game_session.host_user_id > app_user.id [delete: restrict]
+Ref: game_session.host_user_id > app_user.id [delete: no action]
 Ref: session_round.session_id > game_session.id [delete: restrict]
 Ref: session_round.problem_id > graph_problems.id [delete: restrict]
 Ref: participant.session_id > game_session.id [delete: restrict]

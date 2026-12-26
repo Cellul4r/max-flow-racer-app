@@ -41,7 +41,8 @@ import jakarta.servlet.http.Cookie;
  * round with the final results (FR-047). The deadline job is off in tests,
  * so the TIME_UP case runs one of its ticks by hand.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveRoundEventsIntegrationTest extends PostgresContainerTest {

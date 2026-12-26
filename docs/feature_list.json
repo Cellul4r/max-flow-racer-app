@@ -2582,13 +2582,13 @@
           "id": "WEB-12",
           "title": "Register and login pages",
           "status": "todo",
-          "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because before HA-3 no page needs a login. Google's button comes with HA-5, and 'Forgot password?' with HA-6. The wording and the look are agreed with the owner first.",
+          "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because hosting with a real login needs both. Google's button comes with HA-5, and 'Forgot password?' with HA-6. The wording and the look are agreed with the owner first.",
           "steps": [
             {
               "id": "WEB-12a",
               "title": "Register, log in, and log out",
               "status": "todo",
-              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent."
+              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent. In development host 1 gets an email and password from .env.dev, so its games stay reachable, and then the shortcut and its setting go."
             },
             {
               "id": "WEB-12b",
@@ -2636,7 +2636,7 @@
         "Session length follows OWASP's Session Management Cheat Sheet (owner, 2026-12-24): a session ends after 30 minutes without activity, and 8 hours after the login even when it is active, or 10 hours when it was extended. The server enforces all of it. Every login gets a new session ID, and there is no 'Keep me logged in'.",
         "Extending a login (asked for by the owner, 2026-12-26): every request starts the 30 minutes again by itself. The 8 hours are extended only by a person who clicks 'Stay logged in', and only once, so a login ends at the latest 10 hours after it started; then the password is needed again. The accepted risk: someone at a computer left open can click too, but gains 2 hours at most. The page warns 10 minutes before the end (WEB-12c).",
         "Typing in the game editor counts as activity (2026-12-26): the 30 minutes stay, and while the host types or clicks the page tells the server 'still here' at most every 5 minutes, with GET /api/accounts/me (WEB-12c). It never does so by itself, because a signal on a timer would keep a forgotten computer logged in. A login that ended never loses what the host typed (WEB-12b).",
-        "The finished site needs a login for My games, the game editor, saving, and hosting, and none for the playground, joining, and playing (2026-12-26). Until HA-3 the pages use the temporary host 1. So the site must not go online for real hosts before HA-3, HA-4, and WEB-12 are done.",
+        "The finished site needs a login for My games, the game editor, saving, and hosting, and none for the playground, joining, and playing (2026-12-26). Since HA-3 the server asks for it; in development only, the pages are still host 1 without a login. So the site must not go online for real hosts before HA-3, HA-4, and WEB-12 are done.",
         "What counts as activity (owner, 2026-12-24): a request, and also a host page that is open and connected to a game that has not finished, so a host who explains at the board for more than 30 minutes is not logged out during the game. This is looser than OWASP, which counts only requests. The accepted risk is a game page left open on a shared computer: it stays logged in until the game closes or the 8 hours are over.",
         "Logging out deletes the session and closes its live connections (owner, 2026-12-24). The game itself goes on under the host-away rules (LS-7), so a host who logs in again in time continues it.",
         "Accounts have an email and no display name (owner, 2026-12-24). The password hash is kept apart from app_user, so an account can have a password, a Google login, or both.",
@@ -2644,8 +2644,8 @@
         "Wrong passwords are not limited (owner, 2026-12-25): nobody is locked out, however often they try. The accepted risk: someone can keep guessing, and a common password such as Password1! is found in the end. Only LimitedPasswordHasher slows it down, to about 60 guesses per second for the whole site on the development computer (one check takes about 65 ms, 4 run at once), and such a flood also makes real hosts wait or get 'We're busy right now'. A limit can be added in SEC-4 without changing the login.",
         "Registering does not log the person in: they log in afterwards (owner, 2026-12-25).",
         "One email, two logins (owner, 2026-12-24): when Google proves an email that has a password account whose email was never verified, that password is deleted and its sessions end before the Google login is added. Otherwise someone could register another person's email first and keep their way in (account pre-hijacking).",
-        "Closed unless listed (owner, 2026-12-24): Spring Security's filter chain, which runs before the controllers, asks for a login on every URL that is not listed as open. Open are registering, logging in, /api/join-codes/**, /api/seats/** (which keep the seat cookie), POST /api/problem-previews (owner, 2026-12-25: the playground is open to everyone, and a preview saves nothing), and the handshake of /api/live, where CONNECT decides. The use cases do not change: they already receive the host's ID.",
-        "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and host 1 can have an email and password from .env.dev, which is not committed.",
+        "Closed unless listed (owner, 2026-12-24): Spring Security's filter chain, which runs before the controllers, asks for a login on every URL that is not listed as open. Open are registering, logging in, /api/join-codes/**, /api/seats/** (which keep the seat cookie), POST /api/problem-previews (owner, 2026-12-25: the playground is open to everyone, and a preview saves nothing), and the handshake of /api/live, where CONNECT decides. With HA-3 also logging out, the health check, and the API documentation where a profile switches it on. A URL that does not exist answers 401 too, so strangers do not learn what exists. The use cases do not change: they already receive the host's ID.",
+        "The development host (owner, 2026-12-24): in the dev profile only, a request without a login that carries X-Owner-Id still acts as that user, so the frontend keeps working as host 1 while the login pages do not exist. A real login comes first when both are sent. The shortcut is off by default, and outside the dev profile the header does nothing. Existing rows keep their owner: every owner ID already in use gets a placeholder account, and in development a host number without one gets it with its first request. The shortcut is no login of its own: /api/accounts/me answers 401 to it. Host 1 gets an email and password from .env.dev, which is not committed, when the login page needs them (WEB-12a).",
         "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker: the email goes out on its own few background threads, after the database work is committed and with a time limit, so a slow email service never holds a request, a database connection, or the round timer.",
         "CSRF tokens stay in SEC-1 (WEB-SECURITY). Until then Spring Security's own CSRF check is switched off, because it would refuse every POST, also the players' joins.",
         "Working beside WEB-7 (owner, 2026-12-24): the backend is built on the branch dev, in the same folder as the frontend work, so each step must leave the running frontend working. The register and login pages are WEB-12, after WEB-7."
@@ -2878,14 +2878,26 @@
         {
           "id": "HA-3",
           "title": "Locking the host endpoints, with the development host",
-          "status": "todo",
-          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews stay open for the playground, and every URL not listed as open is closed. The owner columns get their foreign keys to the accounts, whose placeholders come with HA-1.",
+          "status": "done",
+          "description": "The 17 endpoints that read X-Owner-Id take the logged-in user instead, problem previews stay open for the playground, and every URL not listed as open is closed. The owner columns have foreign keys to the accounts (V10). No frontend code changed: a development backend still accepts X-Owner-Id. On any other server hosting works only after HA-4 and WEB-12.",
           "acceptanceCriteria": [
             "Without a login, a host endpoint answers 401 with the usual error body, and its controller never runs; another host's game or configuration still answers 404.",
-            "A new endpoint that nobody listed as open answers 401.",
+            "A new endpoint that nobody listed as open answers 401. A test goes through every URL of the backend and compares the open ones with a fixed list.",
             "In the dev profile the frontend works unchanged as host 1, with the same games; a real login comes before the header.",
-            "Outside the dev profile X-Owner-Id does nothing, and a test proves it.",
-            "The migration keeps every existing row."
+            "Outside the dev profile X-Owner-Id does nothing, on HTTP and on the live connection, and a test proves it. Another test proves that only application-dev.properties switches the shortcut on.",
+            "The migration keeps every existing row. On a fresh development database host 1 can save a game at once.",
+            "Two hosts who registered and logged in each see only their own games, without the shortcut.",
+            "backend/README.md lists the open URLs and has the commands to try all cases."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/SecurityConfiguration.java, DevelopmentHostFilter.java, WebConfiguration.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/shared/presentation/AccountId.java, AccountIdArgumentResolver.java, DevelopmentHost.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/account/application/PrepareDevelopmentHostUseCase.java, infrastructure/persistence/JpaDevelopmentAccountAdapter.java",
+            "backend/src/main/resources/db/migration/V10__add_owner_foreign_keys.sql",
+            "frontend/openapi.json"
+          ],
+          "tests": [
+            "SecurityIntegrationTest, RealServerSecurityIntegrationTest, DevelopmentHostIntegrationTest, HostLoginIntegrationTest, OwnerForeignKeysMigrationTest, DevelopmentHostTest, AccountIdArgumentResolverTest, PrepareDevelopmentHostUseCaseTest, JpaDevelopmentAccountAdapterTest, OpenApiContractTest"
           ]
         },
         {

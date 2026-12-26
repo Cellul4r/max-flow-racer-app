@@ -20,6 +20,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
+
 /**
  * Integration test against PostgreSQL: a round answers with its own game's
  * penalty setting (FR-013, FR-078). Two games run side by side; rows are
@@ -53,6 +55,7 @@ class JpaRoundPenaltiesAdapterTest {
 
     @BeforeEach
     void insertTwoGames() {
+        TestAccounts.withIds(jdbc, 42);
         long problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

@@ -32,6 +32,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import io.github.cellul4r.max_flow_racer.gameplay.application.gateway.AttemptClosing;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptProgress;
 import io.github.cellul4r.max_flow_racer.gameplay.domain.attempt.AttemptStatus;
+import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * Integration test against PostgreSQL. The class is not transactional; each
@@ -77,6 +78,7 @@ class JpaRoundAttemptsAdapterTest {
     /** One game with rounds 1 and 2, and players Alex, Sam, and Kim. */
     @BeforeEach
     void insertAGame() {
+        TestAccounts.withIds(jdbc, 42);
         long problem = jdbc.queryForObject("""
                 INSERT INTO graph_problems (owner_user_id, difficulty, generation_seed, generator_version,
                                             reference_max_flow)

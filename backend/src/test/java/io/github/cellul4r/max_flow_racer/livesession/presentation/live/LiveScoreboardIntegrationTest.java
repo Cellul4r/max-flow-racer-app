@@ -39,7 +39,8 @@ import jakarta.servlet.http.Cookie;
  * reloaded host page reads the same board, players never hear it, and the
  * last finish ends the round as ALL_FINISHED (FR-044).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveScoreboardIntegrationTest extends PostgresContainerTest {

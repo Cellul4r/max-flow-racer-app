@@ -1,5 +1,6 @@
 package io.github.cellul4r.max_flow_racer.livesession.presentation;
 
+import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.HOST;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.SERVER_TIME;
 import static io.github.cellul4r.max_flow_racer.livesession.presentation.LiveSessionPresentationFixtures.endedSession;
@@ -37,7 +38,6 @@ import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiExceptionH
 @WebMvcTest(RoundControlController.class)
 @Import({ApiExceptionHandler.class, LiveSessionExceptionHandler.class, ServerClock.class})
 class RoundControlControllerTest {
-    private static final String OWNER_HEADER = "X-Owner-Id";
     private static final String START = "/api/sessions/9/rounds/1/start";
     private static final String SKIP = "/api/sessions/9/rounds/1/skip-countdown";
     private static final String END = "/api/sessions/9/rounds/1/end";
@@ -58,7 +58,7 @@ class RoundControlControllerTest {
     void startingARoundAnswers200WithItsCountdownAndTheServerTime() throws Exception {
         when(start.execute(HOST, 9, 1)).thenReturn(startedSession(9));
 
-        mvc.perform(post(START).header(OWNER_HEADER, HOST))
+        mvc.perform(post(START).with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.state").value("IN_ROUND"))
@@ -75,7 +75,7 @@ class RoundControlControllerTest {
     void anotherHostsOrAMissingGameAnswers404() throws Exception {
         when(start.execute(HOST, 9, 1)).thenThrow(new GameSessionNotFoundException());
 
-        mvc.perform(post(START).header(OWNER_HEADER, HOST))
+        mvc.perform(post(START).with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
     }
@@ -84,7 +84,7 @@ class RoundControlControllerTest {
     void aRoundTheGameDoesNotHaveAnswers404() throws Exception {
         when(start.execute(HOST, 9, 3)).thenThrow(new RoundNotFoundException());
 
-        mvc.perform(post("/api/sessions/9/rounds/3/start").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/3/start").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("This game has no round with that number."));
     }
@@ -93,7 +93,7 @@ class RoundControlControllerTest {
     void aRefusedStartAnswers409WithItsSentence() throws Exception {
         when(start.execute(HOST, 9, 1)).thenThrow(new RoundControlRefusedException(RoundControlRefusal.NO_PLAYERS));
 
-        mvc.perform(post(START).header(OWNER_HEADER, HOST))
+        mvc.perform(post(START).with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$.message").value("Wait for at least one player to join."));
@@ -103,18 +103,16 @@ class RoundControlControllerTest {
     void aNonPositiveRoundNumberAnswers400() throws Exception {
         when(start.execute(HOST, 9, 0)).thenThrow(new InvalidSessionRequestException("Round number must be positive"));
 
-        mvc.perform(post("/api/sessions/9/rounds/0/start").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/0/start").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Round number must be positive"));
     }
 
     @Test
-    void aMissingOrNonNumericHostSessionOrRoundAnswers400() throws Exception {
-        mvc.perform(post(START)).andExpect(status().isBadRequest());
-        mvc.perform(post(START).header(OWNER_HEADER, "abc")).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/sessions/abc/rounds/1/start").header(OWNER_HEADER, HOST))
+    void aNonNumericSessionOrRoundAnswers400() throws Exception {
+        mvc.perform(post("/api/sessions/abc/rounds/1/start").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/sessions/9/rounds/first/start").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/first/start").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(start);
     }
@@ -123,7 +121,7 @@ class RoundControlControllerTest {
     void skippingTheCountdownAnswers200WithTheRoundStarted() throws Exception {
         when(skipCountdown.execute(HOST, 9, 1)).thenReturn(startedSession(9).skipCountdown(1, SERVER_TIME));
 
-        mvc.perform(post(SKIP).header(OWNER_HEADER, HOST))
+        mvc.perform(post(SKIP).with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("IN_ROUND"))
                 .andExpect(jsonPath("$.serverTime").value("2026-12-04T10:00:00Z"))
@@ -141,20 +139,19 @@ class RoundControlControllerTest {
         when(skipCountdown.execute(HOST, 9, 0))
                 .thenThrow(new InvalidSessionRequestException("Round number must be positive"));
 
-        mvc.perform(post(SKIP).header(OWNER_HEADER, HOST)).andExpect(status().isNotFound());
-        mvc.perform(post("/api/sessions/9/rounds/2/skip-countdown").header(OWNER_HEADER, HOST))
+        mvc.perform(post(SKIP).with(loggedInAs(HOST))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/sessions/9/rounds/2/skip-countdown").with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("That round hasn't started yet."));
-        mvc.perform(post("/api/sessions/9/rounds/0/skip-countdown").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/0/skip-countdown").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post(SKIP)).andExpect(status().isBadRequest());
     }
 
     @Test
     void endingARoundAnswers200WithItsEndAndTheServerTime() throws Exception {
         when(end.execute(HOST, 9, 1)).thenReturn(endedSession(9));
 
-        mvc.perform(post(END).header(OWNER_HEADER, HOST))
+        mvc.perform(post(END).with(loggedInAs(HOST)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.state").value("BETWEEN_ROUNDS"))
@@ -170,10 +167,10 @@ class RoundControlControllerTest {
         when(end.execute(HOST, 9, 1)).thenThrow(new GameSessionNotFoundException());
         when(end.execute(HOST, 9, 3)).thenThrow(new RoundNotFoundException());
 
-        mvc.perform(post(END).header(OWNER_HEADER, HOST))
+        mvc.perform(post(END).with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("We couldn't find that game session."));
-        mvc.perform(post("/api/sessions/9/rounds/3/end").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/3/end").with(loggedInAs(HOST)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("This game has no round with that number."));
     }
@@ -185,25 +182,24 @@ class RoundControlControllerTest {
         when(end.execute(HOST, 9, 2))
                 .thenThrow(new RoundControlRefusedException(RoundControlRefusal.ROUND_NOT_STARTED));
 
-        mvc.perform(post(END).header(OWNER_HEADER, HOST))
+        mvc.perform(post(END).with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("That round has already ended."));
-        mvc.perform(post("/api/sessions/9/rounds/2/end").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/2/end").with(loggedInAs(HOST)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("That round hasn't started yet."));
     }
 
     @Test
-    void endingWithAMissingOrInvalidHostSessionOrRoundAnswers400() throws Exception {
+    void endingWithAnInvalidSessionOrRoundAnswers400() throws Exception {
         when(end.execute(HOST, 9, 0)).thenThrow(new InvalidSessionRequestException("Round number must be positive"));
 
-        mvc.perform(post("/api/sessions/9/rounds/0/end").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/0/end").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Round number must be positive"));
-        mvc.perform(post(END)).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/sessions/abc/rounds/1/end").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/abc/rounds/1/end").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/sessions/9/rounds/last/end").header(OWNER_HEADER, HOST))
+        mvc.perform(post("/api/sessions/9/rounds/last/end").with(loggedInAs(HOST)))
                 .andExpect(status().isBadRequest());
     }
 

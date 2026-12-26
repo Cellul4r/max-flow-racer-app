@@ -1823,18 +1823,6 @@
     "/api/game-configurations": {
       "get": {
         "operationId": "listGameConfigurations",
-        "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -1849,7 +1837,7 @@
             },
             "description": "The owner's game configurations"
           },
-          "400": {
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
@@ -1857,7 +1845,7 @@
                 }
               }
             },
-            "description": "Missing or invalid owner"
+            "description": "Nobody is logged in"
           },
           "500": {
             "content": {
@@ -1876,18 +1864,6 @@
       },
       "post": {
         "operationId": "createGameConfiguration",
-        "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1919,6 +1895,16 @@
             },
             "description": "Invalid request or configuration"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
+          },
           "500": {
             "content": {
               "application/json": {
@@ -1939,16 +1925,6 @@
       "delete": {
         "operationId": "deleteGameConfiguration",
         "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
           {
             "in": "path",
             "name": "id",
@@ -1971,7 +1947,17 @@
                 }
               }
             },
-            "description": "Missing or invalid owner or configuration ID"
+            "description": "Invalid configuration ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2002,16 +1988,6 @@
         "operationId": "getGameConfiguration",
         "parameters": [
           {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -2040,7 +2016,17 @@
                 }
               }
             },
-            "description": "Missing or invalid owner or configuration ID"
+            "description": "Invalid configuration ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2070,16 +2056,6 @@
       "put": {
         "operationId": "updateGameConfiguration",
         "parameters": [
-          {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
           {
             "in": "path",
             "name": "id",
@@ -2120,6 +2096,16 @@
               }
             },
             "description": "Invalid request or configuration"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -2414,16 +2400,6 @@
         "operationId": "getProblem",
         "parameters": [
           {
-            "description": "Temporary owner identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -2452,7 +2428,17 @@
                 }
               }
             },
-            "description": "Missing or invalid owner or problem ID"
+            "description": "Invalid problem ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3465,18 +3451,6 @@
     "/api/sessions": {
       "post": {
         "operationId": "launchSession",
-        "parameters": [
-          {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3506,7 +3480,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host or configuration ID"
+            "description": "Invalid configuration ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3549,16 +3533,6 @@
         "operationId": "getGameSession",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -3587,7 +3561,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3621,16 +3605,6 @@
         "operationId": "endGame",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "id",
             "required": true,
@@ -3659,7 +3633,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3692,16 +3676,6 @@
         "operationId": "listLobbyPlayers",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -3733,7 +3707,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3767,16 +3751,6 @@
         "operationId": "removeLobbyPlayer",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -3807,7 +3781,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host, session, or player ID"
+            "description": "Invalid session or player ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3851,16 +3835,6 @@
         "operationId": "getGameResults",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -3889,7 +3863,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID or session ID"
+            "description": "Invalid session ID"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -3922,16 +3906,6 @@
         "description": "Ends a running round now, also during its countdown. Players still solving get 0 points and finishers keep theirs; after the deadline, the round counts as timed out. The game then waits for the next round, or is finished after its last round.",
         "operationId": "endRound",
         "parameters": [
-          {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
           {
             "in": "path",
             "name": "sessionId",
@@ -3970,7 +3944,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -4014,16 +3998,6 @@
         "operationId": "getRoundResults",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -4061,7 +4035,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -4105,16 +4089,6 @@
         "operationId": "getScoreboard",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -4152,7 +4126,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -4196,16 +4180,6 @@
         "operationId": "skipCountdown",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -4243,7 +4217,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {
@@ -4287,16 +4271,6 @@
         "operationId": "startRound",
         "parameters": [
           {
-            "description": "Temporary host identifier until host authentication (FR-006) exists. Not authentication.",
-            "in": "header",
-            "name": "X-Owner-Id",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
             "in": "path",
             "name": "sessionId",
             "required": true,
@@ -4334,7 +4308,17 @@
                 }
               }
             },
-            "description": "Missing or invalid host ID, session ID, or round number"
+            "description": "Invalid session ID or round number"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Nobody is logged in"
           },
           "404": {
             "content": {

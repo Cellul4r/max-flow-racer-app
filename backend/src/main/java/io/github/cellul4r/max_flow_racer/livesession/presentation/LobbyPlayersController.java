@@ -6,16 +6,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.cellul4r.max_flow_racer.livesession.application.player.ListLobbyPlayersUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.player.RemovePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.dto.player.HostLobbyPlayerResponse;
+import io.github.cellul4r.max_flow_racer.shared.presentation.AccountId;
 import io.github.cellul4r.max_flow_racer.shared.presentation.error.ApiErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -50,7 +49,10 @@ public class LobbyPlayersController {
             @ApiResponse(responseCode = "200", description = "The game's active players in join order, with whether each is connected",
                     content = @Content(mediaType = "application/json",
                             array = @ArraySchema(schema = @Schema(implementation = HostLobbyPlayerResponse.class)))),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host or session ID",
+            @ApiResponse(responseCode = "400", description = "Invalid session ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "Session missing or hosted by someone else",
@@ -62,8 +64,7 @@ public class LobbyPlayersController {
     })
     @GetMapping(produces = "application/json")
     public List<HostLobbyPlayerResponse> listLobbyPlayers(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId) {
         return listUseCase.execute(hostId, sessionId).stream().map(HostLobbyPlayerResponse::from).toList();
     }
@@ -73,7 +74,10 @@ public class LobbyPlayersController {
                     + "their place and nickname are free again; they may join again as a new player.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "The player was removed"),
-            @ApiResponse(responseCode = "400", description = "Missing or invalid host, session, or player ID",
+            @ApiResponse(responseCode = "400", description = "Invalid session or player ID",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Nobody is logged in",
                     content = @Content(mediaType = "application/json",
                             schema = @Schema(implementation = ApiErrorResponse.class))),
             @ApiResponse(responseCode = "404",
@@ -89,8 +93,7 @@ public class LobbyPlayersController {
     })
     @DeleteMapping(path = "/{playerId}", produces = "application/json")
     public ResponseEntity<Void> removeLobbyPlayer(
-            @Parameter(description = LiveSessionApi.OWNER_DESCRIPTION)
-            @RequestHeader(LiveSessionApi.OWNER_HEADER) long hostId,
+            @AccountId long hostId,
             @PathVariable long sessionId, @PathVariable long playerId) {
         removeUseCase.execute(hostId, sessionId, playerId);
         return ResponseEntity.noContent().build();

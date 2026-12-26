@@ -52,7 +52,7 @@ public final class LiveTestClient {
         return connect(handshake, new StompHeaders());
     }
 
-    /** Opens a connection as a host, with the temporary owner header on CONNECT. */
+    /** Opens a connection as a host, with the header that only a development host may send on CONNECT. */
     public Connection asHost(Object ownerId) {
         StompHeaders connect = new StompHeaders();
         connect.add(OWNER_HEADER, String.valueOf(ownerId));

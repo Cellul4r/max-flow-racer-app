@@ -31,7 +31,8 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * /api/live, and which game channels they may listen to. A refusal is an
  * ERROR frame, after which the server closes the connection.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "max-flow-racer.development-host.enabled=true")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveAccessIntegrationTest extends PostgresContainerTest {
