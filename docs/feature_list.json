@@ -3036,7 +3036,8 @@
       "description": "Planned after LIVE-SESSION and HOST-AUTH (owner, 2026-12-03), once every cookie and endpoint exists. Until then the seat cookie uses SameSite=Strict and the host's cookie SameSite=Lax, which already block most cross-site requests, and development runs on one origin through the Vite proxy.",
       "decisions": [],
       "openQuestions": [
-        "Production hosting: whether the frontend and API share one origin on Azure, which decides how much CORS configuration is needed."
+        "Production hosting: whether the frontend and API share one origin on Azure, which decides how much CORS configuration is needed.",
+        "SEC-4: wrong passwords are not limited (owner, 2026-12-25). Should a visitor who tries hundreds of times be slowed down after all, without ever locking the account?"
       ],
       "userStories": [],
       "tasks": [
@@ -3062,7 +3063,60 @@
           "id": "SEC-4",
           "title": "Rate limits",
           "status": "todo",
-          "description": "Limit join attempts per address (guessing join codes), registrations per address (one person could create thousands of accounts), new networks per address (POST /api/problem-previews is open without a login), WebSocket messages, and repeated submissions (NFR-023)."
+          "description": "How often one visitor may do something, so that nobody can spam the site, use up our emails, or make Azure expensive (owner, 2026-12-26; NFR-023). It must be done before the site goes online for real hosts. The exact numbers are agreed with the owner when it is planned.",
+          "acceptanceCriteria": [
+            "A whole class shares one address on the school's Wi-Fi: 25 players who join, play, and lose their connection at the same moment are never stopped.",
+            "Whoever is over a limit gets 429 with a friendly sentence and when to try again.",
+            "A limit slows a visitor down and never locks an account, so nobody can lock out somebody else.",
+            "The counters can't fill the server's memory, however many addresses an attacker has."
+          ],
+          "steps": [
+            {
+              "id": "SEC-4a",
+              "title": "Know the visitor",
+              "status": "todo",
+              "description": "Behind Azure's proxy every request seems to come from the same address. The backend learns the real one from the header that the proxy adds.",
+              "acceptanceCriteria": [
+                "Behind the proxy, two visitors count as two.",
+                "Nobody can choose their own address by sending the header themselves: only what our own proxy added counts.",
+                "A visitor with an IPv6 address counts once, although their network gives them billions of addresses."
+              ]
+            },
+            {
+              "id": "SEC-4b",
+              "title": "Emails and passwords",
+              "status": "todo",
+              "description": "Registering and asking for links (HA-1, HA-6). Whether wrong passwords are slowed down too is an open question. Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email.",
+              "acceptanceCriteria": [
+                "A visitor who registers or asks for links again and again is stopped for a while.",
+                "The whole site sends at most a fixed number of emails an hour, below the limit of the email service, so nobody can use it up or cost us money. An email that says a password was changed still goes out.",
+                "Asking for a new password still answers the same for every address, so a limit doesn't tell who has an account.",
+                "The limit of Azure for a new domain is checked first: an answer in Microsoft's forum says about 100 emails an hour and 30 a minute."
+              ]
+            },
+            {
+              "id": "SEC-4c",
+              "title": "Everything else",
+              "status": "todo",
+              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests.",
+              "acceptanceCriteria": [
+                "Someone who tries one game PIN after the other is stopped long before they find a game by luck.",
+                "Making networks nonstop is stopped, and the playground stays usable.",
+                "One visitor can't open hundreds of live connections or flood one with messages.",
+                "A request that is far too large is refused before it is read."
+              ]
+            },
+            {
+              "id": "SEC-4d",
+              "title": "Azure itself",
+              "status": "todo",
+              "description": "Settings of the hosting, so that an attack can't become expensive. Comes with the deployment.",
+              "acceptanceCriteria": [
+                "At most one copy of the backend runs. Azure's default is up to 10, and a second copy would also break the live games, which one process keeps.",
+                "An alert tells the owner by email when the month costs more than planned. It only warns and stops nothing."
+              ]
+            }
+          ]
         }
       ]
     },
