@@ -3075,12 +3075,11 @@
       "description": "Planned after LIVE-SESSION and HOST-AUTH (owner, 2026-12-03), once every cookie and endpoint exists. Until then the seat cookie uses SameSite=Strict and the host's cookie SameSite=Lax, which already block most cross-site requests, and development runs on one origin through the Vite proxy.",
       "decisions": [
         "SEC-1 checks where a request comes from (Sec-Fetch-Site) and needs no CSRF token (owner, 2026-12-26). MDN lists this as a primary defense beside tokens, and OWASP accepts it with a fallback for older browsers. The token that was planned first, Spring Security's XSRF-TOKEN cookie, would need a request before the first POST and a new token after each login and logout. SameSite cookies stay as the second lock; alone they trust every subdomain and port of our own address.",
-        "For the deployment: the proxy in front of the backend must pass on the Host header, or SEC-1 refuses older browsers."
+        "For the deployment: the proxy in front of the backend must pass on the Host header, or SEC-1 refuses older browsers.",
+        "The website and the API share one address (owner, 2026-12-27): nginx sends the pages and passes /api on to the backend, as Vite does in development. So the backend allows no other website (no CORS configuration), and VITE_API_BASE_URL stays empty. nginx itself comes with the deployment.",
+        "Wrong passwords stay unlimited for now (owner, 2026-12-27), as decided in HOST-AUTH on 2026-12-25."
       ],
-      "openQuestions": [
-        "Production hosting: whether the frontend and API share one origin on Azure, which decides how much CORS configuration is needed.",
-        "SEC-4: wrong passwords are not limited (owner, 2026-12-25). Should a visitor who tries hundreds of times be slowed down after all, without ever locking the account?"
-      ],
+      "openQuestions": [],
       "userStories": [],
       "tasks": [
         {
@@ -3106,9 +3105,19 @@
         },
         {
           "id": "SEC-2",
-          "title": "CORS allowlist",
-          "status": "todo",
-          "description": "Allow only the configured frontend origin, with credentials, per environment; reject every other origin for HTTP and the WebSocket handshake."
+          "title": "No other website may read our answers (CORS)",
+          "status": "done",
+          "description": "Nothing to build, because the website and the API share one address (owner, 2026-12-27). A browser lets another website read an answer only when the server allows it with an Access-Control-Allow-Origin header, and our backend never sends one. A test goes through every URL, so that nobody allows it by accident later, for example with @CrossOrigin.",
+          "acceptanceCriteria": [
+            "No answer to another website carries an Access-Control-Allow-Origin header, also not the answer to the question that a browser asks before a change (OPTIONS). The test goes through every URL of the backend, so a new one is covered by itself.",
+            "The live connection refuses another website (LS-6a)."
+          ],
+          "files": [
+            "backend/README.md, \"Nor read our answers\"; frontend/README.md, \"HTTP configuration and generated code\""
+          ],
+          "tests": [
+            "SecurityIntegrationTest (noOtherWebsiteMayReadOurAnswers), LiveAccessIntegrationTest (anotherSitesPageCannotOpenALiveConnection)"
+          ]
         },
         {
           "id": "SEC-3",
@@ -3149,7 +3158,7 @@
               "id": "SEC-4b",
               "title": "Emails and passwords",
               "status": "todo",
-              "description": "Registering and asking for links (HA-1, HA-6). Whether wrong passwords are slowed down too is an open question. Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5).",
+              "description": "Registering and asking for links (HA-1, HA-6). Wrong passwords stay unlimited for now (owner, 2026-12-27). Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5).",
               "acceptanceCriteria": [
                 "A visitor who registers or asks for links again and again is stopped for a while.",
                 "The whole site sends at most a fixed number of emails an hour, below the limit of the email service, so nobody can use it up or cost us money. An email that says a password was changed still goes out.",

@@ -480,6 +480,16 @@ curl -i -b cookies.txt -H 'Sec-Fetch-Site: cross-site' $API/accounts/me         
 rm cookies.txt
 ```
 
+### Nor read our answers
+
+A browser hides our answers from the pages of other websites, unless we allow it with the header `Access-Control-Allow-Origin` (CORS). We never do, because our pages and the API share one address: Vite passes `/api` on in development, and nginx will do it in production (SEC-2).
+
+**Never add `@CrossOrigin` or another CORS setting.** When the browser shows a "CORS error", the page called the API at another address: call `/api/...` without one, and leave `VITE_API_BASE_URL` empty. `SecurityIntegrationTest` asks every URL as another website, and fails when one allows it.
+
+```bash
+curl -i -H 'Origin: https://evil.example' http://localhost:8080/api/login/methods   # 200, but no Access-Control-Allow-Origin
+```
+
 ### Host 1 in development
 
 While the login pages don't exist (WEB-12), a development backend has a shortcut: a request without a login that carries `X-Owner-Id: 1` acts as host 1. The frontend sends this header with every request, so its host pages work as before. A real login comes before the header, and one's own account and login (`/api/accounts/me`, `/api/login/extend`) don't know the shortcut.

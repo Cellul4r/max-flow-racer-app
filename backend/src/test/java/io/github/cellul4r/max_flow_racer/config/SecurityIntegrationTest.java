@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -87,13 +88,9 @@ class SecurityIntegrationTest extends PostgresContainerTest {
     @Test
     void onlyTheseUrlsAreOpen() throws Exception {
         Set<String> open = new TreeSet<>();
-        for (RequestMappingInfo mapping : urls.getHandlerMethods().keySet()) {
-            for (String path : mapping.getPatternValues()) {
-                for (RequestMethod method : methodsOf(mapping)) {
-                    if (!asksForALogin(method, path)) {
-                        open.add(path + " " + method);
-                    }
-                }
+        for (Url url : everyUrl()) {
+            if (!asksForALogin(url)) {
+                open.add(url.toString());
             }
         }
 
@@ -131,18 +128,30 @@ class SecurityIntegrationTest extends PostgresContainerTest {
     void anotherWebsiteCanChangeNothing() throws Exception {
         Set<String> refused = new TreeSet<>();
         Set<String> unprotected = new TreeSet<>();
-        for (RequestMappingInfo mapping : urls.getHandlerMethods().keySet()) {
-            for (String path : mapping.getPatternValues()) {
-                for (RequestMethod method : methodsOf(mapping)) {
-                    if (method != RequestMethod.GET) {
-                        (refusesAnotherWebsite(method, path) ? refused : unprotected).add(path + " " + method);
-                    }
-                }
+        for (Url url : everyUrl()) {
+            if (url.method() != RequestMethod.GET) {
+                (refusesAnotherWebsite(url) ? refused : unprotected).add(url.toString());
             }
         }
 
         assertEquals("", String.join("\n", unprotected));
         assertTrue(refused.contains("/api/sessions/{id}/end POST"), refused.toString());
+    }
+
+    /**
+     * A browser hides our answers from other websites, unless a header allows
+     * them. Our pages and the API share one address, so nobody needs it (SEC-2).
+     */
+    @Test
+    void noOtherWebsiteMayReadOurAnswers() throws Exception {
+        Set<String> readable = new TreeSet<>();
+        for (Url url : everyUrl()) {
+            if (allowsAnotherWebsite(url.visit()) || allowsAnotherWebsite(url.askingFirst())) {
+                readable.add(url.toString());
+            }
+        }
+
+        assertEquals("", String.join("\n", readable));
     }
 
     @Test
@@ -209,21 +218,34 @@ class SecurityIntegrationTest extends PostgresContainerTest {
     }
 
     /** A request that is refused never even looks for its controller. */
-    private boolean asksForALogin(RequestMethod method, String path) throws Exception {
-        MvcResult visit = mvc.perform(request(method.asHttpMethod(), path.replaceAll("\\{\\w+}", "1"))).andReturn();
+    private boolean asksForALogin(Url url) throws Exception {
+        MvcResult visit = mvc.perform(url.visit()).andReturn();
         boolean refused = visit.getResponse().getContentAsString().contains("Please log in first.");
         if (refused) {
             assertEquals(401, visit.getResponse().getStatus());
-            assertNull(visit.getHandler(), method + " " + path);
+            assertNull(visit.getHandler(), url.toString());
         }
         return refused;
     }
 
     /** Refused before its controller is even looked for. */
-    private boolean refusesAnotherWebsite(RequestMethod method, String path) throws Exception {
-        MvcResult attack = mvc.perform(request(method.asHttpMethod(), path.replaceAll("\\{\\w+}", "1"))
-                .with(loggedInAs(986_002)).header("Sec-Fetch-Site", "cross-site")).andReturn();
+    private boolean refusesAnotherWebsite(Url url) throws Exception {
+        MvcResult attack = mvc.perform(url.visit().with(loggedInAs(986_002))
+                .header("Sec-Fetch-Site", "cross-site")).andReturn();
         return attack.getResponse().getStatus() == 403 && attack.getHandler() == null;
+    }
+
+    /** Logged in, so the request gets past the guard to the controller, which could allow it too. */
+    private boolean allowsAnotherWebsite(MockHttpServletRequestBuilder visit) throws Exception {
+        return mvc.perform(visit.with(loggedInAs(986_004)).header("Origin", "https://evil.example"))
+                .andReturn().getResponse().containsHeader("Access-Control-Allow-Origin");
+    }
+
+    private List<Url> everyUrl() {
+        return urls.getHandlerMethods().keySet().stream()
+                .flatMap(mapping -> mapping.getPatternValues().stream()
+                        .flatMap(path -> methodsOf(mapping).stream().map(method -> new Url(method, path))))
+                .toList();
     }
 
     private static Set<RequestMethod> methodsOf(RequestMappingInfo mapping) {
@@ -238,5 +260,26 @@ class SecurityIntegrationTest extends PostgresContainerTest {
 
     private int savedSessions() {
         return jdbc.queryForObject("SELECT count(*) FROM spring_session", Integer.class);
+    }
+
+    /** One URL of the backend, such as {@code /api/sessions/{id}/end POST}. */
+    private record Url(RequestMethod method, String path) {
+        MockHttpServletRequestBuilder visit() {
+            return request(method.asHttpMethod(), address());
+        }
+
+        /** Before most changes a browser asks whether the other website may send them. */
+        MockHttpServletRequestBuilder askingFirst() {
+            return options(address()).header("Access-Control-Request-Method", method);
+        }
+
+        private String address() {
+            return path.replaceAll("\\{\\w+}", "1");
+        }
+
+        @Override
+        public String toString() {
+            return path + " " + method;
+        }
     }
 }
