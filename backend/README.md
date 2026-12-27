@@ -449,6 +449,37 @@ Without a login the answer is 401 with `{ "message": "Please log in first." }`, 
 
 **Adding an endpoint for hosts:** it is closed already. Its controller gets the host with `@AccountId long hostId`, which only the login can fill in. **Adding an open one:** list it in `SecurityConfiguration`, and in `SecurityIntegrationTest`, which goes through every URL of the backend.
 
+**Every `GET` only reads.** Links on other websites may open one, so it must never change anything (see below).
+
+### Another website can't press our buttons
+
+A browser adds our cookies to a request by itself, also when a page of another website sends it. So a "Win a prize" button elsewhere could end a host's game in their name (CSRF). `OtherWebsitesFilter` stops that: the browser says in `Sec-Fetch-Site` where a request comes from, and no website can change that (SEC-1).
+
+| A request that changes something | Answer |
+| --- | --- |
+| `Sec-Fetch-Site` is `same-origin` (our page) or `none` (the person, without a website) | Goes on |
+| `Sec-Fetch-Site` is anything else, also `same-site`: a subdomain or another port of our address | 403 |
+| No `Sec-Fetch-Site`, but `Origin` (browsers from before 2023) | Goes on if it is the same address as `Host`, otherwise 403 |
+| Neither, such as `curl` | Goes on: it is no browser, so it has nobody else's cookies |
+
+It covers every URL, so a new endpoint needs nothing. Our pages need no token. A proxy in front of the backend must pass on the `Host` header, or older browsers get 403.
+
+Try it with a backend from `scripts/dev-backend.sh`:
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+ME='{"email": "ann@school.com", "password": "blue-river7"}'
+
+curl -i -H "$JSON" -d "$ME" $API/accounts                      # 201 (409 when ann is registered already)
+curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200
+curl -i -b cookies.txt -X POST -H 'Sec-Fetch-Site: same-origin' $API/login/extend    # 200, our page
+curl -i -b cookies.txt -X POST -H 'Sec-Fetch-Site: cross-site' $API/login/extend     # 403, another website
+curl -i -b cookies.txt -X POST -H 'Origin: https://evil.example' $API/login/extend   # 403, an older browser
+curl -i -b cookies.txt -H 'Sec-Fetch-Site: cross-site' $API/accounts/me              # 200, only reading
+rm cookies.txt
+```
+
 ### Host 1 in development
 
 While the login pages don't exist (WEB-12), a development backend has a shortcut: a request without a login that carries `X-Owner-Id: 1` acts as host 1. The frontend sends this header with every request, so its host pages work as before. A real login comes before the header, and one's own account and login (`/api/accounts/me`, `/api/login/extend`) don't know the shortcut.

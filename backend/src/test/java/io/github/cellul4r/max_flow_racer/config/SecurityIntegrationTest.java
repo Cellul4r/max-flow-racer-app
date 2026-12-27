@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.config;
 import static io.github.cellul4r.max_flow_racer.support.LoggedIn.loggedInAs;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -66,11 +67,17 @@ class SecurityIntegrationTest extends PostgresContainerTest {
         mvc.perform(UNKNOWN_PIN).andExpect(status().isNotFound()).andExpect(jsonPath("$.message").isNotEmpty());
     }
 
-    /** Spring Security refuses every POST without a CSRF token by default; the tokens come with SEC-1. */
+    /** Our own page needs no token first, which Spring Security would ask for by default. */
     @Test
     void aVisitorCanSendWithoutALogin() throws Exception {
-        mvc.perform(wrongRegistration()).andExpect(status().isBadRequest())
+        mvc.perform(wrongRegistration().header("Sec-Fetch-Site", "same-origin")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.length()").value(2));
+    }
+
+    @Test
+    void aLinkOnAnotherWebsiteStillOpens() throws Exception {
+        mvc.perform(get("/api/game-configurations").with(loggedInAs(986_003)).header("Sec-Fetch-Site", "cross-site"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 
     /**
@@ -113,6 +120,29 @@ class SecurityIntegrationTest extends PostgresContainerTest {
                 "/api/seats/me/rounds/{roundNumber}/attempt/restart POST",
                 "/api/seats/me/rounds/{roundNumber}/attempt/undo POST",
                 "/api/seats/me/rounds/{roundNumber}/results GET"), String.join("\n", open));
+    }
+
+    /**
+     * Goes through every URL that changes something, so a new one is covered
+     * by itself. The login doesn't help: it is the host's own browser that the
+     * other website uses (SEC-1).
+     */
+    @Test
+    void anotherWebsiteCanChangeNothing() throws Exception {
+        Set<String> refused = new TreeSet<>();
+        Set<String> unprotected = new TreeSet<>();
+        for (RequestMappingInfo mapping : urls.getHandlerMethods().keySet()) {
+            for (String path : mapping.getPatternValues()) {
+                for (RequestMethod method : methodsOf(mapping)) {
+                    if (method != RequestMethod.GET) {
+                        (refusesAnotherWebsite(method, path) ? refused : unprotected).add(path + " " + method);
+                    }
+                }
+            }
+        }
+
+        assertEquals("", String.join("\n", unprotected));
+        assertTrue(refused.contains("/api/sessions/{id}/end POST"), refused.toString());
     }
 
     @Test
@@ -187,6 +217,13 @@ class SecurityIntegrationTest extends PostgresContainerTest {
             assertNull(visit.getHandler(), method + " " + path);
         }
         return refused;
+    }
+
+    /** Refused before its controller is even looked for. */
+    private boolean refusesAnotherWebsite(RequestMethod method, String path) throws Exception {
+        MvcResult attack = mvc.perform(request(method.asHttpMethod(), path.replaceAll("\\{\\w+}", "1"))
+                .with(loggedInAs(986_002)).header("Sec-Fetch-Site", "cross-site")).andReturn();
+        return attack.getResponse().getStatus() == 403 && attack.getHandler() == null;
     }
 
     private static Set<RequestMethod> methodsOf(RequestMappingInfo mapping) {

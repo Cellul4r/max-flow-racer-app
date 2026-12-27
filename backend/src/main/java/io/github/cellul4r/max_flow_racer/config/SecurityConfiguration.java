@@ -11,11 +11,13 @@ import org.springframework.security.config.annotation.web.configurers.RequestCac
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 
 import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
 import io.github.cellul4r.max_flow_racer.account.presentation.GoogleLogin;
 import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 import jakarta.servlet.DispatcherType;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The guard in front of every controller (HOST-AUTH). A URL asks for a login
@@ -45,14 +47,17 @@ public class SecurityConfiguration {
      * An error keeps its own answer: the server handles some of them by asking
      * for its error page, which passes the guard once more.
      *
-     * CSRF tokens come with SEC-1: until then the check would refuse every
-     * POST, also the players' joins. Spring's own logout page is off because
-     * logging out has a URL of its own. So is the memory of the page that a
-     * refused visitor wanted, which would save a session for each of them.
+     * Spring's own check against other websites (CSRF) is off because it needs
+     * a token that every page has to fetch first. {@link OtherWebsitesFilter}
+     * stands in its place and asks the browser instead (SEC-1). Spring's own
+     * logout page is off because logging out has a URL of its own. So is the
+     * memory of the page that a refused visitor wanted, which would save a
+     * session for each of them.
      */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationEntryPoint notLoggedIn,
-            DevelopmentHost developmentHost, PrepareDevelopmentHostUseCase prepareHost, GoogleLogin googleLogin) {
+            DevelopmentHost developmentHost, PrepareDevelopmentHostUseCase prepareHost, GoogleLogin googleLogin,
+            JsonMapper json) {
         googleLogin.addTo(http);
         return http
                 .authorizeHttpRequests(urls -> urls
@@ -65,6 +70,7 @@ public class SecurityConfiguration {
                         .requestMatchers(LIVE_UPDATES).permitAll()
                         .requestMatchers(OPERATIONS).permitAll()
                         .anyRequest().authenticated())
+                .addFilterBefore(new OtherWebsitesFilter(json), CsrfFilter.class)
                 .addFilterBefore(new DevelopmentHostFilter(developmentHost, prepareHost),
                         AnonymousAuthenticationFilter.class)
                 .exceptionHandling(refusals -> refusals.authenticationEntryPoint(notLoggedIn))
