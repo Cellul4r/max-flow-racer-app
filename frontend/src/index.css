@@ -556,6 +556,37 @@ html:has([data-board-page]) {
   animation: answer-wrong 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
+/* Final podium steps rising like flow filling a pipe, followed by players & CSS confetti. */
+@keyframes podium-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes podium-player-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0px), 108vh, 0) rotate(var(--spin, 540deg)); }
+}
+
+@utility animate-podium-rise {
+  transform-origin: bottom;
+  animation: podium-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-podium-player {
+  animation: podium-player-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+@utility animate-confetti-fall {
+  animation: confetti-fall var(--fall-ms, 3800ms) cubic-bezier(0.2, 0.7, 0.4, 1) var(--delay-ms, 0ms) forwards;
+}
+
 /*
  * Players sliding to their new place in a ranking (RankingTable). A player moving up passes in
  * front of the others. The page stays usable meanwhile. Under reduced motion, and behind an open

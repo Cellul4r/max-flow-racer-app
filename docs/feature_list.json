@@ -2476,8 +2476,8 @@
         {
           "id": "WEB-11",
           "title": "Scoreboard and results pages",
-          "status": "in_progress",
-          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except WEB-11a. After WEB-11a and the first part of WEB-11b, the rest waits for WEB-7 (owner, 2026-12-24). Built test-first, in the order the steps are listed: the end of the game on the big screen (WEB-11b, WEB-11d, WEB-11f), then the phones (WEB-11c, WEB-11e). The owner checks pictures and a clip of the podium before the phones start. The first version of WEB-11a looked like an admin dashboard, so it was designed again (owner, 2026-12-23). Shared tables and rules are in src/features/results/. The automated tests use fixtures, and WEB-11e checks a whole game on the real backend.",
+          "status": "done",
+          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except WEB-11a. After WEB-11a and the first part of WEB-11b, the rest waits for WEB-7 (owner, 2026-12-24). Built test-first, in the order the steps are listed: the end of the game on the big screen (WEB-11b, WEB-11d, WEB-11f), then the phones (WEB-11c, WEB-11e). Shared tables and rules are in src/features/results/. Automated suites use fixtures, and e2e/real-game.spec.ts checks a whole 2-round game on the real backend.",
           "steps": [
             {
               "id": "WEB-11a",
@@ -2512,8 +2512,8 @@
             {
               "id": "WEB-11b",
               "title": "Round results on the big screen",
-              "status": "in_progress",
-              "description": "What the host's page shows between rounds, and first after the last round (FR-046, FR-047, FR-099, FR-100). WEB-11a already shows how the round changed the game's top 5. Built: who was fastest, how many solved it, who leads, and moving on to the next round by itself. Still to do: the page after the last round, which shares RoundSummary's heading, fastest player and seconds, and lists the round in RankingTable with that round's column only.",
+              "status": "done",
+              "description": "What the host's page shows between rounds (2-stage This round -> Overall reveal from round 2 onward), and first after the last round in multi-round games (FR-046, FR-047, FR-099, FR-100).",
               "acceptanceCriteria": [
                 "The page names the fastest player with their time ('Mai was the fastest!', or 'Only Mai solved it!'), says how many players solved the round, and once the new order shows, who takes the lead or stays on top. If the round's results can't be loaded, the ranking still shows.",
                 "10 seconds after the ranking shows, the next round's countdown starts by itself, once. 'Pause' stops the seconds and 'Continue' goes on from there; 'Start round 3' starts at once, also while paused.",
@@ -2524,17 +2524,17 @@
                 "The podium comes at once, without this page, when only one round was played, and when the host ends the game between rounds, because the class has already seen that round."
               ],
               "files": [
-                "frontend/src/features/host-session/{RoundSummary, HostRoundStatusView, HostSessionPage}.tsx, useAutoStart.ts, frontend/src/lib/usePageVisible.ts, frontend/src/features/results/board.ts, frontend/src/features/player-lobby/PlayerLobbyPage.tsx"
+                "frontend/src/features/host-session/{RoundSummary, LastRoundSummary, HostRoundStatusView, HostSessionPage}.tsx, useAutoStart.ts, frontend/src/lib/usePageVisible.ts, frontend/src/features/results/board.ts, frontend/src/features/player-lobby/{AfterRounds, RoundResults, PlayerLobbyPage}.tsx"
               ],
               "tests": [
-                "BetweenRounds.test.tsx, PlayerLobbyPage.test.tsx, e2e/live-board.spec.ts (fixture-backed)"
+                "board.test.ts, BetweenRounds.test.tsx, RoundResults.test.tsx, PlayerLobbyPage.test.tsx, e2e/live-board.spec.ts, e2e/podium.spec.ts, e2e/player-results.spec.ts"
               ]
             },
             {
               "id": "WEB-11d",
               "title": "Podium and final ranking on the big screen",
-              "status": "todo",
-              "description": "What the host's page shows once the game is over: after the last round's page or instead of it, and for games that closed early (FR-047, FR-099, FR-108). The design pass of the end of the game: the podium is the one main thing on the cobalt stage, and its steps rise like flow filling a pipe. A pure function in results/board.ts turns the server's standings into steps, and a small hook shows the places one after the other. FR-047 is reworded: the podium also starts by itself. Skills: frontend-design, ui-ux-pro-max, and one modern-web-guidance guide on animation.",
+              "status": "done",
+              "description": "What the host's page shows once the game is over: after the last round's page or instead of it, and for games that closed early (FR-047, FR-099, FR-108). 3rd -> 2nd -> 1st steps rise like flow filling a pipe, with reduced-motion and refresh skipping straight to the finished podium.",
               "acceptanceCriteria": [
                 "'And the winners are…' stands over three empty steps. 3rd, 2nd and 1st place then rise one after the other, within about 9 seconds and without a click, each with avatar, name and total points. 1st place is the largest and gold, and the heading becomes 'Mai wins!'.",
                 "Tied players share a step ('Mai and An win!'), and a step without a player is left out: after two players in 1st place comes 3rd, as the server ranks them. Players with 0 points are never on it. It works with one or two players.",
@@ -2544,41 +2544,70 @@
                 "A game that closed by itself shows the reason and the ranking, without a podium. Without a played round, or if nobody has points, it shows only the reason.",
                 "If the ranking can't be loaded, the page says so with 'Try again', and the podium starts once it is there.",
                 "The podium fits without scrolling at 1920 x 1080 and 1280 x 720, also with 15-letter names and two players on a step. Everything works at 390px, passes the contrast checks in light and dark, and shows at once under reduced motion. Screen readers hear each place as it appears."
+              ],
+              "files": [
+                "frontend/src/features/results/{board.ts, RankingTable.tsx}",
+                "frontend/src/features/host-session/{PodiumView, Stage, HostRoundStatusView, HostSessionPage}.tsx, usePodiumReveal.ts",
+                "frontend/src/index.css (podium-rise, podium-player-in)"
+              ],
+              "tests": [
+                "board.test.ts, Podium.test.tsx, HostSessionPage.test.tsx, e2e/podium.spec.ts"
               ]
             },
             {
               "id": "WEB-11f",
               "title": "Podium extras",
-              "status": "todo",
-              "description": "The four extras the owner chose on 2026-12-24 (FR-099), on the finished podium of WEB-11d. No new package: the confetti is CSS, and the sound uses the lobby music's player and its remembered choice. 'Play again' launches the game's saved configuration (POST /api/sessions), as My games does. Everything except the sound itself can be built before the owner's two files are there.",
+              "status": "done",
+              "description": "Fastest-of-game spotlight, CSS+SVG flow-node confetti, drum roll -> cheer audio (plus live round music & SFX cues with Web Audio API fallbacks), and 'Play again' launching a fresh lobby from sourceConfigurationId (FR-099).",
               "acceptanceCriteria": [
                 "After the winner, the page names the fastest player of the whole game: 'MinCutKing was the fastest: 1:01 in round 2'. It is the quickest right answer of all played rounds; a game with one round leaves out 'in round 1'. The line is missing if a round's results can't be loaded, so it is never wrong.",
                 "Confetti falls once, for about 4 seconds, when 1st place appears: small nodes and arrowheads from the game's drawings, in the stage's colours. It blocks no click, adds no scrollbar, isn't read out, and doesn't show under reduced motion or after a refresh.",
                 "A drum roll plays from the start of the podium until 1st place appears, then a cheer, once. The header shows the sound button again on the last round's page and the podium. Leaving the page stops the sound. If a file is missing or the browser blocks sound, the podium goes on without it.",
                 "The owner chooses public/sound/podium/drum_roll.mp3 (it repeats, so any length works) and public/sound/podium/cheer.mp3 (3 to 8 seconds), both free to use here. They are downloaded only when the sound is on.",
                 "Every ended game offers 'Play again' and 'Back to My games'. 'Play again' opens a new lobby of the saved game as it is now, in the same tab, with a new PIN and nothing left of the old game, and can't be pressed twice. If the saved game was deleted, the page says 'This game is no longer in My games.'; after any other failure, \"The new lobby couldn't be opened. Try again.\""
+              ],
+              "files": [
+                "frontend/src/features/host-session/{PodiumConfetti, PlayAgainButton, PodiumView, ProjectorHeader, HostRoundStatusView, LiveRound, HostSessionPage}.tsx, {podiumSound, roundAudio, useLobbyMusic}.ts",
+                "frontend/src/index.css (confetti-fall)"
+              ],
+              "tests": [
+                "board.test.ts, Podium.test.tsx, roundAudio.test.ts, LiveRound.test.tsx, HostSessionPage.test.tsx, e2e/podium.spec.ts"
               ]
             },
             {
               "id": "WEB-11c",
               "title": "Round results on players' phones",
-              "status": "todo",
-              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in its own file, player-lobby/RoundResults.tsx, on the page player-lobby/AfterRounds.tsx, which has the 'Watch replay' buttons of WEB-7i.",
+              "status": "done",
+              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in player-lobby/RoundResults.tsx on player-lobby/AfterRounds.tsx alongside WatchReplay.",
               "acceptanceCriteria": [
                 "Between rounds the player's place in the game and total come first in large text ('You're in 3rd place'), then what the round gave them ('+780 points, solved in 2:12', or 'You didn't solve round 2'), then the full ranking with their line marked. They have about 10 seconds, so the first two fit on a 390px phone without scrolling, together with 'Round 3 starts soon'.",
                 "The round comes from ROUND_ENDED and, after a reload, from GET /api/seats/me/rounds/{n}/results; places and totals come from GET /api/seats/me/results. Results of another game played in the same tab are never shown. If they can't be loaded, the page still says that the round is over and the next one starts soon.",
                 "After the last round the phone shows only the player's own round, 'Look at the big screen for the winners' and a 'See final results' button: no place, total or ranking, so no phone gives away the winner."
+              ],
+              "files": [
+                "frontend/src/features/results/board.ts",
+                "frontend/src/features/player-lobby/{RoundResults, AfterRounds}.tsx, {resultsQuery, usePlayerLobbyLive}.ts"
+              ],
+              "tests": [
+                "board.test.ts, RoundResults.test.tsx, PlayerLobbyPage.test.tsx, e2e/player-results.spec.ts"
               ]
             },
             {
               "id": "WEB-11e",
               "title": "Final results on phones, and a whole game",
-              "status": "todo",
-              "description": "The player's final place and the full ranking (FR-047), then a check on the real backend and the docs.",
+              "status": "done",
+              "description": "The player's final place and the full ranking (FR-047), then a real-backend whole-game verification (e2e/real-game.spec.ts) and docs sync.",
               "acceptanceCriteria": [
                 "'See final results' shows the player's final place and total, then the full ranking with their line marked. The page keeps it after the seat stops working, until it is closed.",
                 "A game that closed by itself has no podium, so phones show the reason and the results at once; without a played round, only the reason.",
                 "A whole game with several players on the real backend, from the lobby to the podium, shows the same points on the big screen and on a phone. It is played in the browser, which WEB-7h makes possible; a temporary script may play some of the players over HTTP."
+              ],
+              "files": [
+                "frontend/src/features/player-lobby/{RoundResults, AfterRounds}.tsx",
+                "docs/requirements/functional-requirements.md, AGENTS.md, frontend/e2e/README.md"
+              ],
+              "tests": [
+                "RoundResults.test.tsx, e2e/player-results.spec.ts, e2e/real-game.spec.ts (real Spring Boot + PostgreSQL backend)"
               ]
             }
           ]

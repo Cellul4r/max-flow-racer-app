@@ -131,6 +131,22 @@ async function serveApi(page: Page, initialPlayers = players, changes: object = 
     } as typeof currentSession
     return route.fulfill({ json: currentSession })
   })
+  await page.route('**/api/sessions/10/results', route => route.fulfill({
+    json: {
+      sessionId: 10,
+      title: currentSession.title,
+      state: 'FINISHED',
+      endedRounds: [1],
+      standings: currentPlayers.map(player => ({
+        playerId: player.playerId,
+        nickname: player.nickname,
+        avatar: player.avatar,
+        rank: 1,
+        totalPoints: 0,
+        rounds: [{ roundNumber: 1, points: 0 }],
+      })),
+    },
+  }))
   return serveLive(page)
 }
 
@@ -164,22 +180,23 @@ test('opens Host live confirmation with round preview, launches empty lobby, and
   await expect(page.getByTestId('game-pin')).toHaveText('042 719')
   await expect(page.getByText('Waiting for players')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Start round 1' })).toBeDisabled()
-  // Kahoot-style projector bar replaces the dashboard navbar and has the music toggle.
+  // Kahoot-style projector bar replaces the dashboard navbar and has independent Sound settings.
   await expect(page.getByRole('banner').getByRole('link', { name: 'My games' })).toBeHidden()
   await expect(page.getByRole('banner').getByRole('button', { name: 'Exit' })).toBeVisible()
 
-  const musicToggle = page.getByRole('button', { name: 'Turn lobby music on' })
+  await page.getByRole('button', { name: 'Sound settings' }).click()
+  const musicSwitch = page.getByRole('switch', { name: 'Music' })
   const track = page.waitForResponse(response => response.url().endsWith('/sound/music/game_lobby_music.mp3'))
-  await musicToggle.click()
+  await musicSwitch.click()
   expect((await track).ok()).toBe(true)
-  await expect(page.getByRole('button', { name: 'Turn lobby music off' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(musicSwitch).toBeChecked()
   if (browserName === 'chromium') {
     await page.screenshot({ path: testInfo.outputPath('host-lobby-empty-light-1920.png') })
   }
-  // A track the browser couldn't play would turn the button off again.
+  // A track the browser couldn't play would turn the switch off again.
   await page.waitForTimeout(500)
-  await page.getByRole('button', { name: 'Turn lobby music off' }).click()
-  await expect(page.getByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
+  await musicSwitch.click()
+  await expect(musicSwitch).not.toBeChecked()
 })
 
 for (const { width, height, label } of [
@@ -301,7 +318,7 @@ for (const width of [320, 390, 767]) {
     for (const button of await page.getByTestId('projector-menu').getByRole('button').all()) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
-    expect(await contrastFailures(page.getByTestId('projector-menu').locator('button'))).toEqual([])
+    expect(await contrastFailures(page.getByTestId('projector-menu').locator('button:not([role=switch])'))).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
     await banner.getByRole('button', { name: 'Exit' }).click()
@@ -392,12 +409,16 @@ for (const width of [320, 390, 768, 1440]) {
     const openMenu = async () => {
       await expect(page.getByTestId('game-pin')).toBeVisible()
       if (width < 768) await page.getByRole('button', { name: 'Open game menu' }).click()
+      else await page.getByRole('button', { name: 'Sound settings' }).click()
     }
     await openMenu()
-    await page.getByRole('button', { name: 'Turn lobby music on' }).click()
+    await page.getByRole('switch', { name: 'Music' }).click()
+    await page.getByRole('switch', { name: 'Sound effects' }).click()
 
     const slider = page.getByRole('slider', { name: 'Music volume' })
+    const sfxSlider = page.getByRole('slider', { name: 'Sound effects volume' })
     await expect(slider).toBeInViewport({ ratio: 1 })
+    await expect(sfxSlider).toBeInViewport({ ratio: 1 })
     const box = (await slider.boundingBox())!
     expect(box.height).toBeGreaterThanOrEqual(44)
     // Pressing near the right end makes it louder; the arrow keys change it in small steps.
@@ -409,10 +430,14 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(slider).toHaveValue(String(pressed - 5))
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    const soundTexts = width >= 768
+      ? '[data-slot=popover-content] p, [data-slot=popover-content] label, [data-slot=popover-content] span, [data-slot=popover-content] button:not([role=switch])'
+      : '[data-testid=projector-menu] p, [data-testid=projector-menu] label, [data-testid=projector-menu] span, [data-testid=projector-menu] button:not([role=switch])'
     for (const dark of [false, true]) {
       await theme(page, dark)
       await settled(page)
-      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`music-${dark ? 'dark' : 'light'}-${width}.png`), clip: { x: 0, y: 0, width, height: 330 } })
+      expect(await contrastFailures(page.locator(soundTexts))).toEqual([])
+      if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`music-${dark ? 'dark' : 'light'}-${width}.png`), clip: { x: 0, y: 0, width, height: 520 } })
     }
 
     // The music goes on after a refresh, at the first click if the browser wants one before any sound.
@@ -424,12 +449,13 @@ for (const width of [320, 390, 768, 1440]) {
     await openMenu()
     await expect(slider).toHaveValue(String(pressed - 5))
 
-    await page.getByRole('button', { name: 'Turn lobby music off' }).click()
+    await page.getByRole('switch', { name: 'Music' }).click()
     await expect.poll(playing).toBe('silent')
     await page.reload()
     await page.getByTestId('game-pin').click()
     await openMenu()
-    await expect(page.getByRole('button', { name: 'Turn lobby music on' })).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'Music' })).not.toBeChecked()
+    await expect(page.getByRole('switch', { name: 'Sound effects' })).toBeChecked()
     expect(await playing()).toBe('silent')
   })
 }
@@ -480,9 +506,11 @@ for (const { width, height } of [{ width: 320, height: 640 }, { width: 390, heig
       if (browserName === 'chromium') await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) })
     }
 
-    // The bar is fullest in the lobby with the music on.
+    // The bar is fullest in the lobby with Sound settings active.
     if (width < 768) await page.getByRole('button', { name: 'Open game menu' }).click()
-    await bar.getByRole('button', { name: 'Turn lobby music on' }).click()
+    else await bar.getByRole('button', { name: 'Sound settings' }).click()
+    await page.getByRole('switch', { name: 'Music' }).click()
+    if (width >= 768) await page.keyboard.press('Escape')
     for (const dark of [false, true]) {
       await theme(page, dark)
       await settled(page)

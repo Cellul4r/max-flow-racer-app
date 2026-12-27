@@ -47,7 +47,16 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
   const music = useLobbyMusic(inLobby)
 
   const unfinished = session !== undefined && session.state !== 'FINISHED'
-  const onStage = session !== undefined && session.state !== 'LOBBY' && session.state !== 'FINISHED'
+  const onStage = session !== undefined && session.state !== 'LOBBY'
+  const showStageSound = session !== undefined && (
+    unfinished
+    || (
+      session.state === 'FINISHED'
+      && session.endReason !== 'HOST_LEFT'
+      && session.endReason !== 'OPEN_TOO_LONG'
+      && session.rounds.some(round => round.state === 'ENDED')
+    )
+  )
   const ask = (next: 'exit' | 'endGame', trigger: HTMLElement | null) => {
     questionTriggerRef.current = trigger
     setQuestion(next)
@@ -65,7 +74,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
       <ProjectorHeader
         title={session?.title}
         meta={session ? sessionMetaSummary(session) : undefined}
-        music={inLobby ? music : undefined}
+        music={showStageSound ? music : undefined}
         onStage={onStage}
         onEndGame={unfinished ? trigger => ask('endGame', trigger) : undefined}
         onExit={unfinished ? trigger => ask('exit', trigger) : undefined}
@@ -113,11 +122,13 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         <HostLobbyView session={session} players={playersQuery.data} firstRound={firstRound} />
       ) : (
         <HostRoundStatusView
+          key={session.id}
           session={session}
           players={playersQuery.data}
           clockOffsetMs={clockOffsetMs}
           mayMoveOn={question === null && connection.state === 'connected'}
           endedHeadingRef={endedHeadingRef}
+          sound={music}
         />
       )}
 

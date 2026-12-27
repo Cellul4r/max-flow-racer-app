@@ -1,6 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import type { RoundResultRowResponse, ScoreboardResponse, StandingResponse } from '@/api/generated/models'
-import { boardChanges, formatTimeTaken, liveBoard, movesInRound, rankingAfter, standingsBefore } from './board'
+import {
+  boardChanges,
+  fastestOfGame,
+  formatTimeTaken,
+  liveBoard,
+  movesInRound,
+  myPlaceHeading,
+  myRoundOutcome,
+  myStanding,
+  ordinal,
+  podiumSteps,
+  podiumWinnerHeading,
+  rankingAfter,
+  roundOnlyLiveBoard,
+  roundOnlyResultsBoard,
+  standingsBefore,
+} from './board'
 
 const player = (playerId: number, nickname: string) => ({ playerId, nickname, avatar: 'CIRCLE' as const })
 const finished = (playerId: number, nickname: string, rank: number, points: number, timeTakenMillis: number): RoundResultRowResponse =>
@@ -177,5 +193,134 @@ describe('formatTimeTaken', () => {
     [600_000, '10:00'],
   ])('writes %i ms as %s', (millis, text) => {
     expect(formatTimeTaken(millis)).toBe(text)
+  })
+})
+
+describe('roundOnlyLiveBoard', () => {
+  it('ranks finished players ahead of solving players with that round cell only', () => {
+    const board = roundOnlyLiveBoard({
+      sessionId: 10,
+      roundNumber: 3,
+      rows: [
+        racing(3, 'An', 3, 1),
+        finished(1, 'Mai', 1, 780, 145_000),
+        finished(2, 'Bo', 2, 780, 160_000),
+      ],
+      standings: [],
+    })
+
+    expect(board.map(row => [row.place, row.nickname, row.cells])).toEqual([
+      [1, 'Mai', [{ roundNumber: 3, kind: 'points', points: 780, timeTakenMillis: 145_000 }]],
+      [1, 'Bo', [{ roundNumber: 3, kind: 'points', points: 780, timeTakenMillis: 160_000 }]],
+      [3, 'An', [{ roundNumber: 3, kind: 'solving', wrongAnswers: 1 }]],
+    ])
+  })
+
+  it('gives null places while nobody has scored in the round', () => {
+    const board = roundOnlyLiveBoard({
+      sessionId: 10,
+      roundNumber: 3,
+      rows: [racing(1, 'Mai', 1), racing(2, 'Bo', 1)],
+      standings: [],
+    })
+    expect(board.map(row => row.place)).toEqual([null, null])
+  })
+})
+
+describe('roundOnlyResultsBoard', () => {
+  it('returns the top solvers of that round only, and empty when nobody solved it', () => {
+    const rows: RoundResultRowResponse[] = [
+      { ...player(1, 'Mai'), rank: 4, status: 'TIMEOUT', points: 0, wrongFinalAnswers: 1 },
+      finished(2, 'Bo', 1, 820, 120_000),
+      finished(3, 'An', 2, 700, 140_000),
+      finished(4, 'Kim', 3, 700, 160_000),
+    ]
+    const board = roundOnlyResultsBoard(rows, 3, 2)
+    expect(board.map(row => [row.place, row.nickname, row.cells])).toEqual([
+      [1, 'Bo', [{ roundNumber: 3, kind: 'points', points: 820, timeTakenMillis: 120_000 }]],
+      [2, 'An', [{ roundNumber: 3, kind: 'points', points: 700, timeTakenMillis: 140_000 }]],
+    ])
+    expect(roundOnlyResultsBoard([rows[0]], 3)).toEqual([])
+  })
+})
+
+describe('podiumSteps & podiumWinnerHeading', () => {
+  it('groups tied players, skips empty 2nd step after two 1sts, and excludes 0 points', () => {
+    const tiedFirst = [
+      standing(1, 'Mai', 1, [900, 500]),
+      standing(2, 'An', 1, [800, 600]),
+      standing(3, 'Bo', 3, [700, 0]),
+      standing(4, 'Kim', 4, [0, 0]),
+    ]
+    const steps = podiumSteps(tiedFirst)
+    expect(steps.map(step => [step.place, step.points, step.players.map(p => p.nickname)])).toEqual([
+      [3, 700, ['Bo']],
+      [1, 1400, ['Mai', 'An']],
+    ])
+    expect(podiumWinnerHeading(steps[1])).toBe('Mai and An win!')
+  })
+
+  it('works for 1-player, 2-player, 3-way tie, and all-zero games', () => {
+    const solo = podiumSteps([standing(1, 'Mai', 1, [900]), standing(2, 'Bo', 2, [0])])
+    expect(solo.map(step => step.place)).toEqual([1])
+    expect(podiumWinnerHeading(solo[0])).toBe('Mai wins!')
+
+    const threeWay = podiumSteps([standing(1, 'Mai', 1, [500]), standing(2, 'An', 1, [500]), standing(3, 'Bo', 1, [500])])
+    expect(podiumWinnerHeading(threeWay[0])).toBe('Mai, An and Bo win!')
+
+    expect(podiumSteps([standing(1, 'Mai', 1, [0]), standing(2, 'Bo', 1, [0])])).toEqual([])
+  })
+})
+
+describe('fastestOfGame', () => {
+  it('picks the quickest right answer across all played rounds and omits round number for 1-round games', () => {
+    const rounds = [
+      { roundNumber: 1, rows: [finished(1, 'Mai', 1, 900, 80_000)] },
+      { roundNumber: 2, rows: [finished(2, 'MinCutKing', 1, 950, 61_000), finished(1, 'Mai', 2, 800, 90_000)] },
+    ]
+    expect(fastestOfGame(rounds, 2)?.sentence).toBe('MinCutKing was the fastest: 1:01 in round 2')
+    expect(fastestOfGame([rounds[0]], 1)?.sentence).toBe('Mai was the fastest: 1:20')
+    expect(fastestOfGame([{ roundNumber: 1, rows: [{ ...player(1, 'Mai'), rank: 1, status: 'TIMEOUT', points: 0, wrongFinalAnswers: 0 }] }], 1)).toBeNull()
+  })
+})
+
+describe('player phone helpers', () => {
+  it('formats ordinals including teens and 20s', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 25].map(ordinal)).toEqual([
+      '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '25th',
+    ])
+  })
+
+  it('finds my standing, hides places when all are 0, and builds headings', () => {
+    const scored = [standing(1, 'Mai', 1, [900]), standing(2, 'Alex', 2, [700]), standing(3, 'Nora', 3, [500])]
+    expect(myStanding(scored, 3)).toEqual({ place: 3, totalPoints: 500 })
+    expect(myStanding(scored, 99)).toBeNull()
+    expect(myPlaceHeading(3, false)).toBe("You're in 3rd place")
+    expect(myPlaceHeading(1, true)).toBe('You finished 1st!')
+    expect(myPlaceHeading(4, true)).toBe('You finished 4th')
+
+    const zeroes = [standing(1, 'Mai', 1, [0]), standing(2, 'Alex', 1, [0])]
+    expect(myStanding(zeroes, 2)).toEqual({ place: null, totalPoints: 0 })
+    expect(myPlaceHeading(null, false)).toBe('No points yet')
+    expect(myPlaceHeading(null, true)).toBe('Nobody scored this time')
+  })
+
+  it('describes a solved or unsolved round outcome', () => {
+    expect(myRoundOutcome(finished(1, 'Mai', 2, 780, 132_000), 2)).toEqual({
+      solved: true,
+      text: '+780 points, solved in 2:12',
+    })
+    expect(myRoundOutcome({ ...player(1, 'Mai'), rank: 1, status: 'FINISHED', points: 500, wrongFinalAnswers: 0 }, 2)).toEqual({
+      solved: true,
+      text: '+500 points',
+    })
+    expect(myRoundOutcome({ ...player(1, 'Mai'), rank: 2, status: 'TIMEOUT', points: 0, wrongFinalAnswers: 1 }, 2)).toEqual({
+      solved: false,
+      text: "You didn't solve round 2",
+    })
+    expect(myRoundOutcome(undefined, 2)).toEqual({
+      solved: false,
+      text: "You didn't solve round 2",
+    })
   })
 })

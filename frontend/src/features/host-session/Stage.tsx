@@ -15,10 +15,11 @@ export function Stage({ className, children }: { className?: string; children: R
 }
 
 /** A button on the stage. The stage's one main action is solid; the others are outlined. */
-export function StageButton({ main = false, className, ...props }: Omit<ComponentProps<typeof Button>, 'variant'> & { main?: boolean }) {
+export function StageButton({ main = false, className, asChild, ...props }: Omit<ComponentProps<typeof Button>, 'variant'> & { main?: boolean }) {
   return (
     <Button
-      type="button"
+      type={asChild ? undefined : 'button'}
+      asChild={asChild}
       variant="ghost"
       className={cn(
         'transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] focus-visible:border-stage-foreground focus-visible:ring-stage-foreground/60',

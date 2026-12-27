@@ -110,6 +110,10 @@ const names = () => within(screen.getByRole('table', { name: 'Ranking' })).getAl
 const news = () => screen.getByRole('status', { name: 'News' })
 
 afterEach(() => {
+  localStorage.removeItem('mfr-lobby-music')
+  localStorage.removeItem('mfr-lobby-volume')
+  localStorage.removeItem('mfr-sfx')
+  localStorage.removeItem('mfr-sfx-volume')
   vi.restoreAllMocks()
 })
 
@@ -146,6 +150,43 @@ describe('the host page while a round runs', () => {
 
     const table = await screen.findByRole('table', { name: 'Ranking' })
     expect(within(table).getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Place', 'Player', 'Round 1'])
+  })
+
+  it('hides previous rounds and cumulative totals on the final round of a multi-round game', async () => {
+    const now = Date.now()
+    const finalGame: GameSessionResponse = {
+      ...baseSession,
+      state: 'IN_ROUND',
+      serverTime: new Date(now).toISOString(),
+      rounds: [
+        { roundNumber: 1, timeLimitMinutes: 8, problemId: 1, state: 'ENDED', endReason: 'TIME_UP' },
+        { roundNumber: 2, timeLimitMinutes: 10, problemId: 2, state: 'ENDED', endReason: 'TIME_UP' },
+        {
+          roundNumber: 3, timeLimitMinutes: 10, problemId: 3, state: 'ACTIVE',
+          startedAt: new Date(now - 120_000).toISOString(), deadlineAt: new Date(now + 480_000).toISOString(),
+        },
+      ],
+    }
+    serveRound({
+      game: finalGame,
+      board: () => HttpResponse.json({
+        sessionId: 10,
+        roundNumber: 3,
+        rows: [finished(1, 'Mai', 790, 120_000), racing(2, 'Bo'), racing(3, 'An')],
+        // Even if standings put Bo ahead overall, the live board freezes to Round 3 only.
+        standings: [standing(2, 'Bo', 1, 900, 900), standing(1, 'Mai', 2, 100, 100), standing(3, 'An', 3, 500, 0)],
+      }),
+    })
+    openRound()
+
+    const table = await screen.findByRole('table', { name: 'Ranking' })
+    expect(screen.getByText('Final round · Totals hidden')).toBeInTheDocument()
+    expect(within(table).getAllByRole('columnheader').map(header => header.textContent)).toEqual(['Place', 'Player', 'Round 3'])
+    expect(ranking()).toEqual([
+      ['1', 'Mai', '2:00 790'],
+      ['2', 'Bo', 'Solving'],
+      ['2', 'An, disconnected', 'Solving'],
+    ])
   })
 
   it('moves players as they finish, without asking the server again', async () => {
@@ -373,6 +414,33 @@ describe('the host page while a round runs', () => {
 
       expect(await screen.findByRole('alertdialog', { name: 'End round 2 now?' }))
         .toHaveTextContent('Everyone gets 0 points for this round.')
+    })
+  })
+
+  describe('live round audio', () => {
+    it('plays answer_right and answer_wrong SFX only for newly arrived answers when Sound effects is on, even with Music off', async () => {
+      localStorage.setItem('mfr-lobby-music', 'off')
+      localStorage.setItem('mfr-sfx', 'on')
+      const playedSrcs: string[] = []
+      vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLAudioElement) {
+        playedSrcs.push(this.src)
+        return Promise.resolve()
+      })
+      vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
+
+      serveRound()
+      const live = openRound()
+      await screen.findByRole('table', { name: 'Ranking' })
+
+      // With Music off, opening mid-round plays neither round_loop nor pre-existing answer SFX.
+      await act(() => new Promise(resolve => setTimeout(resolve, 20)))
+      expect(playedSrcs).toEqual([])
+
+      act(() => live.emitEvent(scoreboardChanged(maiFinished)))
+      await waitFor(() => expect(playedSrcs.some(src => src.endsWith('/sound/sfx/answer_right.mp3'))).toBe(true))
+
+      act(() => live.emitEvent(scoreboardChanged(anWrong)))
+      await waitFor(() => expect(playedSrcs.some(src => src.endsWith('/sound/sfx/answer_wrong.mp3'))).toBe(true))
     })
   })
 })

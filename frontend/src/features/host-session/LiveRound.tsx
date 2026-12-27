@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type Mou
 import { Network, Square, WifiOff } from 'lucide-react'
 import type { HostLobbyPlayerResponse, ScoreboardResponse, SessionRoundResponse } from '@/api/generated/models'
 import { Skeleton } from '@/components/ui/skeleton'
-import { liveBoard, type BoardRow } from '@/features/results/board'
+import { liveBoard, roundOnlyLiveBoard, type BoardRow } from '@/features/results/board'
 import { RankingTable } from '@/features/results/RankingTable'
 import { formatTimer } from '@/lib/serverClock'
 import { cn } from '@/lib/utils'
@@ -25,7 +25,7 @@ const LAST_SECONDS = 60
  * The host's big screen while a round runs (FR-096 to FR-098): the time left on top, and under it
  * the game's ranking, which changes with every finish. The page may be longer than the screen.
  */
-export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, onEndRound }: {
+export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, onAnswerSound, onEndRound }: {
   round: SessionRoundResponse
   /** Every round of the game, in order. */
   rounds: SessionRoundResponse[]
@@ -33,6 +33,8 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
   board: Board
   secondsLeft: number
   nowMs: number
+  /** Plays right/wrong answer SFX for newly arrived answers when host sound is enabled. */
+  onAnswerSound?: (answer: 'right' | 'wrong') => void
   onEndRound: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   const { roundNumber } = round
@@ -42,8 +44,21 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
   const timerInView = useInView(timerRef)
 
   const roundNumbers = useMemo(() => rounds.map(each => each.roundNumber), [rounds])
-  const rows = useMemo(() => board.data && liveBoard(board.data, roundNumbers), [board.data, roundNumbers])
+  const isFinalRoundFreeze = roundNumbers.length > 1 && roundNumber === Math.max(...roundNumbers)
+  const shownRoundNumbers = useMemo(() => (isFinalRoundFreeze ? [roundNumber] : roundNumbers), [isFinalRoundFreeze, roundNumber, roundNumbers])
+  const rows = useMemo(
+    () => board.data && (isFinalRoundFreeze ? roundOnlyLiveBoard(board.data) : liveBoard(board.data, shownRoundNumbers)),
+    [board.data, isFinalRoundFreeze, shownRoundNumbers],
+  )
   const { answers, changes } = useBoardNews(rows, nowMs)
+  const heardAnswersRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    for (const item of answers) {
+      if (heardAnswersRef.current.has(item.id)) continue
+      heardAnswersRef.current.add(item.id)
+      onAnswerSound?.(item.answer)
+    }
+  }, [answers, onAnswerSound])
   // A new order waits for a transition, in which the rows slide to their places. Anything else shows at once.
   const earlierRows = useDeferredValue(rows)
   const shownRows = rows && earlierRows && !sameOrder(rows, earlierRows) ? earlierRows : rows
@@ -62,7 +77,14 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
     <Stage className="gap-4 pt-4 pb-28">
       <div className="grid justify-items-center gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-end lg:gap-8">
         <div className="grid justify-items-center gap-1 lg:justify-items-start lg:gap-2 lg:justify-self-start">
-          <h1 className="text-2xl font-bold tracking-tight lg:text-5xl">Round {roundNumber}</h1>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+            <h1 className="text-2xl font-bold tracking-tight lg:text-5xl">Round {roundNumber}</h1>
+            {isFinalRoundFreeze ? (
+              <span className="rounded-full border border-stage-line/45 bg-stage-surface px-3 py-0.5 font-mono text-xs font-semibold tracking-wider text-stage-gold uppercase">
+                Final round · Totals hidden
+              </span>
+            ) : null}
+          </div>
           {board.data ? <PlayerCounts board={board.data} disconnected={disconnected.size} /> : null}
         </div>
         <p
@@ -129,7 +151,7 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
       ) : null}
 
       {shownRows ? (
-        <RankingTable rows={shownRows} roundNumbers={roundNumbers} currentRound={roundNumber} disconnected={disconnected} changes={changes} />
+        <RankingTable rows={shownRows} roundNumbers={shownRoundNumbers} currentRound={roundNumber} disconnected={disconnected} changes={changes} />
       ) : board.isError ? (
         <StageLoadError message="The ranking couldn't be loaded." retrying={board.isFetching} onRetry={() => void board.refetch()} />
       ) : (

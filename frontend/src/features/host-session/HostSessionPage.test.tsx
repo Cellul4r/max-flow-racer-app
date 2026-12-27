@@ -12,6 +12,8 @@ afterEach(() => {
   vi.restoreAllMocks()
   localStorage.removeItem('mfr-lobby-volume')
   localStorage.removeItem('mfr-lobby-music')
+  localStorage.removeItem('mfr-sfx')
+  localStorage.removeItem('mfr-sfx-volume')
 })
 
 describe('HostSessionPage', () => {
@@ -75,7 +77,7 @@ describe('HostSessionPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('toggles lobby music on and off from the projector header and hides it once round 1 starts', async () => {
+  it('toggles lobby music independently inside Sound settings and stops lobby track once round 1 starts', async () => {
     const startedAt = new Date(Date.now() + 5_000).toISOString()
     const deadlineAt = new Date(Date.now() + 485_000).toISOString()
     const startedSession: GameSessionResponse = {
@@ -98,44 +100,62 @@ describe('HostSessionPage', () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
     const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
 
-    const musicOff = await screen.findByRole('button', { name: 'Turn lobby music on' })
-    expect(musicOff).toHaveAttribute('aria-pressed', 'false')
+    await user.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    const musicSwitch = screen.getByRole('switch', { name: 'Music' })
+    const sfxSwitch = screen.getByRole('switch', { name: 'Sound effects' })
+    expect(musicSwitch).not.toBeChecked()
+    expect(sfxSwitch).not.toBeChecked()
 
-    await user.click(musicOff)
-    const musicOn = screen.getByRole('button', { name: 'Turn lobby music off' })
-    expect(musicOn).toHaveAttribute('aria-pressed', 'true')
+    await user.click(musicSwitch)
+    expect(musicSwitch).toBeChecked()
+    expect(sfxSwitch).not.toBeChecked()
     expect(play).toHaveBeenCalledTimes(1)
     expect(pause).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Start round 1' }))
     expect(await screen.findByText('Round 1 starts in')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /lobby music/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sound settings' })).toBeInTheDocument()
     expect(pause).toHaveBeenCalled()
   })
 
-  it('lets the host change the music volume, and remembers it', async () => {
+  it('lets the host change music and sound effects volumes separately, and Mute all turns both off', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
     serveSession(baseSession)
     const { unmount } = renderLobby()
 
-    const turnOn = await screen.findByRole('button', { name: 'Turn lobby music on' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
     expect(screen.queryByRole('slider', { name: 'Music volume' })).not.toBeInTheDocument()
-    await userEvent.click(turnOn)
-    const slider = screen.getByRole('slider', { name: 'Music volume' })
-    expect(slider).toHaveValue('35')
+    expect(screen.queryByRole('slider', { name: 'Sound effects volume' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mute all' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Music' }))
+    const musicSlider = screen.getByRole('slider', { name: 'Music volume' })
+    expect(musicSlider).toHaveValue('35')
     const track = play.mock.contexts[0] as HTMLAudioElement
     expect(track.volume).toBeCloseTo(0.052, 3)
 
-    fireEvent.change(slider, { target: { value: '60' } })
-    expect(slider).toHaveValue('60')
-    expect(slider).toHaveAttribute('aria-valuetext', '60%')
+    fireEvent.change(musicSlider, { target: { value: '60' } })
+    expect(musicSlider).toHaveValue('60')
+    expect(musicSlider).toHaveAttribute('aria-valuetext', '60%')
     expect(track.volume).toBeCloseTo(0.087, 3)
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Sound effects' }))
+    const sfxSlider = screen.getByRole('slider', { name: 'Sound effects volume' })
+    expect(sfxSlider).toHaveValue('65')
+    fireEvent.change(sfxSlider, { target: { value: '80' } })
+    expect(sfxSlider).toHaveValue('80')
 
     unmount()
     renderLobby()
-    expect(await screen.findByRole('slider', { name: 'Music volume' })).toHaveValue('60')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveValue('60')
+    expect(screen.getByRole('slider', { name: 'Sound effects volume' })).toHaveValue('80')
     expect((play.mock.contexts.at(-1) as HTMLAudioElement).volume).toBeCloseTo(0.087, 3)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mute all' }))
+    expect(screen.getByRole('switch', { name: 'Music' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Sound effects' })).not.toBeChecked()
   })
 
   /** The lobby's music with a browser that plays sound, or refuses it until `allow()`. */
@@ -152,47 +172,65 @@ describe('HostSessionPage', () => {
     const { play } = serveMusic()
     serveSession(baseSession)
     let page = renderLobby()
-    await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Music' }))
     expect(play).toHaveBeenCalledTimes(1)
 
     page.unmount()
     page = renderLobby()
-    const turnOff = await screen.findByRole('button', { name: 'Turn lobby music off' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    expect(screen.getByRole('switch', { name: 'Music' })).toBeChecked()
     expect(play).toHaveBeenCalledTimes(2)
-    await userEvent.click(turnOff)
+    await userEvent.click(screen.getByRole('switch', { name: 'Music' }))
 
     page.unmount()
     renderLobby()
-    expect(await screen.findByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    expect(screen.getByRole('switch', { name: 'Music' })).not.toBeChecked()
     await userEvent.click(screen.getByText('Graph basics'))
     expect(play).toHaveBeenCalledTimes(2)
   })
 
   it.each([
     ['anywhere on the page', () => screen.getByText('Graph basics')],
-    ['on the music button', () => screen.getByRole('button', { name: 'Turn lobby music on' })],
+    ['on the Sound button', () => screen.getByRole('button', { name: 'Sound settings' })],
   ])('starts the music again at the first click %s when the browser blocks sound after a refresh', async (_, target) => {
     localStorage.setItem('mfr-lobby-music', 'on')
     const { play, allow } = serveMusic({ blocked: true })
     serveSession(baseSession)
     renderLobby()
-    // Nothing is heard yet, so the button doesn't claim it.
-    expect(await screen.findByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
+    expect(await screen.findByText('Graph basics')).toBeInTheDocument()
     expect(play).toHaveBeenCalledTimes(1)
 
     allow()
     await userEvent.click(target())
-    expect(await screen.findByRole('button', { name: 'Turn lobby music off' })).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2))
     expect(localStorage.getItem('mfr-lobby-music')).toBe('on')
   })
 
-  it('stays silent when the page is refreshed during a round', async () => {
-    localStorage.setItem('mfr-lobby-music', 'on')
-    const { play } = serveMusic()
+  it('plays round_loop during active rounds only when Music is on, independent of Sound effects', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
     serveSession(inRound())
-    renderLobby()
-    await userEvent.click(await screen.findByRole('heading', { name: 'Round 1' }))
+    const { unmount } = renderLobby()
+
+    expect(await screen.findByRole('heading', { name: 'Round 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sound settings' })).toBeInTheDocument()
     expect(play).not.toHaveBeenCalled()
+
+    unmount()
+    localStorage.setItem('mfr-lobby-music', 'on')
+    localStorage.setItem('mfr-sfx', 'off')
+    renderLobby()
+
+    expect(await screen.findByRole('heading', { name: 'Round 1' })).toBeInTheDocument()
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(1))
+    expect((play.mock.contexts[0] as HTMLAudioElement).src).toContain('/sound/music/round_loop.mp3')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sound settings' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Music' }))
+    expect(pause).toHaveBeenCalled()
+    expect(screen.getByRole('switch', { name: 'Music' })).not.toBeChecked()
   })
 
   it.each(['loud', '-5', '900', ''])('starts at the normal volume when the remembered one is "%s"', async stored => {
@@ -201,16 +239,18 @@ describe('HostSessionPage', () => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
     serveSession(baseSession)
     renderLobby()
-    await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Music' }))
     expect(screen.getByRole('slider', { name: 'Music volume' })).toHaveValue('35')
   })
 
-  it('turns the music button back off when the track cannot be played', async () => {
+  it('turns the music switch back off when the track cannot be played', async () => {
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new DOMException('No supported source', 'NotSupportedError'))
     serveSession(baseSession)
     renderLobby()
-    await userEvent.click(await screen.findByRole('button', { name: 'Turn lobby music on' }))
-    expect(await screen.findByRole('button', { name: 'Turn lobby music on' })).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(await screen.findByRole('button', { name: 'Sound settings' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Music' }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Music' })).not.toBeChecked())
   })
 
   it('renders joined players, marks disconnected players, and applies live STOMP events immediately', async () => {
@@ -529,6 +569,20 @@ describe('HostSessionPage', () => {
     server.use(
       http.get(`${testOrigin}/api/sessions/10`, () => HttpResponse.json(session)),
       http.get(`${testOrigin}/api/sessions/10/players`, () => HttpResponse.json(samplePlayers)),
+      http.get(`${testOrigin}/api/sessions/10/results`, () => HttpResponse.json({
+        sessionId: 10,
+        title: session.title,
+        state: 'FINISHED',
+        endedRounds: session.rounds.filter(round => round.state === 'ENDED').map(round => round.roundNumber),
+        standings: samplePlayers.map(player => ({
+          playerId: player.playerId,
+          nickname: player.nickname,
+          avatar: player.avatar,
+          rank: 1,
+          totalPoints: 0,
+          rounds: [],
+        })),
+      })),
     )
   }
 
@@ -713,7 +767,8 @@ describe('HostSessionPage', () => {
     expect(menuButton).toHaveAttribute('aria-expanded', 'false')
     await user.click(menuButton)
     const menu = screen.getByTestId('projector-menu')
-    expect(within(menu).getByRole('button', { name: 'Turn lobby music on' })).toBeInTheDocument()
+    expect(within(menu).getByRole('switch', { name: 'Music' })).toBeInTheDocument()
+    expect(within(menu).getByRole('switch', { name: 'Sound effects' })).toBeInTheDocument()
     expect(within(menu).getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
