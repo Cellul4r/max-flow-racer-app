@@ -1,7 +1,7 @@
 import type { GameSessionResponse } from '@/api/generated/models'
 import { difficultyLabel, modeLabel } from '@/features/host-games/format'
 
-export const LOBBY_CAPACITY = 25
+export const LOBBY_CAPACITY = 50
 
 /** 2 minutes of grace plus 5 of suspension (FR-109), as in the backend's HostAbsence. */
 export const HOST_AWAY_LIMIT_MINUTES = 7

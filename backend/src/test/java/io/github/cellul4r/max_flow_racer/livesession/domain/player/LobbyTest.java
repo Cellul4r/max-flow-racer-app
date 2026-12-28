@@ -16,16 +16,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
 
 /**
- * The one rule for who may join: only in LOBBY (FR-037), at most 25 racers for
- * now (FR-032's target is 100), and a nickname no active player has, ignoring
- * case.
+ * The one rule for who may join: only in LOBBY (FR-037), at most 50 racers for
+ * now (FR-032), and a nickname no active player has, ignoring case.
  */
 class LobbyTest {
     private static final long SESSION = 8;
 
     @Test
-    void theCurrentCapacityIs25Racers() {
-        assertEquals(25, Lobby.CAPACITY);
+    void theCurrentCapacityIs50Racers() {
+        assertEquals(50, Lobby.CAPACITY);
     }
 
     @Test
@@ -48,19 +47,19 @@ class LobbyTest {
     }
 
     @Test
-    void the25thPlayerMayJoin() {
-        var lobby = new Lobby(SESSION, SessionState.LOBBY, players(24));
+    void the50thPlayerMayJoin() {
+        var lobby = new Lobby(SESSION, SessionState.LOBBY, players(49));
 
-        // the 25th player is allowed to join
+        // the 50th player is allowed to join
         assertEquals(Optional.empty(), lobby.refusalFor(Nickname.of("Alex")));
     }
 
     @ParameterizedTest
-    @ValueSource(ints = { 25, 26 })
+    @ValueSource(ints = { 50, 51 })
     void aFullLobbyRefusesTheNextPlayer(int count) {
         var lobby = new Lobby(SESSION, SessionState.LOBBY, players(count));
 
-        // for the lobby no more players may join after 25 players
+        // for the lobby no more players may join after 50 players
         assertEquals(Optional.of(JoinRefusal.FULL), lobby.refusal());
         assertEquals(Optional.of(JoinRefusal.FULL), lobby.refusalFor(Nickname.of("Alex")));
     }
@@ -76,7 +75,7 @@ class LobbyTest {
 
     @Test
     void aStartedGameIsReportedBeforeAFullOne() {
-        var lobby = new Lobby(SESSION, SessionState.IN_ROUND, players(25));
+        var lobby = new Lobby(SESSION, SessionState.IN_ROUND, players(50));
 
         // for the lobby, the game having started is reported before the lobby being full
         assertEquals(Optional.of(JoinRefusal.ALREADY_STARTED), lobby.refusalFor(Nickname.of("Player 1")));
@@ -84,7 +83,7 @@ class LobbyTest {
 
     @Test
     void aFullLobbyIsReportedBeforeATakenNickname() {
-        var lobby = new Lobby(SESSION, SessionState.LOBBY, players(25));
+        var lobby = new Lobby(SESSION, SessionState.LOBBY, players(50));
 
         // for the lobby, the lobby being full is reported before a nickname being taken
         assertEquals(Optional.of(JoinRefusal.FULL), lobby.refusalFor(Nickname.of("Player 1")));
@@ -95,7 +94,7 @@ class LobbyTest {
         // the frontend shows these sentences as they are
         assertEquals("This game has already started, so new players can't join.",
                 JoinRefusal.ALREADY_STARTED.message());
-        assertEquals("This game is full. It already has 25 players.", JoinRefusal.FULL.message());
+        assertEquals("This game is full. It already has 50 players.", JoinRefusal.FULL.message());
         assertEquals("Someone in this game already has that nickname. Try another one.",
                 JoinRefusal.NICKNAME_TAKEN.message());
     }

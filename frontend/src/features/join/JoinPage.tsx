@@ -31,7 +31,7 @@ export default function JoinPage() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="lobby-grid flex min-h-dvh flex-col">
       <title>Join a game · MaxFlow Racer</title>
       <SiteHeader homeTo="/" />
       <main className="mx-auto grid w-full max-w-[440px] flex-1 content-start gap-6 px-4 py-8 sm:content-center sm:pb-[12vh]">
@@ -43,7 +43,7 @@ export default function JoinPage() {
           <p role="status" className="rounded-lg border bg-accent px-4 py-3 text-sm font-medium text-accent-foreground">{notice}</p>
         ) : null}
         {step === 'pin' ? <ReturnToGame /> : null}
-        <div className="rounded-2xl border bg-card p-5 sm:p-6">
+        <div className="rounded-2xl border bg-card p-5 shadow-[0_12px_32px_-16px_var(--shadow-dialog)] sm:p-6">
           {step === 'pin' ? (
             <PinForm
               pin={pin}

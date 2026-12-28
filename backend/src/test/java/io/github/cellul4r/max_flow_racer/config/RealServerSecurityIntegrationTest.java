@@ -58,8 +58,10 @@ class RealServerSecurityIntegrationTest extends PostgresContainerTest {
     @Test
     void typingAHostsNumberOpensNoLiveConnection() throws Exception {
         Game game = steps.launch(1);
+        StompHeaders connect = LiveTestClient.saying("host");
+        connect.add("X-Owner-Id", String.valueOf(game.host()));
 
-        var connection = live.asHost(game.host());
+        var connection = live.connect(new WebSocketHttpHeaders(), connect);
 
         assertFalse(connection.isOpen());
         assertEquals("Please log in first.", connection.nextError());

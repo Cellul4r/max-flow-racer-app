@@ -199,6 +199,17 @@ describe('saveErrorToForm', () => {
     },
   )
 
+  it('says how long to wait after saving too often', () => {
+    const message = 'You did this very often. Please try again in 1 minute.'
+
+    expect(saveErrorToForm(new ApiError(429, { message }))).toEqual({ fieldErrors: [], formError: message })
+  })
+
+  it('has its own words when something in front of the server refuses without a sentence', () => {
+    expect(saveErrorToForm(new ApiError(429, '<html>Too Many Requests</html>')).formError)
+      .toBe("The game couldn't be saved. Try again.")
+  })
+
   it('turns a refusal that names no field into one message for the form', () => {
     expect(saveErrorToForm(badRequest())).toEqual({
       fieldErrors: [],

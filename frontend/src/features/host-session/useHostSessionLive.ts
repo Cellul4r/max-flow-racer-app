@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   getGetGameSessionQueryKey,
@@ -24,11 +24,23 @@ export type LiveClientFactory = (options: CreateHostLiveClientOptions) => LiveCl
  * Follows the subscribe-before-fetch contract in `docs/api/live-events.md`: subscribes first,
  * then refetches on every connect/reconnect so no events are missed in the gap.
  */
+export type UseHostSessionLiveOptions = {
+  onAuthLost?: () => void
+  reconnectKey?: number
+}
+
 export function useHostSessionLive(
   sessionId: number,
   enabled: boolean,
   connectLive: LiveClientFactory = createHostLiveClient,
+  options?: UseHostSessionLiveOptions,
 ) {
+  const optionsRef = useRef(options)
+
+  useEffect(() => {
+    optionsRef.current = options
+  }, [options])
+
   const queryClient = useQueryClient()
   const [connection, setConnection] = useState<LiveConnection>({ state: 'connecting' })
   const [liveClock, setLiveClock] = useState<{ offsetMs: number; atMs: number } | null>(null)
@@ -105,6 +117,7 @@ export function useHostSessionLive(
 
     const handle = connectLive({
       sessionId,
+      onAuthLost: () => optionsRef.current?.onAuthLost?.(),
       onConnectionStateChange: setConnection,
       onConnected: () => {
         void queryClient.invalidateQueries({ queryKey: getGetGameSessionQueryKey(sessionId) })
@@ -120,7 +133,7 @@ export function useHostSessionLive(
     return () => {
       void handle.deactivate()
     }
-  }, [connectLive, enabled, queryClient, sessionId])
+  }, [connectLive, enabled, options?.reconnectKey, queryClient, sessionId])
 
   return {
     sessionQuery,

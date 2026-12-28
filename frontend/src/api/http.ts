@@ -12,27 +12,39 @@ export class ApiError<T = unknown> extends Error {
 
 export type ErrorType<T> = ApiError<T>
 
-const OWNER_HEADER = 'X-Owner-Id'
+type HostUnauthorizedHandler = () => Promise<boolean>
 
-/** Temporary host identity read until HOST-AUTH replaces it. Shared by HTTP and STOMP CONNECT. */
-export function getDevOwnerId(): string {
-  return import.meta.env.VITE_DEV_OWNER_ID || '1'
+let hostUnauthorizedHandler: HostUnauthorizedHandler | null = null
+
+const PROTECTED_HOST_PATH =
+  /^\/api\/(?:game-configurations|sessions|problems|login\/extend|accounts\/me\/password|accounts\/me\/confirmation-email|accounts\/me\/email)(?:[/?]|$)/
+
+/** Returns whether an API path belongs to a protected host action that should pause for re-login on 401. */
+export function isProtectedHostPath(path: string): boolean {
+  return PROTECTED_HOST_PATH.test(path)
 }
 
-/**
- * Adds the temporary host identity the backend reads until HOST-AUTH replaces it.
- * This is not authentication: any browser can claim any owner ID.
- */
-function withOwner(init: RequestInit['headers']): Headers {
-  const headers = new Headers(init)
-  if (!headers.has(OWNER_HEADER)) headers.set(OWNER_HEADER, getDevOwnerId())
-  return headers
+/** Registers the active host re-authentication handler; returns an unregister callback. */
+export function registerHostUnauthorizedHandler(handler: HostUnauthorizedHandler): () => void {
+  hostUnauthorizedHandler = handler
+  return () => {
+    if (hostUnauthorizedHandler === handler) {
+      hostUnauthorizedHandler = null
+    }
+  }
 }
 
-/** Transport for Orval output. It never retries mutations or treats HTTP failures as success. */
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function executeApiFetch<T>(path: string, options: RequestInit, hasRetried: boolean): Promise<T> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
-  const response = await fetch(`${baseUrl}${path}`, { ...options, headers: withOwner(options.headers) })
+  const response = await fetch(`${baseUrl}${path}`, options)
+
+  if (response.status === 401 && !hasRetried && isProtectedHostPath(path) && hostUnauthorizedHandler) {
+    const recovered = await hostUnauthorizedHandler()
+    if (recovered) {
+      return executeApiFetch<T>(path, options, true)
+    }
+  }
+
   const text = await response.text()
   let body: unknown = undefined
 
@@ -51,4 +63,9 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   if (!response.ok) throw new ApiError(response.status, body)
   return body as T
+}
+
+/** Transport for Orval output. It never retries mutations or treats HTTP failures as success. */
+export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return executeApiFetch<T>(path, options, false)
 }

@@ -50,8 +50,7 @@ import jakarta.servlet.http.Cookie;
  * opened late reads over HTTP. The background job is off in tests, so each
  * test runs its ticks itself and moves the stored times into the past.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveHostRecoveryIntegrationTest extends PostgresContainerTest {
@@ -163,7 +162,7 @@ class LiveHostRecoveryIntegrationTest extends PostgresContainerTest {
 
     /** Opens the host's live page and waits until the server counts them as present. */
     private Connection watchingHost(Game game) throws Exception {
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         host.listen(LiveTopics.host(game.id()));
         awaitHost(game, false);
         return host;

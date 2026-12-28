@@ -40,8 +40,7 @@ import jakarta.servlet.http.Cookie;
  * (FR-033, FR-038, FR-039, FR-044, FR-047, FR-081, FR-095). Players hear
  * the same events in the same order and never the host's own.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveWholeGameIntegrationTest extends PostgresContainerTest {
@@ -75,7 +74,7 @@ class LiveWholeGameIntegrationTest extends PostgresContainerTest {
     void aHostAndTwoPlayersHearAWholeGame() throws Exception {
         // The lobby: the host listens before anyone joins.
         Game game = steps.launch(2);
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostGame = host.listen(LiveTopics.game(game.id()));
         BlockingQueue<String> hostOnly = host.listen(LiveTopics.host(game.id()));
         Seat alex = steps.join(game, "Alex");

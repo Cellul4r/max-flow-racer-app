@@ -2476,8 +2476,8 @@
         {
           "id": "WEB-11",
           "title": "Scoreboard and results pages",
-          "status": "in_progress",
-          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except WEB-11a. After WEB-11a and the first part of WEB-11b, the rest waits for WEB-7 (owner, 2026-12-24). Built test-first, in the order the steps are listed: the end of the game on the big screen (WEB-11b, WEB-11d, WEB-11f), then the phones (WEB-11c, WEB-11e). The owner checks pictures and a clip of the podium before the phones start. The first version of WEB-11a looked like an admin dashboard, so it was designed again (owner, 2026-12-23). Shared tables and rules are in src/features/results/. The automated tests use fixtures, and WEB-11e checks a whole game on the real backend.",
+          "status": "done",
+          "description": "The host's live round page, the results after each round, and the final podium and ranking, on the endpoints and events of LS-4g and LS-6. Frontend only, except WEB-11a. After WEB-11a and the first part of WEB-11b, the rest waits for WEB-7 (owner, 2026-12-24). Built test-first, in the order the steps are listed: the end of the game on the big screen (WEB-11b, WEB-11d, WEB-11f), then the phones (WEB-11c, WEB-11e). Shared tables and rules are in src/features/results/. Automated suites use fixtures, and e2e/real-game.spec.ts checks a whole 2-round game on the real backend.",
           "steps": [
             {
               "id": "WEB-11a",
@@ -2512,8 +2512,8 @@
             {
               "id": "WEB-11b",
               "title": "Round results on the big screen",
-              "status": "in_progress",
-              "description": "What the host's page shows between rounds, and first after the last round (FR-046, FR-047, FR-099, FR-100). WEB-11a already shows how the round changed the game's top 5. Built: who was fastest, how many solved it, who leads, and moving on to the next round by itself. Still to do: the page after the last round, which shares RoundSummary's heading, fastest player and seconds, and lists the round in RankingTable with that round's column only.",
+              "status": "done",
+              "description": "What the host's page shows between rounds (2-stage This round -> Overall reveal from round 2 onward), and first after the last round in multi-round games (FR-046, FR-047, FR-099, FR-100).",
               "acceptanceCriteria": [
                 "The page names the fastest player with their time ('Mai was the fastest!', or 'Only Mai solved it!'), says how many players solved the round, and once the new order shows, who takes the lead or stays on top. If the round's results can't be loaded, the ranking still shows.",
                 "10 seconds after the ranking shows, the next round's countdown starts by itself, once. 'Pause' stops the seconds and 'Continue' goes on from there; 'Start round 3' starts at once, also while paused.",
@@ -2524,17 +2524,17 @@
                 "The podium comes at once, without this page, when only one round was played, and when the host ends the game between rounds, because the class has already seen that round."
               ],
               "files": [
-                "frontend/src/features/host-session/{RoundSummary, HostRoundStatusView, HostSessionPage}.tsx, useAutoStart.ts, frontend/src/lib/usePageVisible.ts, frontend/src/features/results/board.ts, frontend/src/features/player-lobby/PlayerLobbyPage.tsx"
+                "frontend/src/features/host-session/{RoundSummary, LastRoundSummary, HostRoundStatusView, HostSessionPage}.tsx, useAutoStart.ts, frontend/src/lib/usePageVisible.ts, frontend/src/features/results/board.ts, frontend/src/features/player-lobby/{AfterRounds, RoundResults, PlayerLobbyPage}.tsx"
               ],
               "tests": [
-                "BetweenRounds.test.tsx, PlayerLobbyPage.test.tsx, e2e/live-board.spec.ts (fixture-backed)"
+                "board.test.ts, BetweenRounds.test.tsx, RoundResults.test.tsx, PlayerLobbyPage.test.tsx, e2e/live-board.spec.ts, e2e/podium.spec.ts, e2e/player-results.spec.ts"
               ]
             },
             {
               "id": "WEB-11d",
               "title": "Podium and final ranking on the big screen",
-              "status": "todo",
-              "description": "What the host's page shows once the game is over: after the last round's page or instead of it, and for games that closed early (FR-047, FR-099, FR-108). The design pass of the end of the game: the podium is the one main thing on the cobalt stage, and its steps rise like flow filling a pipe. A pure function in results/board.ts turns the server's standings into steps, and a small hook shows the places one after the other. FR-047 is reworded: the podium also starts by itself. Skills: frontend-design, ui-ux-pro-max, and one modern-web-guidance guide on animation.",
+              "status": "done",
+              "description": "What the host's page shows once the game is over: after the last round's page or instead of it, and for games that closed early (FR-047, FR-099, FR-108). 3rd -> 2nd -> 1st steps rise like flow filling a pipe, with reduced-motion and refresh skipping straight to the finished podium.",
               "acceptanceCriteria": [
                 "'And the winners are…' stands over three empty steps. 3rd, 2nd and 1st place then rise one after the other, within about 9 seconds and without a click, each with avatar, name and total points. 1st place is the largest and gold, and the heading becomes 'Mai wins!'.",
                 "Tied players share a step ('Mai and An win!'), and a step without a player is left out: after two players in 1st place comes 3rd, as the server ranks them. Players with 0 points are never on it. It works with one or two players.",
@@ -2544,41 +2544,70 @@
                 "A game that closed by itself shows the reason and the ranking, without a podium. Without a played round, or if nobody has points, it shows only the reason.",
                 "If the ranking can't be loaded, the page says so with 'Try again', and the podium starts once it is there.",
                 "The podium fits without scrolling at 1920 x 1080 and 1280 x 720, also with 15-letter names and two players on a step. Everything works at 390px, passes the contrast checks in light and dark, and shows at once under reduced motion. Screen readers hear each place as it appears."
+              ],
+              "files": [
+                "frontend/src/features/results/{board.ts, RankingTable.tsx}",
+                "frontend/src/features/host-session/{PodiumView, Stage, HostRoundStatusView, HostSessionPage}.tsx, usePodiumReveal.ts",
+                "frontend/src/index.css (podium-rise, podium-player-in)"
+              ],
+              "tests": [
+                "board.test.ts, Podium.test.tsx, HostSessionPage.test.tsx, e2e/podium.spec.ts"
               ]
             },
             {
               "id": "WEB-11f",
               "title": "Podium extras",
-              "status": "todo",
-              "description": "The four extras the owner chose on 2026-12-24 (FR-099), on the finished podium of WEB-11d. No new package: the confetti is CSS, and the sound uses the lobby music's player and its remembered choice. 'Play again' launches the game's saved configuration (POST /api/sessions), as My games does. Everything except the sound itself can be built before the owner's two files are there.",
+              "status": "done",
+              "description": "Fastest-of-game spotlight, CSS+SVG flow-node confetti, drum roll -> cheer audio (plus live round music & SFX cues with Web Audio API fallbacks), and 'Play again' launching a fresh lobby from sourceConfigurationId (FR-099).",
               "acceptanceCriteria": [
                 "After the winner, the page names the fastest player of the whole game: 'MinCutKing was the fastest: 1:01 in round 2'. It is the quickest right answer of all played rounds; a game with one round leaves out 'in round 1'. The line is missing if a round's results can't be loaded, so it is never wrong.",
                 "Confetti falls once, for about 4 seconds, when 1st place appears: small nodes and arrowheads from the game's drawings, in the stage's colours. It blocks no click, adds no scrollbar, isn't read out, and doesn't show under reduced motion or after a refresh.",
                 "A drum roll plays from the start of the podium until 1st place appears, then a cheer, once. The header shows the sound button again on the last round's page and the podium. Leaving the page stops the sound. If a file is missing or the browser blocks sound, the podium goes on without it.",
                 "The owner chooses public/sound/podium/drum_roll.mp3 (it repeats, so any length works) and public/sound/podium/cheer.mp3 (3 to 8 seconds), both free to use here. They are downloaded only when the sound is on.",
                 "Every ended game offers 'Play again' and 'Back to My games'. 'Play again' opens a new lobby of the saved game as it is now, in the same tab, with a new PIN and nothing left of the old game, and can't be pressed twice. If the saved game was deleted, the page says 'This game is no longer in My games.'; after any other failure, \"The new lobby couldn't be opened. Try again.\""
+              ],
+              "files": [
+                "frontend/src/features/host-session/{PodiumConfetti, PlayAgainButton, PodiumView, ProjectorHeader, HostRoundStatusView, LiveRound, HostSessionPage}.tsx, {podiumSound, roundAudio, useLobbyMusic}.ts",
+                "frontend/src/index.css (confetti-fall)"
+              ],
+              "tests": [
+                "board.test.ts, Podium.test.tsx, roundAudio.test.ts, LiveRound.test.tsx, HostSessionPage.test.tsx, e2e/podium.spec.ts"
               ]
             },
             {
               "id": "WEB-11c",
               "title": "Round results on players' phones",
-              "status": "todo",
-              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in its own file, player-lobby/RoundResults.tsx, on the page player-lobby/AfterRounds.tsx, which has the 'Watch replay' buttons of WEB-7i.",
+              "status": "done",
+              "description": "What /lobby shows once a round has ended (FR-046, FR-082, FR-083), in player-lobby/RoundResults.tsx on player-lobby/AfterRounds.tsx alongside WatchReplay.",
               "acceptanceCriteria": [
                 "Between rounds the player's place in the game and total come first in large text ('You're in 3rd place'), then what the round gave them ('+780 points, solved in 2:12', or 'You didn't solve round 2'), then the full ranking with their line marked. They have about 10 seconds, so the first two fit on a 390px phone without scrolling, together with 'Round 3 starts soon'.",
                 "The round comes from ROUND_ENDED and, after a reload, from GET /api/seats/me/rounds/{n}/results; places and totals come from GET /api/seats/me/results. Results of another game played in the same tab are never shown. If they can't be loaded, the page still says that the round is over and the next one starts soon.",
                 "After the last round the phone shows only the player's own round, 'Look at the big screen for the winners' and a 'See final results' button: no place, total or ranking, so no phone gives away the winner."
+              ],
+              "files": [
+                "frontend/src/features/results/board.ts",
+                "frontend/src/features/player-lobby/{RoundResults, AfterRounds}.tsx, {resultsQuery, usePlayerLobbyLive}.ts"
+              ],
+              "tests": [
+                "board.test.ts, RoundResults.test.tsx, PlayerLobbyPage.test.tsx, e2e/player-results.spec.ts"
               ]
             },
             {
               "id": "WEB-11e",
               "title": "Final results on phones, and a whole game",
-              "status": "todo",
-              "description": "The player's final place and the full ranking (FR-047), then a check on the real backend and the docs.",
+              "status": "done",
+              "description": "The player's final place and the full ranking (FR-047), then a real-backend whole-game verification (e2e/real-game.spec.ts) and docs sync.",
               "acceptanceCriteria": [
                 "'See final results' shows the player's final place and total, then the full ranking with their line marked. The page keeps it after the seat stops working, until it is closed.",
                 "A game that closed by itself has no podium, so phones show the reason and the results at once; without a played round, only the reason.",
                 "A whole game with several players on the real backend, from the lobby to the podium, shows the same points on the big screen and on a phone. It is played in the browser, which WEB-7h makes possible; a temporary script may play some of the players over HTTP."
+              ],
+              "files": [
+                "frontend/src/features/player-lobby/{RoundResults, AfterRounds}.tsx",
+                "docs/requirements/functional-requirements.md, AGENTS.md, frontend/e2e/README.md"
+              ],
+              "tests": [
+                "RoundResults.test.tsx, e2e/player-results.spec.ts, e2e/real-game.spec.ts (real Spring Boot + PostgreSQL backend)"
               ]
             }
           ]
@@ -2586,37 +2615,63 @@
         {
           "id": "WEB-12",
           "title": "Register and login pages",
-          "status": "todo",
+          "status": "done",
           "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because hosting with a real login needs both. Google's button is WEB-12f, on the backend of HA-5. The wording and the look are agreed with the owner first.",
           "steps": [
             {
               "id": "WEB-12a",
               "title": "Register, log in, and log out",
-              "status": "todo",
-              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent. In development host 1 gets an email and password from .env.dev, so its games stay reachable, and then the shortcut and its setting go."
+              "status": "done",
+              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent. In development host 1 gets an email and password from .env.dev, so its games stay reachable, and then the shortcut and its setting go.",
+              "tests": [
+                "frontend/src/features/auth/authForms.test.ts",
+                "frontend/src/features/auth/LoginPage.test.tsx",
+                "frontend/src/features/auth/RegisterPage.test.tsx",
+                "frontend/src/features/auth/RequireHostAuth.test.tsx",
+                "frontend/e2e/auth.spec.ts",
+                "frontend/e2e/real-game.spec.ts",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/account/application/SeedDevHostUseCaseTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/account/infrastructure/persistence/JpaDevHostAccountAdapterTest.java"
+              ]
             },
             {
               "id": "WEB-12b",
               "title": "A login that ended while you worked",
-              "status": "todo",
-              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again. A host without a password (hasPassword is false) logs in with Google again in a new tab, so nothing they typed is lost."
+              "status": "done",
+              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again. A host without a password (hasPassword is false) logs in with Google again in a new tab, so nothing they typed is lost.",
+              "tests": [
+                "frontend/src/api/http.test.ts",
+                "frontend/src/api/live.test.ts",
+                "frontend/src/features/auth/HostSessionAuth.test.tsx",
+                "frontend/e2e/host-session-auth.spec.ts"
+              ]
             },
             {
               "id": "WEB-12c",
               "title": "Still here, and the warning before the end",
-              "status": "todo",
-              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice. For a host without a password it offers Google in a new tab."
+              "status": "done",
+              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice. For a host without a password it offers Google in a new tab.",
+              "tests": [
+                "frontend/src/features/auth/HostSessionAuth.test.tsx",
+                "frontend/src/features/auth/LoginExpiryNotice.test.tsx",
+                "frontend/e2e/host-session-auth.spec.ts"
+              ]
             },
             {
               "id": "WEB-12d",
               "title": "Change the password",
-              "status": "todo",
-              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out. When hasPassword is false it offers 'Choose a password' instead, which sends the link of 'Forgot password?'."
+              "status": "done",
+              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out. When hasPassword is false it offers 'Choose a password' instead, which sends the link of 'Forgot password?'.",
+              "tests": [
+                "frontend/src/features/auth/AccountPage.test.tsx",
+                "frontend/e2e/host-session-auth.spec.ts",
+                "frontend/e2e/navbar.spec.ts"
+              ]
             },
             {
               "id": "WEB-12e",
               "title": "Forgot password and confirming the email",
-              "status": "todo",
+              "status": "done",
               "description": "The pages that the links in emails open, on the backend of HA-6: /forgot-password, /new-password, and /confirm-email. The secret is the part of the link after the #.",
               "acceptanceCriteria": [
                 "'Forgot password?' on the login page leads to /forgot-password. After sending, it says the same for every address: if it has an account, an email is on its way.",
@@ -2625,12 +2680,20 @@
                 "A link that doesn't work any more says so and offers a new one.",
                 "The pages take the secret out of the address bar at once, and never save it or send it anywhere else.",
                 "While emailConfirmed is false, the host pages show a small reminder with the address, 'Send a new link', and a way to correct a mistyped address, which asks for the password. It never blocks anything and is not on the big screen of a game."
+              ],
+              "tests": [
+                "frontend/src/features/auth/LoginPage.test.tsx",
+                "frontend/src/features/auth/ForgotPasswordPage.test.tsx",
+                "frontend/src/features/auth/NewPasswordPage.test.tsx",
+                "frontend/src/features/auth/ConfirmEmailPage.test.tsx",
+                "frontend/src/features/auth/UnconfirmedEmailBanner.test.tsx",
+                "frontend/e2e/email-links.spec.ts"
               ]
             },
             {
               "id": "WEB-12f",
               "title": "Log in with Google",
-              "status": "todo",
+              "status": "done",
               "description": "The button on the login and register pages, on the backend of HA-5. It is a normal link to /api/login/google and not a request of the page.",
               "acceptanceCriteria": [
                 "The button shows only when GET /api/login/methods says google is true, and looks as Google's rules for the button ask.",
@@ -2639,6 +2702,11 @@
                 "/login?google=failed says \"Logging in with Google didn't work. Please try again.\" After cancelling (google=cancelled) the login page says nothing.",
                 "Some apps open links in a browser of their own, where Google refuses to log in. There the page says 'Open this page in your normal browser.'",
                 "Before the site goes online there is a public home page with links to a privacy policy and terms, on a domain of our own, because Google asks for them."
+              ],
+              "tests": [
+                "frontend/src/features/auth/LoginPage.test.tsx",
+                "frontend/src/features/auth/RegisterPage.test.tsx",
+                "frontend/e2e/auth.spec.ts"
               ]
             }
           ]
@@ -2685,7 +2753,7 @@
         "Forgot password comes last (owner, 2026-12-24). The Java backend writes the email and an outside email service delivers it over SMTP, so changing between Azure and Google Cloud changes settings and not code. No separate worker: the email goes out on its own few background threads, after the database work is committed and with a time limit, so a slow email service never holds a request, a database connection, or the round timer.",
         "Confirming the email (owner, 2026-12-26): a password account can log in, make games, and host before its email is confirmed. The page reminds the host until the link is clicked. Nothing is taken away and no account is deleted when they never do. Hosting must not wait for an email, because a school's mail system can hold it back.",
         "Links in emails (2026-12-26): only an address that is not confirmed yet can be corrected, with the password. A confirmed one decides who gets the link of 'Forgot password?', so changing it needs a feature of its own.",
-        "CSRF tokens stay in SEC-1 (WEB-SECURITY). Until then Spring Security's own CSRF check is switched off, because it would refuse every POST, also the players' joins.",
+        "Protection against other websites (CSRF) is SEC-1 (WEB-SECURITY), which checks where a request comes from. Spring Security's own CSRF check stays switched off, because it would refuse every POST without a token, also the players' joins.",
         "Working beside WEB-7 (owner, 2026-12-24): the backend is built on the branch dev, in the same folder as the frontend work, so each step must leave the running frontend working. The register and login pages are WEB-12, after WEB-7."
       ],
       "openQuestions": [
@@ -3063,7 +3131,7 @@
     {
       "id": "WEB-SECURITY",
       "title": "Web security hardening (CSRF, CORS, headers, rate limits)",
-      "status": "todo",
+      "status": "in_progress",
       "requirements": [],
       "relatedNonFunctionalRequirements": [
         "NFR-019",
@@ -3073,48 +3141,100 @@
         "NFR-025"
       ],
       "description": "Planned after LIVE-SESSION and HOST-AUTH (owner, 2026-12-03), once every cookie and endpoint exists. Until then the seat cookie uses SameSite=Strict and the host's cookie SameSite=Lax, which already block most cross-site requests, and development runs on one origin through the Vite proxy.",
-      "decisions": [],
-      "openQuestions": [
-        "Production hosting: whether the frontend and API share one origin on Azure, which decides how much CORS configuration is needed.",
-        "SEC-4: wrong passwords are not limited (owner, 2026-12-25). Should a visitor who tries hundreds of times be slowed down after all, without ever locking the account?"
+      "decisions": [
+        "SEC-1 checks where a request comes from (Sec-Fetch-Site) and needs no CSRF token (owner, 2026-12-26). MDN lists this as a primary defense beside tokens, and OWASP accepts it with a fallback for older browsers. The token that was planned first, Spring Security's XSRF-TOKEN cookie, would need a request before the first POST and a new token after each login and logout. SameSite cookies stay as the second lock; alone they trust every subdomain and port of our own address.",
+        "For the deployment: the proxy in front of the backend must pass on the Host header, or SEC-1 refuses older browsers.",
+        "The website and the API share one address (owner, 2026-12-27): nginx sends the pages and passes /api on to the backend, as Vite does in development. So the backend allows no other website (no CORS configuration), and VITE_API_BASE_URL stays empty. nginx itself comes with the deployment.",
+        "Wrong passwords stay unlimited for now (owner, 2026-12-27), as decided in HOST-AUTH on 2026-12-25.",
+        "SEC-4 fits 5 classes of 25 players that share one school's address at the same moment, and one setting raises that to 500 players for a system test. Bucket4j and Caffeine do the counting (owner, 2026-12-27).",
+        "What a player does is counted for the player and not for the address, or one fast player would stop the whole class. Avatar changes count together with the moves, because each one is sent live to the whole lobby. When a host is over a limit, My games, Play again and the editor show the server's sentence, which says how long to wait (owner, 2026-12-28).",
+        "A request may have at most 64 KB, about 16 times our largest one (a move on a Hard network, about 4 KB). If something needs more one day, such as uploading a picture, only that URL gets a larger number. One address may have 4 live connections open for each of its players (500), and a page must say who it is within 10 seconds (owner, 2026-12-28).",
+        "For the deployment: nginx gets the same 64 KB (client_max_body_size; its default is 1 MB) and keeps collecting a whole request before it passes it on (proxy_request_buffering, on by default). Then nobody can keep the backend busy by sending a small request very slowly.",
+        "For the deployment: nginx must replace X-Forwarded-For with only the address that it saw itself. Azure adds the real address at the right end of that header, but Spring's forward-headers-strategy=framework reads the left end, which a visitor can make up. Without this step the whole world is one visitor, and everyone is stopped together (SEC-4a)."
       ],
+      "openQuestions": [],
       "userStories": [],
       "tasks": [
         {
           "id": "SEC-1",
           "title": "CSRF protection",
-          "status": "todo",
-          "description": "Spring Security CSRF tokens for every state-changing request, since both the players' seat cookie and the host's session cookie are sent automatically: a readable XSRF-TOKEN cookie whose value the frontend sends back in an X-XSRF-TOKEN header, including on the WebSocket handshake and the STOMP CONNECT frame."
+          "status": "done",
+          "description": "Refuse every change that another website sends with a host's or player's cookies. OtherWebsitesFilter stands in front of every controller, where Spring Security's own check would be, and asks the browser's Sec-Fetch-Site header, or Origin in browsers from before 2023. Backend only: no token, no new cookie, and no change of the API or the pages.",
+          "acceptanceCriteria": [
+            "Every request that changes something answers 403 when another website sends it, also a subdomain or another port of our own address, before its controller is reached and also with a login. The test goes through every URL of the backend, so a new one is covered by itself.",
+            "Our own pages, the playground, joining, and the Google login work as before, in Chromium and Firefox. curl and other programs that are no browser do too.",
+            "Browsers from before 2023, which don't send Sec-Fetch-Site, are checked by Origin, which must be the address in Host.",
+            "Reading is always allowed, because links to us come from other websites. So a GET must never change anything.",
+            "The live connection opens with a GET and keeps Spring's own same-origin check (LS-6a)."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/OtherWebsitesFilter.java, SecurityConfiguration.java",
+            "backend/README.md, \"Another website can't press our buttons\""
+          ],
+          "tests": [
+            "OtherWebsitesFilterTest, SecurityIntegrationTest, GoogleLoginIntegrationTest (comes back from Google as another website)",
+            "By hand in Chromium and Firefox (2026-12-26): a form on another port of localhost ended a host's game without the filter, and gets 403 with it."
+          ]
         },
         {
           "id": "SEC-2",
-          "title": "CORS allowlist",
-          "status": "todo",
-          "description": "Allow only the configured frontend origin, with credentials, per environment; reject every other origin for HTTP and the WebSocket handshake."
+          "title": "No other website may read our answers (CORS)",
+          "status": "done",
+          "description": "Nothing to build, because the website and the API share one address (owner, 2026-12-27). A browser lets another website read an answer only when the server allows it with an Access-Control-Allow-Origin header, and our backend never sends one. A test goes through every URL, so that nobody allows it by accident later, for example with @CrossOrigin.",
+          "acceptanceCriteria": [
+            "No answer to another website carries an Access-Control-Allow-Origin header, also not the answer to the question that a browser asks before a change (OPTIONS). The test goes through every URL of the backend, so a new one is covered by itself.",
+            "The live connection refuses another website (LS-6a)."
+          ],
+          "files": [
+            "backend/README.md, \"Nor read our answers\"; frontend/README.md, \"HTTP configuration and generated code\""
+          ],
+          "tests": [
+            "SecurityIntegrationTest (noOtherWebsiteMayReadOurAnswers), LiveAccessIntegrationTest (anotherSitesPageCannotOpenALiveConnection)"
+          ]
         },
         {
           "id": "SEC-3",
           "title": "Cookie and response headers",
           "status": "todo",
-          "description": "Review the Secure, HttpOnly, SameSite, Path, and lifetime of every cookie; add Content-Security-Policy, HSTS, X-Content-Type-Options, and frame-ancestors; HTTPS and wss:// in production (NFR-022). The Content-Security-Policy must allow worker-src blob:, because the live connection's heartbeat runs in a worker made from a blob (WEB-9c)."
+          "description": "Small, and done together with the deployment (owner, 2026-12-26), because the web server that sends the pages (nginx in the current idea) must add the headers: Content-Security-Policy with frame-ancestors, HSTS, and X-Content-Type-Options. Spring Security adds some of them by default, but only to the API's answers. They are a second lock: React already shows typed text as text, and the cookies' SameSite already keeps a host logged out inside another site's page. HTTPS and wss:// in production (NFR-022).",
+          "acceptanceCriteria": [
+            "Every page and every API answer in production carries the headers.",
+            "The Content-Security-Policy allows scripts only from our own site, and worker-src blob:, because the live connection's heartbeat runs in a worker made from a blob (WEB-9c). The dark-mode script in index.html moves to its own file, so inline scripts stay forbidden.",
+            "A whole game, played in a real browser with the headers on, shows no blocked script, style, or connection.",
+            "The Secure, HttpOnly, SameSite, Path, and lifetime of every cookie are checked once more."
+          ]
         },
         {
           "id": "SEC-4",
           "title": "Rate limits",
-          "status": "todo",
-          "description": "How often one visitor may do something, so that nobody can spam the site, use up our emails, or make Azure expensive (owner, 2026-12-26; NFR-023). It must be done before the site goes online for real hosts. The exact numbers are agreed with the owner when it is planned.",
+          "status": "in_progress",
+          "description": "How often one visitor may do something, so that nobody can spam the site, use up our emails, or make Azure expensive (owner, 2026-12-26; NFR-023). It must be done before the site goes online for real hosts. The table of the numbers is in backend/README.md, \"How often is too often\", and in Limits. Built in the order: joining, emails and accounts, then playing and making games, then live connections and large requests (owner, 2026-12-27).",
           "acceptanceCriteria": [
             "A whole class shares one address on the school's Wi-Fi: 25 players who join, play, and lose their connection at the same moment are never stopped.",
             "Whoever is over a limit gets 429 with a friendly sentence and when to try again.",
             "A limit slows a visitor down and never locks an account, so nobody can lock out somebody else.",
-            "The counters can't fill the server's memory, however many addresses an attacker has."
+            "One player who is too fast doesn't slow down another one at the same address, and nothing of a refused action is saved.",
+            "The counters can't fill the server's memory, however many addresses an attacker has.",
+            "A request over 64 KB is refused before anybody reads it, also when it is no JSON and when nobody is logged in. The largest game that a host can save still fits."
+          ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/limits, shared/limits/Limit.java, shared/presentation/Visitor.java, account/infrastructure/email/LimitedAccountEmails.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/LiveConnectionLimits.java, LiveMessageLimit.java",
+            "backend/README.md, \"How often is too often\""
+          ],
+          "tests": [
+            "TooManyRequestsFilterTest, VisitorTest, CountersTest, LimitTest, LimitsConfigurationTest, LimitedAccountEmailsTest, RequestLimitsIntegrationTest (5 classes join at the same moment from one address; a move that came too fast is not saved and works a moment later), OpenApiContractTest (documentsThatSomeoneWhoAsksTooOftenHasToWait)",
+            "TooLargeRequestsFilterTest, TooLargeRequestsIntegrationTest, LiveConnectionLimitsTest, LiveMessageLimitTest, LiveLimitsIntegrationTest, LiveOpeningLimitIntegrationTest",
+            "By hand against a real server (2026-12-28): 125 players, and 500 with the setting, join from one address and nobody is stopped; a guesser is stopped after 125 (500) wrong game PINs, and of 30 new accounts 25 get their email. The join page shows the sentence in Chromium and Firefox.",
+            "By hand against a real server (2026-12-28, step 3): 125 players in 5 games, and 500 in 20 games with the setting, give one answer a second for 20 seconds from one address and nobody is stopped, while one player who sends 300 actions at once gets about 60 through. My games, the editor and the board show the sentence in Chromium and Firefox, and the typed move stays. With 500 players on one laptop half of the answers took 2 seconds, with and without the limits.",
+            "By hand against a real server (2026-12-28, step 4): five requests of 100 MB, sent without a login, stopped the old server (600 MB of memory) until somebody restarted it; now each gets 413 at once and nobody else notices. 125 players, and 500 with the setting, connect, lose the Wi-Fi, and connect again at the same moment. An attacker who opens 800 connections gets 500, which are closed after 10 seconds of silence, a flood of messages closes only its own connection, and two players beside them notice nothing. A whole game works in Chromium and Firefox."
           ],
           "steps": [
             {
               "id": "SEC-4a",
               "title": "Know the visitor",
-              "status": "todo",
-              "description": "Behind Azure's proxy every request seems to come from the same address. The backend learns the real one from the header that the proxy adds.",
+              "status": "in_progress",
+              "description": "Behind Azure's proxy every request seems to come from the same address. The backend learns the real one from the header that the proxy adds. Done (2026-12-27): counting by address, IPv6 networks as one visitor, and a made-up header that changes nothing (Visitor, Counters, TooManyRequestsFilter). Left for the deployment: the real address behind nginx.",
               "acceptanceCriteria": [
                 "Behind the proxy, two visitors count as two.",
                 "Nobody can choose their own address by sending the header themselves: only what our own proxy added counts.",
@@ -3124,25 +3244,26 @@
             {
               "id": "SEC-4b",
               "title": "Emails and passwords",
-              "status": "todo",
-              "description": "Registering and asking for links (HA-1, HA-6). Whether wrong passwords are slowed down too is an open question. Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5).",
+              "status": "done",
+              "description": "Registering and asking for links (HA-1, HA-6). Wrong passwords stay unlimited for now (owner, 2026-12-27). Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5). Agreed on 2026-12-27: registering and asking for links share 30 at once and then 30 an hour for each address, trips to Google 30 and then 2 a minute, and the whole site sends at most half of what the email service allows to new accounts and 3 of 10 to new passwords (LimitedAccountEmails).",
               "acceptanceCriteria": [
                 "A visitor who registers or asks for links again and again is stopped for a while.",
                 "The whole site sends at most a fixed number of emails an hour, below the limit of the email service, so nobody can use it up or cost us money. An email that says a password was changed still goes out.",
                 "Asking for a new password still answers the same for every address, so a limit doesn't tell who has an account.",
-                "The limit of Azure for a new domain is checked first: an answer in Microsoft's forum says about 100 emails an hour and 30 a minute.",
+                "The limit of Azure is checked first. Microsoft's documentation (2026-12-27) allows a domain of our own 100 emails an hour and 30 a minute at the start, and Azure's free domain only 10 an hour, which can't be raised. So it is a setting, MAIL_MOST_PER_HOUR.",
                 "Someone who opens /api/login/google again and again is stopped for a while, so the rows can't fill the database."
               ]
             },
             {
               "id": "SEC-4c",
               "title": "Everything else",
-              "status": "todo",
-              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests.",
+              "status": "done",
+              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests. Done (2026-12-27): game PINs, with 125 wrong ones at once and then 10 a minute for each address, and new seats. Done (2026-12-28): new networks for each address (250 at once, then 125 a minute), everything one player does (60 at once, then 3 a second), and for each host launching games (30, then 30 an hour) and saving them (60, then 60 an hour). Done (2026-12-28) as well: requests have at most 64 KB, and one address may open 500 live connections at once and then 500 a minute, and have 500 open; each connection must say who it is within 10 seconds and may send 30 messages at once and then 1 a second.",
               "acceptanceCriteria": [
                 "Someone who tries one game PIN after the other is stopped long before they find a game by luck.",
                 "Making networks nonstop is stopped, and the playground stays usable.",
-                "One visitor can't open hundreds of live connections or flood one with messages.",
+                "A host's limits follow the login and not the address, so they are the same on every device.",
+                "One visitor can't open thousands of live connections or flood one with messages, while 5 classes can lose the Wi-Fi and come back at the same moment.",
                 "A request that is far too large is refused before it is read."
               ]
             },

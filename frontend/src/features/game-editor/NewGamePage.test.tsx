@@ -6,10 +6,11 @@ import type { GameConfigurationRequest, GameConfigurationResponse } from '@/api/
 import { server } from '@/test/server'
 import { renderWithProviders, useTestApiOrigin } from '@/test/render'
 import App from '@/App'
-import { gamesUrl, previewsUrl, problemNumber, round, servePreviews } from './editorTestHelpers'
+import { gamesUrl, previewsUrl, problemNumber, round, serveLoggedInHost, servePreviews } from './editorTestHelpers'
 import { loadNewGamePage } from './load'
 
 function openNewGame() {
+  serveLoggedInHost()
   return renderWithProviders(<App />, { route: '/host/games/new' })
 }
 

@@ -403,7 +403,7 @@ class LobbyApiIntegrationTest extends PostgresContainerTest {
         mvc.perform(get("/api/join-codes/" + game.pin())).andExpect(status().isConflict());
         join(game.pin(), "Late")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("This game is full. It already has 25 players."));
+                .andExpect(jsonPath("$.message").value("This game is full. It already has 50 players."));
         assertEquals(Lobby.CAPACITY, activePlayers(game));
     }
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
 // Fixture-backed: page.route answers the API, so these check the editor in a real browser
@@ -14,6 +15,7 @@ const easyGraph = {
 
 /** Answers previews and saves; returns the bodies the editor sent to POST /api/game-configurations. */
 async function serveApi(page: Page) {
+  await mockHostLogin(page)
   const saved: unknown[] = []
   let previews = 0
   await page.route('**/api/problem-previews', async route => {

@@ -147,11 +147,13 @@ The E2E suite covers the introduction, host, join and player lobby pages with si
 
 ## HTTP configuration and generated code
 
-Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_BASE_URL` is a public build-time value, never a secret. Empty means the frontend origin. In development, leave it empty: the Vite dev server forwards `/api` to the backend at `http://localhost:8080` (start it first with `scripts/dev-backend.sh`), so the browser sees one origin and cookies such as the player's `mfr_seat` seat cookie are kept and sent without CORS. A separately hosted API requires backend CORS configuration for the frontend origin; this setup does not introduce an authentication or CORS policy.
+Copy `.env.local.example` to `.env.local` if configuration is needed. `VITE_API_BASE_URL` is a public build-time value, never a secret. Empty means the frontend origin. In development, leave it empty: the Vite dev server forwards `/api` to the backend at `http://localhost:8080` (start it first with `scripts/dev-backend.sh`), so the browser sees one origin and cookies such as the host's `__Host-mfr_login` cookie and the player's `mfr_seat` seat cookie are kept and sent without CORS. In production the site and the API share one address too, so leave it empty there as well: the backend lets no other website read its answers (see [Nor read our answers](../backend/README.md#nor-read-our-answers)).
 
-Until the login pages exist (WEB-12), `apiFetch` sends every request with the header `X-Owner-Id`, taken from `VITE_DEV_OWNER_ID` (empty or unset means `1`). Only a development backend (`scripts/dev-backend.sh`) accepts it, and then you are that host without a login. Any other server answers 401 on the host pages. See [Host 1 in development](../backend/README.md#host-1-in-development). To act as another host, set a different number in `.env.local` and restart the dev server.
+Host routes require a login cookie (`__Host-mfr_login`); in development you can register on `/register` or configure `DEV_HOST_EMAIL` and `DEV_HOST_PASSWORD` in root `.env.dev` to log in as host 1 (see [Host 1 in development](../backend/README.md#host-1-in-development)).
 
 `VITE_PUBLIC_JOIN_URL` is the site address the host lobby shows to players and puts in the QR code, for example `https://race.example.com`. Empty means the address the host page was opened at.
+
+`VITE_CONTACT_EMAIL` is an optional public contact email shown on `/privacy` and `/terms`. Empty omits the email address.
 
 Springdoc derives `openapi.json` from backend HTTP controllers and DTOs. Give new operations stable operation IDs and document success/error responses as each story introduces endpoints. WebSocket events need separate contracts.
 

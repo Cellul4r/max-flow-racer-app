@@ -32,4 +32,9 @@ public final class LiveAccessRefusedException extends RuntimeException {
     public static LiveAccessRefusedException serverOnly() {
         return new LiveAccessRefusedException("Live updates only go from the server to you.");
     }
+
+    /** Far more messages than our pages ever send (SEC-4). */
+    public static LiveAccessRefusedException tooManyMessages() {
+        return new LiveAccessRefusedException("Too many messages came from this page.");
+    }
 }

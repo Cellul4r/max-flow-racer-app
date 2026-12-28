@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { serveLive } from './live-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
@@ -66,6 +67,7 @@ type Stage = 'countdown' | 'ranking' | 'changes'
 
 /** Opens the host's page in round 2 of 3, or before or after it. */
 async function openHost(page: Page, players: Racer[], stage: Stage, secondsLeft = 320) {
+  await mockHostLogin(page)
   const now = Date.now()
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString()
   const round = (roundNumber: number, more: object) => ({ roundNumber, timeLimitMinutes: 10, problemId: roundNumber, ...more })
@@ -140,7 +142,7 @@ const TEXTS = 'h1, th, td, td span, th span, li, main p, button, [role=timer]'
 
 /** Colors fade when the theme changes. */
 const settled = (page: Page) =>
-  page.waitForFunction(() => document.getAnimations().every(animation => animation.playState === 'finished'))
+  page.waitForFunction(() => document.getAnimations().every(animation => animation.playState === 'finished' || animation.effect?.getTiming().iterations === Infinity))
 
 const names = (page: Page) => page.getByRole('table', { name: 'Ranking' }).getByRole('rowheader').allTextContents()
 
@@ -186,7 +188,7 @@ for (const { width, height, count } of [
     await shot('ranking-whole', true)
 
     // Further down the ranking, the time is still in view.
-    const pinned = page.locator('main [aria-hidden] > p')
+    const pinned = page.getByTestId('pinned-timer')
     await expect(pinned).toHaveCount(0)
     await page.getByRole('rowheader').last().scrollIntoViewIfNeeded()
     if (count === 25) {

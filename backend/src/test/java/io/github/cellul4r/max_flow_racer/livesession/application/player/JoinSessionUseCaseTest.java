@@ -252,14 +252,14 @@ class JoinSessionUseCaseTest {
     }
 
     @Test
-    void theTwentySixthPlayerIsRefused() {
+    void theFiftyFirstPlayerIsRefused() {
         for (int n = 1; n <= Lobby.CAPACITY; n++) {
             useCase.execute(PIN, "Player " + n, Optional.empty());
         }
 
         var error = assertThrows(JoinRefusedException.class, () -> useCase.execute(PIN, "Late", Optional.empty()));
 
-        assertEquals("This game is full. It already has 25 players.", error.getMessage());
+        assertEquals("This game is full. It already has 50 players.", error.getMessage());
         assertEquals(Lobby.CAPACITY, participants.everyone().size());
     }
 

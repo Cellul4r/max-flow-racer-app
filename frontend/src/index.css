@@ -2,12 +2,14 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -46,11 +48,22 @@
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     --color-stage: var(--stage);
+    --color-stage-chrome: var(--stage-chrome);
+    --color-stage-surface: var(--stage-surface);
     --color-stage-foreground: var(--stage-foreground);
     --color-stage-muted: var(--stage-muted);
     --color-stage-line: var(--stage-line);
     --color-stage-gold: var(--stage-gold);
     --color-stage-gold-foreground: var(--stage-gold-foreground);
+    --color-stage-flash-right: var(--stage-flash-right);
+    --color-stage-flash-wrong: var(--stage-flash-wrong);
+    --color-stage-flash-foreground: var(--stage-flash-foreground);
+    --color-rank-silver: var(--rank-silver);
+    --color-rank-silver-surface: var(--rank-silver-surface);
+    --color-rank-silver-foreground: var(--rank-silver-foreground);
+    --color-rank-bronze: var(--rank-bronze);
+    --color-rank-bronze-surface: var(--rank-bronze-surface);
+    --color-rank-bronze-foreground: var(--rank-bronze-foreground);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -123,11 +136,22 @@
   --shadow-dialog: #0f172a26;
   /* The host's big screen from the moment a round begins. */
   --stage: #1e40af;
+  --stage-chrome: #16308a;
+  --stage-surface: #1b399e;
   --stage-foreground: #ffffff;
   --stage-muted: #dbeafe;
   --stage-line: #7c9cf0;
   --stage-gold: #facc15;
   --stage-gold-foreground: #0f172a;
+  --stage-flash-right: #15803d;
+  --stage-flash-wrong: #b91c1c;
+  --stage-flash-foreground: #ffffff;
+  --rank-silver: #64748b;
+  --rank-silver-surface: #e2e8f0;
+  --rank-silver-foreground: #0f172a;
+  --rank-bronze: #b45309;
+  --rank-bronze-surface: #fef3c7;
+  --rank-bronze-foreground: #92400e;
 
   --card-foreground: var(--foreground);
   --popover: var(--surface-elevated);
@@ -194,11 +218,22 @@
   --shadow-soft: #00000026;
   --shadow-dialog: #00000066;
   --stage: #14264f;
+  --stage-chrome: #0d1b3b;
+  --stage-surface: #192e5f;
   --stage-foreground: #e8eef9;
   --stage-muted: #bfdbfe;
   --stage-line: #5a78b8;
   --stage-gold: #facc15;
   --stage-gold-foreground: #0f172a;
+  --stage-flash-right: #166534;
+  --stage-flash-wrong: #991b1b;
+  --stage-flash-foreground: #ffffff;
+  --rank-silver: #94a3b8;
+  --rank-silver-surface: #334155;
+  --rank-silver-foreground: #f8fafc;
+  --rank-bronze: #f59e0b;
+  --rank-bronze-surface: #451a03;
+  --rank-bronze-foreground: #fcd34d;
 }
 
 @layer base {
@@ -321,15 +356,48 @@ html:has([data-board-page]) {
   animation: eq-bar 680ms ease-in-out infinite;
 }
 
-/* A dot of flow travelling along the edge between two waiting avatars. */
+/* Subtle neutral blueprint dot-grid connecting /join and lobbies to the cobalt .stage-arena. */
+.lobby-grid {
+  background-image: radial-gradient(circle, rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.dark .lobby-grid {
+  background-image: radial-gradient(circle, rgba(232, 238, 249, 0.065) 1px, transparent 1px);
+}
+
+/* A dot of flow travelling along the edge between two waiting avatars using GPU transform. */
 @keyframes edge-flow {
-  0% { left: 0; opacity: 0; }
+  0% { transform: translateX(0); opacity: 0; }
   20%, 80% { opacity: 1; }
-  100% { left: calc(100% - 0.375rem); opacity: 0; }
+  100% { transform: translateX(calc(100% - 0.375rem)); opacity: 0; }
 }
 
 @utility animate-edge-flow {
   animation: edge-flow 1.8s ease-in-out infinite;
+}
+
+/* Playful spring squish-bounce when a player taps their own avatar in the waiting room. */
+@keyframes avatar-boop {
+  0% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.14, 0.88) rotate(-5deg); }
+  55% { transform: scale(0.94, 1.08) rotate(4deg); }
+  80% { transform: scale(1.03, 0.98) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@utility animate-avatar-boop {
+  animation: avatar-boop 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes boop-bubble {
+  0% { opacity: 0; transform: translateY(6px) scale(0.88); }
+  14%, 82% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.95); }
+}
+
+@utility animate-boop-bubble {
+  animation: boop-bubble 1900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /*
@@ -373,22 +441,150 @@ html:has([data-board-page]) {
   animation: network-flow 900ms linear infinite;
 }
 
+/* Subtle blueprint dot grid + overhead arena spotlight layered over opaque --stage. */
+.stage-arena {
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255, 255, 255, 0.09), transparent 70%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px;
+}
+
+.dark .stage-arena {
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(96, 165, 250, 0.12), transparent 70%),
+    radial-gradient(circle, rgba(191, 219, 254, 0.065) 1px, transparent 1px);
+}
+
+/* Dramatic broadcast countdown stamp + expanding ring pulse. */
+@keyframes countdown-punch {
+  0% { opacity: 0; transform: scale(1.26) translateY(-4px); }
+  65% { opacity: 1; transform: scale(0.97) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes countdown-ring {
+  0% { opacity: 0.45; transform: scale(0.75); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+@keyframes timer-tick {
+  0% { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
+@keyframes flow-pulse {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20%, 80% { opacity: 0.7; }
+  100% { transform: translateX(400%); opacity: 0; }
+}
+
+@keyframes row-enter {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes badge-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes hud-drop {
+  from { transform: translateY(-100%); }
+}
+
+@keyframes news-toast {
+  0% { opacity: 0; transform: translateY(1.25rem) scale(0.96); }
+  7%, 93% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(0.75rem) scale(0.97); }
+}
+
 /* A player's row when they give a final answer: a right one lifts, a wrong one shakes. */
 @keyframes answer-right {
-  40% { transform: scale(1.025); }
+  0% { transform: scale(1) translateY(0); }
+  35% { transform: scale(1.022) translateY(-2px); }
+  70% { transform: scale(0.996) translateY(0); }
+  100% { transform: scale(1) translateY(0); }
 }
 
 @keyframes answer-wrong {
-  15%, 55% { transform: translateX(-0.75rem); }
-  35%, 75% { transform: translateX(0.75rem); }
+  0%, 100% { transform: translateX(0); }
+  16% { transform: translateX(-0.75rem); }
+  32% { transform: translateX(0.6rem); }
+  48% { transform: translateX(-0.4rem); }
+  64% { transform: translateX(0.25rem); }
+  80% { transform: translateX(-0.12rem); }
+}
+
+@utility animate-countdown-punch {
+  animation: countdown-punch 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-countdown-ring {
+  animation: countdown-ring 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-timer-tick {
+  animation: timer-tick 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@utility animate-flow-pulse {
+  animation: flow-pulse 2.2s linear infinite;
+}
+
+@utility animate-row-enter {
+  animation: row-enter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--row-index, 0) * 32ms);
+}
+
+@utility animate-badge-pop {
+  animation: badge-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-hud-drop {
+  animation: hud-drop 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-news-toast {
+  animation: news-toast 4500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @utility animate-answer-right {
-  animation: answer-right 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: answer-right 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @utility animate-answer-wrong {
-  animation: answer-wrong 450ms ease-in-out;
+  animation: answer-wrong 480ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* Final podium steps rising like flow filling a pipe, followed by players & CSS confetti. */
+@keyframes podium-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes podium-player-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes confetti-fall {
+  0% { opacity: 0; transform: translate3d(0, -10vh, 0) rotate(0deg); }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0px), 108vh, 0) rotate(var(--spin, 540deg)); }
+}
+
+@utility animate-podium-rise {
+  transform-origin: bottom;
+  animation: podium-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-podium-player {
+  animation: podium-player-in 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+@utility animate-confetti-fall {
+  animation: confetti-fall var(--fall-ms, 3800ms) cubic-bezier(0.2, 0.7, 0.4, 1) var(--delay-ms, 0ms) forwards;
 }
 
 /*
@@ -401,12 +597,13 @@ html:has([data-board-page]) {
 }
 
 ::view-transition-group(.ranking-row) {
-  animation-duration: 800ms;
-  animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1);
+  animation-duration: 680ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 ::view-transition-group(.ranking-row-up) {
-  z-index: 1;
+  z-index: 2;
+  filter: drop-shadow(0 16px 24px rgba(11, 17, 32, 0.35));
 }
 
 /* A row that slides shows its new text at once: old and new fading through each other are hard to read. */

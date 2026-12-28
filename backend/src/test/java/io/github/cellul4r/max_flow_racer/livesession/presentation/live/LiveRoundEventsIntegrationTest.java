@@ -41,8 +41,7 @@ import jakarta.servlet.http.Cookie;
  * round with the final results (FR-047). The deadline job is off in tests,
  * so the TIME_UP case runs one of its ticks by hand.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveRoundEventsIntegrationTest extends PostgresContainerTest {
@@ -75,7 +74,7 @@ class LiveRoundEventsIntegrationTest extends PostgresContainerTest {
     void everyoneHearsTheCountdownWithTheTimesTheHostSees() throws Exception {
         Game game = steps.launch(2);
         Seat alex = steps.join(game, "Alex");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
         Connection alexTab = live.asPlayer(alex.cookie());
         BlockingQueue<String> alexHears = alexTab.listen(LiveTopics.game(game.id()));
@@ -141,7 +140,7 @@ class LiveRoundEventsIntegrationTest extends PostgresContainerTest {
     void theLastRoundRunningOutOfTimeIsHeardThenTheFinalResults() throws Exception {
         Game game = steps.launch(1);
         Seat alex = steps.join(game, "Alex");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
         steps.startRound(game, 1).andExpect(status().isOk());
         awaitEvent(hostHears, "COUNTDOWN_STARTED");

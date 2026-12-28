@@ -1,6 +1,7 @@
 import type { FieldPath } from 'react-hook-form'
 import { z } from 'zod'
 import { ApiError } from '@/api/http'
+import { tooOften } from '@/api/tooOften'
 import type {
   ApiErrorResponse,
   GameConfigurationRequest,
@@ -225,7 +226,9 @@ const ROUND_FIELD = /^rounds\[(\d+)\]\.(timeLimitMinutes|problem)$/
 export function saveErrorToForm(error: unknown): SaveErrors {
   if (error instanceof ApiError && error.status === 409) return { fieldErrors: [], formError: saveFailures.stale, stale: true }
   if (error instanceof ApiError && error.status === 404) return { fieldErrors: [], formError: saveFailures.gone }
-  if (!(error instanceof ApiError) || error.status !== 400) return { fieldErrors: [], formError: saveFailures.tryAgain }
+  if (!(error instanceof ApiError) || error.status !== 400) {
+    return { fieldErrors: [], formError: tooOften(error) ?? saveFailures.tryAgain }
+  }
 
   const violations = (error.body as Partial<ApiErrorResponse> | undefined)?.errors ?? []
   const fieldErrors: SaveErrors['fieldErrors'] = []

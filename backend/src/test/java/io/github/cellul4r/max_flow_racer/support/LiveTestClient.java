@@ -31,7 +31,6 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
 public final class LiveTestClient {
     public static final long WAIT_SECONDS = 5;
     private static final String SEAT_COOKIE = "mfr_seat";
-    private static final String OWNER_HEADER = "X-Owner-Id";
 
     private static final String PROBE = "probe";
 
@@ -50,11 +49,9 @@ public final class LiveTestClient {
         return playerPage(seatCookie(seatCookie));
     }
 
-    /** Opens a host page without a login, with the header that only a development host may send on CONNECT. */
-    public Connection asHost(Object ownerId) {
-        StompHeaders connect = saying("host");
-        connect.add(OWNER_HEADER, String.valueOf(ownerId));
-        return connect(new WebSocketHttpHeaders(), connect);
+    /** Opens a host page in a browser logged in as the game's host. */
+    public Connection asHost(LiveGameSteps.Game game) {
+        return hostPage(game.hostCookie());
     }
 
     /** Opens a host page in a browser with these cookies, each written as {@code name=value}. */

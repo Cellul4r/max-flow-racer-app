@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
 // Fixture-backed: page.route answers the API, so these check My games in a real browser
@@ -40,6 +41,7 @@ const games = Array.from({ length: 8 }, (_, index) => {
 })
 
 async function serveApi(page: Page) {
+  await mockHostLogin(page)
   await page.route('**/api/game-configurations', route => route.fulfill({ json: games }))
   await page.route('**/api/problems/*', route => {
     const id = Number(route.request().url().split('/').pop())

@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type Mou
 import { Network, Square, WifiOff } from 'lucide-react'
 import type { HostLobbyPlayerResponse, ScoreboardResponse, SessionRoundResponse } from '@/api/generated/models'
 import { Skeleton } from '@/components/ui/skeleton'
-import { liveBoard, type BoardRow } from '@/features/results/board'
+import { liveBoard, roundOnlyLiveBoard, type BoardRow } from '@/features/results/board'
 import { RankingTable } from '@/features/results/RankingTable'
 import { formatTimer } from '@/lib/serverClock'
 import { cn } from '@/lib/utils'
@@ -25,7 +25,7 @@ const LAST_SECONDS = 60
  * The host's big screen while a round runs (FR-096 to FR-098): the time left on top, and under it
  * the game's ranking, which changes with every finish. The page may be longer than the screen.
  */
-export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, onEndRound }: {
+export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, onAnswerSound, onEndRound }: {
   round: SessionRoundResponse
   /** Every round of the game, in order. */
   rounds: SessionRoundResponse[]
@@ -33,6 +33,8 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
   board: Board
   secondsLeft: number
   nowMs: number
+  /** Plays right/wrong answer SFX for newly arrived answers when host sound is enabled. */
+  onAnswerSound?: (answer: 'right' | 'wrong') => void
   onEndRound: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
   const { roundNumber } = round
@@ -42,8 +44,21 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
   const timerInView = useInView(timerRef)
 
   const roundNumbers = useMemo(() => rounds.map(each => each.roundNumber), [rounds])
-  const rows = useMemo(() => board.data && liveBoard(board.data, roundNumbers), [board.data, roundNumbers])
+  const isFinalRoundFreeze = roundNumbers.length > 1 && roundNumber === Math.max(...roundNumbers)
+  const shownRoundNumbers = useMemo(() => (isFinalRoundFreeze ? [roundNumber] : roundNumbers), [isFinalRoundFreeze, roundNumber, roundNumbers])
+  const rows = useMemo(
+    () => board.data && (isFinalRoundFreeze ? roundOnlyLiveBoard(board.data) : liveBoard(board.data, shownRoundNumbers)),
+    [board.data, isFinalRoundFreeze, shownRoundNumbers],
+  )
   const { answers, changes } = useBoardNews(rows, nowMs)
+  const heardAnswersRef = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    for (const item of answers) {
+      if (heardAnswersRef.current.has(item.id)) continue
+      heardAnswersRef.current.add(item.id)
+      onAnswerSound?.(item.answer)
+    }
+  }, [answers, onAnswerSound])
   // A new order waits for a transition, in which the rows slide to their places. Anything else shows at once.
   const earlierRows = useDeferredValue(rows)
   const shownRows = rows && earlierRows && !sameOrder(rows, earlierRows) ? earlierRows : rows
@@ -53,32 +68,34 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
   )
 
   const timeLeft = formatTimer(secondsLeft)
-  const timeColor = secondsLeft <= LAST_SECONDS && 'text-stage-gold'
+  const urgent = secondsLeft <= LAST_SECONDS
+  const timeColor = urgent && 'text-stage-gold'
+  const share = Math.min(1, Math.max(0, 1 - secondsLeft / (round.timeLimitMinutes * 60)))
+  const solvingCount = board.data?.rows.filter(row => row.status === 'RACING').length ?? 0
 
   return (
     <Stage className="gap-4 pt-4 pb-28">
-      {/* Keeps the time in view once the large timer has scrolled away. It takes no room, not even the gap
-          after it, so the timer stands exactly where the countdown was. */}
-      <div aria-hidden className="sticky top-14 z-10 -mb-4 h-0 sm:top-16">
-        {timerInView ? null : (
-          <p className="absolute inset-x-0 -top-px mx-auto w-fit rounded-b-2xl bg-foreground px-6 pt-2 pb-3 text-4xl leading-none font-bold text-background tabular-nums [view-transition-name:stage-timer] lg:text-6xl">
-            {timeLeft}
-          </p>
-        )}
-      </div>
-
       <div className="grid justify-items-center gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-end lg:gap-8">
         <div className="grid justify-items-center gap-1 lg:justify-items-start lg:gap-2 lg:justify-self-start">
-          <h1 className="text-2xl font-bold tracking-tight lg:text-5xl">Round {roundNumber}</h1>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 lg:justify-start">
+            <h1 className="text-2xl font-bold tracking-tight lg:text-5xl">Round {roundNumber}</h1>
+            {isFinalRoundFreeze ? (
+              <span className="rounded-full border border-stage-line/45 bg-stage-surface px-3 py-0.5 font-mono text-xs font-semibold tracking-wider text-stage-gold uppercase">
+                Final round · Totals hidden
+              </span>
+            ) : null}
+          </div>
           {board.data ? <PlayerCounts board={board.data} disconnected={disconnected.size} /> : null}
         </div>
         <p
           ref={timerRef}
           role="timer"
           data-testid="round-timer"
-          className={cn('text-[clamp(5rem,min(3rem+7.5vw,17dvh),12rem)] leading-[0.85] font-bold tracking-tight tabular-nums lg:self-start', timeColor)}
+          className={cn('font-mono text-[clamp(5rem,min(3rem+7.5vw,17dvh),12rem)] leading-[0.85] font-bold tracking-tight tabular-nums lg:self-start', timeColor)}
         >
-          {timeLeft}
+          {secondsLeft <= 10 && secondsLeft > 0 ? (
+            <span key={secondsLeft} className="inline-block motion-safe:animate-timer-tick">{timeLeft}</span>
+          ) : timeLeft}
         </p>
         <div className="flex flex-wrap justify-center gap-3 lg:justify-end lg:justify-self-end">
           <StageButton
@@ -96,7 +113,36 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
         </div>
       </div>
 
-      <TimeEdge share={1 - secondsLeft / (round.timeLimitMinutes * 60)} />
+      {/* Slim docked Broadcast HUD bar when the main timer scrolls out of view. */}
+      {timerInView ? null : (
+        <div
+          aria-hidden
+          className="fixed inset-x-0 top-14 z-10 border-b border-stage-line/40 bg-stage-chrome text-stage-foreground shadow-[0_12px_28px_-8px_rgba(11,17,32,0.45)] motion-safe:animate-hud-drop [view-transition-name:stage-timer] sm:top-16"
+        >
+          <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2 sm:px-8">
+            <p className="text-sm font-semibold tracking-tight text-stage-muted sm:text-base">
+              Round {roundNumber}
+            </p>
+            <p
+              data-testid="pinned-timer"
+              className={cn('font-mono text-2xl leading-none font-bold tabular-nums sm:text-3xl lg:text-4xl', timeColor || 'text-stage-foreground')}
+            >
+              {timeLeft}
+            </p>
+            <p className="justify-self-end font-mono text-xs font-medium text-stage-muted tabular-nums sm:text-sm">
+              {board.data ? `${board.data.rows.length - solvingCount}/${board.data.rows.length} finished` : null}
+            </p>
+          </div>
+          <div className="h-0.5 w-full bg-stage-line/35">
+            <div
+              className="h-full origin-left bg-stage-gold transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{ transform: `scaleX(${share})` }}
+            />
+          </div>
+        </div>
+      )}
+
+      <TimeEdge share={share} urgent={urgent} />
 
       {networkShown ? (
         <div id={networkId}>
@@ -105,7 +151,7 @@ export function LiveRound({ round, rounds, players, board, secondsLeft, nowMs, o
       ) : null}
 
       {shownRows ? (
-        <RankingTable rows={shownRows} roundNumbers={roundNumbers} currentRound={roundNumber} disconnected={disconnected} changes={changes} />
+        <RankingTable rows={shownRows} roundNumbers={shownRoundNumbers} currentRound={roundNumber} disconnected={disconnected} changes={changes} />
       ) : board.isError ? (
         <StageLoadError message="The ranking couldn't be loaded." retrying={board.isFetching} onRetry={() => void board.refetch()} />
       ) : (
@@ -131,7 +177,10 @@ function PlayerCounts({ board, disconnected }: { board: ScoreboardResponse; disc
   return (
     <div aria-live="polite">
       <ul aria-label="Players" className="flex flex-wrap items-center justify-center gap-x-5 text-lg text-stage-muted tabular-nums lg:justify-start lg:text-2xl">
-        <li>{solving} solving</li>
+        <li className="inline-flex items-center gap-2">
+          {solving > 0 ? <span aria-hidden className="size-2 rounded-full bg-stage-gold motion-safe:animate-pulse" /> : null}
+          {solving} solving
+        </li>
         <li>{board.rows.length - solving} finished</li>
         {disconnected > 0 ? (
           <li>

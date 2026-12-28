@@ -12,6 +12,7 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import io.github.cellul4r.max_flow_racer.shared.presentation.PlayerSeatCookie;
+import io.github.cellul4r.max_flow_racer.shared.presentation.Visitor;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,10 +22,13 @@ import jakarta.servlet.http.HttpSession;
  * Keeps who the browser could be: the player of its seat cookie (LS-6a), and
  * the host whose login it carries (HOST-AUTH HA-4). Cookies arrive only on
  * the HTTP handshake, but the page says a moment later, on STOMP's CONNECT,
- * whose page it is, so both wait in the connection's attributes. The
- * handshake itself is never refused here: CONNECT decides.
+ * whose page it is, so both wait in the connection's attributes. So does the
+ * internet address, for {@link LiveConnectionLimits}. The handshake itself is
+ * never refused here: CONNECT decides.
  */
 public final class LiveHandshakeInterceptor implements HandshakeInterceptor {
+    /** Whose connections are counted together (SEC-4). */
+    static final String ADDRESS = "liveAddress";
     static final String SEAT_TOKEN = "liveSeatToken";
     static final String HOST_LOGIN = "liveHostLogin";
 
@@ -33,6 +37,7 @@ public final class LiveHandshakeInterceptor implements HandshakeInterceptor {
             Map<String, Object> attributes) {
         if (request instanceof ServletServerHttpRequest servlet) {
             HttpServletRequest browser = servlet.getServletRequest();
+            attributes.put(ADDRESS, Visitor.of(browser));
             seatCookie(browser).ifPresent(token -> attributes.put(SEAT_TOKEN, token));
             hostLogin(browser).ifPresent(login -> attributes.put(HOST_LOGIN, login));
         }

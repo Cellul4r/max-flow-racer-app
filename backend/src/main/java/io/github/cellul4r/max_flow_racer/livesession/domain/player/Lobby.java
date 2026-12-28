@@ -15,10 +15,10 @@ import io.github.cellul4r.max_flow_racer.livesession.domain.game.SessionState;
  */
 public record Lobby(long sessionId, SessionState state, List<Nickname> activeNicknames) {
     /**
-     * The most racers a game lets join (FR-032: 25, owner, 2026-12-22); the
+     * The most racers a game lets join (FR-032: 50); the
      * capacity target of 50 such rooms at once (NFR-001) follows it.
      */
-    public static final int CAPACITY = 25;
+    public static final int CAPACITY = 50;
 
     public Lobby {
         if (sessionId <= 0) {

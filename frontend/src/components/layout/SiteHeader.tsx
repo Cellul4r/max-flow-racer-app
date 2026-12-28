@@ -21,6 +21,7 @@ type SiteHeaderProps = {
   navLabel?: string
   collapseBelow?: 'sm' | 'md' | 'lg'
   trailing?: ReactNode
+  menuFooter?: ReactNode
 }
 
 const JOIN_ITEM: SiteHeaderNavItem = { to: '/join', label: 'Join game' }
@@ -43,6 +44,7 @@ export function SiteHeader({
   navLabel,
   collapseBelow,
   trailing,
+  menuFooter,
 }: SiteHeaderProps) {
   const { open, menuId, buttonRef, toggle, close } = useCollapsibleMenu()
 
@@ -56,8 +58,8 @@ export function SiteHeader({
 
   return (
     <header className="sticky top-0 z-20 border-b bg-card">
-      <div className="relative z-10 flex h-14 w-full bg-card items-center justify-between gap-2 px-3 max-[359px]:gap-1 max-[359px]:px-2 sm:h-16 sm:gap-6 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-5">
+      <div className="relative z-10 flex h-14 w-full bg-card items-center justify-between gap-2 px-3 max-[359px]:gap-1 max-[359px]:px-2 sm:h-16 sm:gap-3 sm:px-4 md:gap-6 md:px-6">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3 md:gap-5">
           <Link
             to={homeTo}
             aria-label={homeAriaLabel}
@@ -91,7 +93,7 @@ export function SiteHeader({
             </>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1 md:gap-2">
           {trailing}
           {showJoin && !hasNav ? (
             <Button asChild variant="tonal" className="h-11 px-3 max-[359px]:px-2 sm:px-4">
@@ -137,6 +139,7 @@ export function SiteHeader({
               </NavLink>
             ))}
           </nav>
+          {menuFooter ? <div className="mt-1 grid gap-1 border-t pt-2">{menuFooter}</div> : null}
         </HeaderMenu>
       ) : null}
     </header>

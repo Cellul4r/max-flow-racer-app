@@ -1,5 +1,6 @@
 import { WifiOff, X } from 'lucide-react'
 import type { HostLobbyPlayerResponse } from '@/api/generated/models'
+import { AVATAR_METADATA } from '@/components/session/avatarMetadata'
 import { PlayerAvatar } from '@/components/session/PlayerAvatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -20,7 +21,7 @@ export function PlayerTile({
         'group relative flex min-h-16 items-center gap-3 rounded-xl border px-3.5 py-2.5 pr-12 transition-colors motion-safe:animate-tile-pop',
         disconnected
           ? 'border-dashed border-input bg-muted text-foreground'
-          : 'border-border bg-card text-foreground',
+          : 'border-border bg-card text-foreground shadow-[0_2px_10px_-4px_var(--shadow-soft)] hover:border-primary/40',
       )}
     >
       {/* Connected players bob gently, each in their own time; the wiggle on hover is separate. */}
@@ -30,7 +31,7 @@ export function PlayerTile({
       >
         <PlayerAvatar
           avatar={player.avatar}
-          className="size-11 motion-safe:group-hover:animate-avatar-wiggle"
+          className="size-11 rounded-full ring-2 ring-border/70 dark:ring-stage-line/40 motion-safe:group-hover:animate-avatar-wiggle"
         />
       </div>
       <div className="min-w-0 flex-1">
@@ -40,7 +41,9 @@ export function PlayerTile({
             <WifiOff aria-hidden className="size-3.5 shrink-0" />
             Disconnected
           </p>
-        ) : null}
+        ) : (
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{AVATAR_METADATA[player.avatar].label}</p>
+        )}
       </div>
       <Button
         type="button"

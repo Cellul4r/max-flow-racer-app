@@ -79,7 +79,7 @@ export function HostLiveDialog({
             Host &ldquo;{game.title}&rdquo; live?
           </DialogTitle>
           <DialogDescription>
-            Opens a live lobby with a 6-digit game PIN for up to 25 players.
+            Opens a live lobby with a 6-digit game PIN for up to 50 players.
             {game.description ? ` ${game.description}` : ''}
           </DialogDescription>
         </DialogHeader>

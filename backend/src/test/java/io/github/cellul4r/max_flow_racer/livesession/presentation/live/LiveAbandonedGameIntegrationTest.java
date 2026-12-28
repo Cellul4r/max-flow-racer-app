@@ -38,8 +38,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * (FR-105 to FR-109). The background job is off in tests, so each test runs
  * its ticks itself and moves the stored times into the past.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveAbandonedGameIntegrationTest extends PostgresContainerTest {
@@ -106,7 +105,7 @@ class LiveAbandonedGameIntegrationTest extends PostgresContainerTest {
         awayFor(game, "3 minutes");
         job.execute();
 
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         host.listen(LiveTopics.host(game.id()));
 
         List<String> heard = eventsUntil(alexHears, "HOST_BACK");

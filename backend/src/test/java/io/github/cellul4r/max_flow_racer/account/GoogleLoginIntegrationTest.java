@@ -458,9 +458,9 @@ class GoogleLoginIntegrationTest extends PostgresContainerTest {
         return browser.send(get("/api/login/google")).getRedirectedUrl();
     }
 
-    /** Comes back from Google and returns the page where the browser ends up. */
+    /** Comes back from Google, which is another website, and returns the page where the browser ends up. */
     private String comeBack(URI address) throws Exception {
-        MockHttpServletResponse answer = browser.send(get(address));
+        MockHttpServletResponse answer = browser.send(get(address).header("Sec-Fetch-Site", "cross-site"));
         assertEquals(302, answer.getStatus());
         return answer.getRedirectedUrl();
     }

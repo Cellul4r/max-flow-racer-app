@@ -10,6 +10,20 @@ import { easyGraph, hardGraph, mediumGraph } from '@/test/networks'
 export const previewsUrl = `${testOrigin}/api/problem-previews`
 export const gamesUrl = `${testOrigin}/api/game-configurations`
 
+/** Registers an authenticated host for routes wrapped in RequireHostAuth. */
+export function serveLoggedInHost() {
+  server.use(
+    http.get(`${testOrigin}/api/accounts/me`, () => HttpResponse.json({
+      email: 'ann@school.com',
+      emailConfirmed: true,
+      hasPassword: true,
+      loginEndsAt: '2026-12-27T18:00:00Z',
+      canExtend: true,
+      serverTime: '2026-12-27T10:00:00Z',
+    })),
+  )
+}
+
 const graphs: Record<string, Graph> = { EASY: easyGraph, MEDIUM: mediumGraph, HARD: hardGraph }
 
 /** A sample graph of the difficulty whose first edge has capacity `marker`, so it can be told apart on screen. */

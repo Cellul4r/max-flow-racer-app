@@ -12,11 +12,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.util.StringUtils;
 
+import io.github.bucket4j.TimeMeter;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountEmailsGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.BackgroundWork;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.background.QueuedBackgroundWork;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.email.AccountEmails;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.email.LimitedAccountEmails;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.email.PersistentEmailSender;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.email.SiteAddress;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.email.SmtpEmailSender;
@@ -42,10 +44,14 @@ public class AccountEmailConfiguration {
 
     @Bean
     public AccountEmailsGateway accountEmails(JavaMailSender service, MailProperties settings,
-            @Value("${max-flow-racer.email.from}") String from, @Value("${max-flow-racer.site-url}") String siteUrl) {
+            @Value("${max-flow-racer.email.from}") String from, @Value("${max-flow-racer.site-url}") String siteUrl,
+            @Value("${max-flow-racer.limits.enabled}") boolean limited,
+            @Value("${max-flow-racer.email.most-per-hour}") int mostPerHour) {
         requireAll(settings, from, siteUrl);
         var smtp = new SmtpEmailSender(service, sender(from));
-        return new AccountEmails(new PersistentEmailSender(smtp, PAUSE_BEFORE_TRYING_AGAIN), new SiteAddress(siteUrl));
+        var emails = new AccountEmails(new PersistentEmailSender(smtp, PAUSE_BEFORE_TRYING_AGAIN),
+                new SiteAddress(siteUrl));
+        return limited ? new LimitedAccountEmails(emails, mostPerHour, TimeMeter.SYSTEM_NANOTIME) : emails;
     }
 
     private static void requireAll(MailProperties settings, String from, String siteUrl) {

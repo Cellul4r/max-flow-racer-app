@@ -2,11 +2,20 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { HostLayout } from './components/layout/HostLayout'
 import { NotFoundPage } from './components/layout/NotFoundPage'
+import { RequireHostAuth } from './features/auth/RequireHostAuth'
 import { HomePage } from './features/home/HomePage'
 import { MyGamesPage } from './features/host-games/MyGamesPage'
 import { EditorSkeleton } from './features/game-editor/EditorSkeleton'
 import { loadEditGamePage, loadNewGamePage } from './features/game-editor/load'
 
+const LoginPage = lazy(() => import('./features/auth/LoginPage'))
+const RegisterPage = lazy(() => import('./features/auth/RegisterPage'))
+const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'))
+const NewPasswordPage = lazy(() => import('./features/auth/NewPasswordPage'))
+const ConfirmEmailPage = lazy(() => import('./features/auth/ConfirmEmailPage'))
+const PrivacyPage = lazy(() => import('./features/legal/PrivacyPage'))
+const TermsPage = lazy(() => import('./features/legal/TermsPage'))
+const AccountPage = lazy(() => import('./features/auth/AccountPage'))
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
 const Playground = lazy(() => import('./features/playground/Playground').then(module => ({ default: module.Playground })))
@@ -20,19 +29,29 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/join" element={<Suspense fallback={<BlankPage />}><JoinPage /></Suspense>} />
       <Route path="/lobby" element={<Suspense fallback={<BlankPage />}><PlayerLobbyPage /></Suspense>} />
+      <Route path="/login" element={<Suspense fallback={<BlankPage />}><LoginPage /></Suspense>} />
+      <Route path="/register" element={<Suspense fallback={<BlankPage />}><RegisterPage /></Suspense>} />
+      <Route path="/forgot-password" element={<Suspense fallback={<BlankPage />}><ForgotPasswordPage /></Suspense>} />
+      <Route path="/new-password" element={<Suspense fallback={<BlankPage />}><NewPasswordPage /></Suspense>} />
+      <Route path="/confirm-email" element={<Suspense fallback={<BlankPage />}><ConfirmEmailPage /></Suspense>} />
+      <Route path="/privacy" element={<Suspense fallback={<BlankPage />}><PrivacyPage /></Suspense>} />
+      <Route path="/terms" element={<Suspense fallback={<BlankPage />}><TermsPage /></Suspense>} />
       {/* Practice: moves are checked and kept in this browser tab, and only a new network comes from the server. */}
       <Route path="/playground" element={<Suspense fallback={<BlankPage />}><Playground /></Suspense>} />
-      <Route path="/host" element={<HostLayout />}>
-        <Route index element={<Navigate to="games" replace />} />
-        <Route path="games" element={<MyGamesPage />} />
-        <Route path="games/new" element={<Suspense fallback={<EditorSkeleton />}><NewGamePage /></Suspense>} />
-        <Route path="games/:gameId/edit" element={<Suspense fallback={<EditorSkeleton />}><EditGamePage /></Suspense>} />
+      <Route element={<RequireHostAuth />}>
+        <Route path="/host" element={<HostLayout />}>
+          <Route index element={<Navigate to="games" replace />} />
+          <Route path="games" element={<MyGamesPage />} />
+          <Route path="account" element={<Suspense fallback={<BlankPage />}><AccountPage /></Suspense>} />
+          <Route path="games/new" element={<Suspense fallback={<EditorSkeleton />}><NewGamePage /></Suspense>} />
+          <Route path="games/:gameId/edit" element={<Suspense fallback={<EditorSkeleton />}><EditGamePage /></Suspense>} />
+        </Route>
+        {/* Kahoot-style projector session runs outside HostLayout with its own minimal ProjectorHeader. */}
+        <Route
+          path="/host/sessions/:sessionId"
+          element={<Suspense fallback={<BlankPage />}><HostSessionPage /></Suspense>}
+        />
       </Route>
-      {/* Kahoot-style projector session runs outside HostLayout with its own minimal ProjectorHeader. */}
-      <Route
-        path="/host/sessions/:sessionId"
-        element={<Suspense fallback={<BlankPage />}><HostSessionPage /></Suspense>}
-      />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

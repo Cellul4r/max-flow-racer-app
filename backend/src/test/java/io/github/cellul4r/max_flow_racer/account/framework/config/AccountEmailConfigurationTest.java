@@ -25,6 +25,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import io.github.cellul4r.max_flow_racer.account.application.gateway.AccountEmailsGateway;
 import io.github.cellul4r.max_flow_racer.account.domain.Email;
+import io.github.cellul4r.max_flow_racer.account.domain.LinkToken;
 import io.github.cellul4r.max_flow_racer.support.TestInbox;
 import io.github.cellul4r.max_flow_racer.support.TestInbox.ReceivedEmail;
 
@@ -57,6 +58,22 @@ class AccountEmailConfigurationTest {
                 email.text());
         assertTrue(email.messageId().endsWith("@max-flow-racer.test"),
                 "shows the name of the server's user and computer: " + email.messageId());
+    }
+
+    /** Here as with Azure's free domain, which allows 10 emails an hour (SEC-4b). */
+    @Test
+    void theWholeSiteSendsOnlySoManyLinks(CapturedOutput log) {
+        var link = new LinkToken("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8");
+        development.withPropertyValues("MAIL_MOST_PER_HOUR=10").run(context -> {
+            var emails = context.getBean(AccountEmailsGateway.class);
+            emails.confirmEmail(ann, link);
+            emails.confirmEmail(ann, link);
+            emails.confirmEmail(ann, link);
+        });
+
+        INBOX.await(ann.value(), "confirm your email");
+        assertEquals(2, INBOX.emailsTo(ann.value()).size());
+        assertTrue(log.getOut().contains("Not sent: confirmation email (too many in the last hour)"), log.getOut());
     }
 
     /** Without encryption, everyone between the server and the email service could read a secret link. */

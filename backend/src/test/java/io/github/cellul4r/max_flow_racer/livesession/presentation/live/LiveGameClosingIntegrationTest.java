@@ -38,8 +38,7 @@ import jakarta.servlet.http.Cookie;
  * host ends the game during a round (FR-101), and a forgotten game closes by
  * itself. The background job is off in tests, so the test runs its tick.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveGameClosingIntegrationTest extends PostgresContainerTest {
@@ -74,7 +73,7 @@ class LiveGameClosingIntegrationTest extends PostgresContainerTest {
         steps.moveLaunchIntoThePast(game);
         Seat ana = steps.join(game, "Ana");
         Seat ben = steps.join(game, "Ben");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
         Connection benListens = live.asPlayer(ben.cookie());
         BlockingQueue<String> benHears = benListens.listen(LiveTopics.game(game.id()));
@@ -118,7 +117,7 @@ class LiveGameClosingIntegrationTest extends PostgresContainerTest {
     void aForgottenLobbyClosesAlthoughItsHostsPageIsStillOpen() throws Exception {
         Game game = steps.launch(1);
         Seat ana = steps.join(game, "Ana");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         host.listen(LiveTopics.host(game.id()));
         BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
 

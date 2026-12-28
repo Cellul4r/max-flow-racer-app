@@ -83,7 +83,8 @@ public class LoginController {
 
     @Operation(operationId = "getLoginMethods", description = "The ways to log in besides a password. When google is "
             + "true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to "
-            + "/host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.")
+            + "/host/games, or to /login?google= with cancelled, use-password, email-not-confirmed, try-later or "
+            + "failed.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Which ways this server offers",
                     content = @Content(mediaType = "application/json",

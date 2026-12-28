@@ -25,7 +25,7 @@ export function PlayerPage({ title, tools, notices, children }: {
         </div>
       </header>
       {notices}
-      <main className="flex flex-1 flex-col">{children}</main>
+      <main className="lobby-grid flex flex-1 flex-col">{children}</main>
     </div>
   )
 }

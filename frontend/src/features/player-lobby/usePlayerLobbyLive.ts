@@ -12,6 +12,7 @@ import {
   type LiveConnection,
 } from '@/api/live'
 import { computeClockOffsetMs } from '@/lib/serverClock'
+import { myGameResultsQueryKey, myRoundResultsQueryKey } from './resultsQuery'
 
 export type PlayerLiveClientFactory = (options: CreatePlayerLiveClientOptions) => LiveClientHandle
 
@@ -104,8 +105,17 @@ export function usePlayerLobbyLive(connectLive: PlayerLiveClientFactory = create
           readAgain()
           break
         case 'ROUND_ENDED':
+          if (event.data.sessionId === sessionId && Array.isArray(event.data.rows)) {
+            queryClient.setQueryData(myRoundResultsQueryKey(event.data.roundNumber, sessionId), event.data)
+          }
+          void queryClient.invalidateQueries({ queryKey: myGameResultsQueryKey(sessionId) })
+          readAgain()
+          break
         case 'GAME_FINISHED':
         case 'GAME_CLOSED':
+          if (event.data.sessionId === sessionId && Array.isArray(event.data.standings)) {
+            queryClient.setQueryData(myGameResultsQueryKey(sessionId), event.data)
+          }
           readAgain()
           break
         case 'HOST_AWAY':

@@ -11,7 +11,6 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
-import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 
 /**
  * The guard on every frame a browser sends (LS-6a). It only translates STOMP
@@ -30,16 +29,13 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
 
     private final IdentifyLivePlayerUseCase identifyPlayer;
     private final AllowLiveSubscriptionUseCase allow;
-    private final DevelopmentHost developmentHost;
 
-    public LiveAccessInterceptor(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow,
-            DevelopmentHost developmentHost) {
-        if (identifyPlayer == null || allow == null || developmentHost == null) {
+    public LiveAccessInterceptor(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow) {
+        if (identifyPlayer == null || allow == null) {
             throw new IllegalArgumentException("Live access dependencies must not be null");
         }
         this.identifyPlayer = identifyPlayer;
         this.allow = allow;
-        this.developmentHost = developmentHost;
     }
 
     @Override
@@ -49,7 +45,10 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
             return message;
         }
         switch (frame.getCommand()) {
-            case CONNECT, STOMP -> frame.setUser(isHostPage(frame) ? host(frame) : player(frame));
+            case CONNECT, STOMP -> {
+                frame.setUser(isHostPage(frame) ? host(frame) : player(frame));
+                keepThatWeKnowThem(frame);
+            }
             case SUBSCRIBE -> requireAllowed(frame);
             case SEND -> throw LiveAccessRefusedException.serverOnly();
             default -> {
@@ -72,23 +71,22 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
         return HOST.equals(frame.getFirstNativeHeader(PAGE_OF));
     }
 
-    /** A real login comes first, as it does for every request. */
     private LivePrincipal host(StompHeaderAccessor frame) {
         return kept(frame, LiveHandshakeInterceptor.HOST_LOGIN, HostLogin.class)
                 .map(login -> new LivePrincipal(new LiveViewer.Host(login.accountId()), Optional.of(login.loginId())))
-                .orElseGet(() -> developmentHost(frame));
-    }
-
-    private LivePrincipal developmentHost(StompHeaderAccessor frame) {
-        long account = developmentHost.accountFrom(frame.getFirstNativeHeader(DevelopmentHost.HEADER))
                 .orElseThrow(LiveAccessRefusedException::notLoggedIn);
-        return new LivePrincipal(new LiveViewer.Host(account));
     }
 
     private LivePrincipal player(StompHeaderAccessor frame) {
         return identifyPlayer.execute(kept(frame, LiveHandshakeInterceptor.SEAT_TOKEN, String.class))
                 .map(LivePrincipal::new)
                 .orElseThrow(LiveAccessRefusedException::notInGame);
+    }
+
+    /** Whoever says who they are may stay ({@link LiveConnectionLimits}). */
+    private static void keepThatWeKnowThem(StompHeaderAccessor frame) {
+        Optional.ofNullable(frame.getSessionAttributes())
+                .ifPresent(attributes -> attributes.put(LiveConnectionLimits.SAID_WHO, true));
     }
 
     /** What the handshake kept for this connection. */

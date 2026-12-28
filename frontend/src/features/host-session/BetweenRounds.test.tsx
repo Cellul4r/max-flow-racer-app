@@ -202,15 +202,27 @@ describe("a round's countdown", () => {
 describe('the host page between rounds', () => {
   useTestApiOrigin()
 
-  it('shows the top 5 before the round, then moves everyone to the place they won or lost', async () => {
+  it('shows this round top 5 first from round 2 onward, then overall before and after the round, with a manual toggle', async () => {
     serveGame(gameAfter(2))
+    const user = userEvent.setup()
     renderLobby()
 
     expect(await screen.findByRole('heading', { name: 'Round 2 finished' })).toBeInTheDocument()
+    // Stage 1: Round 2 solvers only (no totals).
     await screen.findByRole('table', { name: 'Ranking' })
-    expect(rows().map(([place, name, , , , total]) => [place, name, total])).toEqual([
-      ['1', 'An', '900'], ['2', 'Bo', '810'], ['3', 'Kim', '700'], ['4', 'Lee', '650'], ['5', 'Mai', '400'],
+    expect(within(screen.getByRole('table', { name: 'Ranking' })).getAllByRole('columnheader').map(h => h.textContent))
+      .toEqual(['Place', 'Player', 'Round 2'])
+    expect(rows().map(([place, name, r2]) => [place, name, r2])).toEqual([
+      ['1', 'Mai', '2:12 500'],
+      ['1', 'An', '3:20 500'],
+      ['1', 'Kim', '5:00 500'],
+      ['1', 'Lee', '5:01 500'],
     ])
+
+    // Stage 2: overall top 5 before Round 2, then slides to after Round 2.
+    await waitFor(() => expect(rows().map(([place, name, , , , total]) => [place, name, total])).toEqual([
+      ['1', 'An', '900'], ['2', 'Bo', '810'], ['3', 'Kim', '700'], ['4', 'Lee', '650'], ['5', 'Mai', '400'],
+    ]), { timeout: 3_500 })
 
     await waitFor(() => expect(rows()[1][1]).toBe('Mai'), { timeout: 3_000 })
     expect(rows()).toEqual([
@@ -220,6 +232,14 @@ describe('the host page between rounds', () => {
       ['4', 'Lee', '650', '300', 'Not played yet', '950'],
       ['5, down 3 places', 'Bo', '810', '0', 'Not played yet', '810'],
     ])
+
+    // Host can flip back to This round and Overall manually.
+    await user.click(screen.getByRole('button', { name: 'This round' }))
+    expect(within(screen.getByRole('table', { name: 'Ranking' })).getAllByRole('columnheader').map(h => h.textContent))
+      .toEqual(['Place', 'Player', 'Round 2'])
+    await user.click(screen.getByRole('button', { name: 'Overall' }))
+    expect(within(screen.getByRole('table', { name: 'Ranking' })).getAllByRole('columnheader').map(h => h.textContent))
+      .toEqual(['Place', 'Player', 'Round 1', 'Round 2', 'Round 3', 'Total'])
   })
 
   it('names the biggest climber, who may be outside the top 5', async () => {
@@ -231,7 +251,7 @@ describe('the host page between rounds', () => {
     })
     renderLobby()
 
-    expect(await screen.findByText('Tom climbed the most: up 2 places.', undefined, { timeout: 3_000 })).toBeInTheDocument()
+    expect(await screen.findByText('Tom climbed the most: up 2 places.', undefined, { timeout: 5_000 })).toBeInTheDocument()
     expect(rows()).toHaveLength(5)
   })
 
@@ -243,7 +263,7 @@ describe('the host page between rounds', () => {
     renderLobby()
 
     await screen.findByRole('table', { name: 'Ranking' })
-    await waitFor(() => expect(rows().map(cells => cells[0])).toEqual(['1, up 1 place', '2, up 1 place', '3, down 2 places']), { timeout: 3_000 })
+    await waitFor(() => expect(rows().map(cells => cells[0])).toEqual(['1, up 1 place', '2, up 1 place', '3, down 2 places']), { timeout: 5_000 })
     expect(screen.queryByText(/climbed the most/)).not.toBeInTheDocument()
   })
 
@@ -267,7 +287,7 @@ describe('the host page between rounds', () => {
 
     works = true
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(rows()).toHaveLength(5))
+    await waitFor(() => expect(rows()).toHaveLength(5), { timeout: 3_500 })
   })
 })
 
@@ -281,7 +301,7 @@ describe('what the class hears about the round', () => {
     renderLobby()
 
     expect(await screen.findByText('Mai was the fastest!')).toBeInTheDocument()
-    expect(screen.getByText('2:12')).toBeInTheDocument()
+    expect(within(screen.getByTestId('fastest-solver')).getByText('2:12')).toBeInTheDocument()
     expect(screen.getByText('4 of 6 players solved it')).toBeInTheDocument()
   })
 
@@ -290,7 +310,7 @@ describe('what the class hears about the round', () => {
     renderLobby()
 
     expect(await screen.findByText('Only Kim solved it!')).toBeInTheDocument()
-    expect(screen.getByText('1:35')).toBeInTheDocument()
+    expect(within(screen.getByTestId('fastest-solver')).getByText('1:35')).toBeInTheDocument()
     expect(screen.queryByText(/fastest/)).not.toBeInTheDocument()
   })
 
@@ -320,10 +340,10 @@ describe('what the class hears about the round', () => {
     serveGame(gameAfter(2), { results: () => HttpResponse.json(resultsOf(players)) })
     renderLobby()
 
-    // Only once the class sees the new order.
+    // Only once the class sees the new overall order.
     await screen.findByRole('table', { name: 'Ranking' })
     expect(screen.queryByText(sentence)).not.toBeInTheDocument()
-    expect(await screen.findByText(sentence, undefined, { timeout: 3_000 })).toBeInTheDocument()
+    expect(await screen.findByText(sentence, undefined, { timeout: 5_000 })).toBeInTheDocument()
   })
 
   it('names nobody as the leader when two players share first place', async () => {
@@ -332,7 +352,7 @@ describe('what the class hears about the round', () => {
     })
     renderLobby()
 
-    await waitFor(() => expect(rows()[0][0]).toBe('1, up 1 place'), { timeout: 3_000 })
+    await waitFor(() => expect(rows()[0][0]).toBe('1, up 1 place'), { timeout: 5_000 })
     expect(screen.queryByText(/takes the lead|stays on top/)).not.toBeInTheDocument()
   })
 })
@@ -465,5 +485,95 @@ describe('moving on to the next round by itself', () => {
     expect(screen.queryByRole('timer')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start round 3' })).toBeEnabled()
+  })
+})
+
+describe('after the last round on the big screen (WEB-11b)', () => {
+  useTestApiOrigin()
+
+  function finishedLastRound(): GameSessionResponse {
+    return {
+      ...baseSession,
+      state: 'FINISHED',
+      endReason: 'COMPLETED',
+      serverTime: new Date().toISOString(),
+      rounds: [1, 2, 3].map(roundNumber => ({
+        roundNumber,
+        timeLimitMinutes: 10,
+        problemId: roundNumber,
+        state: 'ENDED',
+        endReason: 'ALL_FINISHED',
+      })),
+    }
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    sessionStorage.clear()
+  })
+
+  it('shows that round only (no totals), celebrates the fastest solver, and lets the host jump to final results', async () => {
+    serveGame(finishedLastRound(), {
+      round: () => HttpResponse.json({
+        rows: roundRows([['An', 200], ['Mai', 95], ['Kim', 300], ['Lee', 301], ['Bo', 302], ['Zoe', 303], ['Ivy', null]]),
+      }),
+      results: () => HttpResponse.json(afterTwo),
+    })
+    renderLobby()
+
+    expect(await screen.findByRole('heading', { name: 'Round 3 finished' })).toBeInTheDocument()
+    expect(await screen.findByText('Mai was the fastest!')).toBeInTheDocument()
+    expect(screen.getByText('6 of 7 players solved it')).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Ranking' })
+    expect(within(table).getAllByRole('columnheader').map(h => h.textContent)).toEqual(['Place', 'Player', 'Round 3'])
+    expect(rows()).toHaveLength(5)
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Final results in \d+$/)
+    expect(screen.getByRole('button', { name: 'Sound settings' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show final results' }))
+    expect(await screen.findByText('And the winners are…')).toBeInTheDocument()
+  })
+
+  it('shows no ranking list when nobody solved the last round', async () => {
+    serveGame(finishedLastRound(), {
+      round: () => HttpResponse.json({ rows: roundRows([['An', null], ['Mai', null]]) }),
+    })
+    renderLobby()
+
+    expect(await screen.findByText('Nobody solved it this time')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show final results' })).toBeEnabled()
+  })
+
+  it('keeps Show final results working when the round results cannot be loaded', async () => {
+    serveGame(finishedLastRound(), { round: failure, results: () => HttpResponse.json(afterTwo) })
+    renderLobby()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent("The round results couldn't be loaded.")
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show final results' }))
+    expect(await screen.findByText('And the winners are…')).toBeInTheDocument()
+  })
+
+  it('auto-advances to the podium after 10 seconds, pausing when requested or tab hidden', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: ms => vi.advanceTimersByTime(ms) })
+    const wait = async (seconds: number) => {
+      for (let second = 0; second < seconds; second++) await act(() => vi.advanceTimersByTimeAsync(1_000))
+    }
+    serveGame(finishedLastRound(), { results: () => HttpResponse.json(afterTwo) })
+    renderLobby()
+
+    await screen.findByRole('table', { name: 'Ranking' })
+    await wait(4)
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(screen.getByRole('timer')).toHaveTextContent('Paused')
+    await wait(30)
+    expect(screen.queryByText('And the winners are…')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await wait(7)
+    expect(await screen.findByText('And the winners are…')).toBeInTheDocument()
   })
 })

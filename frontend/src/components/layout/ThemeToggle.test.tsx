@@ -10,12 +10,23 @@ describe('theme toggle', () => {
   useTestApiOrigin()
 
   it('toggles dark and light mode from the host navbar and stores the choice', async () => {
-    server.use(http.get(`${testOrigin}/api/game-configurations`, () => HttpResponse.json([])))
+    server.use(
+      http.get(`${testOrigin}/api/accounts/me`, () => HttpResponse.json({
+        email: 'ann@school.com',
+        emailConfirmed: true,
+        hasPassword: true,
+        loginEndsAt: '2026-12-27T18:00:00Z',
+        canExtend: true,
+        serverTime: '2026-12-27T10:00:00Z',
+      })),
+      http.get(`${testOrigin}/api/game-configurations`, () => HttpResponse.json([])),
+    )
     const user = userEvent.setup()
 
     renderWithProviders(<App />, { route: '/host/games' })
 
-    const toDark = await screen.findByRole('button', { name: 'Switch to dark mode' })
+    await screen.findByRole('button', { name: 'Log out' })
+    const toDark = screen.getByRole('button', { name: 'Switch to dark mode' })
     expect(toDark.closest('header')).toContainElement(screen.getByRole('link', { name: 'MaxFlow Racer' }))
     expect(document.documentElement).not.toHaveClass('dark')
 

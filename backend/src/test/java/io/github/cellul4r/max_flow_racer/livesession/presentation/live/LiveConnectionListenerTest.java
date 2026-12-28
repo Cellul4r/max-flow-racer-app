@@ -114,11 +114,10 @@ class LiveConnectionListenerTest {
         assertEquals(List.of(), hostPages.open());
     }
 
-    /** Neither has a login that could end. */
+    /** Players have no login that could end. */
     @Test
-    void playersAndTheDevelopmentHostHaveNoLoginToRemember() {
+    void playersHaveNoLoginToRemember() {
         connected("alex-tab", ALEX);
-        connected("host-tab", HOST);
 
         assertEquals(List.of(), hostPages.open());
     }
