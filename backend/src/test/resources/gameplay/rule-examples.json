@@ -1,7 +1,7 @@
 {
   "about": [
     "The rules of a move, a final answer and the move history, as examples.",
-    "Read by the backend (RuleExamplesTest) and the frontend (src/features/gameplay), so both give the same answer in the same words. Change a rule in both places and here.",
+    "Read by the backend (RuleExamplesTest) and the frontend (src/features/gameplay/rules), so both give the same answer in the same words. Change a rule in both places and here.",
     "malformed: the backend refuses the move before it checks any number, without naming its step; only the frontend checks the step.",
     "histories: line and head are step numbers (null is the start); refused is the answer to the last action."
   ],

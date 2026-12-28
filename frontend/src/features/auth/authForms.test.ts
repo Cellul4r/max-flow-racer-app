@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/http'
 import { authProblem, evaluatePasswordRules, registerSchema, sanitizeReturnTo } from './authForms'
-import { googleErrorMessage, isInAppBrowser } from './googleAuth'
+import { googleErrorMessage, isInAppBrowser } from './login/googleAuth'
 
 describe('registerSchema', () => {
   it('accepts trimmed lower-case emails and NFC passwords with a digit and special character', () => {

@@ -1,0 +1,64 @@
+# Frontend CI: runs lint, the build and the Vitest tests on every pull request into main or dev.
+# The tests' coverage goes to Codecov, which fails below 80% (.github/codecov.yml).
+# To block merging on failure, require the "Frontend tests and coverage" check in the
+# rule for main (GitHub Settings -> Rules). The browser tests (Playwright) don't run here.
+name: Frontend CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main] # so Codecov knows the coverage that a pull request is compared with
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # proves to Codecov who uploads, so there is no secret key
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check the types and build
+        run: npm run build
+
+      - name: Run tests and measure coverage
+        run: npm run test:coverage
+
+      - name: Send the coverage to Codecov
+        # A problem at Codecov doesn't fail the tests. Its own checks are then missing: run this job again.
+        continue-on-error: true
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          use_oidc: true
+          files: frontend/coverage/lcov.info
+          disable_search: true
+          flags: frontend

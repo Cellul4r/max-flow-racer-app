@@ -64,7 +64,8 @@ public class AccountEmailConfiguration {
         String missing = required.entrySet().stream().filter(setting -> !StringUtils.hasText(setting.getValue()))
                 .map(Map.Entry::getKey).collect(Collectors.joining(", "));
         if (!missing.isEmpty()) {
-            throw new IllegalArgumentException("Set " + missing + " so the server can send emails (backend/README.md)");
+            throw new IllegalArgumentException("Set " + missing
+                    + " so the server can send emails (docs/backend/emails.md)");
         }
     }
 

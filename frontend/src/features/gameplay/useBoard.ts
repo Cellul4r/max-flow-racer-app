@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { MoveRequest } from '@/api/generated/models'
-import { visibleHistory } from './attempt'
-import type { Attempt, Problem } from './attempt'
-import type { FinalAnswer } from './finalAnswer'
-import { useFinalAnswer } from './useFinalAnswer'
-import { useMove } from './useMove'
+import { visibleHistory } from './rules/attempt'
+import type { Attempt, Problem } from './rules/attempt'
+import type { FinalAnswer } from './rules/finalAnswer'
+import { useFinalAnswer } from './final-answer/useFinalAnswer'
+import { useMove } from './move/useMove'
 
 /** Why an action was refused, or null. */
 export type Outcome = Problem | null

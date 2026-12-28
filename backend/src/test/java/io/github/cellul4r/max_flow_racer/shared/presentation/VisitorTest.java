@@ -18,10 +18,13 @@ class VisitorTest {
         assertEquals(visitorAt("203.0.113.7"), visitorAt("203.0.113.7"));
     }
 
-    /** One home or phone gets a whole network of them, 2 to the power of 64, and could use a new one each time. */
+    /**
+     * One home or phone gets a whole network of them, 2 to the power of 64, and
+     * could use a new one each time. Behind a proxy Spring writes them in brackets.
+     */
     @ParameterizedTest
     @CsvSource({"2001:db8:1:2::1, 2001:db8:1:2:ffff:ffff:ffff:ffff", "2001:db8:1:2::1, 2001:0DB8:0001:0002:0:0:0:9",
-            "fe80::1%eth0, fe80::2"})
+            "fe80::1%eth0, fe80::2", "[2001:db8:1:2::1], [2001:db8:1:2::9]", "[2001:db8:1:2::1], 2001:db8:1:2::9"})
     void oneIpv6NetworkIsOneVisitor(String one, String another) {
         assertEquals(visitorAt(one), visitorAt(another));
     }

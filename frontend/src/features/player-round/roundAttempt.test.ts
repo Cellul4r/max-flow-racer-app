@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FinalAnswerReplyResponse, MoveRequest, PlayerAttemptResponse } from '@/api/generated/models'
-import { currentSnapshot, snapshotAt, visibleHistory } from '@/features/gameplay/attempt'
-import { ruleExamples } from '@/features/gameplay/ruleExamples'
+import { currentSnapshot, snapshotAt, visibleHistory } from '@/features/gameplay/rules/attempt'
+import { ruleExamples } from '@/features/gameplay/rules/ruleExamples'
 import { roundServer } from '@/test/roundServer'
 import { afterAnswer, afterHistoryAction, afterMove, attemptFrom, moveProblem } from './roundAttempt'
 

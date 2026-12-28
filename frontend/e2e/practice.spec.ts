@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { startAttempt } from '../src/features/gameplay/attempt'
+import { startAttempt } from '../src/features/gameplay/rules/attempt'
 import { network } from '../src/features/playground/network'
 import { easyGraph, hardGraph, mediumGraph } from '../src/test/networks'
 import { barFits, leavePractice, nodesOf, openBoard, original, residual } from './board'

@@ -1,8 +1,8 @@
 import type { Graph, PlayerAttemptResponse, ResidualCapacityResponse } from '@/api/generated/models'
-import { currentSnapshot, moveToStep, redo, restart, startAttempt, submitFinalAnswer, submitMove, undo, visibleHistory } from '@/features/gameplay/attempt'
-import type { Attempt, AttemptResult, Problem } from '@/features/gameplay/attempt'
-import type { Mode } from '@/features/gameplay/moves'
-import type { Snapshot } from '@/features/gameplay/residual'
+import { currentSnapshot, moveToStep, redo, restart, startAttempt, submitFinalAnswer, submitMove, undo, visibleHistory } from '@/features/gameplay/rules/attempt'
+import type { Attempt, AttemptResult, Problem } from '@/features/gameplay/rules/attempt'
+import type { Mode } from '@/features/gameplay/rules/moves'
+import type { Snapshot } from '@/features/gameplay/rules/residual'
 
 type Reply = { status: number; body: object }
 type Sent = { clientActionId: string; expectedRevision: number; expectedHead?: number | null } & Record<string, unknown>

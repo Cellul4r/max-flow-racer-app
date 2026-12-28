@@ -76,4 +76,10 @@ Playwright starts Vite and runs the Chromium and Firefox projects.
 
 `real-game.spec.ts` is skipped unless `REAL_BACKEND=1` is set; with a running Spring Boot + PostgreSQL backend on port 8080 (`./scripts/dev-backend.sh`), it launches a temporary 2-round Easy Guided game, joins a real browser phone player plus an HTTP player, solves both rounds end-to-end against PostgreSQL, and asserts exact rank and total-point parity between the host podium and player phone before cleaning up the temporary configuration.
 
+`REAL_SITE=https://maxflow.localhost:8443` plays the same game on the real site's images behind nginx ([deployment guide](../../docs/deploy.md#try-them-on-your-own-computer)), with no dev server. It also fails when the browser blocks anything because of nginx's security headers, and checks both cookies:
+
+```bash
+REAL_SITE=https://maxflow.localhost:8443 npm --prefix frontend run test:e2e -- e2e/real-game.spec.ts
+```
+
 These tests exercise deterministic local data except `real-game.spec.ts` under `REAL_BACKEND=1`. Screenshots and traces are written under ignored test-artifact directories. Add further journeys alongside new behavior and use separate browser contexts for future host/player scenarios.

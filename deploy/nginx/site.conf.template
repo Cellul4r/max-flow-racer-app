@@ -1,0 +1,99 @@
+# Our site. SITE_URL, SITE_ADDRESS and SITE_NAME are filled in when the container starts (16-site-name.envsh).
+
+upstream backend {
+    zone backend 64k;
+    server backend:8080 resolve;
+}
+
+map $http_upgrade $connection_header {
+    default upgrade;
+    '' '';
+}
+
+# Whoever asks for another name, such as a robot that tries every internet address, gets no answer.
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+# Only leads to https. Let's Encrypt also asks here whether the name is ours, which nginx answers by itself.
+server {
+    listen 80;
+    server_name ${SITE_NAME};
+    return 308 ${SITE_URL}$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${SITE_NAME};
+
+    acme_certificate our_issuer;
+    ssl_certificate $acme_certificate;
+    ssl_certificate_key $acme_certificate_key;
+    ssl_certificate_cache max=2;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:tls:2m;
+
+    # For every page and every answer of the backend (WEB-SECURITY SEC-3). Don't write add_header inside a location:
+    # it would switch off all of these there.
+    # - Scripts only from our own files. The live connection's heartbeat runs in a worker made from a blob.
+    # - Styles also inside the page, because our menus and dialogs (Radix) add some.
+    # - Nobody may show our pages inside their own (frame-ancestors).
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://${SITE_ADDRESS}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    root /usr/share/nginx/html;
+    gzip_static on;
+
+    # The same 64 KB as in the backend (TooLargeRequestsFilter). nginx collects the whole request before it passes it
+    # on, so nobody can keep the backend busy by sending one very slowly.
+    client_max_body_size 64k;
+    client_body_buffer_size 64k;
+
+    location /api/ {
+        proxy_pass http://backend;
+        proxy_http_version 1.1;
+        proxy_connect_timeout 5s;
+
+        # The live connection at /api/live. A heartbeat comes every 10 seconds, so it never looks idle.
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_header;
+
+        # Who the visitor is, and what their browser shows. The backend believes these headers
+        # (application-production.properties), so all of them are ours and none is the visitor's (SEC-4a).
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Port '';
+        proxy_set_header X-Forwarded-Prefix '';
+        proxy_set_header X-Forwarded-Ssl '';
+        proxy_set_header Forwarded '';
+
+        # The backend sends its own, and nobody should get two.
+        proxy_hide_header Content-Security-Policy;
+        proxy_hide_header Strict-Transport-Security;
+        proxy_hide_header X-Content-Type-Options;
+    }
+
+    # Their names change with their content, so browsers never have to ask again.
+    location /assets/ {
+        try_files $uri =404;
+        expires 365d;
+    }
+
+    location ~ ^/(avatars|brand|sound)/ {
+        try_files $uri =404;
+        expires 7d;
+    }
+
+    # Every other address is a page, and React decides which one.
+    location / {
+        try_files $uri /index.html;
+        expires -1;
+    }
+}

@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { startAttempt, submitMove, undo } from '@/features/gameplay/attempt'
-import type { AttemptResult } from '@/features/gameplay/attempt'
-import { ruleExamples } from '@/features/gameplay/ruleExamples'
+import { startAttempt, submitMove, undo } from '@/features/gameplay/rules/attempt'
+import type { AttemptResult } from '@/features/gameplay/rules/attempt'
+import { ruleExamples } from '@/features/gameplay/rules/ruleExamples'
 import { PracticeResult } from './PracticeResult'
 import { unused } from './stopwatch'
 

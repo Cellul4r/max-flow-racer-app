@@ -2,9 +2,9 @@
 
 ## Cobalt & Slate
 
-MaxFlow Racer combines education and competition. Neutral surfaces keep graphs and learning tasks prominent; cobalt identifies actions and selection. Gold is reserved for future achievement and rank accents. Flat surfaces, restrained borders, and small accents provide the competitive character. Layout, Geist typography, and gameplay behavior are unchanged.
+MaxFlow Racer combines education and competition. Neutral surfaces keep graphs and learning tasks prominent; cobalt identifies actions and selection. Gold marks the time and the winners on the big screen. Flat surfaces, restrained borders, and small accents provide the competitive character. Layout, Geist typography, and gameplay behavior are unchanged.
 
-Light mode is the current default. Matching dark styles are available through `.dark` on the root `html` element. A visible theme switch, OS preference detection, preference storage, and dynamic browser-chrome colors are future work. No achievement or leaderboard UI is added by this palette.
+Light mode is the default. The switch in the bar, or in a phone's menu, turns on dark mode, and the browser remembers it. The system's own setting is not followed. The switch only sets `.dark` on the root `html` element, and CSS variables do the rest, so changing the theme never touches a game or anything typed. `frontend/public/theme-init.js` sets it again before the page is drawn.
 
 ## Theme roles
 

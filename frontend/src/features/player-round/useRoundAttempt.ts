@@ -7,7 +7,7 @@ import {
 import { getGetMyLobbyQueryKey } from '@/api/generated/live-sessions/live-sessions'
 import type { ApiErrorResponse, AttemptReplyResponse, HistoryActionRequest, PlayerAttemptResponse } from '@/api/generated/models'
 import { ApiError } from '@/api/http'
-import type { Problem } from '@/features/gameplay/attempt'
+import type { Problem } from '@/features/gameplay/rules/attempt'
 import type { BoardActions, Outcome } from '@/features/gameplay/useBoard'
 import { attemptQueryKey, noAnswer } from './attemptQuery'
 import { afterAnswer, afterHistoryAction, afterMove, attemptFrom, moveProblem } from './roundAttempt'

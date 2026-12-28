@@ -2,20 +2,20 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { HostLayout } from './components/layout/HostLayout'
 import { NotFoundPage } from './components/layout/NotFoundPage'
-import { RequireHostAuth } from './features/auth/RequireHostAuth'
+import { RequireHostAuth } from './features/auth/session/RequireHostAuth'
 import { HomePage } from './features/home/HomePage'
 import { MyGamesPage } from './features/host-games/MyGamesPage'
 import { EditorSkeleton } from './features/game-editor/EditorSkeleton'
 import { loadEditGamePage, loadNewGamePage } from './features/game-editor/load'
 
-const LoginPage = lazy(() => import('./features/auth/LoginPage'))
-const RegisterPage = lazy(() => import('./features/auth/RegisterPage'))
-const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'))
-const NewPasswordPage = lazy(() => import('./features/auth/NewPasswordPage'))
-const ConfirmEmailPage = lazy(() => import('./features/auth/ConfirmEmailPage'))
+const LoginPage = lazy(() => import('./features/auth/login/LoginPage'))
+const RegisterPage = lazy(() => import('./features/auth/login/RegisterPage'))
+const ForgotPasswordPage = lazy(() => import('./features/auth/email-links/ForgotPasswordPage'))
+const NewPasswordPage = lazy(() => import('./features/auth/email-links/NewPasswordPage'))
+const ConfirmEmailPage = lazy(() => import('./features/auth/email-links/ConfirmEmailPage'))
 const PrivacyPage = lazy(() => import('./features/legal/PrivacyPage'))
 const TermsPage = lazy(() => import('./features/legal/TermsPage'))
-const AccountPage = lazy(() => import('./features/auth/AccountPage'))
+const AccountPage = lazy(() => import('./features/auth/account/AccountPage'))
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
 const Playground = lazy(() => import('./features/playground/Playground').then(module => ({ default: module.Playground })))

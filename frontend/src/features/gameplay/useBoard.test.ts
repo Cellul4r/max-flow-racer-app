@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { startAttempt, submitMove } from './attempt'
-import type { Attempt } from './attempt'
-import { ruleExamples } from './ruleExamples'
+import { startAttempt, submitMove } from './rules/attempt'
+import type { Attempt } from './rules/attempt'
+import { ruleExamples } from './rules/ruleExamples'
 import { useBoard } from './useBoard'
 import type { Outcome } from './useBoard'
 

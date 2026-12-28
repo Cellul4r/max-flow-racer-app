@@ -24,10 +24,11 @@ async function snapshot() {
 
 try {
   const dto = { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }
-  const response = {
-    description: 'Example DTO',
-    content: { 'application/json': { schema: { $ref: '#/components/schemas/Example' } } },
-  }
+  const responseOf = name => ({
+    description: `${name} DTO`,
+    content: { 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } },
+  })
+  const response = responseOf('Example')
   const input = resolve(temporary, 'openapi.json')
   await writeFile(input, JSON.stringify({
     openapi: '3.0.3', info: { title: 'Generation fixture', version: '1' },
@@ -43,10 +44,11 @@ try {
         },
       },
       '/others': {
-        get: { tags: ['others'], operationId: 'listOthers', responses: { 200: response } },
+        // Example is used by both tags, and Other only by this one.
+        get: { tags: ['others'], operationId: 'listOthers', responses: { 200: responseOf('Other'), 409: response } },
       },
     },
-    components: { schemas: { Example: dto } },
+    components: { schemas: { Example: dto, Other: dto } },
   }))
   const env = { ...process.env, OPENAPI_INPUT: input, OPENAPI_OUTPUT_DIR: output }
   const args = ['--config', 'orval.config.ts']
@@ -62,8 +64,9 @@ try {
   if (examples.includes('useListOthers') || !others.includes('useListOthers')) {
     throw new Error('Operations are not split by tag.')
   }
-  if (![...before.keys()].some(file => file.startsWith('models/'))) {
-    throw new Error('Schemas are not written under models/.')
+  if (!before.has('models/others/other.ts') || !before.has('models/example.ts')) {
+    throw new Error('Expected a tag\'s own DTOs in models/<tag>/ and shared ones in models/, got: ' +
+      [...before.keys()].filter(file => file.startsWith('models/')).join(', '))
   }
   run('node_modules/typescript/bin/tsc', [
     '--ignoreConfig', '--noEmit', '--skipLibCheck', '--target', 'ES2023', '--module', 'ESNext',
@@ -82,7 +85,7 @@ try {
     ...args, '--outdated'], { cwd: frontend, env, stdio: 'pipe' })
   if (stale.error) throw stale.error
   if (stale.status !== 1) throw new Error('Outdated-output detection did not reject a changed generated file.')
-  console.log('Verified the per-tag split, DTOs, typed query/mutation hooks, compilation, deterministic output, and stale-file detection.')
+  console.log('Verified the per-tag split of hooks and DTOs, typed query/mutation hooks, compilation, deterministic output, and stale-file detection.')
 } finally {
   await rm(temporary, { recursive: true, force: true })
 }
