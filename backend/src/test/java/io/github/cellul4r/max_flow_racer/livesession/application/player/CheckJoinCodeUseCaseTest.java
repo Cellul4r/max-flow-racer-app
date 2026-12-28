@@ -83,7 +83,7 @@ class CheckJoinCodeUseCaseTest {
         var error = assertThrows(JoinRefusedException.class, () -> useCase.execute(PIN));
 
         assertEquals(JoinRefusal.FULL, error.reason());
-        assertEquals("This game is full. It already has 25 players.", error.getMessage());
+        assertEquals("This game is full. It already has 50 players.", error.getMessage());
     }
 
     @Test

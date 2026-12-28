@@ -386,7 +386,7 @@ class JpaParticipantPersistenceAdapterTest {
      * The race for the last place, made deterministic. Another transaction
      * holds the session row's lock, as a join in progress does, and takes the
      * last place. The join below must wait for it, then see that place taken.
-     * Without the lock it would count 24 players, finish at once, and make 26.
+     * Without the lock it would count 49 players, finish at once, and make 51.
      */
     @Test
     void aJoinWaitsForTheSessionLockAndThenSeesTheLastPlaceTaken() throws Exception {

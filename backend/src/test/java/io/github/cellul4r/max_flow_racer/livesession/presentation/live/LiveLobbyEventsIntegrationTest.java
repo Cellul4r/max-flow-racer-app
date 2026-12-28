@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
 
+import io.github.cellul4r.max_flow_racer.livesession.domain.player.Lobby;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;
@@ -112,7 +113,7 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
     void aPlayerWhoLeavesFreesTheirPlaceAndBothTheirTabsAreTold() throws Exception {
         Game game = steps.launch(1);
         Seat alex = steps.join(game, "Alex");
-        for (int other = 2; other <= 25; other++) {
+        for (int other = 2; other <= Lobby.CAPACITY; other++) {
             steps.join(game, "Player " + other);
         }
         Connection host = live.asHost(game);

@@ -206,7 +206,7 @@ describe('My games', () => {
       await user.click(basics.getByRole('button', { name: 'Host live: Graph basics' }))
 
       const dialog = await screen.findByRole('dialog', { name: 'Host “Graph basics” live?' })
-      expect(dialog).toHaveTextContent('Opens a live lobby with a 6-digit game PIN for up to 25 players.')
+      expect(dialog).toHaveTextContent('Opens a live lobby with a 6-digit game PIN for up to 50 players.')
       expect(sentBody).toBeNull()
 
       await user.click(within(dialog).getByRole('button', { name: 'Preview rounds' }))

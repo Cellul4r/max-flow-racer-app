@@ -67,7 +67,7 @@ class LiveSessionExceptionsTest {
                 row(new JoinRefusedException(JoinRefusal.ALREADY_STARTED), ConflictException.class,
                         "This game has already started, so new players can't join.", "joinCode"),
                 row(new JoinRefusedException(JoinRefusal.FULL), ConflictException.class,
-                        "This game is full. It already has 25 players.", "joinCode"),
+                        "This game is full. It already has 50 players.", "joinCode"),
                 row(new JoinRefusedException(JoinRefusal.NICKNAME_TAKEN), ConflictException.class,
                         "Someone in this game already has that nickname. Try another one.", "nickname"),
                 row(NotInLobbyException.forAvatarChange(), ConflictException.class,

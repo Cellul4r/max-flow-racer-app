@@ -193,7 +193,7 @@ test('a full 2-round game on the real backend matches scores between the host sc
     // Player 2 joins via a separate HTTP client with its own seat cookie.
     const botJoinRes = await botApi.post('/api/seats', { data: { joinCode: launched.joinCode, nickname: 'Alex' } })
     expect(botJoinRes.ok(), await botJoinRes.text()).toBe(true)
-    await expect(hostPage.getByText('2 / 25 players')).toBeVisible({ timeout: 10_000 })
+    await expect(hostPage.getByText('2 / 50 players')).toBeVisible({ timeout: 10_000 })
 
     // Round 1: Host starts & skips countdown; both players solve for real -> ALL_FINISHED.
     await hostPage.getByRole('button', { name: 'Start round 1' }).click()
