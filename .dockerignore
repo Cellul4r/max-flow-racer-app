@@ -1,0 +1,11 @@
+# What Docker may read when it builds our two images: only what is listed with "!". Secrets (.env files) never.
+*
+!backend/pom.xml
+!backend/src
+!frontend
+!deploy/nginx
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+**/.env*

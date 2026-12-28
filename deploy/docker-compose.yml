@@ -1,0 +1,67 @@
+# The real site: nginx and one backend (docs/deploy.md). The database is not here, it is Azure's.
+# From the repository root:
+#
+#   docker compose --env-file .env.production -f deploy/docker-compose.yml up -d
+#
+# To try the same images on your own computer, add docker-compose.local.yml.
+name: maxflow
+
+x-always:
+  &always
+  restart: unless-stopped # after a crash, and after a restart of the server
+  security_opt:
+    - no-new-privileges:true
+  logging: # Docker keeps logs forever when nobody tells it otherwise
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  # Never more than one: it keeps the live games in its memory. It has no port, so visitors reach it only through nginx.
+  backend:
+    <<: *always
+    image: max-flow-racer-backend:${VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    env_file: ../.env.production
+    environment:
+      SPRING_PROFILES_ACTIVE: production
+      # Measured for a server with 1 GB: 100 to 200 players need about 550 MB. When Java's own memory is full, it stops
+      # and Docker starts it again.
+      JAVA_TOOL_OPTIONS: >-
+        -Xmx192m -XX:MaxDirectMemorySize=32m -Xss512k -XX:+UseSerialGC
+        -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError
+      MALLOC_ARENA_MAX: "2"
+    mem_limit: 600m
+    # It first finishes what it is doing, such as sending an email.
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      start_interval: 2s
+
+  nginx:
+    <<: *always
+    image: max-flow-racer-nginx:${VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_CONTACT_EMAIL: ${VITE_CONTACT_EMAIL:-}
+    environment: # not the whole file with the secrets, because nginx needs none of them
+      SITE_URL: ${SITE_URL:?Set SITE_URL, such as https://maxflow.cellulab.me}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/var/lib/nginx-certificates
+    # Only the order. After a restart of the server nginx may be first, and then finds the backend some seconds later.
+    depends_on:
+      - backend
+
+volumes:
+  certificates:

@@ -1,0 +1,63 @@
+# The real site's images on your own computer, to try them before they go online (docs/deploy.md). Not for everyday
+# development: that is docker-compose.yml in the repository root. From the repository root:
+#
+#   docker compose --env-file deploy/local/local.env -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml up -d --build --wait
+#
+# Then open https://maxflow.localhost:8443. The browser warns about the certificate, which only a test service signed.
+# The emails are at http://localhost:8026, and none leaves your computer.
+name: maxflow-local
+
+services:
+  backend:
+    env_file: !override
+      - local/local.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nginx:
+    ports: !override
+      - "127.0.0.1:8081:80"
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./local/certificates.conf:/etc/nginx/certificates.conf:ro
+    depends_on:
+      - pebble
+    networks:
+      default:
+        aliases: # Pebble visits the site by its name, as Let's Encrypt does
+          - maxflow.localhost
+
+  # In the place of Azure's database.
+  postgres:
+    image: postgres:18.6
+    environment:
+      POSTGRES_DB: max_flow_racer
+      POSTGRES_USER: max_flow_racer
+      POSTGRES_PASSWORD: local-only
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "max_flow_racer"]
+      interval: 2s
+      retries: 30
+
+  # In the place of Brevo.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+    ports:
+      - "127.0.0.1:8026:8025"
+
+  # In the place of Let's Encrypt: its own test server. Its certificates are worth nothing outside.
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:latest
+    command: -config /pebble.json
+    environment:
+      PEBBLE_VA_NOSLEEP: "1"
+    volumes:
+      - ./local/pebble.json:/pebble.json:ro
+
+volumes:
+  postgres:

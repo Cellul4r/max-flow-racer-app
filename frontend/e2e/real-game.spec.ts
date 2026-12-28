@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type BrowserContext } from '@playwright/test'
 import type {
   GameConfigurationResponse,
   GameSessionResponse,
@@ -12,7 +12,21 @@ import type {
 
 // Whole-game verification against a running Spring Boot + Postgres backend (WEB-11e, WEB-12a).
 // Skipped by default unless REAL_BACKEND=1 so fixture-backed suites require no database.
-test.skip(!process.env.REAL_BACKEND, 'Set REAL_BACKEND=1 against a running dev backend on :8080')
+// REAL_SITE=https://maxflow.localhost:8443 plays on the real site's images behind nginx instead (WEB-SECURITY SEC-3).
+test.skip(!process.env.REAL_BACKEND && !process.env.REAL_SITE, 'Set REAL_BACKEND=1 against a running dev backend on :8080')
+
+/** Everything that the browser blocks because of nginx's Content-Security-Policy. The dev server sends none. */
+async function watchForBlocked(context: BrowserContext): Promise<string[]> {
+  const blocked: string[] = []
+  await context.exposeFunction('reportBlocked', (what: string) => { blocked.push(what) })
+  await context.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', event => {
+      const { reportBlocked } = window as unknown as { reportBlocked: (what: string) => void }
+      reportBlocked(`${location.pathname}: ${event.effectiveDirective} ${event.blockedURI} (${event.sourceFile}:${event.lineNumber})`)
+    })
+  })
+  return blocked
+}
 
 type ResidualKey = `${number}:${'FORWARD' | 'BACKWARD'}`
 const keyOf = (edge: number, direction: 'FORWARD' | 'BACKWARD'): ResidualKey => `${edge}:${direction}`
@@ -131,11 +145,12 @@ async function solveRoundOverHttp(api: APIRequestContext, roundNumber: number) {
   expect(verdict.status).toBe('VERIFIED_FINISHED')
 }
 
-test('a full 2-round game on the real backend matches scores between the host screen and player phone', async ({ browser, playwright, request }, testInfo) => {
+test('a full 2-round game on the real backend matches scores between the host screen and player phone', async ({ browser, playwright, request, baseURL, ignoreHTTPSErrors }, testInfo) => {
   test.slow()
   const hostContext = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
-  const botApi = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:4173' })
+  const botApi = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors })
+  const blocked = [await watchForBlocked(hostContext), await watchForBlocked(phoneContext)]
   let configId: number | null = null
 
   try {
@@ -194,6 +209,10 @@ test('a full 2-round game on the real backend matches scores between the host sc
     const botJoinRes = await botApi.post('/api/seats', { data: { joinCode: launched.joinCode, nickname: 'Alex' } })
     expect(botJoinRes.ok(), await botJoinRes.text()).toBe(true)
     await expect(hostPage.getByText('2 / 50 players')).toBeVisible({ timeout: 10_000 })
+
+    const seat = (await phoneContext.cookies()).find(cookie => cookie.name === 'mfr_seat')
+    expect(seat).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api' })
+    expect((seat!.expires * 1000 - Date.now()) / 3_600_000).toBeCloseTo(12, 0)
 
     // Round 1: Host starts & skips countdown; both players solve for real -> ALL_FINISHED.
     await hostPage.getByRole('button', { name: 'Start round 1' }).click()
@@ -254,6 +273,8 @@ test('a full 2-round game on the real backend matches scores between the host sc
       await expect(phoneTable.getByRole('row', { name: new RegExp(player.nickname) })).toContainText(String(player.totalPoints))
     }
 
+    expect(blocked.flat()).toEqual([])
+
     await hostPage.screenshot({ path: testInfo.outputPath('real-host-podium-1280.png') })
     await phonePage.screenshot({ path: testInfo.outputPath('real-phone-final-390.png') })
   } finally {
@@ -262,4 +283,33 @@ test('a full 2-round game on the real backend matches scores between the host sc
     await hostContext.close()
     await phoneContext.close()
   }
+})
+
+test('the browser blocks nothing on the other pages of the real site', async ({ context, page }) => {
+  test.skip(!process.env.REAL_SITE, 'Only nginx sends a Content-Security-Policy')
+  const blocked = await watchForBlocked(context)
+  const account = { email: `e2e-host-${crypto.randomUUID()}@school.com`, password: 'blue-river7' }
+
+  for (const path of ['/', '/playground', '/privacy', '/terms', '/login', '/forgot-password', '/join', '/nowhere']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading').first()).toBeVisible()
+  }
+
+  // Through the forms, because they check what is typed in the browser.
+  await page.goto('/register')
+  await page.getByLabel('Email').fill(account.email)
+  await page.getByLabel('Password', { exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByLabel('Password', { exact: true }).fill(account.password)
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(page).toHaveURL(/\/host\/games$/)
+  for (const path of ['/host/games/new', '/host/account']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading').first()).toBeVisible()
+  }
+
+  const login = (await context.cookies()).find(cookie => cookie.name === '__Host-mfr_login')
+  expect(login).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' })
+  expect(blocked).toEqual([])
 })

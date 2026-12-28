@@ -81,7 +81,7 @@ The metrics below are proposed engineering acceptance targets for the Java Sprin
 
 - **NFR-033** — The Spring Boot backend shall run as a Docker container.
 
-- **NFR-034** — Deploy backend services to Microsoft Azure, initially using Azure Container Apps.
+- **NFR-034** — Deploy backend services to Microsoft Azure, initially as Docker containers on one small virtual machine that is always on.
 
 - **NFR-035** — Automatically run tests, build the application, create a container image, and deploy approved changes.
 

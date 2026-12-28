@@ -16,8 +16,8 @@ import jakarta.servlet.http.HttpServletRequest;
  * apart by anything that they send themselves, such as a cookie, because
  * whoever wants to get around a limit leaves it out.
  *
- * <p>Behind a proxy this is the proxy's address, until the server is told to
- * read the real one from the proxy's header (SEC-4a, with the deployment).
+ * <p>On our real server every request comes from nginx, and Spring puts the
+ * address that nginx saw in its place (SEC-4a, application-production.properties).
  */
 public final class Visitor {
     private static final Pattern IPV6 = Pattern.compile("[0-9a-fA-F:]+:[0-9a-fA-F:.]*");
@@ -28,8 +28,13 @@ public final class Visitor {
 
     public static String of(HttpServletRequest request) {
         String address = Objects.requireNonNullElse(request.getRemoteAddr(), "");
-        String withoutZone = address.split("%", 2)[0];
-        return IPV6.matcher(withoutZone).matches() ? networkOf(withoutZone) : address;
+        String bare = withoutBrackets(address).split("%", 2)[0];
+        return IPV6.matcher(bare).matches() ? networkOf(bare) : address;
+    }
+
+    /** Spring writes an IPv6 address from the proxy's header like in a URL: {@code [2001:db8::1]}. */
+    private static String withoutBrackets(String address) {
+        return address.startsWith("[") && address.endsWith("]") ? address.substring(1, address.length() - 1) : address;
     }
 
     /** One home or phone gets a whole IPv6 network, so all its addresses count as one. */

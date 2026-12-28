@@ -1,0 +1,4 @@
+# nginx's image runs this when it starts, before it fills in site.conf.template.
+# So the site's address stands in one place only, SITE_URL: https://maxflow.localhost:8443
+export SITE_ADDRESS="${SITE_URL#https://}" # maxflow.localhost:8443
+export SITE_NAME="${SITE_ADDRESS%%:*}"     # maxflow.localhost
