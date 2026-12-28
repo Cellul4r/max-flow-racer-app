@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -37,28 +38,39 @@ public final class LiveGameSteps {
         this.jdbc = jdbc;
     }
 
-    public record Game(long host, long id, String pin) {
+    public record Game(long host, String hostCookie, long id, String pin) {
+        public Game(long host, long id, String pin) {
+            this(host, null, id, pin);
+        }
     }
 
     public record Seat(long playerId, String cookie) {
     }
 
-    /** A Guided game of {@code rounds} 5-minute rounds, launched by a new host. */
+    /** A Guided game of {@code rounds} 5-minute rounds, launched by a newly registered, logged-in host. */
     public Game launch(int rounds) throws Exception {
-        return launchBy(TestAccounts.newHost(jdbc), rounds);
+        return launchWithNewHost(rounds, "GUIDED");
     }
 
     /** The same game, launched by a host the test knows. */
     public Game launchBy(long host, int rounds) throws Exception {
-        return launch(host, rounds, "GUIDED");
+        return launch(host, null, rounds, "GUIDED");
     }
 
     /** A Challenge game, which saves a move's numbers even when they are wrong. */
     public Game launchChallenge(int rounds) throws Exception {
-        return launch(TestAccounts.newHost(jdbc), rounds, "CHALLENGE");
+        return launchWithNewHost(rounds, "CHALLENGE");
     }
 
-    private Game launch(long host, int rounds, String mode) throws Exception {
+    private Game launchWithNewHost(int rounds, String mode) throws Exception {
+        String email = "host-" + UUID.randomUUID() + "@school.com";
+        long hostId = TestAccounts.newHostWithPassword(jdbc, email);
+        var browser = new Browser(mvc);
+        browser.logIn(email, "blue-river7");
+        return launch(hostId, browser.loginCookie(), rounds, mode);
+    }
+
+    private Game launch(long host, String hostCookie, int rounds, String mode) throws Exception {
         String roundsJson = IntStream.rangeClosed(1, rounds)
                 .mapToObj(n -> """
                         { "roundNumber": %d, "timeLimitMinutes": 5, "problem":
@@ -79,7 +91,7 @@ public final class LiveGameSteps {
                         .content("{ \"configurationId\": %d }".formatted(longAt(configuration, "$.id"))))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return new Game(host, longAt(session, "$.id"), JsonPath.read(body(session), "$.joinCode"));
+        return new Game(host, hostCookie, longAt(session, "$.id"), JsonPath.read(body(session), "$.joinCode"));
     }
 
     public Seat join(Game game, String nickname) throws Exception {

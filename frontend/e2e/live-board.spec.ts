@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { serveLive } from './live-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
@@ -66,6 +67,7 @@ type Stage = 'countdown' | 'ranking' | 'changes'
 
 /** Opens the host's page in round 2 of 3, or before or after it. */
 async function openHost(page: Page, players: Racer[], stage: Stage, secondsLeft = 320) {
+  await mockHostLogin(page)
   const now = Date.now()
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString()
   const round = (roundNumber: number, more: object) => ({ roundNumber, timeLimitMinutes: 10, problemId: roundNumber, ...more })

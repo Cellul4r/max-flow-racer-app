@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../test/server'
-import { ApiError, apiFetch } from './http'
+import { ApiError, apiFetch, isProtectedHostPath, registerHostUnauthorizedHandler } from './http'
 
 const origin = 'http://localhost:3000'
 
@@ -62,34 +62,12 @@ describe('API transport', () => {
     await assertion
   })
 
-  describe('temporary host identity (X-Owner-Id until HOST-AUTH)', () => {
-    it('sends owner 1 when no owner is configured', async () => {
-      vi.stubEnv('VITE_API_BASE_URL', origin)
-      vi.stubEnv('VITE_DEV_OWNER_ID', undefined)
-      server.use(http.get(`${origin}/example`, ({ request }) =>
-        HttpResponse.json({ owner: request.headers.get('X-Owner-Id') }),
-      ))
-      await expect(apiFetch('/example')).resolves.toEqual({ owner: '1' })
-    })
-
-    it('sends the configured owner', async () => {
-      vi.stubEnv('VITE_API_BASE_URL', origin)
-      vi.stubEnv('VITE_DEV_OWNER_ID', '7')
-      server.use(http.get(`${origin}/example`, ({ request }) =>
-        HttpResponse.json({ owner: request.headers.get('X-Owner-Id') }),
-      ))
-      await expect(apiFetch('/example')).resolves.toEqual({ owner: '7' })
-    })
-
-    it('keeps an owner the caller already set, along with its other headers', async () => {
-      vi.stubEnv('VITE_API_BASE_URL', origin)
-      vi.stubEnv('VITE_DEV_OWNER_ID', '7')
-      server.use(http.get(`${origin}/example`, ({ request }) => HttpResponse.json({
-        owner: request.headers.get('X-Owner-Id'), requestId: request.headers.get('X-Request-ID'),
-      })))
-      await expect(apiFetch('/example', { headers: { 'X-Owner-Id': '9', 'X-Request-ID': 'action-1' } }))
-        .resolves.toEqual({ owner: '9', requestId: 'action-1' })
-    })
+  it('sends no temporary X-Owner-Id header now that login cookies authenticate hosts', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', origin)
+    server.use(http.get(`${origin}/example`, ({ request }) =>
+      HttpResponse.json({ owner: request.headers.get('X-Owner-Id') }),
+    ))
+    await expect(apiFetch('/example')).resolves.toEqual({ owner: null })
   })
 
   it('retains HTTP status even when an error body contains invalid JSON', async () => {
@@ -98,5 +76,54 @@ describe('API transport', () => {
       status: 502, headers: { 'Content-Type': 'application/json' },
     })))
     await expect(apiFetch('/example')).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('distinguishes protected host endpoints from open/auth endpoints', () => {
+    expect(isProtectedHostPath('/api/game-configurations')).toBe(true)
+    expect(isProtectedHostPath('/api/sessions/12/start')).toBe(true)
+    expect(isProtectedHostPath('/api/problems/3')).toBe(true)
+    expect(isProtectedHostPath('/api/login/extend')).toBe(true)
+    expect(isProtectedHostPath('/api/accounts/me/password')).toBe(true)
+
+    expect(isProtectedHostPath('/api/login')).toBe(false)
+    expect(isProtectedHostPath('/api/accounts/me')).toBe(false)
+    expect(isProtectedHostPath('/api/problem-previews')).toBe(false)
+    expect(isProtectedHostPath('/api/seats/me')).toBe(false)
+  })
+
+  it('pauses a 401 protected host request for re-login and retries it at most once', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', origin)
+    let calls = 0
+    server.use(http.post(`${origin}/api/game-configurations`, () => {
+      calls += 1
+      if (calls === 1) return HttpResponse.json({ message: 'Please log in first.' }, { status: 401 })
+      return HttpResponse.json({ id: 99 }, { status: 201 })
+    }))
+
+    const handler = vi.fn().mockResolvedValue(true)
+    const unregister = registerHostUnauthorizedHandler(handler)
+    try {
+      await expect(apiFetch('/api/game-configurations', { method: 'POST' })).resolves.toEqual({ id: 99 })
+      expect(handler).toHaveBeenCalledTimes(1)
+      expect(calls).toBe(2)
+    } finally {
+      unregister()
+    }
+  })
+
+  it('throws 401 without looping if the retried host request still fails', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', origin)
+    server.use(http.post(`${origin}/api/sessions`, () =>
+      HttpResponse.json({ message: 'Please log in first.' }, { status: 401 }),
+    ))
+
+    const handler = vi.fn().mockResolvedValue(true)
+    const unregister = registerHostUnauthorizedHandler(handler)
+    try {
+      await expect(apiFetch('/api/sessions', { method: 'POST' })).rejects.toMatchObject({ status: 401 })
+      expect(handler).toHaveBeenCalledTimes(1)
+    } finally {
+      unregister()
+    }
   })
 })

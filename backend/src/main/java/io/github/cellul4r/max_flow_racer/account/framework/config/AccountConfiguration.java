@@ -22,7 +22,6 @@ import io.github.cellul4r.max_flow_racer.account.application.EmailLinks;
 import io.github.cellul4r.max_flow_racer.account.application.GetAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.LogInWithGoogleUseCase;
-import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RegisterAccountUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.RequestNewPasswordUseCase;
 import io.github.cellul4r.max_flow_racer.account.application.SendConfirmationUseCase;
@@ -35,7 +34,6 @@ import io.github.cellul4r.max_flow_racer.account.application.gateway.ConfirmEmai
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CorrectEmailGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.CreateEmailLinkGateway;
-import io.github.cellul4r.max_flow_racer.account.application.gateway.DevelopmentAccountGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.EmailLinkRepository;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountByEmailGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.FindAccountDetailsGateway;
@@ -45,7 +43,6 @@ import io.github.cellul4r.max_flow_racer.account.application.gateway.GoogleLogin
 import io.github.cellul4r.max_flow_racer.account.application.gateway.LoginsGateway;
 import io.github.cellul4r.max_flow_racer.account.application.gateway.PasswordHasher;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaAccountPersistenceAdapter;
-import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaDevelopmentAccountAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaEmailLinkAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.JpaGoogleLoginAdapter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.persistence.SpringSessionLoginsAdapter;
@@ -179,16 +176,5 @@ public class AccountConfiguration {
     @Bean
     public CheckLoginUseCase checkLoginUseCase(LoginsGateway logins, Clock clock) {
         return new CheckLoginUseCase(logins, clock);
-    }
-
-    /** Used only while the shortcut of a development backend is on. */
-    @Bean
-    public PrepareDevelopmentHostUseCase prepareDevelopmentHostUseCase(DevelopmentAccountGateway accounts) {
-        return new PrepareDevelopmentHostUseCase(accounts);
-    }
-
-    @Bean
-    public DevelopmentAccountGateway developmentAccountGateway(AccountJpaRepository accounts) {
-        return new JpaDevelopmentAccountAdapter(accounts);
     }
 }

@@ -9,11 +9,23 @@ import App from './App'
 // The playground's graph canvas needs a real browser; its own journeys run in Playwright.
 vi.mock('./features/playground/Playground', () => ({ Playground: () => <p>Playground</p> }))
 
+const loggedInHost = {
+  email: 'ann@school.com',
+  emailConfirmed: true,
+  hasPassword: true,
+  loginEndsAt: '2026-12-27T18:00:00Z',
+  canExtend: true,
+  serverTime: '2026-12-27T10:00:00Z',
+}
+
 describe('routes', () => {
   useTestApiOrigin()
 
   it('introduces the game at the root and leads players, hosts and the curious on', () => {
     renderWithProviders(<App />, { route: '/' })
+
+    const banner = screen.getByRole('banner')
+    expect(within(banner).getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
 
     const main = screen.getByRole('main')
     expect(within(main).getByRole('heading', { level: 1, name: 'How much can flow from S to T?' })).toBeInTheDocument()
@@ -30,16 +42,32 @@ describe('routes', () => {
   })
 
   it('opens My games inside the host layout from /host', async () => {
-    server.use(http.get(`${testOrigin}/api/game-configurations`, () => HttpResponse.json([])))
+    server.use(
+      http.get(`${testOrigin}/api/accounts/me`, () => HttpResponse.json(loggedInHost)),
+      http.get(`${testOrigin}/api/game-configurations`, () => HttpResponse.json([])),
+    )
 
     renderWithProviders(<App />, { route: '/host' })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'My games' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'My games' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+  })
+
+  it('redirects unauthenticated visitors from /host/games to /login', async () => {
+    server.use(
+      http.get(`${testOrigin}/api/accounts/me`, () => HttpResponse.json({ message: 'Please log in first.' }, { status: 401 })),
+      http.get(`${testOrigin}/api/login/methods`, () => HttpResponse.json({ google: false })),
+    )
+
+    renderWithProviders(<App />, { route: '/host/games' })
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Log in' })).toBeInTheDocument()
   })
 
   it("opens New game from My games' Create game, still inside My games", async () => {
     server.use(
+      http.get(`${testOrigin}/api/accounts/me`, () => HttpResponse.json(loggedInHost)),
       http.get(`${testOrigin}/api/game-configurations`, () => HttpResponse.json([])),
       http.post(`${testOrigin}/api/problem-previews`, () => new Promise(() => {})),
     )

@@ -5,8 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,22 +19,19 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 
-import io.github.cellul4r.max_flow_racer.support.Browser;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Game;
 import io.github.cellul4r.max_flow_racer.support.LiveGameSteps.Seat;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient;
 import io.github.cellul4r.max_flow_racer.support.LiveTestClient.Connection;
 import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
-import io.github.cellul4r.max_flow_racer.support.TestAccounts;
 
 /**
  * LS-6a against the real server: who may open a live connection at
  * /api/live, and which game channels they may listen to. A refusal is an
  * ERROR frame, after which the server closes the connection.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveAccessIntegrationTest extends PostgresContainerTest {
@@ -81,7 +76,7 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
     void theHostHearsBothChannelsOfTheirGame() throws Exception {
         Game game = steps.launch(1);
 
-        Connection connection = live.asHost(game.host());
+        Connection connection = live.asHost(game);
 
         connection.listen(LiveTopics.game(game.id()));
         connection.listen(LiveTopics.host(game.id()));
@@ -126,25 +121,12 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
     }
 
     @Test
-    void anOwnerHeaderThatIsNotANumberIsRefused() throws Exception {
-        assertRefused(live.asHost("abc"), LOG_IN_FIRST);
-    }
-
-    /** The frontend sends its number until the login pages exist, also for someone who logged in. */
-    @Test
-    void aRealLoginComesBeforeTheDevelopmentHost() throws Exception {
-        String email = "real-" + UUID.randomUUID() + "@school.com";
-        var browser = new Browser(mvc);
-        browser.register(email, "blue-river7");
-        browser.logIn(email, "blue-river7");
-        Game game = steps.launchBy(TestAccounts.withEmail(jdbc, email), 1);
+    void anOwnerHeaderWithoutALoginIsRefused() throws Exception {
+        Game game = steps.launch(1);
         StompHeaders connect = LiveTestClient.saying("host");
-        connect.add("X-Owner-Id", String.valueOf(TestAccounts.newHost(jdbc)));
+        connect.add("X-Owner-Id", String.valueOf(game.host()));
 
-        Connection connection = live.connect(LiveTestClient.withCookies(browser.loginCookie()), connect);
-
-        connection.listen(LiveTopics.host(game.id()));
-        connection.disconnect();
+        assertRefused(live.connect(new WebSocketHttpHeaders(), connect), LOG_IN_FIRST);
     }
 
     @Test
@@ -174,7 +156,7 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
     void anotherHostCannotListenToThisGame() throws Exception {
         Game game = steps.launch(1);
         Game theirs = steps.launch(1);
-        Connection connection = live.asHost(theirs.host());
+        Connection connection = live.asHost(theirs);
 
         connection.subscribe(LiveTopics.game(game.id()));
 
@@ -185,7 +167,7 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
     @Test
     void anyOtherDestinationIsRefused() throws Exception {
         Game game = steps.launch(1);
-        Connection connection = live.asHost(game.host());
+        Connection connection = live.asHost(game);
 
         connection.subscribe("/topic/everything");
 
@@ -196,7 +178,7 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
     @Test
     void browsersCannotSendMessages() throws Exception {
         Game game = steps.launch(1);
-        Connection connection = live.asHost(game.host());
+        Connection connection = live.asHost(game);
 
         connection.send(LiveTopics.game(game.id()), "{\"type\":\"FAKE\"}");
 
@@ -207,10 +189,9 @@ class LiveAccessIntegrationTest extends PostgresContainerTest {
     @Test
     void anotherSitesPageCannotOpenALiveConnection() throws Exception {
         Game game = steps.launch(1);
-        WebSocketHttpHeaders handshake = new WebSocketHttpHeaders();
+        WebSocketHttpHeaders handshake = LiveTestClient.withCookies(game.hostCookie());
         handshake.setOrigin("https://evil.example");
         StompHeaders connect = LiveTestClient.saying("host");
-        connect.add("X-Owner-Id", String.valueOf(game.host()));
 
         assertFalse(live.connect(handshake, connect).isOpen());
     }

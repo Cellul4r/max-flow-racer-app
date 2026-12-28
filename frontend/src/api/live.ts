@@ -6,7 +6,6 @@ import type {
   RoundResultsResponse,
   ScoreboardResponse,
 } from '@/api/generated/models'
-import { getDevOwnerId } from './http'
 
 export type LiveConnection =
   | { state: 'connecting' | 'connected' }
@@ -94,7 +93,11 @@ type LiveClientOptions<E> = {
   createClient?: (config: StompClientConfig) => StompClientLike
 }
 
-export type CreateHostLiveClientOptions = LiveClientOptions<HostLiveEvent> & { ownerId?: string }
+export const HOST_LOGIN_LOST_MESSAGE = 'Please log in first.'
+
+export type CreateHostLiveClientOptions = LiveClientOptions<HostLiveEvent> & {
+  onAuthLost?: () => void
+}
 
 export type CreatePlayerLiveClientOptions = LiveClientOptions<GameLiveEvent> & {
   /** The player has no seat any more. The client has stopped and won't reconnect. */
@@ -151,9 +154,9 @@ export function parseLiveEvent(body: string): HostLiveEvent | null {
  * host-only one. A host can also be a player in the same browser, and then both cookies are sent,
  * so each page says whose it is.
  */
-export function createHostLiveClient({ ownerId = getDevOwnerId(), ...options }: CreateHostLiveClientOptions): LiveClientHandle {
+export function createHostLiveClient({ onAuthLost, ...options }: CreateHostLiveClientOptions): LiveClientHandle {
   const game = `/topic/games/${options.sessionId}`
-  return openLiveClient(options, [game, `${game}/host`], { as: 'host', 'X-Owner-Id': ownerId })
+  return openLiveClient(options, [game, `${game}/host`], { as: 'host' }, onAuthLost ? () => onAuthLost() : undefined)
 }
 
 /** Opens a player page's live connection. The seat cookie identifies the player. */
@@ -223,10 +226,13 @@ function openLiveClient<E extends HostLiveEvent>(
     },
     onStompError: frame => {
       const message = frame.headers.message
-      if (!onRefused || !SEAT_LOST_MESSAGES.includes(message)) return
+      const isAuthLost = message === HOST_LOGIN_LOST_MESSAGE
+      const isSeatLost = SEAT_LOST_MESSAGES.includes(message)
+      if (!isAuthLost && !isSeatLost) return
+      if (isSeatLost && !onRefused) return
       stopped = true
       void client.deactivate()
-      onRefused(message)
+      onRefused?.(message)
     },
   })
 

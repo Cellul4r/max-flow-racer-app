@@ -32,8 +32,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * watcher leaving stores when they left; watching again clears it, and tells
  * players the host is back only after the 2-minute grace (FR-104 to FR-106).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveHostPresenceIntegrationTest extends PostgresContainerTest {
@@ -66,7 +65,7 @@ class LiveHostPresenceIntegrationTest extends PostgresContainerTest {
         assertEquals(jdbc.queryForObject("SELECT launched_at FROM game_sessions WHERE id = ?", Timestamp.class,
                 game.id()), hostDisconnectedAt(game));
 
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         host.listen(LiveTopics.host(game.id()));
 
         awaitHostPresent(game);
@@ -76,17 +75,17 @@ class LiveHostPresenceIntegrationTest extends PostgresContainerTest {
     @Test
     void theHostIsAwayFromTheirLastWatcherLeavingUntilTheyWatchAgain() throws Exception {
         Game game = steps.launch(1);
-        Connection firstTab = live.asHost(game.host());
+        Connection firstTab = live.asHost(game);
         firstTab.listen(LiveTopics.host(game.id()));
         awaitHostPresent(game);
-        Connection secondTab = live.asHost(game.host());
+        Connection secondTab = live.asHost(game);
         secondTab.listen(LiveTopics.host(game.id()));
 
         secondTab.disconnect();
         firstTab.disconnect();
         Timestamp left = awaitHostAway(game);
 
-        Connection back = live.asHost(game.host());
+        Connection back = live.asHost(game);
         back.listen(LiveTopics.host(game.id()));
         awaitHostPresent(game);
         assertNotNull(left);
@@ -101,14 +100,14 @@ class LiveHostPresenceIntegrationTest extends PostgresContainerTest {
         BlockingQueue<String> alexHears = alex.listen(LiveTopics.game(game.id()));
 
         awayFor(game, "30 seconds");
-        Connection duringGrace = live.asHost(game.host());
+        Connection duringGrace = live.asHost(game);
         duringGrace.listen(LiveTopics.host(game.id()));
         awaitHostPresent(game);
         duringGrace.disconnect();
         awaitHostAway(game);
 
         awayFor(game, "3 minutes");
-        Connection afterGrace = live.asHost(game.host());
+        Connection afterGrace = live.asHost(game);
         afterGrace.listen(LiveTopics.host(game.id()));
 
         List<String> heard = eventsUntil(alexHears, "HOST_BACK");
@@ -125,7 +124,7 @@ class LiveHostPresenceIntegrationTest extends PostgresContainerTest {
         steps.moveLaunchIntoThePast(game);
         awayFor(game, "30 seconds");
         Timestamp left = hostDisconnectedAt(game);
-        Connection otherHost = live.asHost(theirs.host());
+        Connection otherHost = live.asHost(theirs);
 
         otherHost.subscribe(LiveTopics.host(game.id()));
 

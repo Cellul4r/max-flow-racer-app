@@ -36,8 +36,7 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * avatar, get removed, and leave (FR-033, FR-034, FR-094, FR-113), and the
  * connections of a player who is out are told and then closed.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
@@ -66,7 +65,7 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
     @Test
     void theHostHearsAPlayerJoinAndChangeTheirAvatar() throws Exception {
         Game game = steps.launch(1);
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> lobby = host.listen(LiveTopics.game(game.id()));
         Instant before = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
@@ -91,7 +90,7 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
         Game game = steps.launch(1);
         Seat alex = steps.join(game, "Alex");
         Seat cy = steps.join(game, "Cy");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
         Connection alexTab = live.asPlayer(alex.cookie());
         BlockingQueue<String> alexHears = alexTab.listen(LiveTopics.game(game.id()));
@@ -116,7 +115,7 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
         for (int other = 2; other <= 25; other++) {
             steps.join(game, "Player " + other);
         }
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.game(game.id()));
         Connection phone = live.asPlayer(alex.cookie());
         phone.listen(LiveTopics.game(game.id()));
@@ -154,9 +153,9 @@ class LiveLobbyEventsIntegrationTest extends PostgresContainerTest {
         Game oldGame = steps.launch(1);
         Game newGame = steps.launch(1);
         Seat old = steps.join(oldGame, "Alex");
-        Connection oldHost = live.asHost(oldGame.host());
+        Connection oldHost = live.asHost(oldGame);
         BlockingQueue<String> oldLobby = oldHost.listen(LiveTopics.game(oldGame.id()));
-        Connection newHost = live.asHost(newGame.host());
+        Connection newHost = live.asHost(newGame);
         BlockingQueue<String> newLobby = newHost.listen(LiveTopics.game(newGame.id()));
 
         Seat current = steps.joinFromTheSameBrowser(newGame, "Alex", old);

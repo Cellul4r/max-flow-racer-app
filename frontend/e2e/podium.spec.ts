@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { serveLive } from './live-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
@@ -25,6 +26,7 @@ const roundRow = (playerId: number, nickname: string, avatar: string, rank: numb
 })
 
 async function serveFinishedGame(page: Page, { tiedLongNames = false, roundCount = 3 }: { tiedLongNames?: boolean; roundCount?: number } = {}) {
+  await mockHostLogin(page)
   const now = new Date().toISOString()
   const players = tiedLongNames
     ? [
@@ -139,6 +141,7 @@ test('the podium shows immediately under reduced motion', async ({ page }) => {
 })
 
 test('the final round live board freezes totals to that round only', async ({ page, browserName }, testInfo) => {
+  await mockHostLogin(page)
   await page.setViewportSize({ width: 1920, height: 1080 })
   const now = Date.now()
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString()

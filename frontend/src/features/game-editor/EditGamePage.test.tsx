@@ -7,7 +7,7 @@ import { server } from '@/test/server'
 import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
 import { getGetGameConfigurationQueryKey } from '@/api/generated/game-configurations/game-configurations'
 import App from '@/App'
-import { gamesUrl, markedGraph, markerOf, round, servePreviews } from './editorTestHelpers'
+import { gamesUrl, markedGraph, markerOf, round, serveLoggedInHost, servePreviews } from './editorTestHelpers'
 import { loadEditGamePage } from './load'
 
 const gameUrl = `${gamesUrl}/42`
@@ -37,6 +37,7 @@ function serveGame(state: { game: GameConfigurationResponse } = { game: graphBas
 }
 
 function openEditGame(id = 42) {
+  serveLoggedInHost()
   return renderWithProviders(<App />, { route: `/host/games/${id}/edit` })
 }
 
@@ -49,7 +50,7 @@ describe('Edit game', () => {
 
     openEditGame()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Loading the game editor…')
+    expect(await screen.findByText('Loading the game editor…')).toBeInTheDocument()
   })
 
   it("opens with the game's saved settings and every round's saved network", async () => {

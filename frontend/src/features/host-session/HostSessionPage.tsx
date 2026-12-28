@@ -6,6 +6,8 @@ import { ConnectionBanner } from '@/components/session/ConnectionBanner'
 import { useConnectionNews } from '@/components/session/useConnectionNews'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useHostSessionAuth } from '@/features/auth/useHostSessionAuth'
+import { LoginExpiryNotice } from '@/features/auth/LoginExpiryNotice'
 import { EndGameDialog } from './EndGameDialog'
 import { ExitGameDialog } from './ExitGameDialog'
 import { sessionMetaSummary } from './format'
@@ -23,6 +25,7 @@ import { useLobbyMusic } from './useLobbyMusic'
  * live board, and how it changed the ranking.
  */
 export default function HostSessionPage({ connectLive }: { connectLive?: LiveClientFactory }) {
+  const auth = useHostSessionAuth()
   const navigate = useNavigate()
   const { sessionId: rawId } = useParams()
   const sessionId = rawId && /^\d+$/.test(rawId) ? Number(rawId) : null
@@ -32,6 +35,12 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
     isValidId ? sessionId : 0,
     isValidId,
     connectLive,
+    {
+      onAuthLost: () => {
+        void auth?.requestReauth()
+      },
+      reconnectKey: auth?.liveReconnectKey ?? 0,
+    },
   )
 
   const connectionNews = useConnectionNews(connection)
@@ -79,6 +88,7 @@ export default function HostSessionPage({ connectLive }: { connectLive?: LiveCli
         onEndGame={unfinished ? trigger => ask('endGame', trigger) : undefined}
         onExit={unfinished ? trigger => ask('exit', trigger) : undefined}
       />
+      <LoginExpiryNotice />
       {unfinished ? (
         <ConnectionBanner connection={connection} news={connectionNews}>
           {connection.state === 'reconnecting' ? (

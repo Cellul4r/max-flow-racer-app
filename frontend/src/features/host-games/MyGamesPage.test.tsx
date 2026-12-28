@@ -54,18 +54,13 @@ describe('My games', () => {
   useTestApiOrigin()
 
   it("shows each of the host's saved games, most recently edited first", async () => {
-    let owner: string | null = null
-    server.use(http.get(gamesUrl, ({ request }) => {
-      owner = request.headers.get('X-Owner-Id')
-      return HttpResponse.json([sprint, graphBasics])
-    }))
+    server.use(http.get(gamesUrl, () => HttpResponse.json([sprint, graphBasics])))
 
     renderWithProviders(<MyGamesPage />)
 
     const rows = await screen.findAllByRole('article')
     expect(rows.map(each => within(each).getByRole('heading').textContent))
       .toEqual(['Graph basics', 'Max-flow sprint'])
-    expect(owner).toBe('1')
     expect(document.title).toBe('My games · MaxFlow Racer')
 
     const basics = within(row('Graph basics'))
@@ -258,6 +253,21 @@ describe('My games', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Host “Graph basics” live?' })
       await user.click(within(dialog).getByRole('button', { name: 'Start lobby' }))
       expect(await within(dialog).findByRole('alert')).toHaveTextContent("This game couldn't be launched. Try again.")
+    })
+
+    it('says how long to wait after launching too often', async () => {
+      const sentence = 'You did this very often. Please try again in 2 minutes.'
+      server.use(
+        http.get(gamesUrl, () => HttpResponse.json([graphBasics])),
+        http.post(`${testOrigin}/api/sessions`, () => HttpResponse.json({ message: sentence }, { status: 429 })),
+      )
+      const user = userEvent.setup()
+      renderWithProviders(<MyGamesPage />)
+
+      await user.click(await screen.findByRole('button', { name: 'Host live: Graph basics' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Host “Graph basics” live?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Start lobby' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(sentence)
     })
 
     it('says the game no longer exists on 404 when launching', async () => {

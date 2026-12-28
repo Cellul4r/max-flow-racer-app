@@ -44,8 +44,7 @@ import jakarta.servlet.http.Cookie;
  * back with the same cookie to the same seat and the exact position they had
  * saved, and a round that ended meanwhile stays ended.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LivePlayerReconnectIntegrationTest extends PostgresContainerTest {
@@ -82,7 +81,7 @@ class LivePlayerReconnectIntegrationTest extends PostgresContainerTest {
         Game game = steps.launchChallenge(1);
         Seat alex = steps.join(game, "Alex");
         Seat bo = steps.join(game, "Bo");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.host(game.id()));
         Connection alexTab = connectedPlayer(game, alex, hostHears);
         openRound(game);
@@ -111,7 +110,7 @@ class LivePlayerReconnectIntegrationTest extends PostgresContainerTest {
     void aRoundThatEndedWhileAPlayerWasAwayStaysEnded() throws Exception {
         Game game = steps.launchChallenge(2);
         Seat alex = steps.join(game, "Alex");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostHears = host.listen(LiveTopics.host(game.id()));
         Connection alexTab = connectedPlayer(game, alex, hostHears);
         openRound(game);

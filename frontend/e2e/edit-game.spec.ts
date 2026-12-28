@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
 // Fixture-backed: page.route answers the API, so these check the editor in a real browser,
@@ -24,6 +25,7 @@ const game = {
 
 /** Serves one saved game; returns what the editor sent (PUT bodies and DELETEs). */
 async function serveApi(page: Page) {
+  await mockHostLogin(page)
   const sent = { updates: [] as unknown[], deletes: 0 }
   let gone = false
   await page.route('**/api/game-configurations', route => route.fulfill({ json: gone ? [] : [game] }))

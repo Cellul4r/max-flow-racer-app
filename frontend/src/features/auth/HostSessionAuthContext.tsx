@@ -1,0 +1,79 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { LoginResponse } from '@/api/generated/models'
+import { registerHostUnauthorizedHandler } from '@/api/http'
+import { ReauthDialog } from './ReauthDialog'
+import { useActivityPing } from './useActivityPing'
+import { HostSessionAuthContext, type HostSessionAuthContextValue } from './useHostSessionAuth'
+
+/**
+ * Coordinates in-place host session recovery (`WEB-12b`) and 5-minute activity pings (`WEB-12c`)
+ * for all authenticated `/host/*` routes without clearing unsaved editor or session state.
+ */
+export function HostSessionAuthProvider({
+  account,
+  dataUpdatedAt,
+  children,
+}: {
+  account: LoginResponse
+  dataUpdatedAt: number
+  children: ReactNode
+}) {
+  const [reauthOpen, setReauthOpen] = useState(false)
+  const [liveReconnectKey, setLiveReconnectKey] = useState(0)
+  const pendingPromiseRef = useRef<Promise<boolean> | null>(null)
+  const pendingResolveRef = useRef<((recovered: boolean) => void) | null>(null)
+
+  const requestReauth = useCallback(() => {
+    if (pendingPromiseRef.current) {
+      return pendingPromiseRef.current
+    }
+    const promise = new Promise<boolean>(resolve => {
+      pendingResolveRef.current = resolve
+    })
+    pendingPromiseRef.current = promise
+    setReauthOpen(true)
+    return promise
+  }, [])
+
+  const handleSuccess = useCallback(() => {
+    const resolve = pendingResolveRef.current
+    pendingPromiseRef.current = null
+    pendingResolveRef.current = null
+    setReauthOpen(false)
+    setLiveReconnectKey(current => current + 1)
+    resolve?.(true)
+  }, [])
+
+  useEffect(() => {
+    return registerHostUnauthorizedHandler(requestReauth)
+  }, [requestReauth])
+
+  useEffect(() => {
+    return () => {
+      const resolve = pendingResolveRef.current
+      pendingPromiseRef.current = null
+      pendingResolveRef.current = null
+      resolve?.(false)
+    }
+  }, [])
+
+  useActivityPing({
+    enabled: !reauthOpen,
+    lastFreshAtMs: dataUpdatedAt,
+    onUnauthorized: () => {
+      void requestReauth()
+    },
+  })
+
+  const value = useMemo<HostSessionAuthContextValue>(
+    () => ({ account, requestReauth, liveReconnectKey }),
+    [account, liveReconnectKey, requestReauth],
+  )
+
+  return (
+    <HostSessionAuthContext.Provider value={value}>
+      {children}
+      <ReauthDialog open={reauthOpen} account={account} onSuccess={handleSuccess} />
+    </HostSessionAuthContext.Provider>
+  )
+}

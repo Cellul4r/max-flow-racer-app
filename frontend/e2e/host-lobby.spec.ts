@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import jsQR from 'jsqr'
+import { mockHostLogin } from './auth-helpers'
 import { serveLive } from './live-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
@@ -57,6 +58,7 @@ const players = nicknames.map((nickname, index) => ({
 }))
 
 async function serveApi(page: Page, initialPlayers = players, changes: object = {}) {
+  await mockHostLogin(page)
   let currentPlayers = [...initialPlayers]
   let currentSession: typeof lobbySession & { openUntil?: string } = { ...lobbySession, serverTime: new Date().toISOString(), ...changes }
 

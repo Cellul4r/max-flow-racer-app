@@ -29,7 +29,6 @@ import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveError
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveHandshakeInterceptor;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveTopics;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.StompLiveUpdatesPublisher;
-import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 
 /**
  * Live updates over STOMP (LS-6a). One endpoint, /api/live, under /api so the
@@ -49,16 +48,13 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
 
     private final IdentifyLivePlayerUseCase identifyPlayer;
     private final AllowLiveSubscriptionUseCase allow;
-    private final DevelopmentHost developmentHost;
     private final TaskScheduler heartbeats;
 
     /** The broker's own scheduler is made by the same Spring setup, so it is reached lazily. */
     public LiveUpdatesConfiguration(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow,
-            DevelopmentHost developmentHost,
             @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler heartbeats) {
         this.identifyPlayer = identifyPlayer;
         this.allow = allow;
-        this.developmentHost = developmentHost;
         this.heartbeats = heartbeats;
     }
 
@@ -83,7 +79,7 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new LiveAccessInterceptor(identifyPlayer, allow, developmentHost));
+        registration.interceptors(new LiveAccessInterceptor(identifyPlayer, allow));
     }
 
     /**

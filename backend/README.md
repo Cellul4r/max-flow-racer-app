@@ -228,16 +228,12 @@ With only one of the two the backend doesn't start, and says which one is missin
 
 ### Try the Google login
 
-The button comes with WEB-12f, so open the link yourself. Start the backend with `scripts/dev-backend.sh`, the frontend with `npm --prefix frontend run dev`, and Mailpit as [below](#read-them-in-development).
+The button is on `/login` and `/register` (WEB-12f). Start the backend with `scripts/dev-backend.sh`, the frontend with `npm --prefix frontend run dev`, and Mailpit as [below](#read-them-in-development).
 
-1. Open `http://localhost:5173/api/login/methods`. It says `{"google":true}`.
-2. Open `http://localhost:5173/api/login/google` and pick your account. You land on My games. It shows your new account's games and not host 1's, because a real login comes first.
+1. Open `http://localhost:5173/api/login/methods`. It says `{"google":true}`, and `/login` shows **Log in with Google**.
+2. Click **Log in with Google** (or open `http://localhost:5173/api/login/google`) and pick your account. You land on My games for that account.
 3. Open `http://localhost:5173/api/accounts/me`. It shows your email, with `"emailConfirmed":true` and `"hasPassword":false`.
-4. To be host 1 again, log out in the browser's console:
-
-   ```js
-   await fetch('/api/logout', { method: 'POST' }).then(answer => answer.status)   // 204
-   ```
+4. Click **Log out** in the host header (or call `/api/logout`) to return to `/login`.
 
 5. To see an email, do it the other way round with another Gmail address: register it with a password first, as in [Try it](#try-it), and then log in with Google. The email at `http://localhost:8025` says that the password was removed, because the address wasn't confirmed yet.
 
@@ -495,11 +491,9 @@ curl -i -H 'Origin: https://evil.example' http://localhost:8080/api/login/method
 
 ### Host 1 in development
 
-While the login pages don't exist (WEB-12), a development backend has a shortcut: a request without a login that carries `X-Owner-Id: 1` acts as host 1. The frontend sends this header with every request, so its host pages work as before. A real login comes before the header, and one's own account and login (`/api/accounts/me`, `/api/login/extend`) don't know the shortcut.
+Host 1 games created before login pages existed stay reachable in local development (`dev` profile) by setting `DEV_HOST_EMAIL` and `DEV_HOST_PASSWORD` in `.env.dev`. On startup, `SeedDevHostUseCase` gives account `1` that confirmed email and Argon2id password hash so you can log in normally on `/login`. Both settings are optional; if neither is set, nothing is created, and if only one is set the dev server refuses to start.
 
-> **Never start a server that others can reach with the `dev` profile.** Anyone could then be any host. The setting is `max-flow-racer.development-host.enabled`. It is `false` in `application.properties`, and only `application-dev.properties`, which `scripts/dev-backend.sh` uses, sets it to `true`.
-
-The first request of a number that has no account creates one without a password, `owner-1@dev.invalid`, because every game belongs to an account.
+The temporary `X-Owner-Id` header shortcut has been removed: every host request and host `/api/live` connection requires a real `__Host-mfr_login` login cookie.
 
 ### Try who you are
 
@@ -511,24 +505,11 @@ JSON='Content-Type: application/json'
 ME='{"email": "ann@school.com", "password": "blue-river7"}'
 
 curl -i $API/game-configurations                               # 401, Please log in first.
-curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 200, the games of host 1
 curl -i -H "$JSON" -d "$ME" $API/accounts                      # 201 (409 when ann is registered already)
 curl -i -H "$JSON" -d "$ME" -c cookies.txt $API/login          # 200
-curl -i -b cookies.txt -H 'X-Owner-Id: 1' $API/game-configurations   # 200, ann's games and not host 1's
+curl -i -b cookies.txt $API/game-configurations                # 200, ann's games
 curl -i $API/made-up                                           # 401, also a URL that doesn't exist
 rm cookies.txt
-```
-
-To see what a real server does, stop the backend and start it without the shortcut, from the repository root:
-
-```bash
-./scripts/dev-backend.sh -Dspring-boot.run.arguments=--max-flow-racer.development-host.enabled=false
-```
-
-Then the header does nothing:
-
-```bash
-curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 401
 ```
 
 ## How often is too often

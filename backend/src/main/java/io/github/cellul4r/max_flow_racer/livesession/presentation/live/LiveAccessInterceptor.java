@@ -11,7 +11,6 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveSubscriptionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.LiveViewer;
-import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 
 /**
  * The guard on every frame a browser sends (LS-6a). It only translates STOMP
@@ -30,16 +29,13 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
 
     private final IdentifyLivePlayerUseCase identifyPlayer;
     private final AllowLiveSubscriptionUseCase allow;
-    private final DevelopmentHost developmentHost;
 
-    public LiveAccessInterceptor(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow,
-            DevelopmentHost developmentHost) {
-        if (identifyPlayer == null || allow == null || developmentHost == null) {
+    public LiveAccessInterceptor(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow) {
+        if (identifyPlayer == null || allow == null) {
             throw new IllegalArgumentException("Live access dependencies must not be null");
         }
         this.identifyPlayer = identifyPlayer;
         this.allow = allow;
-        this.developmentHost = developmentHost;
     }
 
     @Override
@@ -72,17 +68,10 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
         return HOST.equals(frame.getFirstNativeHeader(PAGE_OF));
     }
 
-    /** A real login comes first, as it does for every request. */
     private LivePrincipal host(StompHeaderAccessor frame) {
         return kept(frame, LiveHandshakeInterceptor.HOST_LOGIN, HostLogin.class)
                 .map(login -> new LivePrincipal(new LiveViewer.Host(login.accountId()), Optional.of(login.loginId())))
-                .orElseGet(() -> developmentHost(frame));
-    }
-
-    private LivePrincipal developmentHost(StompHeaderAccessor frame) {
-        long account = developmentHost.accountFrom(frame.getFirstNativeHeader(DevelopmentHost.HEADER))
                 .orElseThrow(LiveAccessRefusedException::notLoggedIn);
-        return new LivePrincipal(new LiveViewer.Host(account));
     }
 
     private LivePrincipal player(StompHeaderAccessor frame) {

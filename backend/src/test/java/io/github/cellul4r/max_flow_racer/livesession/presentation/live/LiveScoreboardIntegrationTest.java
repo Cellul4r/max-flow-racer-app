@@ -39,8 +39,7 @@ import jakarta.servlet.http.Cookie;
  * reloaded host page reads the same board, players never hear it, and the
  * last finish ends the round as ALL_FINISHED (FR-044).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "max-flow-racer.development-host.enabled=true")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class LiveScoreboardIntegrationTest extends PostgresContainerTest {
@@ -73,7 +72,7 @@ class LiveScoreboardIntegrationTest extends PostgresContainerTest {
         Game game = steps.launch(1);
         Seat alex = steps.join(game, "Alex");
         Seat bo = steps.join(game, "Bo");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostBoard = host.listen(LiveTopics.host(game.id()));
         BlockingQueue<String> hostGame = host.listen(LiveTopics.game(game.id()));
         Connection alexTab = live.asPlayer(alex.cookie());
@@ -107,7 +106,7 @@ class LiveScoreboardIntegrationTest extends PostgresContainerTest {
         Game game = steps.launch(1);
         Seat alex = steps.join(game, "Alex");
         steps.join(game, "Bo");
-        Connection host = live.asHost(game.host());
+        Connection host = live.asHost(game);
         BlockingQueue<String> hostBoard = host.listen(LiveTopics.host(game.id()));
         steps.startRound(game, 1).andExpect(status().isOk());
         steps.skipTheCountdown(game, 1);

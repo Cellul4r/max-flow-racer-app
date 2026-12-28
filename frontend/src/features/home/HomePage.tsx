@@ -10,12 +10,14 @@ const facts = [
   { term: 'Guided or Challenge', detail: 'Guided Mode checks every move. Challenge Mode waits until your final answer.' },
 ]
 
+const HOME_NAV_ITEMS = [{ to: '/login', label: 'Log in' }]
+
 /** The introduction for visitors. It opens with the question every round asks, on a real network. */
 export function HomePage() {
   return (
     <div className="flex min-h-dvh flex-col">
       <title>MaxFlow Racer</title>
-      <SiteHeader homeTo="/" />
+      <SiteHeader homeTo="/" navLabel="Main" navItems={HOME_NAV_ITEMS} />
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center gap-10 px-4 py-8 sm:px-6 sm:py-12 lg:gap-16">
         <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-12">
           <div className="grid gap-5">

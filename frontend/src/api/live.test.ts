@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TickerStrategy, type IMessage, type StompSubscription } from '@stomp/stompjs'
 import {
+  HOST_LOGIN_LOST_MESSAGE,
   buildLiveBrokerUrl,
   createHostLiveClient,
   createPlayerLiveClient,
@@ -96,7 +97,6 @@ describe('createHostLiveClient', () => {
 
     const handle = createHostLiveClient({
       sessionId: 10,
-      ownerId: '7',
       onConnected,
       onEvent,
       onConnectionStateChange: onState,
@@ -104,7 +104,7 @@ describe('createHostLiveClient', () => {
     })
 
     expect(fake.activate).toHaveBeenCalledTimes(1)
-    expect(fake.getConfig().connectHeaders).toEqual({ as: 'host', 'X-Owner-Id': '7' })
+    expect(fake.getConfig().connectHeaders).toEqual({ as: 'host' })
     expect(fake.getConfig().heartbeatIncoming).toBe(10_000)
     expect(fake.getConfig().heartbeatOutgoing).toBe(10_000)
     // Chrome slows a hidden tab's own timers to one tick a minute, too rare for the server.
@@ -135,6 +135,24 @@ describe('createHostLiveClient', () => {
     expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'reconnecting' }))
 
     await handle.deactivate()
+    expect(fake.deactivate).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops reconnecting and notifies onAuthLost when STOMP rejects host login', () => {
+    const fake = fakeClientFactory()
+    const onAuthLost = vi.fn()
+
+    createHostLiveClient({
+      sessionId: 10,
+      onConnected: vi.fn(),
+      onEvent: vi.fn(),
+      onConnectionStateChange: vi.fn(),
+      onAuthLost,
+      createClient: fake.factory,
+    })
+
+    fake.triggerError(HOST_LOGIN_LOST_MESSAGE)
+    expect(onAuthLost).toHaveBeenCalledTimes(1)
     expect(fake.deactivate).toHaveBeenCalledTimes(1)
   })
 })

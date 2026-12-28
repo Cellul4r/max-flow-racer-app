@@ -10,11 +10,9 @@ import type {
   ResidualEditRequest,
 } from '../src/api/generated/models'
 
-// Whole-game verification against a running Spring Boot + Postgres backend (WEB-11e).
+// Whole-game verification against a running Spring Boot + Postgres backend (WEB-11e, WEB-12a).
 // Skipped by default unless REAL_BACKEND=1 so fixture-backed suites require no database.
 test.skip(!process.env.REAL_BACKEND, 'Set REAL_BACKEND=1 against a running dev backend on :8080')
-
-const OWNER_HEADER = { 'X-Owner-Id': '1' }
 
 type ResidualKey = `${number}:${'FORWARD' | 'BACKWARD'}`
 const keyOf = (edge: number, direction: 'FORWARD' | 'BACKWARD'): ResidualKey => `${edge}:${direction}`
@@ -135,38 +133,45 @@ async function solveRoundOverHttp(api: APIRequestContext, roundNumber: number) {
 
 test('a full 2-round game on the real backend matches scores between the host screen and player phone', async ({ browser, playwright, request }, testInfo) => {
   test.slow()
-  const preview1Res = await request.post('/api/problem-previews', { data: { difficulty: 'EASY' } })
-  const preview2Res = await request.post('/api/problem-previews', { data: { difficulty: 'EASY' } })
-  expect(preview1Res.ok()).toBe(true)
-  expect(preview2Res.ok()).toBe(true)
-  const p1 = await preview1Res.json() as GenerateProblemPreviewResponse
-  const p2 = await preview2Res.json() as GenerateProblemPreviewResponse
-
-  const createRes = await request.post('/api/game-configurations', {
-    headers: OWNER_HEADER,
-    data: {
-      title: 'Real backend Wave 3 check',
-      description: 'Temporary E2E game',
-      difficulty: 'EASY',
-      mode: 'GUIDED',
-      penaltiesEnabled: false,
-      spectatingEnabled: false,
-      rounds: [
-        { roundNumber: 1, timeLimitMinutes: 5, problem: { type: 'PREVIEW', requestedSeed: p1.requestedSeed, generatorVersion: p1.generatorVersion } },
-        { roundNumber: 2, timeLimitMinutes: 5, problem: { type: 'PREVIEW', requestedSeed: p2.requestedSeed, generatorVersion: p2.generatorVersion } },
-      ],
-    },
-  })
-  expect(createRes.status(), await createRes.text()).toBe(201)
-  const config = await createRes.json() as GameConfigurationResponse
-
   const hostContext = await browser.newContext({ viewport: { width: 1280, height: 720 } })
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const botApi = await playwright.request.newContext({ baseURL: 'http://127.0.0.1:4173' })
+  let configId: number | null = null
 
   try {
-    const launchRes = await request.post('/api/sessions', {
-      headers: OWNER_HEADER,
+    const hostEmail = `e2e-host-${crypto.randomUUID()}@school.com`
+    const hostPassword = 'blue-river7'
+    const registerRes = await hostContext.request.post('/api/accounts', { data: { email: hostEmail, password: hostPassword } })
+    expect(registerRes.status(), await registerRes.text()).toBe(201)
+    const loginRes = await hostContext.request.post('/api/login', { data: { email: hostEmail, password: hostPassword } })
+    expect(loginRes.status(), await loginRes.text()).toBe(200)
+
+    const preview1Res = await request.post('/api/problem-previews', { data: { difficulty: 'EASY' } })
+    const preview2Res = await request.post('/api/problem-previews', { data: { difficulty: 'EASY' } })
+    expect(preview1Res.ok()).toBe(true)
+    expect(preview2Res.ok()).toBe(true)
+    const p1 = await preview1Res.json() as GenerateProblemPreviewResponse
+    const p2 = await preview2Res.json() as GenerateProblemPreviewResponse
+
+    const createRes = await hostContext.request.post('/api/game-configurations', {
+      data: {
+        title: 'Real backend Wave 3 check',
+        description: 'Temporary E2E game',
+        difficulty: 'EASY',
+        mode: 'GUIDED',
+        penaltiesEnabled: false,
+        spectatingEnabled: false,
+        rounds: [
+          { roundNumber: 1, timeLimitMinutes: 5, problem: { type: 'PREVIEW', requestedSeed: p1.requestedSeed, generatorVersion: p1.generatorVersion } },
+          { roundNumber: 2, timeLimitMinutes: 5, problem: { type: 'PREVIEW', requestedSeed: p2.requestedSeed, generatorVersion: p2.generatorVersion } },
+        ],
+      },
+    })
+    expect(createRes.status(), await createRes.text()).toBe(201)
+    const config = await createRes.json() as GameConfigurationResponse
+    configId = config.id
+
+    const launchRes = await hostContext.request.post('/api/sessions', {
       data: { configurationId: config.id },
     })
     expect(launchRes.status(), await launchRes.text()).toBe(201)
@@ -236,7 +241,7 @@ test('a full 2-round game on the real backend matches scores between the host sc
     const phoneTable = phonePage.getByRole('table', { name: 'Ranking' })
     await expect(phoneTable).toBeVisible({ timeout: 10_000 })
 
-    const hostStandings = await request.get(`/api/sessions/${launched.id}/results`, { headers: OWNER_HEADER })
+    const hostStandings = await hostContext.request.get(`/api/sessions/${launched.id}/results`)
     const phoneStandings = await phoneContext.request.get('/api/seats/me/results')
     expect(hostStandings.ok()).toBe(true)
     expect(phoneStandings.ok()).toBe(true)
@@ -253,8 +258,8 @@ test('a full 2-round game on the real backend matches scores between the host sc
     await phonePage.screenshot({ path: testInfo.outputPath('real-phone-final-390.png') })
   } finally {
     await botApi.dispose()
+    if (configId !== null) await hostContext.request.delete(`/api/game-configurations/${configId}`)
     await hostContext.close()
     await phoneContext.close()
-    await request.delete(`/api/game-configurations/${config.id}`, { headers: OWNER_HEADER })
   }
 })

@@ -2615,37 +2615,63 @@
         {
           "id": "WEB-12",
           "title": "Register and login pages",
-          "status": "todo",
+          "status": "done",
           "description": "The pages of HOST-AUTH. Starts after WEB-7 (owner, 2026-12-24) and after HA-3 and HA-4, because hosting with a real login needs both. Google's button is WEB-12f, on the backend of HA-5. The wording and the look are agreed with the owner first.",
           "steps": [
             {
               "id": "WEB-12a",
               "title": "Register, log in, and log out",
-              "status": "todo",
-              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent. In development host 1 gets an email and password from .env.dev, so its games stay reachable, and then the shortcut and its setting go."
+              "status": "done",
+              "description": "The two pages, the logout in the header, and going to the login page when a page needs a login, then back to where the host wanted to go. X-Owner-Id is no longer sent. In development host 1 gets an email and password from .env.dev, so its games stay reachable, and then the shortcut and its setting go.",
+              "tests": [
+                "frontend/src/features/auth/authForms.test.ts",
+                "frontend/src/features/auth/LoginPage.test.tsx",
+                "frontend/src/features/auth/RegisterPage.test.tsx",
+                "frontend/src/features/auth/RequireHostAuth.test.tsx",
+                "frontend/e2e/auth.spec.ts",
+                "frontend/e2e/real-game.spec.ts",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/account/application/SeedDevHostUseCaseTest.java",
+                "backend/src/test/java/io/github/cellul4r/max_flow_racer/account/infrastructure/persistence/JpaDevHostAccountAdapterTest.java"
+              ]
             },
             {
               "id": "WEB-12b",
               "title": "A login that ended while you worked",
-              "status": "todo",
-              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again. A host without a password (hasPassword is false) logs in with Google again in a new tab, so nothing they typed is lost."
+              "status": "done",
+              "description": "The page keeps everything the host typed, asks for the password in a small window, and goes on with what they were doing, such as saving a game. The game page does the same when its live connection says 'Please log in first.' (HA-4), instead of trying to connect again and again. A host without a password (hasPassword is false) logs in with Google again in a new tab, so nothing they typed is lost.",
+              "tests": [
+                "frontend/src/api/http.test.ts",
+                "frontend/src/api/live.test.ts",
+                "frontend/src/features/auth/HostSessionAuth.test.tsx",
+                "frontend/e2e/host-session-auth.spec.ts"
+              ]
             },
             {
               "id": "WEB-12c",
               "title": "Still here, and the warning before the end",
-              "status": "todo",
-              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice. For a host without a password it offers Google in a new tab."
+              "status": "done",
+              "description": "While the host types or clicks, the page sends GET /api/accounts/me at most every 5 minutes; without a person it sends nothing. 10 minutes before loginEndsAt, on the server's clock, a warning offers 'Stay logged in' (POST /api/login/extend). When canExtend is false it asks for the password instead. It can look like IdleClosingNotice. For a host without a password it offers Google in a new tab.",
+              "tests": [
+                "frontend/src/features/auth/HostSessionAuth.test.tsx",
+                "frontend/src/features/auth/LoginExpiryNotice.test.tsx",
+                "frontend/e2e/host-session-auth.spec.ts"
+              ]
             },
             {
               "id": "WEB-12d",
               "title": "Change the password",
-              "status": "todo",
-              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out. When hasPassword is false it offers 'Choose a password' instead, which sends the link of 'Forgot password?'."
+              "status": "done",
+              "description": "Where a host changes the password: the current one and a new one (POST /api/accounts/me/password), with each sentence under its input. It says that other devices are logged out. When hasPassword is false it offers 'Choose a password' instead, which sends the link of 'Forgot password?'.",
+              "tests": [
+                "frontend/src/features/auth/AccountPage.test.tsx",
+                "frontend/e2e/host-session-auth.spec.ts",
+                "frontend/e2e/navbar.spec.ts"
+              ]
             },
             {
               "id": "WEB-12e",
               "title": "Forgot password and confirming the email",
-              "status": "todo",
+              "status": "done",
               "description": "The pages that the links in emails open, on the backend of HA-6: /forgot-password, /new-password, and /confirm-email. The secret is the part of the link after the #.",
               "acceptanceCriteria": [
                 "'Forgot password?' on the login page leads to /forgot-password. After sending, it says the same for every address: if it has an account, an email is on its way.",
@@ -2654,12 +2680,20 @@
                 "A link that doesn't work any more says so and offers a new one.",
                 "The pages take the secret out of the address bar at once, and never save it or send it anywhere else.",
                 "While emailConfirmed is false, the host pages show a small reminder with the address, 'Send a new link', and a way to correct a mistyped address, which asks for the password. It never blocks anything and is not on the big screen of a game."
+              ],
+              "tests": [
+                "frontend/src/features/auth/LoginPage.test.tsx",
+                "frontend/src/features/auth/ForgotPasswordPage.test.tsx",
+                "frontend/src/features/auth/NewPasswordPage.test.tsx",
+                "frontend/src/features/auth/ConfirmEmailPage.test.tsx",
+                "frontend/src/features/auth/UnconfirmedEmailBanner.test.tsx",
+                "frontend/e2e/email-links.spec.ts"
               ]
             },
             {
               "id": "WEB-12f",
               "title": "Log in with Google",
-              "status": "todo",
+              "status": "done",
               "description": "The button on the login and register pages, on the backend of HA-5. It is a normal link to /api/login/google and not a request of the page.",
               "acceptanceCriteria": [
                 "The button shows only when GET /api/login/methods says google is true, and looks as Google's rules for the button ask.",
@@ -2668,6 +2702,11 @@
                 "/login?google=failed says \"Logging in with Google didn't work. Please try again.\" After cancelling (google=cancelled) the login page says nothing.",
                 "Some apps open links in a browser of their own, where Google refuses to log in. There the page says 'Open this page in your normal browser.'",
                 "Before the site goes online there is a public home page with links to a privacy policy and terms, on a domain of our own, because Google asks for them."
+              ],
+              "tests": [
+                "frontend/src/features/auth/LoginPage.test.tsx",
+                "frontend/src/features/auth/RegisterPage.test.tsx",
+                "frontend/e2e/auth.spec.ts"
               ]
             }
           ]

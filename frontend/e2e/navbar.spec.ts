@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockHostLogin } from './auth-helpers'
 import { contrastFailures, theme } from './theme-helpers'
 
 // Fixture-backed: page.route answers the HTTP API.
@@ -6,6 +7,7 @@ for (const width of [320, 390, 640, 1440]) {
   test(`Join game fits in every navbar at ${width}px`, async ({ page, browserName }, testInfo) => {
     await page.setViewportSize({ width, height: 700 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mockHostLogin(page)
     await page.route('**/api/game-configurations*', route => route.fulfill({ json: [] }))
     await page.route('**/api/seats/me', route => route.fulfill({ status: 401, json: { message: 'Not in a game' } }))
 

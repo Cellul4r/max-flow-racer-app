@@ -1,6 +1,5 @@
 package io.github.cellul4r.max_flow_racer.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,13 +9,10 @@ import org.springframework.security.config.annotation.web.configurers.LogoutConf
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 
-import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
 import io.github.cellul4r.max_flow_racer.account.presentation.GoogleLogin;
 import io.github.cellul4r.max_flow_racer.config.limits.RequestLimits;
-import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 import jakarta.servlet.DispatcherType;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,8 +53,7 @@ public class SecurityConfiguration {
      */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationEntryPoint notLoggedIn,
-            DevelopmentHost developmentHost, PrepareDevelopmentHostUseCase prepareHost, GoogleLogin googleLogin,
-            JsonMapper json, RequestLimits limits) {
+            GoogleLogin googleLogin, JsonMapper json, RequestLimits limits) {
         googleLogin.addTo(http);
         limits.addTo(http);
         return http
@@ -73,18 +68,10 @@ public class SecurityConfiguration {
                         .requestMatchers(OPERATIONS).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new OtherWebsitesFilter(json), CsrfFilter.class)
-                .addFilterBefore(new DevelopmentHostFilter(developmentHost, prepareHost),
-                        AnonymousAuthenticationFilter.class)
                 .exceptionHandling(refusals -> refusals.authenticationEntryPoint(notLoggedIn))
                 .requestCache(RequestCacheConfigurer::disable)
                 .csrf(CsrfConfigurer::disable)
                 .logout(LogoutConfigurer::disable)
                 .build();
-    }
-
-    @Bean
-    DevelopmentHost developmentHost(
-            @Value("${max-flow-racer.development-host.enabled:false}") boolean enabled) {
-        return new DevelopmentHost(enabled);
     }
 }

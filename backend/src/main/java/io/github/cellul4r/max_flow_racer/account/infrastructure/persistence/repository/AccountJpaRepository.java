@@ -39,16 +39,15 @@ public interface AccountJpaRepository extends JpaRepository<AccountEntity, Long>
     int insertIfEmailFree(String email, Instant createdAt);
 
     /**
-     * Saves an account under an ID that someone else chose, which only a
-     * development backend does. It changes nothing when another request was
-     * faster.
+     * Saves account 1 with a confirmed email in development when {@code DEV_HOST_EMAIL}
+     * and {@code DEV_HOST_PASSWORD} are set and no account 1 exists yet.
      */
     @Modifying
     @Query(nativeQuery = true, value = """
-            INSERT INTO app_users (id, email, created_at) OVERRIDING SYSTEM VALUE
-            VALUES (:id, :email, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING
+            INSERT INTO app_users (id, email, created_at, email_confirmed_at) OVERRIDING SYSTEM VALUE
+            VALUES (:id, :email, :now, :now) ON CONFLICT DO NOTHING
             """)
-    void insertPlaceholder(long id, String email);
+    void insertConfirmedAccount(long id, String email, Instant now);
 
     /** The next registration gets an ID above this one. The counter never goes back. */
     @Query(nativeQuery = true, value = """
