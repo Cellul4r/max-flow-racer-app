@@ -1,0 +1,30 @@
+# Codecov: one comment on each pull request, and checks that fail below 80%.
+# The uploads come from .github/workflows/frontend-ci.yml and backend-ci.yml.
+# After a change: curl --data-binary @.github/codecov.yml https://api.codecov.io/validate
+codecov:
+  notify:
+    after_n_builds: 2 # the frontend's and the backend's upload
+
+coverage:
+  status:
+    project: # all the code
+      default: false
+      frontend:
+        target: 80%
+        flags: [frontend]
+      backend:
+        target: 80%
+        flags: [backend]
+    patch: # only the lines that a pull request adds or changes
+      default:
+        target: 80%
+
+flags:
+  frontend:
+    paths: [frontend/]
+  backend:
+    paths: [backend/]
+
+comment:
+  layout: "diff, flags, files"
+  behavior: default # one comment, updated on each push

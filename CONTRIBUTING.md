@@ -22,7 +22,7 @@ From the repository's root folder:
 | The API | `npm --prefix frontend run api:sync` as well, and commit [what it generates](docs/backend/api.md#update-the-frontends-client) |
 
 > [!IMPORTANT]
-> GitHub runs only the backend's tests, and they must cover at least 80% of its code. Nobody runs the website's checks for you.
+> GitHub runs the tests of both parts on your pull request. They must cover at least 80% of the backend, of the website, and of the lines you change. It doesn't run `test:e2e` or check the API for you.
 
 ## Write the commit message
 
