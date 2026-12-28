@@ -44,6 +44,7 @@ class TooManyRequestsFilterTest {
     private static final String FORGOT_PASSWORD = "POST /api/forgot-password";
     private static final String TO_GOOGLE = "GET /api/login/google";
     private static final String NEW_NETWORK = "POST /api/problem-previews";
+    private static final String OPEN_LIVE = "GET /api/live";
     private static final String MOVE = "POST /api/seats/me/rounds/1/attempt/moves";
     private static final String LAUNCH = "POST /api/sessions";
     private static final String SAVE_NEW = "POST /api/game-configurations";
@@ -197,6 +198,20 @@ class TooManyRequestsFilterTest {
 
         time.forward(Duration.ofMinutes(1));
         assertEquals(2, howManyReachTheServer(TO_GOOGLE, 302, 100));
+    }
+
+    /** The whole school can lose the Wi-Fi 4 times, and everyone connects again at the same moment. */
+    @Test
+    void aFloodOfLiveConnectionsIsStopped() throws Exception {
+        assertEquals(4 * PLAYERS, howManyReachTheServer(OPEN_LIVE, 101, 1_000));
+
+        MockHttpServletResponse refused = send(OPEN_LIVE, 101, SCHOOL);
+
+        assertEquals(429, refused.getStatus());
+        assertEquals("{\"message\":\"Many pages are connecting right now. Please try again in 1 second.\"}",
+                refused.getContentAsString());
+        time.forward(Duration.ofMinutes(1));
+        assertEquals(4 * PLAYERS, howManyReachTheServer(OPEN_LIVE, 101, 1_000));
     }
 
     /** Every player of 5 classes can ask twice at the same moment. */
@@ -353,6 +368,7 @@ class TooManyRequestsFilterTest {
         assertEquals(30, howManyReachTheServer(REGISTER, 201, 2_000));
         assertEquals(30, howManyReachTheServer(TO_GOOGLE, 302, 2_000));
         assertEquals(1_000, howManyReachTheServer(NEW_NETWORK, 200, 2_000));
+        assertEquals(2_000, howManyReachTheServer(OPEN_LIVE, 101, 3_000));
         assertEquals(60, howManyReachTheServer(MOVE, 200, 2_000, ANN));
         assertEquals(30, howManyReachTheServer(LAUNCH, 201, 2_000, TEACHER));
         assertEquals(60, howManyReachTheServer(SAVE_NEW, 201, 2_000, TEACHER));
@@ -365,11 +381,15 @@ class TooManyRequestsFilterTest {
         assertEquals(404, send(CHECK_PIN, 404, "198.51.100.4").getStatus());
     }
 
-    /** Wrong passwords too (owner, 2026-12-27). */
+    /**
+     * Wrong passwords too (owner, 2026-12-27). A live connection that another
+     * website tries to open (403) must not use up the school's number.
+     */
     @ParameterizedTest
     @CsvSource({"POST /api/login, 401", "GET /api/seats/me, 200", "GET /api/seats/me, 401",
             "DELETE /api/seats/me, 204", "GET /api/seats, 405", "POST /api/problem-previews, 400",
-            "GET /api/seats/me/rounds/1/attempt, 200", "POST /api/new-password, 410"})
+            "GET /api/seats/me/rounds/1/attempt, 200", "POST /api/new-password, 410", "GET /api/live, 403",
+            "GET /api/live, 400"})
     void everythingElseHasNoLimit(String request, int status) throws Exception {
         assertEquals(1_000, howManyReachTheServer(request, status, 1_000));
     }

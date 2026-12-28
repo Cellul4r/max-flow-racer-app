@@ -4,8 +4,10 @@ import java.util.Map;
 
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 
 import io.github.bucket4j.TimeMeter;
 import io.github.cellul4r.max_flow_racer.account.infrastructure.email.SiteAddress;
@@ -34,5 +36,16 @@ public class LimitsConfiguration {
     RequestLimits requestLimits(Limits limits, @Value("${max-flow-racer.limits.enabled}") boolean enabled) {
         return enabled ? RequestLimits.with(limits, new Counters(MOST_COUNTERS, TimeMeter.SYSTEM_NANOTIME))
                 : RequestLimits.off();
+    }
+
+    /**
+     * In front of everything, also of Spring Security, because Spring reads a
+     * form that comes with PUT before that. It counts nobody, so it is always on.
+     */
+    @Bean
+    FilterRegistrationBean<TooLargeRequestsFilter> tooLargeRequestsFilter(JsonMapper json) {
+        var filter = new FilterRegistrationBean<>(new TooLargeRequestsFilter(json));
+        filter.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        return filter;
     }
 }

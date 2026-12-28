@@ -7,6 +7,7 @@ import org.springframework.http.HttpMethod;
 
 import io.github.cellul4r.max_flow_racer.account.presentation.GoogleLoginStart;
 import io.github.cellul4r.max_flow_racer.config.limits.Rule.Url;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnectionLimits;
 import io.github.cellul4r.max_flow_racer.shared.limits.Limit;
 import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +25,7 @@ final class Limits {
     private static final Duration SECOND = Duration.ofSeconds(1);
     private static final Duration MINUTE = Duration.ofMinutes(1);
     private static final Duration HOUR = Duration.ofHours(1);
+    private static final int SWITCHING_PROTOCOLS = 101;
     private static final int OK = 200;
     private static final int CREATED = 201;
     private static final int FOUND = 302;
@@ -60,6 +62,13 @@ final class Limits {
                 new Rule("new network", CountedFor.ADDRESS, List.of(post("/api/problem-previews")),
                         new Limit(2 * playersPerAddress, playersPerAddress, MINUTE), status -> status == OK,
                         TooOften.sentence(json, "You did this very often.")),
+                // Every player can come back from a broken Wi-Fi 4 times at the same moment. Only a connection that
+                // really opened counts, or another website could use up the number of a whole school.
+                new Rule("live connection", CountedFor.ADDRESS, List.of(Url.of(HttpMethod.GET, "/api/live")),
+                        new Limit(LiveConnectionLimits.FOR_EACH_PLAYER * playersPerAddress,
+                                LiveConnectionLimits.FOR_EACH_PLAYER * playersPerAddress, MINUTE),
+                        status -> status == SWITCHING_PROTOCOLS,
+                        TooOften.sentence(json, "Many pages are connecting right now.")),
                 // Faster than anyone plays by hand. A refused move costs as much work as a right one, and a new
                 // avatar is sent to the whole lobby.
                 new Rule("playing", CountedFor.PLAYER,

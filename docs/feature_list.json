@@ -3148,6 +3148,8 @@
         "Wrong passwords stay unlimited for now (owner, 2026-12-27), as decided in HOST-AUTH on 2026-12-25.",
         "SEC-4 fits 5 classes of 25 players that share one school's address at the same moment, and one setting raises that to 500 players for a system test. Bucket4j and Caffeine do the counting (owner, 2026-12-27).",
         "What a player does is counted for the player and not for the address, or one fast player would stop the whole class. Avatar changes count together with the moves, because each one is sent live to the whole lobby. When a host is over a limit, My games, Play again and the editor show the server's sentence, which says how long to wait (owner, 2026-12-28).",
+        "A request may have at most 64 KB, about 16 times our largest one (a move on a Hard network, about 4 KB). If something needs more one day, such as uploading a picture, only that URL gets a larger number. One address may have 4 live connections open for each of its players (500), and a page must say who it is within 10 seconds (owner, 2026-12-28).",
+        "For the deployment: nginx gets the same 64 KB (client_max_body_size; its default is 1 MB) and keeps collecting a whole request before it passes it on (proxy_request_buffering, on by default). Then nobody can keep the backend busy by sending a small request very slowly.",
         "For the deployment: nginx must replace X-Forwarded-For with only the address that it saw itself. Azure adds the real address at the right end of that header, but Spring's forward-headers-strategy=framework reads the left end, which a visitor can make up. Without this step the whole world is one visitor, and everyone is stopped together (SEC-4a)."
       ],
       "openQuestions": [],
@@ -3212,16 +3214,20 @@
             "Whoever is over a limit gets 429 with a friendly sentence and when to try again.",
             "A limit slows a visitor down and never locks an account, so nobody can lock out somebody else.",
             "One player who is too fast doesn't slow down another one at the same address, and nothing of a refused action is saved.",
-            "The counters can't fill the server's memory, however many addresses an attacker has."
+            "The counters can't fill the server's memory, however many addresses an attacker has.",
+            "A request over 64 KB is refused before anybody reads it, also when it is no JSON and when nobody is logged in. The largest game that a host can save still fits."
           ],
           "files": [
-            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/limits, shared/limits/Limit.java, account/infrastructure/email/LimitedAccountEmails.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/limits, shared/limits/Limit.java, shared/presentation/Visitor.java, account/infrastructure/email/LimitedAccountEmails.java",
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/livesession/presentation/live/LiveConnectionLimits.java, LiveMessageLimit.java",
             "backend/README.md, \"How often is too often\""
           ],
           "tests": [
             "TooManyRequestsFilterTest, VisitorTest, CountersTest, LimitTest, LimitsConfigurationTest, LimitedAccountEmailsTest, RequestLimitsIntegrationTest (5 classes join at the same moment from one address; a move that came too fast is not saved and works a moment later), OpenApiContractTest (documentsThatSomeoneWhoAsksTooOftenHasToWait)",
+            "TooLargeRequestsFilterTest, TooLargeRequestsIntegrationTest, LiveConnectionLimitsTest, LiveMessageLimitTest, LiveLimitsIntegrationTest, LiveOpeningLimitIntegrationTest",
             "By hand against a real server (2026-12-28): 125 players, and 500 with the setting, join from one address and nobody is stopped; a guesser is stopped after 125 (500) wrong game PINs, and of 30 new accounts 25 get their email. The join page shows the sentence in Chromium and Firefox.",
-            "By hand against a real server (2026-12-28, step 3): 125 players in 5 games, and 500 in 20 games with the setting, give one answer a second for 20 seconds from one address and nobody is stopped, while one player who sends 300 actions at once gets about 60 through. My games, the editor and the board show the sentence in Chromium and Firefox, and the typed move stays. With 500 players on one laptop half of the answers took 2 seconds, with and without the limits."
+            "By hand against a real server (2026-12-28, step 3): 125 players in 5 games, and 500 in 20 games with the setting, give one answer a second for 20 seconds from one address and nobody is stopped, while one player who sends 300 actions at once gets about 60 through. My games, the editor and the board show the sentence in Chromium and Firefox, and the typed move stays. With 500 players on one laptop half of the answers took 2 seconds, with and without the limits.",
+            "By hand against a real server (2026-12-28, step 4): five requests of 100 MB, sent without a login, stopped the old server (600 MB of memory) until somebody restarted it; now each gets 413 at once and nobody else notices. 125 players, and 500 with the setting, connect, lose the Wi-Fi, and connect again at the same moment. An attacker who opens 800 connections gets 500, which are closed after 10 seconds of silence, a flood of messages closes only its own connection, and two players beside them notice nothing. A whole game works in Chromium and Firefox."
           ],
           "steps": [
             {
@@ -3251,13 +3257,13 @@
             {
               "id": "SEC-4c",
               "title": "Everything else",
-              "status": "in_progress",
-              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests. Done (2026-12-27): game PINs, with 125 wrong ones at once and then 10 a minute for each address, and new seats. Done (2026-12-28): new networks for each address (250 at once, then 125 a minute), everything one player does (60 at once, then 3 a second), and for each host launching games (30, then 30 an hour) and saving them (60, then 60 an hour). Left: live connections and large requests.",
+              "status": "done",
+              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests. Done (2026-12-27): game PINs, with 125 wrong ones at once and then 10 a minute for each address, and new seats. Done (2026-12-28): new networks for each address (250 at once, then 125 a minute), everything one player does (60 at once, then 3 a second), and for each host launching games (30, then 30 an hour) and saving them (60, then 60 an hour). Done (2026-12-28) as well: requests have at most 64 KB, and one address may open 500 live connections at once and then 500 a minute, and have 500 open; each connection must say who it is within 10 seconds and may send 30 messages at once and then 1 a second.",
               "acceptanceCriteria": [
                 "Someone who tries one game PIN after the other is stopped long before they find a game by luck.",
                 "Making networks nonstop is stopped, and the playground stays usable.",
                 "A host's limits follow the login and not the address, so they are the same on every device.",
-                "One visitor can't open hundreds of live connections or flood one with messages.",
+                "One visitor can't open thousands of live connections or flood one with messages, while 5 classes can lose the Wi-Fi and come back at the same moment.",
                 "A request that is far too large is refused before it is read."
               ]
             },

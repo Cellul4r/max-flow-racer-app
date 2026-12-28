@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.config.limits;
+package io.github.cellul4r.max_flow_racer.shared.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

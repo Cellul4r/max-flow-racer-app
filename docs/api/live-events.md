@@ -13,6 +13,7 @@ The backend pushes live updates for a running game over STOMP on a WebSocket (LI
 | Host | `as: host`. Identified by the login cookie from the handshake. While a host page is subscribed to the host topic of a game that hasn't finished, its host stays logged in without sending requests, but never longer than the 8 or 10 hours of a login. Until the login pages exist, a development backend also accepts the CONNECT header `X-Owner-Id` from someone who isn't logged in. Every other server ignores it. |
 | Heartbeats | Every 10 seconds each way (`heart-beat: 10000,10000`), so idle lobbies stay connected behind Azure's ingress. A browser that stops answering is disconnected after missed heartbeats. Our pages send theirs from a background worker, because Chrome slows a hidden tab's own timers too much for this (WEB-9c). |
 | SEND frames | Refused: only the server speaks. |
+| Limits (WEB-SECURITY SEC-4) | One internet address may open 500 connections at once and then 500 a minute (otherwise the handshake answers 429), and have 500 open at the same time (otherwise the new one is closed with code 1013). CONNECT must come within 10 seconds (otherwise code 1008). One connection may send 30 frames at once and then 1 a second, heartbeats included, and a frame has at most 8 KB. Our pages stay far below, and when they are refused they try again by themselves. The 500 follow `PLAYERS_PER_ADDRESS`: see [How often is too often](../../backend/README.md#how-often-is-too-often). |
 
 A refused frame gets an ERROR frame whose `message` header is a player-facing sentence, and then the connection closes:
 
@@ -22,6 +23,7 @@ A refused frame gets an ERROR frame whose `message` header is a player-facing se
 | CONNECT as a host without a login. Also on an open host page, at most 10 seconds after its login ended: by logging out, by changing the password, or because its time was over. After a changed password, the browser where it was changed can connect again at once. | `Please log in first.` |
 | SUBSCRIBE to a topic the viewer may not hear | `You can't listen to that game.` |
 | SEND | `Live updates only go from the server to you.` |
+| Far more frames than our pages send (SEC-4) | `Too many messages came from this page.` |
 | Anything else that fails | `Live updates stopped. Reload the page to reconnect.` |
 | The player leaves the lobby themselves (`DELETE /api/seats/me`, LS-9, FR-113), on each of their connections | `You left this game.` |
 | The host removes a player, or the player leaves the lobby by joining another game (on each of that player's connections to the old game) | `You were removed from this game.` |

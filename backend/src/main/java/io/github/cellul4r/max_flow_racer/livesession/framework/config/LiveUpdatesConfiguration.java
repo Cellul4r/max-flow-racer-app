@@ -3,6 +3,7 @@ package io.github.cellul4r.max_flow_racer.livesession.framework.config;
 import java.time.Clock;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -15,8 +16,10 @@ import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
 import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
+import io.github.bucket4j.TimeMeter;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.host.HostConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.gateway.live.PlayerConnectionsGateway;
 import io.github.cellul4r.max_flow_racer.livesession.application.host.TrackHostPresenceUseCase;
@@ -24,9 +27,11 @@ import io.github.cellul4r.max_flow_racer.livesession.application.live.AllowLiveS
 import io.github.cellul4r.max_flow_racer.livesession.application.live.IdentifyLivePlayerUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.application.live.TrackPlayerConnectionUseCase;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveAccessInterceptor;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnectionLimits;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveConnectionListener;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveErrorHandler;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveHandshakeInterceptor;
+import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveMessageLimit;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.LiveTopics;
 import io.github.cellul4r.max_flow_racer.livesession.presentation.live.StompLiveUpdatesPublisher;
 
@@ -37,25 +42,31 @@ import io.github.cellul4r.max_flow_racer.livesession.presentation.live.StompLive
  * player's cookie. Spring's in-memory broker serves the /topic channels,
  * which is enough for the one backend instance the architecture runs, and
  * sends heartbeats every 10 seconds each way so idle lobbies stay connected
- * behind Azure's ingress. Every inbound frame passes the access guard. The
- * use cases' announcements go out through {@link StompLiveUpdatesPublisher}.
+ * behind Azure's ingress. How many connections there may be and what they may
+ * send is limited (SEC-4), and every inbound frame passes the access guard.
+ * The use cases' announcements go out through {@link StompLiveUpdatesPublisher}.
  */
 @Configuration
 @EnableWebSocketMessageBroker
 public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigurer {
     static final String ENDPOINT = "/api/live";
     private static final long HEARTBEAT_MILLIS = 10_000;
+    /** Our pages send about 100 bytes at a time. */
+    private static final int LARGEST_MESSAGE_BYTES = 8 * 1024;
 
     private final IdentifyLivePlayerUseCase identifyPlayer;
     private final AllowLiveSubscriptionUseCase allow;
     private final TaskScheduler heartbeats;
+    private final int playersPerAddress;
 
     /** The broker's own scheduler is made by the same Spring setup, so it is reached lazily. */
     public LiveUpdatesConfiguration(IdentifyLivePlayerUseCase identifyPlayer, AllowLiveSubscriptionUseCase allow,
-            @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler heartbeats) {
+            @Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler heartbeats,
+            @Value("${max-flow-racer.limits.players-per-address}") int playersPerAddress) {
         this.identifyPlayer = identifyPlayer;
         this.allow = allow;
         this.heartbeats = heartbeats;
+        this.playersPerAddress = playersPerAddress;
     }
 
     @Override
@@ -78,8 +89,16 @@ public class LiveUpdatesConfiguration implements WebSocketMessageBrokerConfigure
     }
 
     @Override
+    public void configureWebSocketTransport(WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(new LiveConnectionLimits(playersPerAddress, heartbeats))
+                .setMessageSizeLimit(LARGEST_MESSAGE_BYTES);
+    }
+
+    /** The limit stands first, because the access guard may ask the database for each message. */
+    @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new LiveAccessInterceptor(identifyPlayer, allow));
+        registration.interceptors(new LiveMessageLimit(TimeMeter.SYSTEM_NANOTIME),
+                new LiveAccessInterceptor(identifyPlayer, allow));
     }
 
     /**

@@ -45,7 +45,10 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
             return message;
         }
         switch (frame.getCommand()) {
-            case CONNECT, STOMP -> frame.setUser(isHostPage(frame) ? host(frame) : player(frame));
+            case CONNECT, STOMP -> {
+                frame.setUser(isHostPage(frame) ? host(frame) : player(frame));
+                keepThatWeKnowThem(frame);
+            }
             case SUBSCRIBE -> requireAllowed(frame);
             case SEND -> throw LiveAccessRefusedException.serverOnly();
             default -> {
@@ -78,6 +81,12 @@ public final class LiveAccessInterceptor implements ChannelInterceptor {
         return identifyPlayer.execute(kept(frame, LiveHandshakeInterceptor.SEAT_TOKEN, String.class))
                 .map(LivePrincipal::new)
                 .orElseThrow(LiveAccessRefusedException::notInGame);
+    }
+
+    /** Whoever says who they are may stay ({@link LiveConnectionLimits}). */
+    private static void keepThatWeKnowThem(StompHeaderAccessor frame) {
+        Optional.ofNullable(frame.getSessionAttributes())
+                .ifPresent(attributes -> attributes.put(LiveConnectionLimits.SAID_WHO, true));
     }
 
     /** What the handshake kept for this connection. */

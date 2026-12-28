@@ -9,6 +9,7 @@ import org.springframework.web.util.WebUtils;
 
 import io.github.cellul4r.max_flow_racer.livesession.domain.player.SeatToken;
 import io.github.cellul4r.max_flow_racer.shared.presentation.PlayerSeatCookie;
+import io.github.cellul4r.max_flow_racer.shared.presentation.Visitor;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 

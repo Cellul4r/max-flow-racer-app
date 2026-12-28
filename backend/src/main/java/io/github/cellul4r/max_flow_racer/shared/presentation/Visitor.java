@@ -1,4 +1,4 @@
-package io.github.cellul4r.max_flow_racer.config.limits;
+package io.github.cellul4r.max_flow_racer.shared.presentation;
 
 import java.net.Inet6Address;
 import java.net.InetAddress;
@@ -19,14 +19,14 @@ import jakarta.servlet.http.HttpServletRequest;
  * <p>Behind a proxy this is the proxy's address, until the server is told to
  * read the real one from the proxy's header (SEC-4a, with the deployment).
  */
-final class Visitor {
+public final class Visitor {
     private static final Pattern IPV6 = Pattern.compile("[0-9a-fA-F:]+:[0-9a-fA-F:.]*");
     private static final int NETWORK_BYTES = 8;
 
     private Visitor() {
     }
 
-    static String of(HttpServletRequest request) {
+    public static String of(HttpServletRequest request) {
         String address = Objects.requireNonNullElse(request.getRemoteAddr(), "");
         String withoutZone = address.split("%", 2)[0];
         return IPV6.matcher(withoutZone).matches() ? networkOf(withoutZone) : address;

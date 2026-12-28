@@ -25,7 +25,7 @@ final class LimitsInTheApiDescription implements OpenApiCustomizer {
         for (Rule rule : limits.all()) {
             for (Url url : rule.urls()) {
                 PathItem path = api.getPaths().get(url.path());
-                // The trip to Google is a link that Spring Security answers, so it is not described.
+                // The trip to Google and the live connection are not described: no controller answers them.
                 if (path != null) {
                     var method = PathItem.HttpMethod.valueOf(url.method().name());
                     path.readOperationsMap().get(method).getResponses().addApiResponse("429", tooOften());
