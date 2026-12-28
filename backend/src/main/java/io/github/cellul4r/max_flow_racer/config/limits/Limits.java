@@ -12,17 +12,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The table of everything that one visitor can do only so often (SEC-4). A
- * new URL that costs much, or that somebody could use to guess or to spam,
- * gets a row here.
+ * The table of everything that can be done only so often (SEC-4). A new URL
+ * that costs much, or that somebody could use to guess or to spam, gets a row
+ * here.
  *
- * <p>A whole school is one visitor, so the numbers follow from how many
- * players may sit behind one address. What only a teacher does has numbers
- * of its own.
+ * <p>A whole school is one address, so what players do there before they have
+ * a seat follows from how many of them may sit behind it. What a teacher, or
+ * one player in a game does, has numbers of its own.
  */
 final class Limits {
+    private static final Duration SECOND = Duration.ofSeconds(1);
     private static final Duration MINUTE = Duration.ofMinutes(1);
     private static final Duration HOUR = Duration.ofHours(1);
+    private static final int OK = 200;
     private static final int CREATED = 201;
     private static final int FOUND = 302;
     private static final int BAD_REQUEST = 400;
@@ -36,22 +38,43 @@ final class Limits {
         rules = List.of(
                 // Every player may mistype once at the same moment. After that a guesser needs about 69 days
                 // to find one open game among the million PINs.
-                new Rule("wrong game PIN", List.of(Url.read("/api/join-codes/{joinCode}"), post("/api/seats")),
+                new Rule("wrong game PIN", CountedFor.ADDRESS,
+                        List.of(Url.read("/api/join-codes/{joinCode}"), post("/api/seats")),
                         new Limit(playersPerAddress, 10, MINUTE), status -> status == NOT_FOUND,
                         TooOften.sentence(json, "Too many wrong game PINs were tried here.", "joinCode")),
                 // Every player can join twice at the same moment.
-                new Rule("new seat", List.of(post("/api/seats")),
+                new Rule("new seat", CountedFor.ADDRESS, List.of(post("/api/seats")),
                         new Limit(2 * playersPerAddress, playersPerAddress, MINUTE), status -> status == CREATED,
                         TooOften.sentence(json, "Many players are joining right now.", "nickname")),
                 // Each means an email, and an account also a slow password hash. A taken email counts too, or
                 // somebody could ask for a whole list of people who has an account.
-                new Rule("account or email link", List.of(post("/api/accounts"), post("/api/forgot-password")),
+                new Rule("account or email link", CountedFor.ADDRESS,
+                        List.of(post("/api/accounts"), post("/api/forgot-password")),
                         new Limit(30, 30, HOUR), status -> status < BAD_REQUEST || status == CONFLICT,
                         TooOften.sentence(json, "You did this very often.")),
                 // Each saves a row for 10 minutes, so that the browser is known when it comes back.
-                new Rule("trip to Google", List.of(Url.of(HttpMethod.GET, GoogleLoginStart.PATH)),
+                new Rule("trip to Google", CountedFor.ADDRESS, List.of(Url.of(HttpMethod.GET, GoogleLoginStart.PATH)),
                         new Limit(30, 2, MINUTE), status -> status == FOUND,
-                        TooOften.page(site + "/login?google=try-later")));
+                        TooOften.page(site + "/login?google=try-later")),
+                // Every player can ask twice at the same moment, in the playground, which needs no login.
+                new Rule("new network", CountedFor.ADDRESS, List.of(post("/api/problem-previews")),
+                        new Limit(2 * playersPerAddress, playersPerAddress, MINUTE), status -> status == OK,
+                        TooOften.sentence(json, "You did this very often.")),
+                // Faster than anyone plays by hand. A refused move costs as much work as a right one, and a new
+                // avatar is sent to the whole lobby.
+                new Rule("playing", CountedFor.PLAYER,
+                        List.of(attempt("moves"), attempt("undo"), attempt("redo"), attempt("move-to-step"),
+                                attempt("restart"), attempt("final-answer"), put("/api/seats/me/avatar")),
+                        new Limit(60, 3, SECOND), everyStatus -> true,
+                        TooOften.sentence(json, "You're going too fast.")),
+                // Each stays in the database.
+                new Rule("launched game", CountedFor.HOST, List.of(post("/api/sessions")),
+                        new Limit(30, 30, HOUR), status -> status == CREATED,
+                        TooOften.sentence(json, "You did this very often.")),
+                new Rule("saved game", CountedFor.HOST,
+                        List.of(post("/api/game-configurations"), put("/api/game-configurations/{id}")),
+                        new Limit(60, 60, HOUR), status -> status < BAD_REQUEST,
+                        TooOften.sentence(json, "You did this very often.")));
     }
 
     List<Rule> all() {
@@ -64,5 +87,13 @@ final class Limits {
 
     private static Url post(String path) {
         return Url.of(HttpMethod.POST, path);
+    }
+
+    private static Url put(String path) {
+        return Url.of(HttpMethod.PUT, path);
+    }
+
+    private static Url attempt(String action) {
+        return post("/api/seats/me/rounds/{roundNumber}/attempt/" + action);
     }
 }

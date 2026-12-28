@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +16,8 @@ import io.github.cellul4r.max_flow_racer.support.PretendTime;
 class CountersTest {
     private static final Limit THREE = new Limit(3, 1, Duration.ofMinutes(1));
 
-    private final Counters counters = new Counters(100, new PretendTime());
+    private final Counters counters = new Counters(
+            Map.of(CountedFor.ADDRESS, 100, CountedFor.PLAYER, 20, CountedFor.HOST, 20), new PretendTime());
 
     @Test
     void countsTogetherWhatOneVisitorDoes() {
@@ -48,7 +50,32 @@ class CountersTest {
         assertTrue(counters.kept() <= 100, counters.kept() + " are kept");
     }
 
+    /** Seats are easy to make up, addresses are not. */
+    @Test
+    void manyPlayersNeverPushOutAnAddress() {
+        for (int i = 0; i < 100; i++) {
+            bucket("wrong PINs", "visitor " + i).tryConsume(3);
+        }
+
+        for (int i = 0; i < 100_000; i++) {
+            counters.bucket(CountedFor.PLAYER, "playing", THREE, "player " + i).tryConsume(1);
+        }
+
+        assertTrue(counters.kept() <= 120, counters.kept() + " are kept");
+        for (int i = 0; i < 100; i++) {
+            assertEquals(0, bucket("wrong PINs", "visitor " + i).getAvailableTokens());
+        }
+    }
+
+    /** An account's number could look like something else that is counted. */
+    @Test
+    void aHostAndAPlayerAreNeverMixedUp() {
+        counters.bucket(CountedFor.PLAYER, "playing", THREE, "7").tryConsume(3);
+
+        assertEquals(3, counters.bucket(CountedFor.HOST, "playing", THREE, "7").getAvailableTokens());
+    }
+
     private Bucket bucket(String action, String visitor) {
-        return counters.bucket(action, THREE, visitor);
+        return counters.bucket(CountedFor.ADDRESS, action, THREE, visitor);
     }
 }

@@ -11,11 +11,12 @@ import io.github.cellul4r.max_flow_racer.shared.limits.Limit;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
- * One row of {@link Limits}: how often one visitor may do {@code action} with
- * these URLs together, and what they hear when it was too often. Only answers
- * with a status that {@code counts} use up the limit.
+ * One row of {@link Limits}: how often one address, player or host may do
+ * {@code action} with these URLs together, and what they hear when it was too
+ * often. Only answers with a status that {@code counts} use up the limit.
  */
-record Rule(String action, List<Url> urls, Limit limit, IntPredicate counts, TooOften tooOften) {
+record Rule(String action, CountedFor countedFor, List<Url> urls, Limit limit, IntPredicate counts,
+        TooOften tooOften) {
 
     boolean isAbout(HttpServletRequest request) {
         return urls.stream().anyMatch(url -> url.requests().matches(request));

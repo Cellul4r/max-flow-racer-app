@@ -6,6 +6,7 @@ import { getListGameConfigurationsQueryKey, useListGameConfigurations } from '@/
 import { getGetGameSessionQueryKey, useLaunchSession } from '@/api/generated/live-sessions/live-sessions'
 import type { GameConfigurationResponse } from '@/api/generated/models'
 import { ApiError } from '@/api/http'
+import { tooOften } from '@/api/tooOften'
 import { Button } from '@/components/ui/button'
 import { CreateGameLink } from './CreateGameLink'
 import { DeleteGameDialog } from './DeleteGameDialog'
@@ -68,7 +69,7 @@ export function MyGamesPage() {
         setLaunchError('This game no longer exists.')
         void queryClient.invalidateQueries({ queryKey: getListGameConfigurationsQueryKey() })
       } else {
-        setLaunchError("This game couldn't be launched. Try again.")
+        setLaunchError(tooOften(caught) ?? "This game couldn't be launched. Try again.")
       }
       setLaunchingGameId(null)
     }

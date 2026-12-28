@@ -3147,6 +3147,7 @@
         "The website and the API share one address (owner, 2026-12-27): nginx sends the pages and passes /api on to the backend, as Vite does in development. So the backend allows no other website (no CORS configuration), and VITE_API_BASE_URL stays empty. nginx itself comes with the deployment.",
         "Wrong passwords stay unlimited for now (owner, 2026-12-27), as decided in HOST-AUTH on 2026-12-25.",
         "SEC-4 fits 5 classes of 25 players that share one school's address at the same moment, and one setting raises that to 500 players for a system test. Bucket4j and Caffeine do the counting (owner, 2026-12-27).",
+        "What a player does is counted for the player and not for the address, or one fast player would stop the whole class. Avatar changes count together with the moves, because each one is sent live to the whole lobby. When a host is over a limit, My games, Play again and the editor show the server's sentence, which says how long to wait (owner, 2026-12-28).",
         "For the deployment: nginx must replace X-Forwarded-For with only the address that it saw itself. Azure adds the real address at the right end of that header, but Spring's forward-headers-strategy=framework reads the left end, which a visitor can make up. Without this step the whole world is one visitor, and everyone is stopped together (SEC-4a)."
       ],
       "openQuestions": [],
@@ -3210,6 +3211,7 @@
             "A whole class shares one address on the school's Wi-Fi: 25 players who join, play, and lose their connection at the same moment are never stopped.",
             "Whoever is over a limit gets 429 with a friendly sentence and when to try again.",
             "A limit slows a visitor down and never locks an account, so nobody can lock out somebody else.",
+            "One player who is too fast doesn't slow down another one at the same address, and nothing of a refused action is saved.",
             "The counters can't fill the server's memory, however many addresses an attacker has."
           ],
           "files": [
@@ -3217,8 +3219,9 @@
             "backend/README.md, \"How often is too often\""
           ],
           "tests": [
-            "TooManyRequestsFilterTest, VisitorTest, CountersTest, LimitTest, LimitsConfigurationTest, LimitedAccountEmailsTest, RequestLimitsIntegrationTest (5 classes join at the same moment from one address), OpenApiContractTest (documentsThatSomeoneWhoAsksTooOftenHasToWait)",
-            "By hand against a real server (2026-12-28): 125 players, and 500 with the setting, join from one address and nobody is stopped; a guesser is stopped after 125 (500) wrong game PINs, and of 30 new accounts 25 get their email. The join page shows the sentence in Chromium and Firefox."
+            "TooManyRequestsFilterTest, VisitorTest, CountersTest, LimitTest, LimitsConfigurationTest, LimitedAccountEmailsTest, RequestLimitsIntegrationTest (5 classes join at the same moment from one address; a move that came too fast is not saved and works a moment later), OpenApiContractTest (documentsThatSomeoneWhoAsksTooOftenHasToWait)",
+            "By hand against a real server (2026-12-28): 125 players, and 500 with the setting, join from one address and nobody is stopped; a guesser is stopped after 125 (500) wrong game PINs, and of 30 new accounts 25 get their email. The join page shows the sentence in Chromium and Firefox.",
+            "By hand against a real server (2026-12-28, step 3): 125 players in 5 games, and 500 in 20 games with the setting, give one answer a second for 20 seconds from one address and nobody is stopped, while one player who sends 300 actions at once gets about 60 through. My games, the editor and the board show the sentence in Chromium and Firefox, and the typed move stays. With 500 players on one laptop half of the answers took 2 seconds, with and without the limits."
           ],
           "steps": [
             {
@@ -3249,10 +3252,11 @@
               "id": "SEC-4c",
               "title": "Everything else",
               "status": "in_progress",
-              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests. Done (2026-12-27): game PINs, with 125 wrong ones at once and then 10 a minute for each address, and new seats. Left: making networks, moves, launching and saving games, and then live connections and large requests.",
+              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests. Done (2026-12-27): game PINs, with 125 wrong ones at once and then 10 a minute for each address, and new seats. Done (2026-12-28): new networks for each address (250 at once, then 125 a minute), everything one player does (60 at once, then 3 a second), and for each host launching games (30, then 30 an hour) and saving them (60, then 60 an hour). Left: live connections and large requests.",
               "acceptanceCriteria": [
                 "Someone who tries one game PIN after the other is stopped long before they find a game by luck.",
                 "Making networks nonstop is stopped, and the playground stays usable.",
+                "A host's limits follow the login and not the address, so they are the same on every device.",
                 "One visitor can't open hundreds of live connections or flood one with messages.",
                 "A request that is far too large is refused before it is read."
               ]

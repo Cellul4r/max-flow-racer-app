@@ -254,9 +254,10 @@ describe('the podium and final ranking (WEB-11d & WEB-11f)', () => {
 
     it.each([
       [404, 'This game is no longer in My games.'],
+      [429, 'You did this very often. Please try again in 2 minutes.'],
       [500, "The new lobby couldn't be opened. Try again."],
     ])('shows an error when Play again returns %i', async (status, message) => {
-      server.use(http.post(`${testOrigin}/api/sessions`, () => HttpResponse.json({ message: 'err' }, { status })))
+      server.use(http.post(`${testOrigin}/api/sessions`, () => HttpResponse.json({ message: status === 429 ? message : 'err' }, { status })))
       renderLobby()
       await userEvent.click(await screen.findByRole('button', { name: 'Play again' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(message)

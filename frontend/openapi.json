@@ -2275,6 +2275,25 @@
             },
             "description": "Nobody is logged in"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2496,6 +2515,25 @@
               }
             },
             "description": "Expected revision is stale; reload and retry"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {
@@ -2863,6 +2901,25 @@
             },
             "description": "Invalid request"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3178,6 +3235,25 @@
             },
             "description": "The game has started"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3393,6 +3469,25 @@
             },
             "description": "The round is not open, the attempt is finished, or the position changed since the client saw it"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3484,6 +3579,25 @@
               }
             },
             "description": "Already at that step or it is not in the move list, the round is not open, the attempt is finished, or the position changed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {
@@ -3577,6 +3691,25 @@
             },
             "description": "The round is not open, the attempt is finished, or the position changed since the client saw it: reload"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3668,6 +3801,25 @@
               }
             },
             "description": "Nothing to redo, the round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {
@@ -3761,6 +3913,25 @@
             },
             "description": "Nothing to restart or not Challenge Mode, the round is not open, the attempt is finished, or the position changed"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3852,6 +4023,25 @@
               }
             },
             "description": "Nothing to undo, the round is not open, the attempt is finished, or the position changed since the client saw it"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {
@@ -4004,6 +4194,25 @@
               }
             },
             "description": "Configuration missing or owned by someone else"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {

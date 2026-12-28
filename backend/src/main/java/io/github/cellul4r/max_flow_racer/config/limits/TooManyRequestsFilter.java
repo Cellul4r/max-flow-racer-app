@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -15,10 +16,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Makes a visitor wait who does something in {@link Limits} too often
- * (SEC-4). Nobody is locked out: after the wait it works again.
+ * Makes someone wait who does something in {@link Limits} too often (SEC-4).
+ * Nobody is locked out: after the wait it works again.
  *
- * <p>It takes a token from the visitor's bucket before anything happens, and
+ * <p>It takes a token from their bucket before anything happens, and
  * gives it back when the answer doesn't count, such as after a right game
  * PIN. Counting only afterwards would let everyone through who asks a
  * thousand times at the same moment.
@@ -37,7 +38,11 @@ final class TooManyRequestsFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         List<Token> taken = new ArrayList<>();
         for (Rule rule : limits.about(request)) {
-            Bucket bucket = counters.bucket(rule.action(), rule.limit(), Visitor.of(request));
+            Optional<String> who = rule.countedFor().in(request);
+            if (who.isEmpty()) {
+                continue;
+            }
+            Bucket bucket = counters.bucket(rule.countedFor(), rule.action(), rule.limit(), who.get());
             ConsumptionProbe attempt = bucket.tryConsumeAndReturnRemaining(1);
             if (!attempt.isConsumed()) {
                 taken.forEach(Token::giveBack);

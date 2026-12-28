@@ -514,28 +514,38 @@ rm cookies.txt
 
 ## How often is too often
 
-One visitor can do some things only so often, so that nobody can guess game PINs, use up our emails, or fill the database (WEB-SECURITY SEC-4). Think of a bucket of tokens: each try takes one, and the bucket fills up again slowly. When it is empty, the answer is 429 with a sentence and the header `Retry-After`, which says how many seconds to wait. Nobody is ever locked out: waiting always helps.
+Some things can be done only so often, so that nobody can guess game PINs, use up our emails, or fill the database (WEB-SECURITY SEC-4). Think of a bucket of tokens: each try takes one, and the bucket fills up again slowly. When it is empty, the answer is 429 with a sentence and the header `Retry-After`, which says how many seconds to wait. Nobody is ever locked out: waiting always helps.
 
-| What | At once | Then |
-| --- | --- | --- |
-| Wrong game PINs, while checking one or joining. Right ones are free. | 125 | 10 a minute |
-| New seats in a lobby | 250 | 125 a minute |
-| `POST /api/accounts` and `/api/forgot-password` together. Typing mistakes (400) are free. | 30 | 30 an hour |
-| `GET /api/login/google`. It answers with the page `/login?google=try-later` instead of 429. | 30 | 2 a minute |
-| Confirmation emails of the **whole site** | 25 | 25 an hour |
-| New-password emails of the **whole site** | 15 | 15 an hour |
+| What | Counted for | At once | Then |
+| --- | --- | --- | --- |
+| Wrong game PINs, while checking one or joining. Right ones are free. | address | 125 | 10 a minute |
+| New seats in a lobby | address | 250 | 125 a minute |
+| New networks, `POST /api/problem-previews` | address | 250 | 125 a minute |
+| `POST /api/accounts` and `/api/forgot-password` together. Typing mistakes (400) are free. | address | 30 | 30 an hour |
+| `GET /api/login/google`. It answers with the page `/login?google=try-later` instead of 429. | address | 30 | 2 a minute |
+| Moves, Undo, Redo, going to a step, Restart, final answers, and avatar changes together. Refused ones count too. | player | 60 | 3 a second |
+| Launching games | host | 30 | 30 an hour |
+| Saving games, new and changed ones together. Typing mistakes (400) and deleting are free. | host | 60 | 60 an hour |
+| Confirmation emails | whole site | 25 | 25 an hour |
+| New-password emails | whole site | 15 | 15 an hour |
 
-**Who is one visitor?** One internet address. A whole school shares one, so the numbers fit 5 classes of 25 players that join at the same moment. An IPv6 network counts as one visitor, because it has billions of addresses.
+**Who is counted?** (`CountedFor`)
+
+- **An address** is an internet address. A whole school shares one, so the numbers fit 5 classes of 25 players that join at the same moment. An IPv6 network counts as one address, because it has billions of them.
+- **A player** is known by the seat cookie. So one player who is too fast never slows down the others in the classroom.
+- **A host** is known by the login, on every device and from every address.
+
+Without a seat or a login nothing is counted, because the answer is 401 anyway. Anyone can make up seat cookies, so players, hosts and addresses are kept apart in the memory: a million made-up players can't push out the counter of someone who guesses game PINs.
 
 **The emails** have a limit for the whole site, because the email service has one too. Over it, the email is not sent, the log says so, and "Forgot password?" still answers the same for everyone. An email that says "your password was changed" is always sent.
 
 | Setting | What it is |
 | --- | --- |
-| `PLAYERS_PER_ADDRESS` | How many players may sit behind one address: 125 when it isn't set. The first two rows follow from it. Use 500 for a test with 500 players. |
+| `PLAYERS_PER_ADDRESS` | How many players may sit behind one address: 125 when it isn't set. The first three rows follow from it. Use 500 for a test with 500 players. |
 | `MAIL_MOST_PER_HOUR` | How many emails the service lets us send in an hour: 100 when it isn't set, and at least 10. The last two rows follow from it. Azure allows 100 for a domain of your own, and [only 10 for its free one](https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits). |
 | `max-flow-racer.limits.enabled` | `false` switches everything off. Only the automatic tests do that, because they all come from one address. |
 
-**Adding a URL** that costs much, or that somebody could use to guess or to spam: give it a row in `config/limits/Limits`. The API description gets its 429 from there by itself.
+**Adding a URL** that costs much, or that somebody could use to guess or to spam: give it a row in `config/limits/Limits`, and say there who is counted. The API description gets its 429 from there by itself.
 
 > **Behind a proxy** such as nginx, every request comes from the proxy's address, so the whole world would be one visitor. Before the site goes online, the backend must learn the real address: the proxy replaces `X-Forwarded-For` with only the address that it saw itself, because everything else in that header can be made up (SEC-4a). Without a proxy the backend ignores the header.
 
@@ -552,6 +562,10 @@ curl -i -H 'X-Forwarded-For: 203.0.113.99' $API/join-codes/999999   # 429 too: a
 
 # 32 forgotten passwords: 30 times 204, and then 429
 for i in $(seq 32); do curl -s -o /dev/null -w '%{http_code}\n' -H "$JSON" -d '{"email": "nobody@school.com"}' $API/forgot-password; done | sort | uniq -c
+
+# One player who plays 100 times at once: a bit more than 60 times 401, because nobody has this seat, and then 429
+SEAT=$(printf 'a%.0s' $(seq 43))
+for i in $(seq 100); do curl -s -o /dev/null -w '%{http_code}\n' -X POST -b "mfr_seat=$SEAT" -H "$JSON" -d '{"clientActionId": "7d2b9a52-5a3c-4c0e-9d0e-0c6f3b1f2a11", "expectedRevision": 0}' $API/seats/me/rounds/1/attempt/undo; done | sort | uniq -c
 ```
 
 ## A host's live connection

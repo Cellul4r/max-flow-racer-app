@@ -241,6 +241,20 @@ describe('useRoundAttempt', () => {
       expect(now().movedOn).toBe(1)
     })
 
+    it('says how long to wait after going too fast, keeps the position, and lets the same move through later', async () => {
+      const { does, now, ready, sent } = await open({ before: [second] })
+      await ready()
+      const refused = { message: "You're going too fast. Please try again in 1 second." }
+      server.use(http.post(`${url}/:action`, () => HttpResponse.json(refused, { status: 429 }), { once: true }))
+
+      expect(await does(actions => actions.saveMove(first))).toEqual(refused)
+      expect(activeMoves(now().attempt!)).toEqual([second])
+      expect(sent).toEqual([])
+
+      expect(await does(actions => actions.saveMove(first))).toBeNull()
+      expect(activeMoves(now().attempt!)).toEqual([second, first])
+    })
+
     it('reads the lobby again when the round is over or the seat is gone', async () => {
       const { does, ready, box, lobbyReads } = await open()
       await ready()

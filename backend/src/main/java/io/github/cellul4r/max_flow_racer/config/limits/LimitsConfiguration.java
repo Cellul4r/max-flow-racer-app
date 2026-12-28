@@ -1,5 +1,7 @@
 package io.github.cellul4r.max_flow_racer.config.limits;
 
+import java.util.Map;
+
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -12,8 +14,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** The limits from the settings (SEC-4). {@code SecurityConfiguration} puts them in front of the controllers. */
 @Configuration
 public class LimitsConfiguration {
-    /** Far more visitors than we ever have in two hours, and still only a small part of the memory. */
-    private static final int MOST_COUNTERS = 100_000;
+    /** How many buckets are kept: far more than we ever have in two hours, and still a small part of the memory. */
+    private static final Map<CountedFor, Integer> MOST_COUNTERS =
+            Map.of(CountedFor.ADDRESS, 100_000, CountedFor.PLAYER, 10_000, CountedFor.HOST, 10_000);
 
     @Bean
     Limits limits(@Value("${max-flow-racer.limits.players-per-address}") int playersPerAddress,

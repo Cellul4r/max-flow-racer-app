@@ -403,7 +403,14 @@ class OpenApiContractTest extends PostgresContainerTest {
     /** The URLs come from the same table as the limits (SEC-4), so none can be forgotten here. */
     @ParameterizedTest
     @CsvSource({"/api/join-codes/{joinCode}, get", "/api/seats, post", "/api/accounts, post",
-            "/api/forgot-password, post"})
+            "/api/forgot-password, post", "/api/problem-previews, post", "/api/seats/me/avatar, put",
+            "/api/seats/me/rounds/{roundNumber}/attempt/moves, post",
+            "/api/seats/me/rounds/{roundNumber}/attempt/undo, post",
+            "/api/seats/me/rounds/{roundNumber}/attempt/redo, post",
+            "/api/seats/me/rounds/{roundNumber}/attempt/move-to-step, post",
+            "/api/seats/me/rounds/{roundNumber}/attempt/restart, post",
+            "/api/seats/me/rounds/{roundNumber}/attempt/final-answer, post", "/api/sessions, post",
+            "/api/game-configurations, post", "/api/game-configurations/{id}, put"})
     void documentsThatSomeoneWhoAsksTooOftenHasToWait(String path, String method) throws Exception {
         String refused = "$.paths['" + path + "']." + method + ".responses['429']";
 

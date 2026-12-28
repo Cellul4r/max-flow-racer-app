@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { getGetGameSessionQueryKey, useLaunchSession } from '@/api/generated/live-sessions/live-sessions'
 import { ApiError } from '@/api/http'
+import { tooOften } from '@/api/tooOften'
 import { StageButton } from './Stage'
 
 /**
@@ -32,7 +33,7 @@ export function PlayAgainButton({ configurationId, onError }: {
         if (caught instanceof ApiError && caught.status === 404) {
           onError('This game is no longer in My games.')
         } else {
-          onError("The new lobby couldn't be opened. Try again.")
+          onError(tooOften(caught) ?? "The new lobby couldn't be opened. Try again.")
         }
       },
     })
