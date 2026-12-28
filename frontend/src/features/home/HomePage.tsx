@@ -61,6 +61,25 @@ export function HomePage() {
           ))}
         </dl>
       </main>
+      <footer className="border-t">
+        <div className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm text-muted-foreground sm:px-6">
+          <span>MaxFlow Racer</span>
+          <nav aria-label="Legal" className="flex items-center gap-4">
+            <Link
+              to="/privacy"
+              className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Privacy policy
+            </Link>
+            <Link
+              to="/terms"
+              className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Terms of use
+            </Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   )
 }

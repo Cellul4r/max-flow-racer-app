@@ -74,6 +74,7 @@ export default function RegisterPage() {
       title="Create an account"
       heading="Create an account"
       subtitle="Build custom max-flow games and host them for your class."
+      showLegalLinks
       footer={(
         <>
           Already have an account?{' '}

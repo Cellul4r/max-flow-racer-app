@@ -85,6 +85,7 @@ export default function LoginPage() {
       title="Log in"
       heading="Log in"
       subtitle="Manage your games and host live classroom races."
+      showLegalLinks
       footer={(
         <>
           New to MaxFlow Racer?{' '}

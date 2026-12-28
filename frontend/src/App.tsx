@@ -13,6 +13,8 @@ const RegisterPage = lazy(() => import('./features/auth/RegisterPage'))
 const ForgotPasswordPage = lazy(() => import('./features/auth/ForgotPasswordPage'))
 const NewPasswordPage = lazy(() => import('./features/auth/NewPasswordPage'))
 const ConfirmEmailPage = lazy(() => import('./features/auth/ConfirmEmailPage'))
+const PrivacyPage = lazy(() => import('./features/legal/PrivacyPage'))
+const TermsPage = lazy(() => import('./features/legal/TermsPage'))
 const AccountPage = lazy(() => import('./features/auth/AccountPage'))
 const NewGamePage = lazy(loadNewGamePage)
 const EditGamePage = lazy(loadEditGamePage)
@@ -32,6 +34,8 @@ export default function App() {
       <Route path="/forgot-password" element={<Suspense fallback={<BlankPage />}><ForgotPasswordPage /></Suspense>} />
       <Route path="/new-password" element={<Suspense fallback={<BlankPage />}><NewPasswordPage /></Suspense>} />
       <Route path="/confirm-email" element={<Suspense fallback={<BlankPage />}><ConfirmEmailPage /></Suspense>} />
+      <Route path="/privacy" element={<Suspense fallback={<BlankPage />}><PrivacyPage /></Suspense>} />
+      <Route path="/terms" element={<Suspense fallback={<BlankPage />}><TermsPage /></Suspense>} />
       {/* Practice: moves are checked and kept in this browser tab, and only a new network comes from the server. */}
       <Route path="/playground" element={<Suspense fallback={<BlankPage />}><Playground /></Suspense>} />
       <Route element={<RequireHostAuth />}>

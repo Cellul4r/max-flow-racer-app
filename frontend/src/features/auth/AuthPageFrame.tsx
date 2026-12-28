@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 
 /** Centered single-card stage for host authentication pages, matching JoinPage. */
@@ -8,12 +9,14 @@ export function AuthPageFrame({
   subtitle,
   children,
   footer,
+  showLegalLinks = false,
 }: {
   title: string
   heading: string
   subtitle?: string
   children: ReactNode
   footer?: ReactNode
+  showLegalLinks?: boolean
 }) {
   return (
     <div className="lobby-grid flex min-h-dvh flex-col">
@@ -28,6 +31,23 @@ export function AuthPageFrame({
           {children}
         </div>
         {footer ? <p className="text-center text-sm text-muted-foreground">{footer}</p> : null}
+        {showLegalLinks ? (
+          <nav aria-label="Legal" className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+            <Link
+              to="/privacy"
+              className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Privacy policy
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link
+              to="/terms"
+              className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              Terms of use
+            </Link>
+          </nav>
+        ) : null}
       </main>
     </div>
   )
