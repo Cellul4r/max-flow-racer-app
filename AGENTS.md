@@ -9,8 +9,9 @@
 - `docs/requirements/non-functional-requirements.md` defines correctness, security, deployment, and performance targets using `NFR-###` identifiers.
 - `docs/requirements/attempt-versioning-and-undo.md` describes submitted snapshots, immutable augmentation history, concurrency, and Undo behavior.
 - `docs/architecture/entity-relationship-design.md` and `docs/architecture/max-flow-racer.dbml` describe the database design; keep them consistent with the Flyway migrations.
+- `README.md` (what the project is, running it, its pictures in `docs/images/`), `CONTRIBUTING.md` (branches, checks, commits), `backend/README.md` (starting it, the code map, adding an endpoint), and `frontend/README.md` (starting it, the pages, adding a page) are for new developers and stay short. `docs/backend/` has one page per backend topic (`api`, `accounts`, `google-login`, `emails`, `security`, `limits`, `live-games`, `saved-games`), and `docs/frontend/` one per topic of the website (`playing`, `board`, `rounds`, `server`). When a feature changes, update its topic page, including the commands to try it, and not the README; a new topic gets a page of its own and a row under "Read more" in that part's README. Describe what the code does now, never what is still to come.
 - `docs/feature_list.json` tracks the features in planned order and the one currently in development: its `FR-###`/`NFR-###` IDs, agreed decisions, open questions, and per-step status and acceptance criteria. Read it before continuing feature work, and update a task's status and criteria when a step is finished or a decision changes.
-- `docs/design/color-system.md` defines the Cobalt & Slate light/dark tokens, interaction states, and accessibility checks. Light remains the default; a theme switch is not implemented. `docs/design/stitch-prompts.md` holds the Google Stitch prompts and UI rules for the design mockups.
+- `docs/design/color-system.md` defines the Cobalt & Slate light/dark tokens, interaction states, and accessibility checks. Light remains the default; the switch in the bar (`ThemeToggle`) turns on dark mode and the browser remembers it. `docs/design/stitch-prompts.md` holds the Google Stitch prompts and UI rules for the design mockups.
 - `docs/architecture/system-architecture.md` records the React / Spring Boot modular monolith / PostgreSQL architecture and Azure deployment direction. Capacity remains an unverified target.
 - User stories and acceptance criteria are maintained by the project owner in Jira. Do not duplicate that backlog in repository documents unless requested. Refine backend boundaries and domain transitions as each story needs them.
 
@@ -40,7 +41,7 @@ Alternatively, `cd frontend` before using plain `npm run ...`. Install browser b
 - API export/check needs Java, Maven, free localhost ports 18080 (HTTP) and 19001 (JMX), `.env.dev`, and the dev Postgres running (`docker compose --env-file .env.dev up -d`). The script starts and stops its own backend; ordinary frontend development does not need API export.
 - The Maven wrapper (`backend/mvnw`, configured in `backend/.mvn/wrapper/maven-wrapper.properties`) downloads the pinned Maven 3.10.0 on first use; from `backend/`, `./mvnw verify` runs the full build. Installed `mvn -f backend/pom.xml ...` commands remain equivalent.
 - With the `dev` profile (`scripts/dev-backend.sh`), Swagger UI is at `http://localhost:8080/swagger-ui.html` and the JSON contract is at `/v3/api-docs`. API docs are off by default in every other profile.
-- See [frontend setup](frontend/README.md) and [backend setup](backend/README.md) for environment configuration, generation, and troubleshooting.
+- See [frontend setup](frontend/README.md) and [backend setup](backend/README.md) for environment configuration and generation, and the pages in [docs/backend](docs/backend) and [docs/frontend](docs/frontend) for details and troubleshooting.
 
 ## Frontend Stack & Code Organization
 

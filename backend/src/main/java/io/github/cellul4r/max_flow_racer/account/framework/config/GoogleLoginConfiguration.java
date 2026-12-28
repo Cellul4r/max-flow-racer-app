@@ -76,7 +76,7 @@ public class GoogleLoginConfiguration {
             @Value("${max-flow-racer.site-url}") String siteUrl, LogInWithGoogleUseCase logIn,
             LoginSession loginSession) {
         if (!StringUtils.hasText(id) && !StringUtils.hasText(secret)) {
-            LOG.info("Logging in with Google is off. backend/README.md says how to turn it on.");
+            LOG.info("Logging in with Google is off. docs/backend/google-login.md says how to turn it on.");
             return GoogleLogin.off();
         }
         requireBoth(id, secret);
@@ -107,7 +107,7 @@ public class GoogleLoginConfiguration {
         if (!StringUtils.hasText(id) || !StringUtils.hasText(secret)) {
             String missing = StringUtils.hasText(id) ? "GOOGLE_CLIENT_SECRET" : "GOOGLE_CLIENT_ID";
             throw new IllegalArgumentException("Set " + missing + " too, or neither of the two, so logging in with "
-                    + "Google is off (backend/README.md)");
+                    + "Google is off (docs/backend/google-login.md)");
         }
     }
 

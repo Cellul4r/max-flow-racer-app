@@ -2,7 +2,7 @@
 
 ## Scope and package boundaries
 
-The backend implements difficulty-driven problem generation (FR-011, FR-019 through FR-028, NFR-030), a preview application use case, and a stateless `POST /api/problem-previews` endpoint. Host screens, saved game configurations, and persistence remain separate work. See the [preview API and error contract](../../backend/README.md#preview-api-and-error-responses).
+The backend implements difficulty-driven problem generation (FR-011, FR-019 through FR-028, NFR-030), a preview application use case, and a stateless `POST /api/problem-previews` endpoint. Saving a generated graph happens when a host saves a game: see [saved games](../backend/saved-games.md#how-saving-works). The preview endpoint is described in [the HTTP API](../backend/api.md#a-new-network).
 
 - `problem.domain.graph` owns the original graph and positive numeric node/edge identities.
 - `problem.domain.residual` owns residual identities, capacities, directions, and initial residual construction. It depends on `graph`.
@@ -49,6 +49,16 @@ Generation rejects unsuitable candidates and tries at most **64**. After exhaust
 The selected fallback is revalidated using the same structural, analysis, and certificate rules. Missing, incomplete, or unsuitable fallback data raises an internal error instead of returning an unchecked graph.
 
 `GeneratedProblem` records the selected graph, exact preset, reference analysis, optional Hard certificate, and provenance. Provenance distinguishes an accepted candidate seed and attempt count from exhausted generation followed by a specific catalog entry; it retains the fallback snapshot's original requested and candidate seeds. Repeat requests with the same difficulty, seed, and implementation version return equal domain results.
+
+To generate a graph in Java:
+
+```java
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.GraphGenerator;
+import io.github.cellul4r.max_flow_racer.problem.domain.generation.settings.Difficulty;
+
+var problem = new GraphGenerator().generate(Difficulty.HARD, 42L);
+var graph = problem.graph();
+```
 
 Reference flow values, traces, and cancellation certificates are private backend data. The preview response omits them and returns only the graph, difficulty, requested seed as decimal text, and generator version. Future gameplay transport must preserve player-entered residual snapshots under FR-055, FR-062, and FR-075. Neither domain generation nor the preview endpoint establishes durable storage.
 
