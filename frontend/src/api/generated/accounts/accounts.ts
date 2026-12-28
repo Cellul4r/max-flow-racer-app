@@ -811,7 +811,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 }
 
 /**
- * The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.
+ * The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed, try-later or failed.
  */
 export const getLoginMethods = async ( options?: Parameters<typeof apiFetch>[1]): Promise<LoginMethodsResponse> => {
 

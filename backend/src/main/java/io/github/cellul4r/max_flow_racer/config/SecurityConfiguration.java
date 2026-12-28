@@ -15,6 +15,7 @@ import org.springframework.security.web.csrf.CsrfFilter;
 
 import io.github.cellul4r.max_flow_racer.account.application.PrepareDevelopmentHostUseCase;
 import io.github.cellul4r.max_flow_racer.account.presentation.GoogleLogin;
+import io.github.cellul4r.max_flow_racer.config.limits.RequestLimits;
 import io.github.cellul4r.max_flow_racer.shared.presentation.DevelopmentHost;
 import jakarta.servlet.DispatcherType;
 import tools.jackson.databind.json.JsonMapper;
@@ -57,8 +58,9 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationEntryPoint notLoggedIn,
             DevelopmentHost developmentHost, PrepareDevelopmentHostUseCase prepareHost, GoogleLogin googleLogin,
-            JsonMapper json) {
+            JsonMapper json, RequestLimits limits) {
         googleLogin.addTo(http);
+        limits.addTo(http);
         return http
                 .authorizeHttpRequests(urls -> urls
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

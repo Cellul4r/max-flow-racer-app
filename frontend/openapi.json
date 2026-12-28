@@ -1771,6 +1771,25 @@
             },
             "description": "The email already has an account"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2135,6 +2154,25 @@
               }
             },
             "description": "It can't be an email"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {
@@ -2525,6 +2563,25 @@
             },
             "description": "The game has started or is full"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "500": {
             "content": {
               "application/json": {
@@ -2655,7 +2712,7 @@
     },
     "/api/login/methods": {
       "get": {
-        "description": "The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed or failed.",
+        "description": "The ways to log in besides a password. When google is true, a link to GET /api/login/google starts a login with Google. The browser comes back logged in to /host/games, or to /login?google= with cancelled, use-password, email-not-confirmed, try-later or failed.",
         "operationId": "getLoginMethods",
         "responses": {
           "200": {
@@ -2957,6 +3014,25 @@
               }
             },
             "description": "The game has started or is full, or the nickname is taken"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Too often; try again after the time in Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait",
+                "schema": {
+                  "format": "int32",
+                  "type": "integer"
+                }
+              }
+            }
           },
           "500": {
             "content": {

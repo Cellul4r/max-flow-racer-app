@@ -1,0 +1,54 @@
+package io.github.cellul4r.max_flow_racer.config.limits;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.bucket4j.Bucket;
+import io.github.cellul4r.max_flow_racer.shared.limits.Limit;
+import io.github.cellul4r.max_flow_racer.support.PretendTime;
+
+/** Everyone has a bucket of their own for each kind of action (SEC-4). */
+class CountersTest {
+    private static final Limit THREE = new Limit(3, 1, Duration.ofMinutes(1));
+
+    private final Counters counters = new Counters(100, new PretendTime());
+
+    @Test
+    void countsTogetherWhatOneVisitorDoes() {
+        bucket("wrong PINs", "ann").tryConsume(2);
+
+        assertEquals(1, bucket("wrong PINs", "ann").getAvailableTokens());
+    }
+
+    @Test
+    void oneVisitorNeverSlowsDownAnother() {
+        bucket("wrong PINs", "ann").tryConsume(3);
+
+        assertEquals(3, bucket("wrong PINs", "ben").getAvailableTokens());
+    }
+
+    @Test
+    void oneKindOfActionNeverSlowsDownAnother() {
+        bucket("wrong PINs", "ann").tryConsume(3);
+
+        assertEquals(3, bucket("joining", "ann").getAvailableTokens());
+    }
+
+    /** An attacker with a million addresses must not fill the memory. */
+    @Test
+    void keepsOnlySoManyAndForgetsTheRest() {
+        for (int i = 0; i < 10_000; i++) {
+            bucket("wrong PINs", "visitor " + i).tryConsume(1);
+        }
+
+        assertTrue(counters.kept() <= 100, counters.kept() + " are kept");
+    }
+
+    private Bucket bucket(String action, String visitor) {
+        return counters.bucket(action, THREE, visitor);
+    }
+}

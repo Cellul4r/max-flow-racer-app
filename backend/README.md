@@ -349,6 +349,8 @@ The backend does not start without these, and says which one is missing:
 | `MAIL_FROM` | The sender. The service must allow it, so it is usually an address of your own domain. |
 | `SITE_URL` | The address of the site, such as `https://example.com`. The links in the emails start with it, and Google sends people back to it. It never comes from a request, because a request could name any site. |
 
+`MAIL_MOST_PER_HOUR` is optional, but set it to 10 with Azure's free domain: see [How often is too often](#how-often-is-too-often).
+
 A service that can't encrypt the connection is refused. The health check stays `UP` while the service is down, because the rest of the site goes on working.
 
 ### When an email doesn't arrive
@@ -360,6 +362,7 @@ The log never has an address or a link, only the kind of email and the reason:
 | `Not sent: confirmation email (MailSendException, ...)` | The service can't be reached. Is Mailpit running? Are `MAIL_HOST` and `MAIL_PORT` right? |
 | `Not sent: confirmation email (MailAuthenticationException, ...)` | `MAIL_USERNAME` or `MAIL_PASSWORD` is wrong |
 | `Too much background work, so this was not done: confirmation email` | 100 emails were waiting already |
+| `Not sent: confirmation email (too many in the last hour)` | The whole site sent as many as it may: see [How often is too often](#how-often-is-too-often). Wait, or raise `MAIL_MOST_PER_HOUR` if the service allows more. |
 | None of them | The service took it. Look in the spam folder. |
 
 ## Forgot password
@@ -526,6 +529,48 @@ Then the header does nothing:
 
 ```bash
 curl -i -H 'X-Owner-Id: 1' $API/game-configurations            # 401
+```
+
+## How often is too often
+
+One visitor can do some things only so often, so that nobody can guess game PINs, use up our emails, or fill the database (WEB-SECURITY SEC-4). Think of a bucket of tokens: each try takes one, and the bucket fills up again slowly. When it is empty, the answer is 429 with a sentence and the header `Retry-After`, which says how many seconds to wait. Nobody is ever locked out: waiting always helps.
+
+| What | At once | Then |
+| --- | --- | --- |
+| Wrong game PINs, while checking one or joining. Right ones are free. | 125 | 10 a minute |
+| New seats in a lobby | 250 | 125 a minute |
+| `POST /api/accounts` and `/api/forgot-password` together. Typing mistakes (400) are free. | 30 | 30 an hour |
+| `GET /api/login/google`. It answers with the page `/login?google=try-later` instead of 429. | 30 | 2 a minute |
+| Confirmation emails of the **whole site** | 25 | 25 an hour |
+| New-password emails of the **whole site** | 15 | 15 an hour |
+
+**Who is one visitor?** One internet address. A whole school shares one, so the numbers fit 5 classes of 25 players that join at the same moment. An IPv6 network counts as one visitor, because it has billions of addresses.
+
+**The emails** have a limit for the whole site, because the email service has one too. Over it, the email is not sent, the log says so, and "Forgot password?" still answers the same for everyone. An email that says "your password was changed" is always sent.
+
+| Setting | What it is |
+| --- | --- |
+| `PLAYERS_PER_ADDRESS` | How many players may sit behind one address: 125 when it isn't set. The first two rows follow from it. Use 500 for a test with 500 players. |
+| `MAIL_MOST_PER_HOUR` | How many emails the service lets us send in an hour: 100 when it isn't set, and at least 10. The last two rows follow from it. Azure allows 100 for a domain of your own, and [only 10 for its free one](https://learn.microsoft.com/en-us/azure/communication-services/concepts/service-limits). |
+| `max-flow-racer.limits.enabled` | `false` switches everything off. Only the automatic tests do that, because they all come from one address. |
+
+**Adding a URL** that costs much, or that somebody could use to guess or to spam: give it a row in `config/limits/Limits`. The API description gets its 429 from there by itself.
+
+> **Behind a proxy** such as nginx, every request comes from the proxy's address, so the whole world would be one visitor. Before the site goes online, the backend must learn the real address: the proxy replaces `X-Forwarded-For` with only the address that it saw itself, because everything else in that header can be made up (SEC-4a). Without a proxy the backend ignores the header.
+
+Try it with a backend from `scripts/dev-backend.sh`. Restarting the backend empties all counters.
+
+```bash
+API=http://localhost:8080/api
+JSON='Content-Type: application/json'
+
+# 130 wrong game PINs: 125 or 126 times 404, and then 429
+for i in $(seq 130); do curl -s -o /dev/null -w '%{http_code}\n' $API/join-codes/999999; done | sort | uniq -c
+curl -i $API/join-codes/999999                                      # 429, with the sentence and Retry-After
+curl -i -H 'X-Forwarded-For: 203.0.113.99' $API/join-codes/999999   # 429 too: a made-up address doesn't help
+
+# 32 forgotten passwords: 30 times 204, and then 429
+for i in $(seq 32); do curl -s -o /dev/null -w '%{http_code}\n' -H "$JSON" -d '{"email": "nobody@school.com"}' $API/forgot-password; done | sort | uniq -c
 ```
 
 ## A host's live connection

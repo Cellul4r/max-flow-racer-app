@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -376,7 +378,7 @@ class OpenApiContractTest extends PostgresContainerTest {
         String docs = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertEmailOperation(docs, "['/api/forgot-password'].post", "requestNewPassword", "ForgotPasswordRequest",
-                Set.of("204", "400", "500"));
+                Set.of("204", "400", "429", "500"));
         assertEmailOperation(docs, "['/api/new-password'].post", "chooseNewPassword", "NewPasswordRequest",
                 Set.of("204", "400", "410", "500", "503"));
         assertEmailOperation(docs, "['/api/confirm-email'].post", "confirmEmail", "ConfirmEmailRequest",
@@ -396,6 +398,19 @@ class OpenApiContractTest extends PostgresContainerTest {
                 Set.copyOf(JsonPath.<List<String>>read(docs, schemas + "CorrectEmailRequest.required")));
         assertEquals("#/components/schemas/AccountResponse", JsonPath.read(docs, "$.paths['/api/accounts/me/email']"
                 + ".put.responses['200'].content['application/json'].schema['$ref']"));
+    }
+
+    /** The URLs come from the same table as the limits (SEC-4), so none can be forgotten here. */
+    @ParameterizedTest
+    @CsvSource({"/api/join-codes/{joinCode}, get", "/api/seats, post", "/api/accounts, post",
+            "/api/forgot-password, post"})
+    void documentsThatSomeoneWhoAsksTooOftenHasToWait(String path, String method) throws Exception {
+        String refused = "$.paths['" + path + "']." + method + ".responses['429']";
+
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath(refused + ".content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/ApiErrorResponse"))
+                .andExpect(jsonPath(refused + ".headers['Retry-After'].schema.type").value("integer"));
     }
 
     /** Every refusal has a sentence, and an answer without a body documents none. */

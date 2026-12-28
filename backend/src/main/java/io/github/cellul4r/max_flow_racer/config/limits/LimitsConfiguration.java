@@ -1,0 +1,35 @@
+package io.github.cellul4r.max_flow_racer.config.limits;
+
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import io.github.bucket4j.TimeMeter;
+import io.github.cellul4r.max_flow_racer.account.infrastructure.email.SiteAddress;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The limits from the settings (SEC-4). {@code SecurityConfiguration} puts them in front of the controllers. */
+@Configuration
+public class LimitsConfiguration {
+    /** Far more visitors than we ever have in two hours, and still only a small part of the memory. */
+    private static final int MOST_COUNTERS = 100_000;
+
+    @Bean
+    Limits limits(@Value("${max-flow-racer.limits.players-per-address}") int playersPerAddress,
+            @Value("${max-flow-racer.site-url}") String siteUrl, JsonMapper json) {
+        return new Limits(playersPerAddress, new SiteAddress(siteUrl).value(), json);
+    }
+
+    /** Also while the limits are off, because the description is about a real server. */
+    @Bean
+    OpenApiCustomizer limitsInTheApiDescription(Limits limits) {
+        return new LimitsInTheApiDescription(limits);
+    }
+
+    @Bean
+    RequestLimits requestLimits(Limits limits, @Value("${max-flow-racer.limits.enabled}") boolean enabled) {
+        return enabled ? RequestLimits.with(limits, new Counters(MOST_COUNTERS, TimeMeter.SYSTEM_NANOTIME))
+                : RequestLimits.off();
+    }
+}

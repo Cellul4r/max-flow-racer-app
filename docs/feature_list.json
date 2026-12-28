@@ -3106,7 +3106,9 @@
         "SEC-1 checks where a request comes from (Sec-Fetch-Site) and needs no CSRF token (owner, 2026-12-26). MDN lists this as a primary defense beside tokens, and OWASP accepts it with a fallback for older browsers. The token that was planned first, Spring Security's XSRF-TOKEN cookie, would need a request before the first POST and a new token after each login and logout. SameSite cookies stay as the second lock; alone they trust every subdomain and port of our own address.",
         "For the deployment: the proxy in front of the backend must pass on the Host header, or SEC-1 refuses older browsers.",
         "The website and the API share one address (owner, 2026-12-27): nginx sends the pages and passes /api on to the backend, as Vite does in development. So the backend allows no other website (no CORS configuration), and VITE_API_BASE_URL stays empty. nginx itself comes with the deployment.",
-        "Wrong passwords stay unlimited for now (owner, 2026-12-27), as decided in HOST-AUTH on 2026-12-25."
+        "Wrong passwords stay unlimited for now (owner, 2026-12-27), as decided in HOST-AUTH on 2026-12-25.",
+        "SEC-4 fits 5 classes of 25 players that share one school's address at the same moment, and one setting raises that to 500 players for a system test. Bucket4j and Caffeine do the counting (owner, 2026-12-27).",
+        "For the deployment: nginx must replace X-Forwarded-For with only the address that it saw itself. Azure adds the real address at the right end of that header, but Spring's forward-headers-strategy=framework reads the left end, which a visitor can make up. Without this step the whole world is one visitor, and everyone is stopped together (SEC-4a)."
       ],
       "openQuestions": [],
       "userStories": [],
@@ -3163,20 +3165,28 @@
         {
           "id": "SEC-4",
           "title": "Rate limits",
-          "status": "todo",
-          "description": "How often one visitor may do something, so that nobody can spam the site, use up our emails, or make Azure expensive (owner, 2026-12-26; NFR-023). It must be done before the site goes online for real hosts. The exact numbers are agreed with the owner when it is planned.",
+          "status": "in_progress",
+          "description": "How often one visitor may do something, so that nobody can spam the site, use up our emails, or make Azure expensive (owner, 2026-12-26; NFR-023). It must be done before the site goes online for real hosts. The table of the numbers is in backend/README.md, \"How often is too often\", and in Limits. Built in the order: joining, emails and accounts, then playing and making games, then live connections and large requests (owner, 2026-12-27).",
           "acceptanceCriteria": [
             "A whole class shares one address on the school's Wi-Fi: 25 players who join, play, and lose their connection at the same moment are never stopped.",
             "Whoever is over a limit gets 429 with a friendly sentence and when to try again.",
             "A limit slows a visitor down and never locks an account, so nobody can lock out somebody else.",
             "The counters can't fill the server's memory, however many addresses an attacker has."
           ],
+          "files": [
+            "backend/src/main/java/io/github/cellul4r/max_flow_racer/config/limits, shared/limits/Limit.java, account/infrastructure/email/LimitedAccountEmails.java",
+            "backend/README.md, \"How often is too often\""
+          ],
+          "tests": [
+            "TooManyRequestsFilterTest, VisitorTest, CountersTest, LimitTest, LimitsConfigurationTest, LimitedAccountEmailsTest, RequestLimitsIntegrationTest (5 classes join at the same moment from one address), OpenApiContractTest (documentsThatSomeoneWhoAsksTooOftenHasToWait)",
+            "By hand against a real server (2026-12-28): 125 players, and 500 with the setting, join from one address and nobody is stopped; a guesser is stopped after 125 (500) wrong game PINs, and of 30 new accounts 25 get their email. The join page shows the sentence in Chromium and Firefox."
+          ],
           "steps": [
             {
               "id": "SEC-4a",
               "title": "Know the visitor",
-              "status": "todo",
-              "description": "Behind Azure's proxy every request seems to come from the same address. The backend learns the real one from the header that the proxy adds.",
+              "status": "in_progress",
+              "description": "Behind Azure's proxy every request seems to come from the same address. The backend learns the real one from the header that the proxy adds. Done (2026-12-27): counting by address, IPv6 networks as one visitor, and a made-up header that changes nothing (Visitor, Counters, TooManyRequestsFilter). Left for the deployment: the real address behind nginx.",
               "acceptanceCriteria": [
                 "Behind the proxy, two visitors count as two.",
                 "Nobody can choose their own address by sending the header themselves: only what our own proxy added counts.",
@@ -3186,21 +3196,21 @@
             {
               "id": "SEC-4b",
               "title": "Emails and passwords",
-              "status": "todo",
-              "description": "Registering and asking for links (HA-1, HA-6). Wrong passwords stay unlimited for now (owner, 2026-12-27). Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5).",
+              "status": "done",
+              "description": "Registering and asking for links (HA-1, HA-6). Wrong passwords stay unlimited for now (owner, 2026-12-27). Today one account gets at most 3 links of a kind an hour, but someone can register many foreign addresses, and each gets one email. Each click on 'Log in with Google' saves a small row for up to 10 minutes (HA-5). Agreed on 2026-12-27: registering and asking for links share 30 at once and then 30 an hour for each address, trips to Google 30 and then 2 a minute, and the whole site sends at most half of what the email service allows to new accounts and 3 of 10 to new passwords (LimitedAccountEmails).",
               "acceptanceCriteria": [
                 "A visitor who registers or asks for links again and again is stopped for a while.",
                 "The whole site sends at most a fixed number of emails an hour, below the limit of the email service, so nobody can use it up or cost us money. An email that says a password was changed still goes out.",
                 "Asking for a new password still answers the same for every address, so a limit doesn't tell who has an account.",
-                "The limit of Azure for a new domain is checked first: an answer in Microsoft's forum says about 100 emails an hour and 30 a minute.",
+                "The limit of Azure is checked first. Microsoft's documentation (2026-12-27) allows a domain of our own 100 emails an hour and 30 a minute at the start, and Azure's free domain only 10 an hour, which can't be raised. So it is a setting, MAIL_MOST_PER_HOUR.",
                 "Someone who opens /api/login/google again and again is stopped for a while, so the rows can't fill the database."
               ]
             },
             {
               "id": "SEC-4c",
               "title": "Everything else",
-              "status": "todo",
-              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests.",
+              "status": "in_progress",
+              "description": "What is open without a login or costs much: guessing game PINs, making networks (POST /api/problem-previews), live connections, and large or repeated requests. Done (2026-12-27): game PINs, with 125 wrong ones at once and then 10 a minute for each address, and new seats. Left: making networks, moves, launching and saving games, and then live connections and large requests.",
               "acceptanceCriteria": [
                 "Someone who tries one game PIN after the other is stopped long before they find a game by luck.",
                 "Making networks nonstop is stopped, and the playground stays usable.",
