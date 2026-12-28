@@ -51,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The rules as examples in {@code gameplay/rule-examples.json}. The frontend's
  * playground checks moves in the browser with its own copy of the rules and
- * reads the same file (src/features/gameplay), so a rule or sentence changed on
+ * reads the same file (src/features/gameplay/rules), so a rule or sentence changed on
  * one side only fails a test.
  */
 class RuleExamplesTest {

@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Graph } from '../src/api/generated/models'
-import { startAttempt } from '../src/features/gameplay/attempt'
+import { startAttempt } from '../src/features/gameplay/rules/attempt'
 import { network } from '../src/features/playground/network'
 import type { Practice } from '../src/features/playground/savedPractice'
 

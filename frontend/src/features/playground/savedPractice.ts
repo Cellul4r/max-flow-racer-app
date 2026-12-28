@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import type { Attempt } from '@/features/gameplay/attempt'
-import type { FinalAnswer } from '@/features/gameplay/finalAnswer'
-import { edgeKey, residualEdges } from '@/features/gameplay/residual'
+import type { Attempt } from '@/features/gameplay/rules/attempt'
+import type { FinalAnswer } from '@/features/gameplay/rules/finalAnswer'
+import { edgeKey, residualEdges } from '@/features/gameplay/rules/residual'
 import type { Stopwatch } from './stopwatch'
 
 /** What a refresh brings back. A path, numbers and an answer that are still being typed are not part of it. */

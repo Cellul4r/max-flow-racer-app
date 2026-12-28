@@ -1,9 +1,9 @@
 import { CircleAlert, LogOut, UserRound } from 'lucide-react'
 import { Link, Outlet } from 'react-router'
 import { Button } from '@/components/ui/button'
-import { LoginExpiryNotice } from '@/features/auth/LoginExpiryNotice'
-import { UnconfirmedEmailBanner } from '@/features/auth/UnconfirmedEmailBanner'
-import { useCurrentAccount, useHostLogout } from '@/features/auth/useCurrentAccount'
+import { LoginExpiryNotice } from '@/features/auth/session/LoginExpiryNotice'
+import { UnconfirmedEmailBanner } from '@/features/auth/account/UnconfirmedEmailBanner'
+import { useCurrentAccount, useHostLogout } from '@/features/auth/session/useCurrentAccount'
 import { SiteHeader } from './SiteHeader'
 
 const HOST_NAV_ITEMS = [{ to: '/host/games', label: 'My games' }]

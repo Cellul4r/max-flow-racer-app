@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import type { Graph, PlayerLobbyResponse, RoundProgressResponse } from '@/api/generated/models'
-import { ruleExamples } from '@/features/gameplay/ruleExamples'
+import { ruleExamples } from '@/features/gameplay/rules/ruleExamples'
 import { renderWithProviders, testOrigin, useTestApiOrigin } from '@/test/render'
 import { roundServer } from '@/test/roundServer'
 import { server } from '@/test/server'
@@ -12,7 +12,7 @@ import { RoundTimer } from './RoundTimer'
 import { useScreenOn } from './useScreenOn'
 
 // The network needs a real browser; e2e/round.spec.ts plays on it. Here it is a button per node and edge.
-vi.mock('@/features/gameplay/FlowCanvas', () => ({
+vi.mock('@/features/gameplay/board/FlowCanvas', () => ({
   FlowCanvas: ({ graph, mode, onNode, onEdge }: { graph: Graph; mode: string; onNode: (id: number) => void; onEdge: (id: string) => void }) => (
     <div role="group" aria-label="Network">
       {graph.nodes.map(({ id, label }) => <button key={id} onClick={() => onNode(id)}>node {label}</button>)}

@@ -26,7 +26,7 @@ Everything in `src/api/generated/` comes from `openapi.json`, which comes from t
 | Folder | What is in it |
 | --- | --- |
 | `accounts`, `game-configurations`, `gameplay`, `live-sessions`, `problems` | The hooks, one folder for each module of the backend |
-| `models` | The types of requests and answers, one file each |
+| `models` | The types of requests and answers, in the same folders. A type that several modules use is in `models` itself. |
 
 | Command | What it does |
 | --- | --- |
@@ -37,7 +37,7 @@ Everything in `src/api/generated/` comes from `openapi.json`, which comes from t
 
 What the first two need, and what to commit, is described in [the HTTP API](../backend/api.md#update-the-frontends-client).
 
-The types are only a help while you write code. They don't check what the server really sends.
+Import every type from `@/api/generated/models`, whatever folder it is in. The types are only a help while you write code. They don't check what the server really sends.
 
 ## Errors
 

@@ -40,7 +40,7 @@ Each browser warns about the certificate once, because your computer made it its
 | --- | --- |
 | `npm --prefix frontend run dev` | Starts the website |
 | `npm --prefix frontend test` | Runs the unit tests again after every change |
-| `npm --prefix frontend run test:run -- src/features/gameplay/moves.test.ts` | Runs one test file. `-- -t "undo"` runs the tests with that word in their name. |
+| `npm --prefix frontend run test:run -- src/features/gameplay/rules/moves.test.ts` | Runs one test file. `-- -t "undo"` runs the tests with that word in their name. |
 | `npm --prefix frontend run test:run` | Runs all unit tests once |
 | `npm --prefix frontend run test:e2e` | Runs the tests in real browsers |
 | `npm --prefix frontend run lint` | Looks for mistakes in the code |
@@ -52,7 +52,7 @@ Each browser warns about the certificate once, because your computer made it its
 | Folder | What is in it |
 | --- | --- |
 | `src/App.tsx` | All pages and their addresses |
-| `src/features/` | The pages, one folder for each part of the site |
+| `src/features/` | The pages, one folder for each part of the site. The big ones, `host-session`, `gameplay` and `auth`, have a folder for each topic. |
 | `src/components/` | What several parts use. `ui/` has the buttons, windows and fields, from [shadcn/ui](https://ui.shadcn.com). |
 | `src/api/` | Talking to the server. `generated/` is made from the backend, so nobody edits it. |
 | `src/lib/` | Small helpers, such as the server's clock |
@@ -95,7 +95,7 @@ A host opens My games, at `/host/games`:
 ## Add a page
 
 1. **Address:** add it to `App.tsx`, with `lazy` like the others. A page for hosts goes inside `RequireHostAuth`.
-2. **Folder:** put it into `src/features/`. What a second part of the site needs too belongs in `src/components/` or `src/lib/`.
+2. **Folder:** put it into `src/features/`. What a second part of the site needs too belongs in `src/components/` or `src/lib/`. In a feature with topic folders, only what several topics use stays on top. A test is always beside its file.
 3. **Data:** use the generated hooks, and never call `fetch` yourself. More: [talking to the server](../docs/frontend/server.md).
 4. **Forms:** use React Hook Form, and describe the fields with Zod. `features/join/PinForm.tsx` is a short example.
 5. **Look:** use the parts in `components/ui/`. Get a new one with `npx shadcn add <component>`, inside `frontend/`. Take colors from the theme, such as `bg-card`, and look at the page in light and dark. More: [color system](../docs/design/color-system.md).
@@ -114,7 +114,7 @@ A host opens My games, at `/host/games`:
 
 | What you test | How | Example |
 | --- | --- | --- |
-| A rule or a helper | Vitest | `src/features/gameplay/moves.test.ts` |
+| A rule or a helper | Vitest | `src/features/gameplay/rules/moves.test.ts` |
 | A page or a form | Vitest with Testing Library. MSW gives the server's answers. | `src/features/join/JoinPage.test.tsx` |
 | Sizes, touch, the keyboard, colors | Playwright, in Chromium and Firefox | `e2e/board.spec.ts` |
 | A whole game with the real backend | Playwright | `e2e/real-game.spec.ts`, only [when you ask for it](e2e/README.md) |

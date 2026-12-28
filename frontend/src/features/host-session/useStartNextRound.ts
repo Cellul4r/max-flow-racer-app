@@ -4,7 +4,7 @@ import { getGetGameSessionQueryKey, useStartRound } from '@/api/generated/live-s
 import type { ApiErrorResponse, SessionRoundResponse } from '@/api/generated/models'
 import { getGetProblemQueryOptions } from '@/api/generated/problems/problems'
 import { ApiError } from '@/api/http'
-import { networkQuery } from './networkQuery'
+import { networkQuery } from './round/networkQuery'
 
 /**
  * Starts the round's countdown for everyone. Its network is loaded beforehand, because the

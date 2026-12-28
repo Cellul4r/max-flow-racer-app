@@ -1,10 +1,10 @@
 import type {
   ApiErrorResponse, AttemptReplyResponse, FinalAnswerReplyResponse, HistoryEntryResponse, MoveRequest, PlayerAttemptResponse,
 } from '@/api/generated/models'
-import { currentSnapshot } from '@/features/gameplay/attempt'
-import type { Attempt, Problem } from '@/features/gameplay/attempt'
-import { checkMove } from '@/features/gameplay/moves'
-import { startingSnapshot, withEdits } from '@/features/gameplay/residual'
+import { currentSnapshot } from '@/features/gameplay/rules/attempt'
+import type { Attempt, Problem } from '@/features/gameplay/rules/attempt'
+import { checkMove } from '@/features/gameplay/rules/moves'
+import { startingSnapshot, withEdits } from '@/features/gameplay/rules/residual'
 
 /** The board's attempt from the server's. The numbers after every listed move come from what the player typed (FR-055, FR-110). */
 export function attemptFrom({ graph, mode, status, revision, head, history }: PlayerAttemptResponse): Attempt {

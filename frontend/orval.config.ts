@@ -8,9 +8,10 @@ export default defineConfig({
     input: process.env.OPENAPI_INPUT ?? './openapi.json',
     output: {
       // One folder per OpenAPI tag, which the backend sets to its module (@Tag on each controller):
-      // <tag>/<tag>.ts holds that module's hooks, and models/ holds one file per type.
+      // <tag>/<tag>.ts holds that module's hooks, and models/<tag>/ its types, one file each.
+      // Types that several modules use are in models/ itself. Import all of them from '@/api/generated/models'.
       target: resolve(outputDirectory, 'api.ts'),
-      schemas: { path: resolve(outputDirectory, 'models') },
+      schemas: { path: resolve(outputDirectory, 'models'), splitByTags: true },
       mode: 'tags-split',
       client: 'react-query',
       httpClient: 'fetch',

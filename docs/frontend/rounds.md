@@ -59,8 +59,8 @@ Paths start in `frontend/`.
 | `src/features/player-round/roundAttempt.ts` | Builds every network from what the player typed |
 | `src/features/player-round/RoundTimer.tsx` | The time left |
 | `src/features/player-round/WatchReplay.tsx` | The button, and reading the round once more |
-| `src/features/gameplay/replay.ts` | Turns the moves into a list of pictures, without React or a clock |
-| `src/features/gameplay/useReplay.ts` | Turns the pages: play, pause, back and on |
-| `src/features/gameplay/ReplayBoard.tsx` | The replay's page |
+| `src/features/gameplay/replay/replay.ts` | Turns the moves into a list of pictures, without React or a clock |
+| `src/features/gameplay/replay/useReplay.ts` | Turns the pages: play, pause, back and on |
+| `src/features/gameplay/replay/ReplayBoard.tsx` | The replay's page |
 
 `src/test/roundServer.ts` plays the server in the browser tests. The server's side is described in [live events](../api/live-events.md) and in [what the server does while a game runs](../backend/live-games.md).

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
-import type { HostSound } from './useLobbyMusic'
+import type { HostSound } from './sound/useLobbyMusic'
 
 const MENU_ITEM = "h-11 w-full justify-start gap-3 px-3 text-sm font-medium [&_svg:not([class*='size-'])]:size-5"
 const END_GAME_TONE = 'text-destructive hover:bg-(--destructive-surface) hover:text-destructive'

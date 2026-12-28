@@ -46,11 +46,11 @@ Paths start in `frontend/`.
 
 | File | What it does |
 | --- | --- |
-| `src/features/gameplay/FlowCanvas.tsx` | The board, and what a tap means |
-| `src/features/gameplay/boardLayout.ts` | The places of nodes, lines and numbers on it |
-| `src/features/gameplay/placeNumbers.ts` | Keeps numbers off nodes, and off each other |
-| `src/features/gameplay/BoardNode.tsx`, `BoardEdge.tsx`, `EdgeLegend.tsx` | One node, one edge, and the legend |
-| `src/features/gameplay/useTouchViewport.ts` | Dragging and zooming with fingers |
+| `src/features/gameplay/board/FlowCanvas.tsx` | The board, and what a tap means |
+| `src/features/gameplay/board/boardLayout.ts` | The places of nodes, lines and numbers on it |
+| `src/features/gameplay/board/placeNumbers.ts` | Keeps numbers off nodes, and off each other |
+| `src/features/gameplay/board/BoardNode.tsx`, `BoardEdge.tsx`, `EdgeLegend.tsx` | One node, one edge, and the legend |
+| `src/features/gameplay/board/useTouchViewport.ts` | Dragging and zooming with fingers |
 | `src/components/network/layout.ts` | The drawing that the big screen and the board share |
 
 `boardLayout.test.ts` checks the rules of this page on many networks. After a change, also run `e2e/board.spec.ts`, which measures them in a real browser. The exact colors are in the [color system](../design/color-system.md).

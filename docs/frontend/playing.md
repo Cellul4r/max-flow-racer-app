@@ -80,11 +80,13 @@ In `frontend/src/features/gameplay/`, for both:
 | --- | --- |
 | `GameBoard.tsx`, `useBoard.ts` | The whole screen, and what the player is doing on it |
 | `BoardFrame.tsx` | The bar, the sheet and the column |
-| `MoveEditor.tsx`, `useMove.ts` | The three steps of a move |
-| `FinalAnswerEditor.tsx`, `useFinalAnswer.ts` | The three steps of the final answer |
-| `MoveList.tsx`, `MovePreview.tsx` | Your moves, and looking back. `EditorPlace` keeps the editor waiting meanwhile. |
-| `moves.ts`, `finalAnswer.ts`, `attempt.ts` | The rules, as plain functions without React |
+| `move/`: `MoveEditor.tsx`, `useMove.ts` | The three steps of a move |
+| `final-answer/`: `FinalAnswerEditor.tsx`, `useFinalAnswer.ts` | The three steps of the final answer |
+| `move/`: `MoveList.tsx`, `MovePreview.tsx` | Your moves, and looking back. `EditorPlace` keeps the editor waiting meanwhile. |
+| `rules/`: `moves.ts`, `finalAnswer.ts`, `attempt.ts` | The rules, as plain functions without React |
 | `useKeyboardSpace.ts` | Keeps the sheet above a phone's keyboard |
+
+Its other two folders have pages of their own: `board/` in [the board](board.md), and `replay/` in [the replay](rounds.md#the-replay).
 
 `useMove` and `useFinalAnswer` don't know who checks what was typed. The page gives them a function for that: the playground's checks in the browser, and a real round's asks the server.
 
