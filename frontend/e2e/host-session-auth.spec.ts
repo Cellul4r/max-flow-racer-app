@@ -76,6 +76,35 @@ test.describe('Host session resilience & account management (WEB-12b, WEB-12c, W
     expect(createAttempts).toBe(2)
   })
 
+  test('lets the host Cancel or Go to log in from ReauthDialog', async ({ page }) => {
+    await mockHostLogin(page)
+    await page.route('**/api/problem-previews', route => route.fulfill({
+      json: { difficulty: 'EASY', generatorVersion: 'dag-v1', requestedSeed: '1', graph: easyGraph },
+    }))
+    await page.route('**/api/game-configurations', route => {
+      if (route.request().method() === 'POST') {
+        return route.fulfill({ status: 401, json: { message: 'Please log in first.' } })
+      }
+      return route.fulfill({ json: [] })
+    })
+
+    await page.goto('/host/games/new')
+    const titleInput = page.getByLabel('Title')
+    await expect(titleInput).toBeVisible()
+    await titleInput.fill('Unsaved Title Still Here')
+    await page.getByRole('button', { name: 'Save' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Log in again to continue' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByRole('heading', { name: 'Log in again to continue' })).toBeHidden()
+    await expect(titleInput).toHaveValue('Unsaved Title Still Here')
+
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('heading', { name: 'Log in again to continue' })).toBeVisible()
+    await page.getByRole('button', { name: 'Go to log in' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+  })
+
   test('warns within 10 minutes of expiry and extends login on Stay logged in', async ({ page }) => {
     const now = Date.now()
     await mockHostLogin(page, {

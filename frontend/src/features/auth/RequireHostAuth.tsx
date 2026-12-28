@@ -1,5 +1,5 @@
 import { RotateCw, TriangleAlert } from 'lucide-react'
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { SiteHeader } from '@/components/layout/SiteHeader'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,6 +13,7 @@ import { useCurrentAccount } from './useCurrentAccount'
  */
 export function RequireHostAuth() {
   const location = useLocation()
+  const navigate = useNavigate()
   const { data, dataUpdatedAt, isPending, isError, refetch } = useCurrentAccount()
 
   if (isPending) {
@@ -56,7 +57,11 @@ export function RequireHostAuth() {
   }
 
   return (
-    <HostSessionAuthProvider account={data} dataUpdatedAt={dataUpdatedAt}>
+    <HostSessionAuthProvider
+      account={data}
+      dataUpdatedAt={dataUpdatedAt}
+      onLeave={() => navigate('/login', { replace: true })}
+    >
       <Outlet />
     </HostSessionAuthProvider>
   )

@@ -46,14 +46,20 @@ function renderHostApp(initialPath = '/host/editor') {
 function EditorHarness() {
   const [title, setTitle] = useState('')
   const [savedId, setSavedId] = useState<number | null>(null)
+  const [saveFailed, setSaveFailed] = useState(false)
 
   async function save() {
-    const result = await apiFetch<{ id: number }>('/api/game-configurations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title }),
-    })
-    setSavedId(result.id)
+    setSaveFailed(false)
+    try {
+      const result = await apiFetch<{ id: number }>('/api/game-configurations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      })
+      setSavedId(result.id)
+    } catch {
+      setSaveFailed(true)
+    }
   }
 
   return (
@@ -78,6 +84,7 @@ function EditorHarness() {
         Save both
       </button>
       {savedId !== null ? <p>Saved game {savedId}</p> : null}
+      {saveFailed ? <p>Save aborted</p> : null}
     </div>
   )
 }
@@ -276,5 +283,33 @@ describe('HostSessionAuthProvider & ReauthDialog (WEB-12b, WEB-12c)', () => {
     vi.advanceTimersByTime(10_000)
     fireEvent.keyDown(window, { key: 'a' })
     expect(meCalls).toBe(2)
+  })
+
+  it('lets the host cancel without losing edits or leave to /login when they do not want to re-login', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('/api/accounts/me', () => HttpResponse.json(accountFixture())),
+      http.post('/api/game-configurations', () =>
+        HttpResponse.json({ message: 'Please log in first.' }, { status: 401 }),
+      ),
+    )
+
+    renderHostApp()
+    const input = await screen.findByLabelText('Draft title')
+    await user.type(input, 'Keep visible text')
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+
+    expect(await screen.findByRole('heading', { name: 'Log in again to continue' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(await screen.findByText('Save aborted')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Log in again to continue' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Draft title')).toHaveValue('Keep visible text')
+
+    await user.click(screen.getByRole('button', { name: 'Save draft' }))
+    expect(await screen.findByRole('heading', { name: 'Log in again to continue' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Go to log in' }))
+
+    expect(await screen.findByRole('heading', { name: 'Log in page' })).toBeInTheDocument()
   })
 })

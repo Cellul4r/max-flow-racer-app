@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { getGetMyAccountQueryKey } from '@/api/generated/accounts/accounts'
 import type { LoginResponse } from '@/api/generated/models'
 import { registerHostUnauthorizedHandler } from '@/api/http'
 import { ReauthDialog } from './ReauthDialog'
@@ -12,16 +14,27 @@ import { HostSessionAuthContext, type HostSessionAuthContextValue } from './useH
 export function HostSessionAuthProvider({
   account,
   dataUpdatedAt,
+  onLeave,
   children,
 }: {
   account: LoginResponse
   dataUpdatedAt: number
+  onLeave?: () => void
   children: ReactNode
 }) {
+  const queryClient = useQueryClient()
   const [reauthOpen, setReauthOpen] = useState(false)
   const [liveReconnectKey, setLiveReconnectKey] = useState(0)
   const pendingPromiseRef = useRef<Promise<boolean> | null>(null)
   const pendingResolveRef = useRef<((recovered: boolean) => void) | null>(null)
+
+  const settlePending = useCallback((recovered: boolean) => {
+    const resolve = pendingResolveRef.current
+    pendingPromiseRef.current = null
+    pendingResolveRef.current = null
+    setReauthOpen(false)
+    resolve?.(recovered)
+  }, [])
 
   const requestReauth = useCallback(() => {
     if (pendingPromiseRef.current) {
@@ -36,13 +49,20 @@ export function HostSessionAuthProvider({
   }, [])
 
   const handleSuccess = useCallback(() => {
-    const resolve = pendingResolveRef.current
-    pendingPromiseRef.current = null
-    pendingResolveRef.current = null
-    setReauthOpen(false)
+    settlePending(true)
     setLiveReconnectKey(current => current + 1)
-    resolve?.(true)
-  }, [])
+  }, [settlePending])
+
+  const handleCancel = useCallback(() => {
+    settlePending(false)
+  }, [settlePending])
+
+  const handleLeave = useCallback(() => {
+    settlePending(false)
+    queryClient.clear()
+    queryClient.setQueryData(getGetMyAccountQueryKey(), null)
+    onLeave?.()
+  }, [onLeave, queryClient, settlePending])
 
   useEffect(() => {
     return registerHostUnauthorizedHandler(requestReauth)
@@ -73,7 +93,13 @@ export function HostSessionAuthProvider({
   return (
     <HostSessionAuthContext.Provider value={value}>
       {children}
-      <ReauthDialog open={reauthOpen} account={account} onSuccess={handleSuccess} />
+      <ReauthDialog
+        open={reauthOpen}
+        account={account}
+        onSuccess={handleSuccess}
+        onCancel={handleCancel}
+        onLeave={handleLeave}
+      />
     </HostSessionAuthContext.Provider>
   )
 }

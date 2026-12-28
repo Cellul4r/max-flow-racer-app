@@ -33,14 +33,25 @@ export function ReauthDialog({
   open,
   account,
   onSuccess,
+  onCancel,
+  onLeave,
 }: {
   open: boolean
   account: LoginResponse
   onSuccess: (fresh: LoginResponse) => void
+  onCancel: () => void
+  onLeave: () => void
 }) {
   return (
-    <Dialog open={open}>
-      {open ? <ReauthDialogBody account={account} onSuccess={onSuccess} /> : null}
+    <Dialog open={open} onOpenChange={nextOpen => { if (!nextOpen) onCancel() }}>
+      {open ? (
+        <ReauthDialogBody
+          account={account}
+          onSuccess={onSuccess}
+          onCancel={onCancel}
+          onLeave={onLeave}
+        />
+      ) : null}
     </Dialog>
   )
 }
@@ -48,9 +59,13 @@ export function ReauthDialog({
 function ReauthDialogBody({
   account,
   onSuccess,
+  onCancel,
+  onLeave,
 }: {
   account: LoginResponse
   onSuccess: (fresh: LoginResponse) => void
+  onCancel: () => void
+  onLeave: () => void
 }) {
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
@@ -149,11 +164,7 @@ function ReauthDialogBody({
   }
 
   return (
-    <DialogContent
-      showCloseButton={false}
-      onEscapeKeyDown={event => event.preventDefault()}
-      onInteractOutside={event => event.preventDefault()}
-    >
+    <DialogContent>
         <DialogHeader>
           <DialogTitle>Log in again to continue</DialogTitle>
           <DialogDescription>
@@ -189,10 +200,18 @@ function ReauthDialogBody({
                 </p>
               ) : null}
             </div>
-            <DialogFooter>
-              <Button type="submit" disabled={isSubmitting || loginMutation.isPending}>
-                {isSubmitting || loginMutation.isPending ? 'Logging in…' : 'Log in and continue'}
+            <DialogFooter className="gap-2 sm:justify-between">
+              <Button type="button" variant="ghost" onClick={onLeave}>
+                Go to log in
               </Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" onClick={onCancel}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isSubmitting || loginMutation.isPending}>
+                  {isSubmitting || loginMutation.isPending ? 'Logging in…' : 'Log in and continue'}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         ) : (
@@ -213,17 +232,25 @@ function ReauthDialogBody({
                 <ExternalLink aria-hidden className="size-4 text-muted-foreground" />
               </a>
             )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={checkingGoogle}
-                onClick={() => {
-                  void checkGoogleSession(true)
-                }}
-              >
-                {checkingGoogle ? 'Checking…' : "I'm logged in"}
+            <DialogFooter className="gap-2 sm:justify-between">
+              <Button type="button" variant="ghost" onClick={onLeave}>
+                Go to log in
               </Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" onClick={onCancel}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={checkingGoogle}
+                  onClick={() => {
+                    void checkGoogleSession(true)
+                  }}
+                >
+                  {checkingGoogle ? 'Checking…' : "I'm logged in"}
+                </Button>
+              </div>
             </DialogFooter>
           </div>
         )}
