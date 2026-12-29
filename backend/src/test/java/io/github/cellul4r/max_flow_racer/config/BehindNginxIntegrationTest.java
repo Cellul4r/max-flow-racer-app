@@ -33,7 +33,8 @@ import io.github.cellul4r.max_flow_racer.support.PostgresContainerTest;
  * where every request comes from nginx, which says in its headers who the
  * visitor is and which address the browser shows (SEC-4a). nginx itself is not
  * part of this test: deploy/nginx/site.conf.template replaces every such
- * header that a visitor sends, and docs/deploy.md says how that was tried.
+ * header that a visitor sends, and docs/deploy/costs-and-limits.md says how
+ * that was tried.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"max-flow-racer.limits.enabled=true",
         "PLAYERS_PER_ADDRESS=" + BehindNginxIntegrationTest.WRONG_PINS_FOR_ONE_VISITOR})

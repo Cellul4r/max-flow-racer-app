@@ -8,8 +8,7 @@ name: Backend CI
 on:
   pull_request:
     branches: [main, dev]
-  push:
-    branches: [main] # so Codecov knows the coverage that a pull request is compared with
+  workflow_call: # release.yml runs it after a merge into main, which also tells Codecov the coverage of main
   workflow_dispatch:
 
 permissions:
@@ -34,6 +33,18 @@ jobs:
     steps:
       - name: Check out the code
         uses: actions/checkout@v5
+
+      - name: Check that no old migration was changed
+        # The real database has already run the migrations of main, and Flyway doesn't start when one of them is
+        # different. The tests can't notice that, because they run the changed file on a new database.
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --quiet --depth=1 origin main
+          changed="$(git diff --no-renames --diff-filter=a --name-only FETCH_HEAD HEAD -- src/main/resources/db/migration)"
+          for file in $changed; do
+            echo "::error file=$file::main already has this migration, so it must stay as it is. Put your change into a new file with the next number."
+          done
+          [ -z "$changed" ]
 
       - name: Set up Java 21
         uses: actions/setup-java@v5

@@ -125,7 +125,7 @@ They are environment variables. In development they are in your `.env.dev`, wher
 
 | Setting | What it is for | On a real server |
 | --- | --- | --- |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | The development database | `SPRING_DATASOURCE_...` [instead](../docs/deploy.md#6-secrets-and-settings) |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | The development database | `SPRING_DATASOURCE_...` [instead](../docs/deploy/first-setup.md#6-secrets-and-settings) |
 | `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` | The login of pgAdmin | No |
 | `LOGIN_COOKIE_SECRET` | [Signs the login cookie](../docs/backend/accounts.md#the-login-secret) | **Needed** |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | [The email service](../docs/backend/emails.md#on-a-real-server) | **Needed**, except the port |

@@ -1,0 +1,94 @@
+# Release: after every merge into main, runs all tests again, builds the site's two images and stores them on GitHub.
+# The server fetches them at night and puts them online (deploy/update-site.sh, docs/deploy.md).
+# GitHub never logs in to the server and has none of its secrets.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: # one after the other, so the newest merge is also the last one stored
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    name: Backend
+    uses: ./.github/workflows/backend-ci.yml
+    permissions:
+      contents: read
+      id-token: write # for Codecov
+
+  frontend:
+    name: Frontend
+    uses: ./.github/workflows/frontend-ci.yml
+    permissions:
+      contents: read
+      id-token: write # for Codecov
+
+  images:
+    name: Build and store the images
+    needs: [backend, frontend]
+    if: github.ref == 'refs/heads/main' # started by hand on another branch, only the tests run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # to store the images; the other jobs may not
+    env:
+      BACKEND: ghcr.io/cellul4r/max-flow-racer-backend # GitHub wants small letters here
+      NGINX: ghcr.io/cellul4r/max-flow-racer-nginx
+      # The server reads both: which commit it has, and which images are ours.
+      LABELS: |
+        org.opencontainers.image.revision=${{ github.sha }}
+        org.opencontainers.image.source=https://github.com/cellul4r/max-flow-racer-app
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v5
+
+      - name: Set up Docker's builder
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub's image store
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          provenance: false
+          tags: ${{ env.BACKEND }}:${{ github.sha }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: nginx and the pages
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          provenance: false
+          # Shown on /privacy and /terms. It becomes part of the pages.
+          build-args: VITE_CONTACT_EMAIL=contact@cellulab.me
+          tags: ${{ env.NGINX }}:${{ github.sha }}
+          labels: ${{ env.LABELS }}
+          cache-from: type=gha,scope=nginx
+          cache-to: type=gha,scope=nginx,mode=max
+
+      - name: Call them "main"
+        # The server fetches only this name. It moves when both images are there, so nobody gets half a version.
+        run: |
+          docker buildx imagetools create --tag "$BACKEND:main" "$BACKEND:$GITHUB_SHA"
+          docker buildx imagetools create --tag "$NGINX:main" "$NGINX:$GITHUB_SHA"

@@ -53,7 +53,7 @@ With a proxy such as nginx in front, every request comes from the proxy's addres
 - The proxy replaces `X-Forwarded-For` with only the address that it saw itself, because everything else in that header can be made up.
 - The backend reads that header only when `server.forward-headers-strategy` tells it to. Never set this on a server that visitors reach directly.
 
-The [deployment guide](../deploy.md) says how our real server does it.
+On our real server, nginx does it ([the two images](../deploy/first-setup.md#7-the-two-images)).
 
 ## How large is too large
 
