@@ -212,7 +212,7 @@ for (const { width, height, label } of [
     await page.goto('/host/sessions/10')
 
     await expect(page.getByTestId('game-pin')).toHaveText('042 719')
-    await expect(page.getByText('15 / 50 players')).toBeVisible()
+    await expect(page.getByText('15 / 30 players')).toBeVisible()
     await expect(page.getByText('1 disconnected')).toBeVisible()
     await expect(page.getByText('SpeedyFlow15')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -239,7 +239,7 @@ for (const { width, height, label } of [
       }
       await theme(page, false)
       await dialog.getByRole('button', { name: 'Remove player' }).click()
-      await expect(page.getByText('14 / 50 players')).toBeVisible()
+      await expect(page.getByText('14 / 30 players')).toBeVisible()
 
       await page.getByRole('button', { name: 'Start round 1' }).click()
       await expect(page.getByText('Round 1 starts in')).toBeVisible()

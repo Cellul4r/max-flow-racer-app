@@ -7,7 +7,7 @@ The metrics below are proposed engineering acceptance targets for the Java Sprin
 
 ## Performance and Scalability
 
-- **NFR-001** — Support up to 50 rooms running at the same time on one backend instance, each with up to 50 racers plus one host (2,500 racers and 50 hosts in all). 50 is the most racers a game currently lets join (`Lobby.CAPACITY`); raising it raises this target with it.
+- **NFR-001** — Support up to 50 rooms running at the same time on one backend instance, each with up to 30 racers plus one host (1,500 racers and 50 hosts in all). 30 is the most racers a game currently lets join (`Lobby.CAPACITY`); raising it raises this target with it.
 
 - **NFR-002** — All racers can maintain independent graph states and perform actions without cross-player interference.
 
@@ -91,7 +91,7 @@ The metrics below are proposed engineering acceptance targets for the Java Sprin
 
 - **NFR-038** — Configure spending alerts and select infrastructure appropriate to the Azure for Students $100 credit.
 
-- **NFR-039** — Run reproducible load tests with one full room (50 racers) and with 50 full rooms at the same time (2,500 racers).
+- **NFR-039** — Run reproducible load tests with one full room (30 racers) and with 50 full rooms at the same time (1,500 racers).
 
 - **NFR-040** — Maintain documented environment configuration and repeatable infrastructure/deployment steps.
 

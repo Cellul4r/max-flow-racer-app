@@ -6,7 +6,7 @@ import { maximumFlow, network } from '@/features/playground/network'
 
 const facts = [
   { term: 'Join with a PIN', detail: 'Type the 6 digits on the screen and pick a nickname. No account needed.' },
-  { term: 'Race the whole class', detail: 'Up to 50 players over 1 to 3 rounds, each against the clock.' },
+  { term: 'Race the whole class', detail: 'Up to 30 players over 1 to 3 rounds, each against the clock.' },
   { term: 'Guided or Challenge', detail: 'Guided Mode checks every move. Challenge Mode waits until your final answer.' },
 ]
 

@@ -24,7 +24,7 @@ A teacher opens a game on the big screen, and the class joins with a 6-digit PIN
 ## How a game works
 
 1. **The host prepares it.** 1 to 3 rounds, each with its own network and time limit, in Easy, Medium or Hard.
-2. **The players join.** Up to 50, with the PIN or the QR code, and a nickname. They need no account.
+2. **The players join.** Up to 30, with the PIN or the QR code, and a nickname. They need no account.
 3. **Everyone races.** Choose a path from S to T, find its bottleneck, and write down the new capacities. Repeat until nothing more can flow, and then submit the maximum flow and a minimum cut.
 4. **The class watches.** The ranking changes live on the big screen, and the winners end up on the podium.
 
