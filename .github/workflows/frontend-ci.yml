@@ -7,8 +7,7 @@ name: Frontend CI
 on:
   pull_request:
     branches: [main, dev]
-  push:
-    branches: [main] # so Codecov knows the coverage that a pull request is compared with
+  workflow_call: # release.yml runs it after a merge into main, which also tells Codecov the coverage of main
   workflow_dispatch:
 
 permissions:

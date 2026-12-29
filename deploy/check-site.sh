@@ -15,10 +15,18 @@ plain="${2:-http://${name}}"
 failed=0
 
 curl_site=(curl --silent --show-error --max-time 10)
-# The local setup has a certificate that no browser trusts, and curl may not know that *.localhost is this computer.
 if [[ "${name}" == *.localhost ]]; then
-  curl_site+=(--insecure --resolve "${name}:443:127.0.0.1" --resolve "${name}:80:127.0.0.1"
-    --resolve "${address}:127.0.0.1" --resolve "${plain#http://}:127.0.0.1")
+  # The local setup: no browser trusts its certificate, and curl may not know that *.localhost is this computer.
+  curl_site+=(--insecure)
+  ip=127.0.0.1
+else
+  # Ask for the server's address only once: with a slow DNS server, every request would wait for it again.
+  ip="$(getent ahostsv4 "${name}" 2> /dev/null | awk 'NR == 1 { print $1 }')"
+fi
+if [[ -n "${ip}" ]]; then
+  for port in 443 80 "${address##*:}" "${plain##*:}"; do
+    [[ "${port}" =~ ^[0-9]+$ ]] && curl_site+=(--resolve "${name}:${port}:${ip}")
+  done
 fi
 
 check() { # check "what should be true" command...
@@ -39,7 +47,7 @@ body() { "${curl_site[@]}" "$@" 2> /dev/null; }
 answers() { [[ "$(status "${@:2}")" == "$1" ]]; }
 # Exactly once: two different ones would make browsers choose.
 once() { [[ "$(headers "${@:2}" | grep --ignore-case --count "^$1")" == 1 ]]; }
-is_our_page() { body "$1" | grep --quiet '<div id="root">'; }
+is_our_page() { grep --quiet '<div id="root">' <<< "$(body "$1")"; }
 is_not_the_backend() { is_our_page "$1" || answers 404 "$1"; }
 leads_to_https() {
   local answer
@@ -63,7 +71,7 @@ only_our_scripts() {
 is_there() { answers 200 "${site}/"; }
 refuses_old_encryption() { is_there && ! "${curl_site[@]}" --tls-max 1.1 --output /dev/null "${site}/"; }
 hides_other_names() { is_there && ! "${curl_site[@]}" --output /dev/null --header 'Host: other.example' "${plain}/"; }
-has_no_version() { is_there && ! headers "${site}/" | grep --quiet --ignore-case '^server:.*[0-9]'; }
+has_no_version() { is_there && ! grep --quiet --ignore-case '^server:.*[0-9]' <<< "$(headers "${site}/")"; }
 
 script="$(body "${site}/" | grep --only-matching '/assets/[^"]*\.js' | head -1)"
 

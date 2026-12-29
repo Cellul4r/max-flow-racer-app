@@ -208,7 +208,7 @@ test('a full 2-round game on the real backend matches scores between the host sc
     // Player 2 joins via a separate HTTP client with its own seat cookie.
     const botJoinRes = await botApi.post('/api/seats', { data: { joinCode: launched.joinCode, nickname: 'Alex' } })
     expect(botJoinRes.ok(), await botJoinRes.text()).toBe(true)
-    await expect(hostPage.getByText('2 / 50 players')).toBeVisible({ timeout: 10_000 })
+    await expect(hostPage.getByText('2 / 30 players')).toBeVisible({ timeout: 10_000 })
 
     const seat = (await phoneContext.cookies()).find(cookie => cookie.name === 'mfr_seat')
     expect(seat).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/api' })

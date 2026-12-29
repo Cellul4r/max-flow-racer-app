@@ -53,7 +53,7 @@ describe('HostSessionPage', () => {
     expect(await screen.findByTestId('game-pin')).toHaveTextContent('042 719')
     expect(screen.getByText('Graph basics')).toBeInTheDocument()
     expect(screen.getByText('2 rounds · Challenge Mode · Medium')).toBeInTheDocument()
-    expect(screen.getByText('0 / 50 players')).toBeInTheDocument()
+    expect(screen.getByText('0 / 30 players')).toBeInTheDocument()
     expect(screen.getByText('Waiting for players')).toBeInTheDocument()
     expect(screen.getByText('Waiting for the first player')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start round 1' })).toBeDisabled()
@@ -293,7 +293,7 @@ describe('HostSessionPage', () => {
     })
 
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(3))
-    expect(screen.getByText('3 / 50 players')).toBeInTheDocument()
+    expect(screen.getByText('3 / 30 players')).toBeInTheDocument()
     expect(screen.queryByText(/disconnected/i)).not.toBeInTheDocument()
     expect(within(list).getByTestId('player-avatar-HEXAGON')).toBeInTheDocument()
     expect(within(list).getByText('Nora')).toBeInTheDocument()
@@ -468,13 +468,13 @@ describe('HostSessionPage', () => {
     // Let both failures reach the page before looking at it.
     await act(() => new Promise(resolve => setTimeout(resolve, 50)))
     expect(screen.queryByText("This lobby couldn't be loaded.")).not.toBeInTheDocument()
-    expect(screen.getByText('2 / 50 players')).toBeInTheDocument()
+    expect(screen.getByText('2 / 30 players')).toBeInTheDocument()
   })
 
   it.each([
-    ['everyone is connected', 50, 0, 'Game full · No more players can join.'],
-    ['someone is disconnected', 50, 2, 'Game full · Remove a disconnected player to free a place.'],
-    ['there are places left', 49, 2, null],
+    ['everyone is connected', 30, 0, 'Game full · No more players can join.'],
+    ['someone is disconnected', 30, 2, 'Game full · Remove a disconnected player to free a place.'],
+    ['there are places left', 29, 2, null],
   ])('says how a full lobby gets a free place when %s', async (_, count, disconnected, message) => {
     const players: HostLobbyPlayerResponse[] = Array.from({ length: count }, (_player, index) => ({
       playerId: index + 1,
@@ -489,7 +489,7 @@ describe('HostSessionPage', () => {
 
     renderLobby()
 
-    expect(await screen.findByText(`${count} / 50 players`)).toBeInTheDocument()
+    expect(await screen.findByText(`${count} / 30 players`)).toBeInTheDocument()
     expect(screen.queryByText(/Game full/)?.textContent ?? null).toBe(message)
   })
 

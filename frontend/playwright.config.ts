@@ -1,7 +1,8 @@
 import dns from 'node:dns'
 import { defineConfig, devices } from '@playwright/test'
 
-// Set it to play on the real site's images instead of the dev server (docs/deploy.md), with real-game.spec.ts only:
+// Set it to play on the real site's images instead of the dev server (docs/deploy/first-setup.md, step 7), with
+// real-game.spec.ts only:
 // REAL_SITE=https://maxflow.localhost:8443
 const realSite = process.env.REAL_SITE
 const onThisComputer = !!realSite && new URL(realSite).hostname.endsWith('.localhost')

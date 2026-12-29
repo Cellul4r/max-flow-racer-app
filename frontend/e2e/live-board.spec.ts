@@ -11,7 +11,7 @@ const avatars = ['CIRCLE', 'SQUARE', 'TRIANGLE', 'DIAMOND', 'PENTAGON', 'HEXAGON
 const nicknames = [
   'Mai', 'Alex', 'Nora', 'SpeedyFlow15', 'MinCutKing', 'SigmaPipe', 'Bottleneck', 'PathFinder', 'ZeroEdge', 'TurboS',
   'SinkMaster', 'BackwardEdg', 'FlowChef', 'AugmentPro', 'GraphWiz', 'WWWWWWWWWWWWWWW', 'Linh', 'Tomás', 'Aisha', 'Kenji',
-  'Residual Rita', 'Bo', 'Priya', 'Oskar', 'An',
+  'Residual Rita', 'Bo', 'Priya', 'Oskar', 'An', 'Sofia', 'Mateo', 'Yuki', 'Zoe', 'Ravi',
 ]
 type Racer = {
   playerId: number
@@ -147,11 +147,11 @@ const settled = (page: Page) =>
 const names = (page: Page) => page.getByRole('table', { name: 'Ranking' }).getByRole('rowheader').allTextContents()
 
 for (const { width, height, count } of [
-  { width: 1920, height: 1080, count: 25 },
-  { width: 1366, height: 768, count: 25 },
+  { width: 1920, height: 1080, count: 30 },
+  { width: 1366, height: 768, count: 30 },
   { width: 1024, height: 768, count: 6 },
-  { width: 768, height: 1024, count: 25 },
-  { width: 390, height: 844, count: 25 },
+  { width: 768, height: 1024, count: 30 },
+  { width: 390, height: 844, count: 30 },
   { width: 320, height: 640, count: 6 },
 ]) {
   test(`the ranking of ${count} players at ${width} x ${height}`, async ({ page, browserName }, testInfo) => {
@@ -191,7 +191,7 @@ for (const { width, height, count } of [
     const pinned = page.getByTestId('pinned-timer')
     await expect(pinned).toHaveCount(0)
     await page.getByRole('rowheader').last().scrollIntoViewIfNeeded()
-    if (count === 25) {
+    if (count === 30) {
       await expect(pinned).toBeInViewport({ ratio: 1 })
       await expect(pinned).toHaveText(/^5:\d\d$/)
       await shot('ranking-scrolled')

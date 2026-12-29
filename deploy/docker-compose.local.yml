@@ -1,5 +1,5 @@
-# The real site's images on your own computer, to try them before they go online (docs/deploy.md). Not for everyday
-# development: that is docker-compose.yml in the repository root. From the repository root:
+# The real site's images on your own computer, to try them before they go online (docs/deploy/first-setup.md,
+# step 7). Not for everyday development: that is docker-compose.yml in the repository root. From the repository root:
 #
 #   docker compose --env-file deploy/local/local.env -f deploy/docker-compose.yml -f deploy/docker-compose.local.yml up -d --build --wait
 #

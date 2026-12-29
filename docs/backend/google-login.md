@@ -84,7 +84,7 @@ It works only on `localhost`. Google doesn't accept an address like `192.168.1.5
 
 Make a client of its own, with `https://<your site>/api/login/google/callback` as the redirect URI. `SITE_URL` must be the same address, because the backend takes it from there and never from a request. Before the site is public, Google asks for a home page with links to a privacy policy and terms, on a domain of your own.
 
-The steps are in the [deployment guide](../deploy.md#4-google-login-optional).
+The steps are in the [first setup](../deploy/first-setup.md#4-google-login-optional).
 
 ## When it doesn't work
 

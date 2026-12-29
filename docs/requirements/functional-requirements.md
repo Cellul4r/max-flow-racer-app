@@ -75,7 +75,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-031** — Players shall be able to join using the session code and a nickname or authenticated identity.
 
-- **FR-032** — The system shall support up to 50 racers in one session, excluding the host.
+- **FR-032** — The system shall support up to 30 racers in one session, excluding the host.
 
 - **FR-033** — The system shall display joining participants to the host and other lobby participants in real time.
 
@@ -221,7 +221,7 @@ This specification groups user-visible behavior by feature area. Each `FR-###` I
 
 - **FR-097** — The host shall see aggregated numbers of solving, finished, timed-out, and disconnected players.
 
-- **FR-098** — The host shall have access to a full searchable participant list with scores and status. A session has at most 50 racers (FR-032), who are all listed on the live board, so there is no search box (owner, 2026-12-23).
+- **FR-098** — The host shall have access to a full searchable participant list with scores and status. A session has at most 30 racers (FR-032), who are all listed on the live board, so there is no search box (owner, 2026-12-23).
 
 - **FR-099** — The host shall be able to display a presentation-friendly results screen with top players and round statistics.
 

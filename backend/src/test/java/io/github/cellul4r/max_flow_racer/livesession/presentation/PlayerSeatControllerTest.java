@@ -107,7 +107,7 @@ class PlayerSeatControllerTest {
 
         mvc.perform(get("/api/join-codes/" + PIN))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("This game is full. It already has 50 players."))
+                .andExpect(jsonPath("$.message").value("This game is full. It already has 30 players."))
                 .andExpect(jsonPath("$.errors[0].field").value("joinCode"));
     }
 
