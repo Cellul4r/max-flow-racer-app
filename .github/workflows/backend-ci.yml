@@ -1,11 +1,13 @@
-# Backend CI: runs the backend tests on every pull request into main or dev and
-# fails when line or branch coverage is below 80% (jacoco:check in backend/pom.xml).
+# Backend CI: runs the backend tests on every push to dev and every pull request into main or dev,
+# and fails when line or branch coverage is below 80% (jacoco:check in backend/pom.xml).
 # To block merging on failure, require the "Backend tests and coverage" check in the
 # rule for main (GitHub Settings -> Rules).
 # The coverage also goes to Codecov, which writes the comment on the pull request (.github/codecov.yml).
 name: Backend CI
 
 on:
+  push:
+    branches: [dev]
   pull_request:
     branches: [main, dev]
   workflow_call: # release.yml runs it after a merge into main, which also tells Codecov the coverage of main

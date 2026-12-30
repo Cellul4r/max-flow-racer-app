@@ -1,10 +1,13 @@
-# Frontend CI: runs lint, the build and the Vitest tests on every pull request into main or dev.
+# Frontend CI: runs lint, the build and the Vitest tests on every push to dev and every pull request
+# into main or dev.
 # The tests' coverage goes to Codecov, which fails below 80% (.github/codecov.yml).
 # To block merging on failure, require the "Frontend tests and coverage" check in the
 # rule for main (GitHub Settings -> Rules). The browser tests (Playwright) don't run here.
 name: Frontend CI
 
 on:
+  push:
+    branches: [dev]
   pull_request:
     branches: [main, dev]
   workflow_call: # release.yml runs it after a merge into main, which also tells Codecov the coverage of main
